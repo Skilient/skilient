@@ -137,6 +137,17 @@ export function profilesApi(deps: ApiDeps): Partial<ServiceImpl<typeof PeopleSer
       };
     },
 
+    // trust's SubmitReport (W10): a profile is reportable once onboarded; its snapshot as report_snapshot built it.
+    async reportTargets(req) {
+      const r = parse(z.object({ viewerId: z.uuid(), targets: z.array(z.object({ type: z.literal("profile"), id: z.uuid() })).max(50) }), req);
+      const rows = await sql<{ id: string; reportable: boolean; snapshot: Record<string, unknown> }[]>`
+        select p.user_id::text as id, p.onboarding_complete as reportable,
+               jsonb_build_object('author', p.full_name, 'author_username', p.username, 'bio', p.bio, 'department', p.department,
+                                  'had_avatar', p.avatar_path is not null) as snapshot
+          from people.profiles p where p.user_id = any(${r.targets.map((t) => t.id)}::uuid[])`;
+      return { facts: rows.map((x) => ({ type: "profile", id: x.id, reportable: x.reportable, ownerId: x.id, authorId: x.id, snapshotJson: JSON.stringify(x.snapshot) })) };
+    },
+
     async resolveUsernames(req) {
       const names = parse(z.array(Username).max(500), req.usernames);
       return { users: (await resolveUsernames(sql, names)).map((r) => ({ username: r.username, userId: r.user_id })) };

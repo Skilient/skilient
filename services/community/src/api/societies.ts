@@ -1,5 +1,6 @@
 import type { ServiceImpl } from "@connectrpc/connect";
 import * as C from "@skilient/contracts/community/v1/community_pb";
+import { callOf } from "@skilient/platform";
 import { z } from "zod";
 import * as I from "../store/inductions";
 import * as S from "../store/societies";
@@ -205,7 +206,9 @@ export function societiesApi(deps: ApiDeps): Partial<ServiceImpl<typeof C.Commun
 
     async opsSocieties(req, ctx) {
       const me = await trust(deps, ctx);
-      return { json: json(await St.opsSocieties(sql, me, parse(Text(20), req.status) || "open", filler(deps, ctx))) };
+      // Trust's inbox (W10) fills `$name:` itself: filling here would be a third hop.
+      const fill = callOf(ctx).caller === "trust" ? async <T>(d: T) => d : filler(deps, ctx);
+      return { json: json(await St.opsSocieties(sql, me, parse(Text(20), req.status) || "open", fill)) };
     },
     async opsSocietyCase(req, ctx) {
       const me = await trust(deps, ctx);

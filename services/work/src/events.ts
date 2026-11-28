@@ -1,4 +1,5 @@
 import { COPY_EVENTS } from "./store/copies";
+import { TRUST_EVENTS } from "./store/moderation";
 
 /**
  * What work publishes and handles. Every type is listed in packages/contracts/events.json, and
@@ -33,5 +34,5 @@ export const events = {
     "contribution.confirmed",
     "pull_request.recorded",
   ],
-  handles: [...COPY_EVENTS],
+  handles: [...COPY_EVENTS, ...TRUST_EVENTS],
 } as const;

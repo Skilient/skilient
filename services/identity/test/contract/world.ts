@@ -105,3 +105,12 @@ export async function createBareUser(sql: postgres.Sql, id: string, email: strin
 export async function setConfirmedEmail(sql: postgres.Sql, userId: string, email: string): Promise<void> {
   await sql`update identity.users set email = ${email}, email_confirmed_at = now() where id = ${userId}`;
 }
+
+/** Identity's half of trust's sanctions for a user (W10), oldest first. */
+export const sanctionMarksOf = (sql: postgres.Sql, userId: string) =>
+  sql<{ sanction_id: string; kind: string; lifted: boolean }[]>`
+    select sanction_id::text, kind, lifted_at is not null as lifted from identity.sanction_marks where user_id = ${userId} order by created_at`.then((r) => [...r]);
+
+/** Identity's copy of the portals flag (trust's config.portals_changed, W10). */
+export const portalsCopyOf = (sql: postgres.Sql) =>
+  sql<{ value: Record<string, boolean> }[]>`select value from identity.gate_config where key = 'portals.enabled'`.then((r) => r[0]?.value ?? null);

@@ -1,0 +1,182 @@
+{
+  "feedback": {
+    "badScreenshot": {
+      "code": "22023",
+      "message": "that screenshot isn't available",
+      "ok": false
+    },
+    "case": {
+      "ok": true,
+      "value": [
+        {
+          "app_version": "1.0",
+          "body": "The leaderboard filter forgets my department when I come back to the page.",
+          "claimed_by_me": true,
+          "claimed_by_name": "Tariq Harrier",
+          "created_at": "<time>",
+          "device": "desktop",
+          "id": "<uuid:1>",
+          "page": "/leaderboard",
+          "screenshot_path": null,
+          "staff_reply": null,
+          "status": "received",
+          "student_name": "Bilal Kestrel",
+          "student_username": "tg_bilal",
+          "type": "bug"
+        }
+      ]
+    },
+    "claim": {
+      "ok": true,
+      "value": [
+        {
+          "claim_feedback": null
+        }
+      ]
+    },
+    "claimMissing": {
+      "code": "P0002",
+      "message": "feedback not found",
+      "ok": false
+    },
+    "claimOther": {
+      "code": "55000",
+      "message": "someone else is handling this feedback",
+      "ok": false
+    },
+    "closed": {
+      "ok": true,
+      "value": [
+        {
+          "body": "The leaderboard filter forgets my department when I come back to the page.",
+          "claimed_by_me": true,
+          "claimed_by_name": "Tariq Harrier",
+          "created_at": "<time>",
+          "id": "<uuid:1>",
+          "status": "shipped",
+          "student_name": "Bilal Kestrel",
+          "student_username": "tg_bilal",
+          "type": "bug"
+        }
+      ]
+    },
+    "idea": {
+      "ok": true,
+      "value": [
+        {
+          "sent": true
+        }
+      ]
+    },
+    "mine": {
+      "ok": true,
+      "value": [
+        {
+          "body": "The leaderboard filter forgets my department when I come back to the page.",
+          "created_at": "<time>",
+          "has_screenshot": false,
+          "id": "<uuid:1>",
+          "replied_at": null,
+          "staff_reply": null,
+          "status": "received",
+          "type": "bug"
+        }
+      ]
+    },
+    "mineAfter": {
+      "ok": true,
+      "value": [
+        {
+          "body": "The leaderboard filter forgets my department when I come back to the page.",
+          "created_at": "<time>",
+          "has_screenshot": false,
+          "id": "<uuid:1>",
+          "replied_at": "<time>",
+          "staff_reply": "Thanks, fixed in the next release.",
+          "status": "shipped",
+          "type": "bug"
+        }
+      ]
+    },
+    "nothing": {
+      "code": "55000",
+      "message": "nothing changed",
+      "ok": false
+    },
+    "notice": {
+      "ok": true,
+      "value": [
+        {
+          "data": {
+            "replied": true,
+            "status": "shipped"
+          },
+          "type": "feedback_update"
+        }
+      ]
+    },
+    "queue": {
+      "ok": true,
+      "value": [
+        {
+          "body": "The leaderboard filter forgets my department when I come back to the page.",
+          "claimed_by_me": null,
+          "claimed_by_name": null,
+          "created_at": "<time>",
+          "id": "<uuid:1>",
+          "status": "received",
+          "student_name": "Bilal Kestrel",
+          "student_username": "tg_bilal",
+          "type": "bug"
+        },
+        {
+          "body": "Dark mode for the CV page please",
+          "claimed_by_me": null,
+          "claimed_by_name": null,
+          "created_at": "<time>",
+          "id": "<uuid:2>",
+          "status": "received",
+          "student_name": "Chen Kestrel",
+          "student_username": "tg_chen",
+          "type": "idea"
+        }
+      ]
+    },
+    "queueStudent": {
+      "code": "42501",
+      "message": "staff only, with two-factor on",
+      "ok": false
+    },
+    "respond": {
+      "ok": true,
+      "value": [
+        {
+          "respond_feedback": null
+        }
+      ]
+    },
+    "respondUnclaimed": {
+      "code": "55000",
+      "message": "claim this feedback first",
+      "ok": false
+    },
+    "short": {
+      "code": "23514",
+      "message": "write 3 to 2,000 characters",
+      "ok": false
+    },
+    "signedOut": {
+      "code": "42501",
+      "message": "permission denied for function submit_feedback",
+      "ok": false
+    },
+    "submit": {
+      "ok": true,
+      "value": [
+        {
+          "sent": true
+        }
+      ]
+    }
+  }
+}

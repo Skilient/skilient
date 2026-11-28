@@ -30,6 +30,7 @@ export const callers: CallerPolicy<typeof MessagingService> = {
   undoShare: WEB,
   canListen: ["realtime"],
   messageExcerpts: ["notify"],
+  reportTargets: ["trust"],
   openContactThread: ["market"],
   closeThread: ["market"],
 };

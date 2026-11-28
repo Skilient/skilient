@@ -1,0 +1,252 @@
+{
+  "audit": {
+    "all": {
+      "ok": true,
+      "value": [
+        {
+          "action": "sanction.warn",
+          "after": {
+            "active": null,
+            "sanction": {
+              "case_id": null,
+              "id": "<uuid:1>",
+              "kind": "warn",
+              "lift_reason": null,
+              "lifted_at": null,
+              "per_day": null,
+              "reason": "Mind the rules",
+              "staff_id": "<uuid:2>",
+              "until": null
+            }
+          },
+          "before": {
+            "active": null
+          },
+          "created_at": "<time>",
+          "id": "<uuid:3>",
+          "reason": "Mind the rules",
+          "staff_id": "<uuid:2>",
+          "staff_name": "Omar Harrier",
+          "target_id": "<uuid:4>",
+          "target_type": "user"
+        },
+        {
+          "action": "report.remove",
+          "after": {
+            "removed": true,
+            "severity": "medium",
+            "status": "removed"
+          },
+          "before": {
+            "status": "open",
+            "target_id": "<uuid:5>",
+            "target_type": "post"
+          },
+          "created_at": "<time>",
+          "id": "<uuid:6>",
+          "reason": "Selling exam answers",
+          "staff_id": "<uuid:7>",
+          "staff_name": "Mona Harrier",
+          "target_id": "<uuid:8>",
+          "target_type": "report_case"
+        },
+        {
+          "action": "report.claim",
+          "after": {
+            "claimed_by": "<uuid:7>"
+          },
+          "before": {
+            "claimed_by": null
+          },
+          "created_at": "<time>",
+          "id": "<uuid:9>",
+          "reason": "claimed to review",
+          "staff_id": "<uuid:7>",
+          "staff_name": "Mona Harrier",
+          "target_id": "<uuid:8>",
+          "target_type": "report_case"
+        }
+      ]
+    },
+    "byAction": {
+      "ok": true,
+      "value": [
+        {
+          "action": "report.remove",
+          "after": {
+            "removed": true,
+            "severity": "medium",
+            "status": "removed"
+          },
+          "before": {
+            "status": "open",
+            "target_id": "<uuid:5>",
+            "target_type": "post"
+          },
+          "created_at": "<time>",
+          "id": "<uuid:6>",
+          "reason": "Selling exam answers",
+          "staff_id": "<uuid:7>",
+          "staff_name": "Mona Harrier",
+          "target_id": "<uuid:8>",
+          "target_type": "report_case"
+        }
+      ]
+    },
+    "byStaff": {
+      "ok": true,
+      "value": [
+        {
+          "action": "sanction.warn",
+          "after": {
+            "active": null,
+            "sanction": {
+              "case_id": null,
+              "id": "<uuid:1>",
+              "kind": "warn",
+              "lift_reason": null,
+              "lifted_at": null,
+              "per_day": null,
+              "reason": "Mind the rules",
+              "staff_id": "<uuid:2>",
+              "until": null
+            }
+          },
+          "before": {
+            "active": null
+          },
+          "created_at": "<time>",
+          "id": "<uuid:3>",
+          "reason": "Mind the rules",
+          "staff_id": "<uuid:2>",
+          "staff_name": "Omar Harrier",
+          "target_id": "<uuid:4>",
+          "target_type": "user"
+        }
+      ]
+    },
+    "byTarget": {
+      "ok": true,
+      "value": [
+        {
+          "action": "report.remove",
+          "after": {
+            "removed": true,
+            "severity": "medium",
+            "status": "removed"
+          },
+          "before": {
+            "status": "open",
+            "target_id": "<uuid:5>",
+            "target_type": "post"
+          },
+          "created_at": "<time>",
+          "id": "<uuid:6>",
+          "reason": "Selling exam answers",
+          "staff_id": "<uuid:7>",
+          "staff_name": "Mona Harrier",
+          "target_id": "<uuid:8>",
+          "target_type": "report_case"
+        },
+        {
+          "action": "report.claim",
+          "after": {
+            "claimed_by": "<uuid:7>"
+          },
+          "before": {
+            "claimed_by": null
+          },
+          "created_at": "<time>",
+          "id": "<uuid:9>",
+          "reason": "claimed to review",
+          "staff_id": "<uuid:7>",
+          "staff_name": "Mona Harrier",
+          "target_id": "<uuid:8>",
+          "target_type": "report_case"
+        }
+      ]
+    },
+    "export": {
+      "ok": true,
+      "value": 1
+    },
+    "exportAudited": {
+      "ok": true,
+      "value": [
+        {
+          "action": "audit.export",
+          "after": {
+            "rows": 1
+          },
+          "before": {
+            "action": "report.remove",
+            "from": "<time>"
+          },
+          "reason": "Quarterly review",
+          "target_id": "export",
+          "target_type": "audit_log"
+        }
+      ]
+    },
+    "exportModerator": {
+      "code": "42501",
+      "message": "super admins only, with two-factor on",
+      "ok": false
+    },
+    "exportShort": {
+      "code": "22023",
+      "message": "give a reason",
+      "ok": false
+    },
+    "filters": {
+      "ok": true,
+      "value": [
+        {
+          "id": "<uuid:7>",
+          "name": "Mona Harrier"
+        },
+        {
+          "id": "<uuid:2>",
+          "name": "Omar Harrier"
+        }
+      ]
+    },
+    "limited": {
+      "ok": true,
+      "value": [
+        {
+          "action": "sanction.warn",
+          "after": {
+            "active": null,
+            "sanction": {
+              "case_id": null,
+              "id": "<uuid:1>",
+              "kind": "warn",
+              "lift_reason": null,
+              "lifted_at": null,
+              "per_day": null,
+              "reason": "Mind the rules",
+              "staff_id": "<uuid:2>",
+              "until": null
+            }
+          },
+          "before": {
+            "active": null
+          },
+          "created_at": "<time>",
+          "id": "<uuid:3>",
+          "reason": "Mind the rules",
+          "staff_id": "<uuid:2>",
+          "staff_name": "Omar Harrier",
+          "target_id": "<uuid:4>",
+          "target_type": "user"
+        }
+      ]
+    },
+    "student": {
+      "code": "42501",
+      "message": "staff only, with two-factor on",
+      "ok": false
+    }
+  }
+}

@@ -7,6 +7,7 @@ import { credentialsJobs, credentialsSchedules } from "./jobs";
 import { mediaFiles, noFiles, noRenderer, ports } from "./ports";
 import { installKey, parseSigningSecret } from "./signing/keys";
 import { copiesConsumer, issuingConsumer } from "./store/consumers";
+import { trustConsumer } from "./store/trust";
 
 let sql: postgres.Sql | undefined;
 let consumers: Consumer[] = [];
@@ -37,7 +38,7 @@ export default defineService({
     const files = process.env["MEDIA_CHECKS"] === "off" ? noFiles : mediaFiles(deps.clients);
     const renderer = noRenderer;
     if (process.env["CREDENTIALS_JOBS"] !== "off") {
-      consumers = [copiesConsumer({ sql, logger: deps.logger }), issuingConsumer({ sql, ports: p, logger: deps.logger })];
+      consumers = [copiesConsumer({ sql, logger: deps.logger }), issuingConsumer({ sql, ports: p, logger: deps.logger }), trustConsumer({ sql, logger: deps.logger })];
       for (const c of consumers) await c.start();
       worker = createWorker({ sql, workerId: deps.instance, handlers: credentialsJobs({ logger: deps.logger, ports: p, key, files, renderer }), logger: deps.logger });
       scheduler = createScheduler({ sql, schedules: credentialsSchedules(), logger: deps.logger });

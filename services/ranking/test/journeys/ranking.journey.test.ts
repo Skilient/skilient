@@ -136,7 +136,7 @@ describeTransports(
       });
 
       it.todo("W13 web: /ops evidence?tab=ranking (queue, case page, claim and decide) and /ops/exam-periods, axe in both themes");
-      it.todo("W10 trust: the ranking flags in the /ops inbox (RankingFlagQueue) and case decisions published as case.resolved and case.overturned");
+      // W10 trust: the ranking flags in the /ops inbox and trust's case decisions are test/journeys/ranking-trust.journey.test.ts.
     });
 
     describe("W6 hand-offs to work", () => {

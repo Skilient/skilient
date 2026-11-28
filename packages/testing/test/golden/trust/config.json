@@ -1,0 +1,2312 @@
+{
+  "set": {
+    "badShape": {
+      "code": "22023",
+      "message": "that value doesn't match the shape this setting needs: same keys, same types, no negative numbers",
+      "ok": false
+    },
+    "extraKey": {
+      "code": "22023",
+      "message": "that value doesn't match the shape this setting needs: same keys, same types, no negative numbers",
+      "ok": false
+    },
+    "history": {
+      "ok": true,
+      "value": {
+        "applies": "now",
+        "area": "societies",
+        "description": "Limits on societies: officers, induction questions and round length, when undecided applications are declined, and the review promise.",
+        "key": "societies.limits",
+        "schema": {
+          "additionalProperties": false,
+          "properties": {
+            "induction_max_days": {
+              "maximum": 90,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "induction_questions": {
+              "maximum": 10,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "max_officers": {
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "review_days": {
+              "maximum": 14,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "undecided_decline_days": {
+              "maximum": 60,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "max_officers",
+            "induction_questions",
+            "induction_max_days",
+            "undecided_decline_days",
+            "review_days"
+          ],
+          "type": "object"
+        },
+        "versions": [
+          {
+            "created_at": "<time>",
+            "effective_at": "<time>",
+            "reason": "Longer review",
+            "staff_name": "Sara Harrier",
+            "value": {
+              "induction_max_days": 30,
+              "induction_questions": 3,
+              "max_officers": 15,
+              "review_days": 4,
+              "undecided_decline_days": 14
+            },
+            "version": 2
+          },
+          {
+            "created_at": "<time>",
+            "effective_at": "<time>",
+            "reason": "PRD 5.31: at most 15 officers, 3 induction questions, rounds up to 30 days, undecided applications declined 14 days after the deadline, reviewed within 3 working days.",
+            "staff_name": null,
+            "value": {
+              "induction_max_days": 30,
+              "induction_questions": 3,
+              "max_officers": 15,
+              "review_days": 3,
+              "undecided_decline_days": 14
+            },
+            "version": 1
+          }
+        ]
+      }
+    },
+    "historyMissing": {
+      "code": "P0002",
+      "message": "unknown setting",
+      "ok": false
+    },
+    "keys": {
+      "ok": true,
+      "value": [
+        {
+          "applies": "now",
+          "area": "alerts",
+          "description": "Alert thresholds and the cooldown between repeat emails while a problem lasts.",
+          "key": "alerts.limits"
+        },
+        {
+          "applies": "now",
+          "area": "alerts",
+          "description": "Email addresses that receive operational alerts (job failures, payments, quotas, performance).",
+          "key": "alerts.recipients"
+        },
+        {
+          "applies": "now",
+          "area": "analytics",
+          "description": "Server-side analytics events the worker drops instead of sending to PostHog (to stay inside the free event quota).",
+          "key": "analytics.muted_events"
+        },
+        {
+          "applies": "now",
+          "area": "billing",
+          "description": "Add-on prices and sizes (sponsored posts, contact credits).",
+          "key": "billing.add_ons"
+        },
+        {
+          "applies": "now",
+          "area": "billing",
+          "description": "Company details printed on invoices.",
+          "key": "billing.company"
+        },
+        {
+          "applies": "now",
+          "area": "billing",
+          "description": "Hiring fees in PKR by kind of hire.",
+          "key": "billing.hire_fees"
+        },
+        {
+          "applies": "now",
+          "area": "billing",
+          "description": "Trials, retries, grace and reminders for subscriptions.",
+          "key": "billing.lifecycle"
+        },
+        {
+          "applies": "now",
+          "area": "billing",
+          "description": "Whether payments are live (false while on the simulated gateway).",
+          "key": "billing.live_mode"
+        },
+        {
+          "applies": "now",
+          "area": "billing",
+          "description": "User ids allowed to pay with the simulated gateway in production.",
+          "key": "billing.simulated_testers"
+        },
+        {
+          "applies": "now",
+          "area": "code_check",
+          "description": "Code-check timings, sizes and the pass mark.",
+          "key": "code_check.limits"
+        },
+        {
+          "applies": "now",
+          "area": "credentials",
+          "description": "Credential upload limits.",
+          "key": "credentials.limits"
+        },
+        {
+          "applies": "now",
+          "area": "endorsements",
+          "description": "Endorsement limits (PRD 5.16).",
+          "key": "endorsements.limits"
+        },
+        {
+          "applies": "now",
+          "area": "entitlements",
+          "description": "Test entitlements (setup checklist).",
+          "key": "entitlements.test_grants"
+        },
+        {
+          "applies": "now",
+          "area": "events",
+          "description": "Society event limits: ticket prices, holds, ticket types, sessions, questions, close-out, feedback, receipt retention, disputes and refunds.",
+          "key": "events.ticket_limits"
+        },
+        {
+          "applies": "now",
+          "area": "feed",
+          "description": "Diversity rules for a feed page.",
+          "key": "feed.diversity"
+        },
+        {
+          "applies": "now",
+          "area": "feed",
+          "description": "Boosts and demotions in feed placement.",
+          "key": "feed.placement"
+        },
+        {
+          "applies": "now",
+          "area": "feed",
+          "description": "Relevance multipliers (friends, batch, skills).",
+          "key": "feed.relevance"
+        },
+        {
+          "applies": "now",
+          "area": "feed",
+          "description": "Feed scoring constants (PRD 5.10).",
+          "key": "feed.score"
+        },
+        {
+          "applies": "now",
+          "area": "feed",
+          "description": "When a post moves between feed stages, and how many reports hold it.",
+          "key": "feed.stages"
+        },
+        {
+          "applies": "now",
+          "area": "feed",
+          "description": "How far back and how many candidates the feed considers.",
+          "key": "feed.window"
+        },
+        {
+          "applies": "now",
+          "area": "github",
+          "description": "AI coding agents whose commits count as AI-assisted work when they arrive in a pull request the student opened and merged. \"match\": a git author email or GitHub login.",
+          "key": "github.ai_agents"
+        },
+        {
+          "applies": "now",
+          "area": "graduates",
+          "description": "The day students graduate each year.",
+          "key": "graduates.rule"
+        },
+        {
+          "applies": "now",
+          "area": "marketing",
+          "description": "Verified students a live university needs before \"Live at\" lists it.",
+          "key": "marketing.live_at_min"
+        },
+        {
+          "applies": "now",
+          "area": "marketing",
+          "description": "The smallest landing-page total that is shown (verified students, ventures, shipped ventures).",
+          "key": "marketing.stats_min"
+        },
+        {
+          "applies": "now",
+          "area": "openings",
+          "description": "Openings: items per category page, and how many informative posts This week lists (and the fewest \"informative\" answers a post needs).",
+          "key": "openings.limits"
+        },
+        {
+          "applies": "now",
+          "area": "org",
+          "description": "Organisation trial limits (test use).",
+          "key": "org.trial_limits"
+        },
+        {
+          "applies": "now",
+          "area": "paths",
+          "description": "Paths: the roles, their skills in starter order, and when data takes over (seniors, share of the role, tier). Applied by the weekly paths-weekly run.",
+          "key": "paths.seed"
+        },
+        {
+          "applies": "now",
+          "area": "portals",
+          "description": "Which portals are open. While one is off its routes answer 404, its signup is refused and student pages hide its parts.",
+          "key": "portals.enabled"
+        },
+        {
+          "applies": "next_nightly",
+          "area": "ranking",
+          "description": "Ranking weights, caps and decay. The nightly run reads it when it starts; its version is the formula version.",
+          "key": "ranking.formula"
+        },
+        {
+          "applies": "now",
+          "area": "record",
+          "description": "The Record: how long held entries wait for a claim, pins, share links, CV entries and the signing batch.",
+          "key": "record.limits"
+        },
+        {
+          "applies": "now",
+          "area": "recruit",
+          "description": "Recruiter contact and invite limits.",
+          "key": "recruit.limits"
+        },
+        {
+          "applies": "now",
+          "area": "societies",
+          "description": "Limits on societies: officers, induction questions and round length, when undecided applications are declined, and the review promise.",
+          "key": "societies.limits"
+        },
+        {
+          "applies": "now",
+          "area": "storage",
+          "description": "Storage quota shown to staff (Free plan: 1 GB).",
+          "key": "storage.quota_bytes"
+        },
+        {
+          "applies": "now",
+          "area": "survey",
+          "description": "Platform setting survey.appropriate_flag_min.",
+          "key": "survey.appropriate_flag_min"
+        },
+        {
+          "applies": "now",
+          "area": "survey",
+          "description": "Platform setting survey.change_minutes.",
+          "key": "survey.change_minutes"
+        },
+        {
+          "applies": "now",
+          "area": "survey",
+          "description": "Platform setting survey.min_latency_ms.",
+          "key": "survey.min_latency_ms"
+        },
+        {
+          "applies": "now",
+          "area": "survey",
+          "description": "Platform setting survey.public_min.",
+          "key": "survey.public_min"
+        },
+        {
+          "applies": "now",
+          "area": "survey",
+          "description": "Platform setting survey.shares.",
+          "key": "survey.shares"
+        },
+        {
+          "applies": "now",
+          "area": "survey",
+          "description": "Platform setting survey.weights.",
+          "key": "survey.weights"
+        },
+        {
+          "applies": "now",
+          "area": "paths",
+          "description": "Skill swap: request expiry, inactivity close, confirmed minutes per pair a week, open requests, upcoming sessions, and the anti-gaming thresholds.",
+          "key": "swaps.limits"
+        },
+        {
+          "applies": "now",
+          "area": "paths",
+          "description": "Proof tasks: active tasks per student, peers per offer, reviews a week per peer, days before 3 more peers, minutes GitHub gets first.",
+          "key": "tasks.limits"
+        },
+        {
+          "applies": "now",
+          "area": "teacher",
+          "description": "Teacher review, idea and supervision limits.",
+          "key": "teacher.limits"
+        },
+        {
+          "applies": "now",
+          "area": "uni",
+          "description": "University test plans (test use).",
+          "key": "uni.test_plans"
+        }
+      ]
+    },
+    "keysStudent": {
+      "code": "42501",
+      "message": "staff only, with two-factor on",
+      "ok": false
+    },
+    "moderator": {
+      "code": "42501",
+      "message": "super admins only, with two-factor on",
+      "ok": false
+    },
+    "same": {
+      "code": "22023",
+      "message": "nothing changed",
+      "ok": false
+    },
+    "save": {
+      "ok": true,
+      "value": [
+        {
+          "version": 2
+        }
+      ]
+    },
+    "schemas": {
+      "ok": true,
+      "value": {
+        "alerts.limits": {
+          "additionalProperties": false,
+          "properties": {
+            "bounce_min_sample": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "bounce_rate": {
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "type": "number"
+            },
+            "connections_ratio": {
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "type": "number"
+            },
+            "cooldown_hours": {
+              "maximum": 168,
+              "minimum": 1,
+              "type": "number"
+            },
+            "database_bytes": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "github_headroom": {
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "type": "number"
+            },
+            "inp_ms": {
+              "minimum": 10,
+              "type": "integer"
+            },
+            "job_slow_minutes": {
+              "maximum": 1440,
+              "minimum": 5,
+              "type": "integer"
+            },
+            "lcp_ms": {
+              "minimum": 100,
+              "type": "integer"
+            },
+            "queue_stuck_minutes": {
+              "maximum": 1440,
+              "minimum": 5,
+              "type": "integer"
+            },
+            "storage_ratio": {
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "type": "number"
+            },
+            "vitals_daily_cap": {
+              "minimum": 100,
+              "type": "integer"
+            },
+            "vitals_min_sample": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "cooldown_hours",
+            "queue_stuck_minutes",
+            "job_slow_minutes",
+            "connections_ratio",
+            "storage_ratio",
+            "database_bytes",
+            "bounce_rate",
+            "bounce_min_sample",
+            "github_headroom",
+            "lcp_ms",
+            "inp_ms",
+            "vitals_min_sample",
+            "vitals_daily_cap"
+          ],
+          "type": "object"
+        },
+        "alerts.recipients": {
+          "items": {
+            "format": "email",
+            "maxLength": 254,
+            "type": "string"
+          },
+          "maxItems": 5,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "analytics.muted_events": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_]{2,40}$",
+            "type": "string"
+          },
+          "maxItems": 50,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "billing.add_ons": {
+          "additionalProperties": false,
+          "properties": {
+            "contact_credits": {
+              "additionalProperties": false,
+              "properties": {
+                "days": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "max": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "min": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "pkr": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "usd": {
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "max",
+                "min",
+                "pkr",
+                "usd",
+                "days"
+              ],
+              "type": "object"
+            },
+            "sponsored_post": {
+              "additionalProperties": false,
+              "properties": {
+                "days": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "pkr": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "usd": {
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "pkr",
+                "usd",
+                "days"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "sponsored_post",
+            "contact_credits"
+          ],
+          "type": "object"
+        },
+        "billing.company": {
+          "additionalProperties": false,
+          "properties": {
+            "address": {
+              "maxLength": 500,
+              "type": "string"
+            },
+            "bank": {
+              "additionalProperties": false,
+              "properties": {
+                "account_title": {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                "bank_name": {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                "branch": {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                "iban": {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                "swift": {
+                  "maxLength": 500,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "iban",
+                "swift",
+                "branch",
+                "bank_name",
+                "account_title"
+              ],
+              "type": "object"
+            },
+            "email": {
+              "maxLength": 500,
+              "type": "string"
+            },
+            "legal_name": {
+              "maxLength": 500,
+              "type": "string"
+            },
+            "ntn": {
+              "maxLength": 500,
+              "type": "string"
+            },
+            "phone": {
+              "maxLength": 500,
+              "type": "string"
+            },
+            "strn": {
+              "maxLength": 500,
+              "type": "string"
+            },
+            "trading_name": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          "required": [
+            "ntn",
+            "bank",
+            "strn",
+            "email",
+            "phone",
+            "address",
+            "legal_name",
+            "trading_name"
+          ],
+          "type": "object"
+        },
+        "billing.hire_fees": {
+          "additionalProperties": false,
+          "properties": {
+            "full_time": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "intern": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "required": [
+            "intern",
+            "full_time"
+          ],
+          "type": "object"
+        },
+        "billing.lifecycle": {
+          "additionalProperties": false,
+          "properties": {
+            "checkout_minutes": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "grace_days": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "hire_fee_dispute_days": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "hire_fee_due_days": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "licence_grace_days": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "licence_terms_days": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "migrated_grant_days": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "offer_follow_up_days": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "reminder_days": {
+              "items": {
+                "minimum": 0,
+                "type": "number"
+              },
+              "maxItems": 500,
+              "type": "array"
+            },
+            "retry_days": {
+              "items": {
+                "minimum": 0,
+                "type": "number"
+              },
+              "maxItems": 500,
+              "type": "array"
+            },
+            "sponsorship_notice_days": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "trial_days": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "required": [
+            "grace_days",
+            "retry_days",
+            "trial_days",
+            "reminder_days",
+            "checkout_minutes",
+            "hire_fee_due_days",
+            "licence_grace_days",
+            "licence_terms_days",
+            "migrated_grant_days",
+            "offer_follow_up_days",
+            "hire_fee_dispute_days",
+            "sponsorship_notice_days"
+          ],
+          "type": "object"
+        },
+        "billing.live_mode": {
+          "type": "boolean"
+        },
+        "billing.simulated_testers": {
+          "type": "array"
+        },
+        "code_check.limits": {
+          "additionalProperties": false,
+          "properties": {
+            "answer_max": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "due_hours": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "grace_seconds": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "max_lines": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "min_lines": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "minutes": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "pass_parts": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "ready_days": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "retry_days": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "required": [
+            "minutes",
+            "due_hours",
+            "max_lines",
+            "min_lines",
+            "answer_max",
+            "pass_parts",
+            "ready_days",
+            "retry_days",
+            "grace_seconds"
+          ],
+          "type": "object"
+        },
+        "credentials.limits": {
+          "additionalProperties": false,
+          "properties": {
+            "max_active": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "max_pdf_bytes": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "max_pending": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "rejected_file_days": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "required": [
+            "max_active",
+            "max_pending",
+            "max_pdf_bytes",
+            "rejected_file_days"
+          ],
+          "type": "object"
+        },
+        "endorsements.limits": {
+          "additionalProperties": false,
+          "properties": {
+            "peer_verified_min": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "per_month": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "per_teammate_per_venture": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "required": [
+            "per_month",
+            "peer_verified_min",
+            "per_teammate_per_venture"
+          ],
+          "type": "object"
+        },
+        "entitlements.test_grants": {
+          "type": "object"
+        },
+        "events.ticket_limits": {
+          "additionalProperties": false,
+          "properties": {
+            "closeout_hours": {
+              "maximum": 720,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "dispute_hours": {
+              "maximum": 720,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "feedback_days": {
+              "maximum": 60,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "feedback_min_group": {
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "hold_hours": {
+              "maximum": 168,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "max_pkr": {
+              "maximum": 1000000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "max_questions": {
+              "maximum": 8,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "max_sessions": {
+              "maximum": 20,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "max_ticket_types": {
+              "maximum": 5,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "min_pkr": {
+              "maximum": 100000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "receipt_delete_days": {
+              "maximum": 365,
+              "minimum": 7,
+              "type": "integer"
+            },
+            "refund_flag_days": {
+              "maximum": 90,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "min_pkr",
+            "max_pkr",
+            "hold_hours",
+            "max_ticket_types",
+            "max_sessions",
+            "max_questions",
+            "closeout_hours",
+            "feedback_days",
+            "receipt_delete_days",
+            "dispute_hours",
+            "refund_flag_days",
+            "feedback_min_group"
+          ],
+          "type": "object"
+        },
+        "feed.diversity": {
+          "additionalProperties": false,
+          "properties": {
+            "page_size": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "same_author_page": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "seen": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "required": [
+            "seen",
+            "page_size",
+            "same_author_page"
+          ],
+          "type": "object"
+        },
+        "feed.placement": {
+          "additionalProperties": false,
+          "properties": {
+            "demoted": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "global_boost": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "limited_outside_seed": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "shipped_boost": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "shipped_boost_hours": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "required": [
+            "demoted",
+            "global_boost",
+            "shipped_boost",
+            "shipped_boost_hours",
+            "limited_outside_seed"
+          ],
+          "type": "object"
+        },
+        "feed.relevance": {
+          "additionalProperties": false,
+          "properties": {
+            "cap": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "follows_venture": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "friend": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "same_batch": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "same_program": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "skills_max": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "skills_step": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "required": [
+            "cap",
+            "friend",
+            "same_batch",
+            "skills_max",
+            "skills_step",
+            "same_program",
+            "follows_venture"
+          ],
+          "type": "object"
+        },
+        "feed.score": {
+          "additionalProperties": false,
+          "properties": {
+            "base": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "bayes_k": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "conversation": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "credible_penalty_factor": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "credible_penalty_max": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "friend_commenter": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "gravity": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "min_comment_chars": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "platform_mean": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "required": [
+            "base",
+            "bayes_k",
+            "gravity",
+            "conversation",
+            "platform_mean",
+            "friend_commenter",
+            "min_comment_chars",
+            "credible_penalty_max",
+            "credible_penalty_factor"
+          ],
+          "type": "object"
+        },
+        "feed.stages": {
+          "additionalProperties": false,
+          "properties": {
+            "boost_answers": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "boost_commenters": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "boost_positive": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "boost_universities": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "demote_answers": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "demote_credible_negative": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "demote_hide_rate": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "demote_min_views": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "full_answers": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "full_commenters": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "full_positive": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "held_reports": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "seed_hours": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "seed_views": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "required": [
+            "seed_hours",
+            "seed_views",
+            "full_answers",
+            "held_reports",
+            "boost_answers",
+            "full_positive",
+            "boost_positive",
+            "demote_answers",
+            "full_commenters",
+            "boost_commenters",
+            "demote_hide_rate",
+            "demote_min_views",
+            "boost_universities",
+            "demote_credible_negative"
+          ],
+          "type": "object"
+        },
+        "feed.window": {
+          "additionalProperties": false,
+          "properties": {
+            "candidates": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "exploration_every": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "exploration_max_hours": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "max_age_days": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "score_pool": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "session_minutes": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "shipped_age_days": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "required": [
+            "candidates",
+            "max_age_days",
+            "session_minutes",
+            "shipped_age_days",
+            "exploration_every",
+            "exploration_max_hours",
+            "score_pool"
+          ],
+          "type": "object"
+        },
+        "github.ai_agents": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "match": {
+                "maxLength": 200,
+                "minLength": 3,
+                "type": "string"
+              },
+              "name": {
+                "maxLength": 60,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "match",
+              "name"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "graduates.rule": {
+          "additionalProperties": false,
+          "properties": {
+            "day": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "month": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "required": [
+            "day",
+            "month"
+          ],
+          "type": "object"
+        },
+        "marketing.live_at_min": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "marketing.stats_min": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "openings.limits": {
+          "additionalProperties": false,
+          "properties": {
+            "page": {
+              "maximum": 100,
+              "minimum": 10,
+              "type": "integer"
+            },
+            "this_week_min_informative": {
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "this_week_posts": {
+              "maximum": 20,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "page",
+            "this_week_posts",
+            "this_week_min_informative"
+          ],
+          "type": "object"
+        },
+        "org.trial_limits": {
+          "type": "object"
+        },
+        "paths.seed": {
+          "additionalProperties": false,
+          "properties": {
+            "max_follows": {
+              "maximum": 4,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "min_seniors": {
+              "maximum": 1000,
+              "minimum": 10,
+              "type": "integer"
+            },
+            "min_share": {
+              "maximum": 1,
+              "minimum": 0.3,
+              "type": "number"
+            },
+            "min_tier": {
+              "enum": [
+                "spark",
+                "flare",
+                "shine",
+                "radiant",
+                "luminary"
+              ]
+            },
+            "roles": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "maxLength": 40,
+                    "minLength": 2,
+                    "type": "string"
+                  },
+                  "pictogram": {
+                    "enum": [
+                      "browser",
+                      "database",
+                      "device-mobile",
+                      "chart-line",
+                      "brain",
+                      "cloud",
+                      "pen-nib",
+                      "compass"
+                    ]
+                  },
+                  "role": {
+                    "pattern": "^[a-z][a-z0-9-]{1,30}$",
+                    "type": "string"
+                  },
+                  "skills": {
+                    "items": {
+                      "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "minItems": 3,
+                    "type": "array",
+                    "uniqueItems": true
+                  }
+                },
+                "required": [
+                  "role",
+                  "name",
+                  "pictogram",
+                  "skills"
+                ],
+                "type": "object"
+              },
+              "maxItems": 16,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          "required": [
+            "min_seniors",
+            "min_share",
+            "min_tier",
+            "max_follows",
+            "roles"
+          ],
+          "type": "object"
+        },
+        "portals.enabled": {
+          "additionalProperties": false,
+          "properties": {
+            "faculty": {
+              "type": "boolean"
+            },
+            "recruiter": {
+              "type": "boolean"
+            },
+            "university": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "recruiter",
+            "university",
+            "faculty"
+          ],
+          "type": "object"
+        },
+        "ranking.formula": {
+          "additionalProperties": false,
+          "properties": {
+            "batch_size": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "caps": {
+              "additionalProperties": false,
+              "properties": {
+                "credentials": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "endorsements": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "momentum": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "record": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "skills": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "work": {
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "work",
+                "skills",
+                "momentum",
+                "credentials",
+                "endorsements",
+                "record"
+              ],
+              "type": "object"
+            },
+            "complexity": {
+              "additionalProperties": false,
+              "properties": {
+                "base": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "max_extra_deliverables": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "max_tags": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "min_team": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "min_weeks": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "span": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "team_range": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "weeks_range": {
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "base",
+                "span",
+                "max_tags",
+                "min_team",
+                "min_weeks",
+                "team_range",
+                "weeks_range",
+                "max_extra_deliverables"
+              ],
+              "type": "object"
+            },
+            "credentials": {
+              "additionalProperties": false,
+              "properties": {
+                "points": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "recognised": {
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "points",
+                "recognised"
+              ],
+              "type": "object"
+            },
+            "decay": {
+              "additionalProperties": false,
+              "properties": {
+                "floor": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "grace_days": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "weekly": {
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "floor",
+                "weekly",
+                "grace_days"
+              ],
+              "type": "object"
+            },
+            "endorsements": {
+              "additionalProperties": false,
+              "properties": {
+                "mutual": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "points": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "tier_weights": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "flare": {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "luminary": {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "none": {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "radiant": {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "raw": {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "shine": {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "spark": {
+                      "minimum": 0,
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "raw",
+                    "none",
+                    "flare",
+                    "shine",
+                    "spark",
+                    "radiant",
+                    "luminary"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "mutual",
+                "points",
+                "tier_weights"
+              ],
+              "type": "object"
+            },
+            "momentum": {
+              "additionalProperties": false,
+              "properties": {
+                "citizenship_cap": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "confirm_cap": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "confirm_points": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "consistency_cap": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "content_cap": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "join_cap": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "join_hours": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "join_points": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "min_answers": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "min_non_friends": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "week_points": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "weeks": {
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "weeks",
+                "join_cap",
+                "join_hours",
+                "confirm_cap",
+                "content_cap",
+                "join_points",
+                "min_answers",
+                "week_points",
+                "confirm_points",
+                "citizenship_cap",
+                "consistency_cap",
+                "min_non_friends"
+              ],
+              "type": "object"
+            },
+            "penalties": {
+              "additionalProperties": false,
+              "properties": {
+                "high": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "low": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "medium": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "months": {
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "low",
+                "high",
+                "medium",
+                "months"
+              ],
+              "type": "object"
+            },
+            "rapid_gain": {
+              "additionalProperties": false,
+              "properties": {
+                "completion_days": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "completions": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "points": {
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "points",
+                "completions",
+                "completion_days"
+              ],
+              "type": "object"
+            },
+            "record": {
+              "additionalProperties": false,
+              "properties": {
+                "finalist": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "hold_days": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "min_entrants": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "officer": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "places": {
+                  "additionalProperties": {
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "type": "object"
+                },
+                "president": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "society_cap": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "volunteer_hour": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "volunteer_year_cap": {
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "president",
+                "officer",
+                "places",
+                "finalist",
+                "min_entrants",
+                "volunteer_hour",
+                "volunteer_year_cap",
+                "society_cap",
+                "hold_days"
+              ],
+              "type": "object"
+            },
+            "rings": {
+              "additionalProperties": false,
+              "properties": {
+                "window_days": {
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "window_days"
+              ],
+              "type": "object"
+            },
+            "skills": {
+              "additionalProperties": false,
+              "properties": {
+                "level_points": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "2": {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "3": {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "4": {
+                      "minimum": 0,
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "2",
+                    "3",
+                    "4"
+                  ],
+                  "type": "object"
+                },
+                "span_bonus": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "span_categories": {
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "span_bonus",
+                "level_points",
+                "span_categories"
+              ],
+              "type": "object"
+            },
+            "tiers": {
+              "additionalProperties": false,
+              "properties": {
+                "drop_days": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "flare": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "flare_endorsements": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "flare_ventures": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "luminary": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "luminary_top": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "radiant": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "radiant_top": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "shine": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "shine_completed": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "shine_level": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "spark": {
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "flare",
+                "shine",
+                "spark",
+                "radiant",
+                "luminary",
+                "drop_days",
+                "radiant_top",
+                "shine_level",
+                "luminary_top",
+                "flare_ventures",
+                "shine_completed",
+                "flare_endorsements"
+              ],
+              "type": "object"
+            },
+            "work": {
+              "additionalProperties": false,
+              "properties": {
+                "creator": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "member": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "pr_cap": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "pr_points": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "unconfirmed_entry": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "venture_points": {
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "member",
+                "pr_cap",
+                "creator",
+                "pr_points",
+                "venture_points",
+                "unconfirmed_entry"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "caps",
+            "work",
+            "decay",
+            "rings",
+            "tiers",
+            "skills",
+            "momentum",
+            "penalties",
+            "batch_size",
+            "complexity",
+            "rapid_gain",
+            "credentials",
+            "endorsements",
+            "record"
+          ],
+          "type": "object"
+        },
+        "record.limits": {
+          "additionalProperties": false,
+          "properties": {
+            "batch": {
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "claim_days": {
+              "maximum": 365,
+              "minimum": 7,
+              "type": "integer"
+            },
+            "cv_entries": {
+              "maximum": 20,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "pins": {
+              "maximum": 6,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "share_links": {
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "claim_days",
+            "pins",
+            "share_links",
+            "cv_entries",
+            "batch"
+          ],
+          "type": "object"
+        },
+        "recruit.limits": {
+          "additionalProperties": false,
+          "properties": {
+            "contact_expiry_days": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "daily_contacts": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "decline_cooloff_days": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "invite_days": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "max_message": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "min_message": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "spam_decline_rate": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "spam_min_requests": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "required": [
+            "invite_days",
+            "max_message",
+            "min_message",
+            "daily_contacts",
+            "spam_decline_rate",
+            "spam_min_requests",
+            "contact_expiry_days",
+            "decline_cooloff_days"
+          ],
+          "type": "object"
+        },
+        "societies.limits": {
+          "additionalProperties": false,
+          "properties": {
+            "induction_max_days": {
+              "maximum": 90,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "induction_questions": {
+              "maximum": 10,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "max_officers": {
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "review_days": {
+              "maximum": 14,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "undecided_decline_days": {
+              "maximum": 60,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "max_officers",
+            "induction_questions",
+            "induction_max_days",
+            "undecided_decline_days",
+            "review_days"
+          ],
+          "type": "object"
+        },
+        "storage.quota_bytes": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "survey.appropriate_flag_min": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "survey.change_minutes": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "survey.min_latency_ms": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "survey.public_min": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "survey.shares": {
+          "additionalProperties": false,
+          "properties": {
+            "informative": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "interesting": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "rest": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "required": [
+            "rest",
+            "informative",
+            "interesting"
+          ],
+          "type": "object"
+        },
+        "survey.weights": {
+          "additionalProperties": false,
+          "properties": {
+            "friend_or_teammate": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "new_account": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "new_account_days": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "straight_liner": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "straight_liner_min": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "required": [
+            "new_account",
+            "straight_liner",
+            "new_account_days",
+            "friend_or_teammate",
+            "straight_liner_min"
+          ],
+          "type": "object"
+        },
+        "swaps.limits": {
+          "additionalProperties": false,
+          "properties": {
+            "inactive_days": {
+              "maximum": 180,
+              "minimum": 7,
+              "type": "integer"
+            },
+            "open_requests": {
+              "maximum": 20,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "pair_week_minutes": {
+              "maximum": 2400,
+              "minimum": 60,
+              "type": "integer"
+            },
+            "rapid_confirms": {
+              "maximum": 20,
+              "minimum": 2,
+              "type": "integer"
+            },
+            "rapid_hours": {
+              "maximum": 168,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "request_days": {
+              "maximum": 30,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "ring_days": {
+              "maximum": 180,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "upcoming_sessions": {
+              "maximum": 10,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "request_days",
+            "inactive_days",
+            "pair_week_minutes",
+            "open_requests",
+            "upcoming_sessions",
+            "rapid_confirms",
+            "rapid_hours",
+            "ring_days"
+          ],
+          "type": "object"
+        },
+        "tasks.limits": {
+          "additionalProperties": false,
+          "properties": {
+            "active": {
+              "maximum": 10,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "github_wait_minutes": {
+              "maximum": 1440,
+              "minimum": 5,
+              "type": "integer"
+            },
+            "peers": {
+              "maximum": 10,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "reoffer_days": {
+              "maximum": 30,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "reviews_week": {
+              "maximum": 20,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "active",
+            "peers",
+            "reviews_week",
+            "reoffer_days",
+            "github_wait_minutes"
+          ],
+          "type": "object"
+        },
+        "teacher.limits": {
+          "additionalProperties": false,
+          "properties": {
+            "concentration_days": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "concentration_min": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "concentration_share": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "endorsement_weight": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "endorsements_per_month": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "grading_cap_default": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "grading_teacher_hours": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "ideas_per_day": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "open_review_requests_per_venture": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "per_teammate_per_venture": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "review_days": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "review_remind_days": {
+              "items": {
+                "minimum": 0,
+                "type": "number"
+              },
+              "maxItems": 500,
+              "type": "array"
+            },
+            "supervisions_max": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "required": [
+            "review_days",
+            "ideas_per_day",
+            "supervisions_max",
+            "concentration_min",
+            "concentration_days",
+            "endorsement_weight",
+            "review_remind_days",
+            "concentration_share",
+            "grading_cap_default",
+            "grading_teacher_hours",
+            "endorsements_per_month",
+            "per_teammate_per_venture",
+            "open_review_requests_per_venture"
+          ],
+          "type": "object"
+        },
+        "uni.test_plans": {
+          "type": "object"
+        }
+      }
+    },
+    "shortReason": {
+      "code": "22023",
+      "message": "give a reason (3 to 500 characters)",
+      "ok": false
+    },
+    "stale": {
+      "code": "40001",
+      "message": "someone saved a newer version (v1); reload and try again",
+      "ok": false
+    },
+    "unknown": {
+      "code": "P0002",
+      "message": "unknown setting",
+      "ok": false
+    }
+  }
+}

@@ -101,3 +101,7 @@ export async function runSchedule(p: NotifyParts, host: Host, kind: string, outs
 export const noticesOf = (p: NotifyParts, userId: string) =>
   p.notify<{ type: string; actor_id: string | null; data: Record<string, unknown>; read_at: Date | null }[]>`
     select type, actor_id::text, data, read_at from notify.notifications where user_id = ${userId} order by created_at, id`.then((r) => [...r]);
+
+/** Ops alerts queued for email (trust's watchdog through QueueOpsAlert, W10), oldest first. */
+export const opsAlertsOf = (p: NotifyParts) =>
+  p.notify<{ payload: Record<string, unknown> }[]>`select payload from notify.email_queue where kind = 'ops_alert' order by id`.then((r) => r.map((x) => x.payload));

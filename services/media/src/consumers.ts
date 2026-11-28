@@ -16,10 +16,11 @@ import { release, releaseOwner, type Tx } from "./store/files";
  * | credential.changed       | work        | credentials                    | the file goes (deleted, file_removed)       |
  * | community_file.released  | community   | society-documents/-media, event-receipts | the released file goes            |
  * | cv_export.released       | credentials | cv-exports                     | the PDF goes after 30 days                  |
+ * | feedback_file.released   | trust       | feedback                       | a deleted account's screenshot goes         |
  * | user.deleted             | identity    | every bucket people own        | their files go; user.deletion_confirmed     |
  */
 export const MEDIA_CONSUMER = "media.files";
-export const MEDIA_EVENTS = ["profile.image_replaced", "post.removed", "message.deleted", "credential.changed", "community_file.released", "cv_export.released", "user.deleted"] as const;
+export const MEDIA_EVENTS = ["profile.image_replaced", "post.removed", "message.deleted", "credential.changed", "community_file.released", "cv_export.released", "feedback_file.released", "user.deleted"] as const;
 
 const OWNER: Record<(typeof MEDIA_EVENTS)[number], string> = {
   "profile.image_replaced": "svc_people",
@@ -28,6 +29,7 @@ const OWNER: Record<(typeof MEDIA_EVENTS)[number], string> = {
   "credential.changed": "svc_work",
   "community_file.released": "svc_community",
   "cv_export.released": "svc_credentials",
+  "feedback_file.released": "svc_trust",
   "user.deleted": "svc_identity",
 };
 
@@ -92,6 +94,12 @@ export async function applyMediaEvent(tx: Tx, event: Event, logger?: Logger): Pr
       const p = parse(S.released);
       if (!p || p.bucket !== "cv-exports") return "invalid_payload";
       await release(tx, "cv-exports", [p.path], logger);
+      return "applied";
+    }
+    case "feedback_file.released": {
+      const p = parse(S.released);
+      if (!p || p.bucket !== "feedback") return "invalid_payload";
+      await release(tx, "feedback", [p.path], logger);
       return "applied";
     }
     case "user.deleted": {

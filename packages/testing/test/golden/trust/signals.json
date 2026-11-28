@@ -1,0 +1,99 @@
+{
+  "vitals": {
+    "badMetric": {
+      "code": "22023",
+      "message": "bad vitals",
+      "ok": false
+    },
+    "badRoute": {
+      "code": "22023",
+      "message": "bad vitals",
+      "ok": false
+    },
+    "badValue": {
+      "code": "22023",
+      "message": "bad vitals",
+      "ok": false
+    },
+    "email": {
+      "ok": true,
+      "value": [
+        {
+          "record_brevo_email_signal": null
+        }
+      ]
+    },
+    "emailAgain": {
+      "ok": true,
+      "value": [
+        {
+          "record_brevo_email_signal": null
+        }
+      ]
+    },
+    "emailBad": {
+      "code": "22023",
+      "message": "invalid email signal",
+      "ok": false
+    },
+    "notNumber": {
+      "code": "22023",
+      "message": "bad vitals",
+      "ok": false
+    },
+    "ok": {
+      "ok": true,
+      "value": [
+        {
+          "record_web_vitals": null
+        }
+      ]
+    },
+    "signal": {
+      "ok": true,
+      "value": [
+        {
+          "record_service_signal": null
+        }
+      ]
+    },
+    "signalAnon": {
+      "code": "42501",
+      "message": "permission denied for function record_service_signal",
+      "ok": false
+    },
+    "signals": {
+      "ok": true,
+      "value": [
+        {
+          "kind": "email_bounced",
+          "value": 1
+        },
+        {
+          "kind": "github_headroom",
+          "value": 0.5
+        }
+      ]
+    },
+    "vitals": {
+      "ok": true,
+      "value": [
+        {
+          "metric": "CLS",
+          "route": "/feed",
+          "value": 0.02
+        },
+        {
+          "metric": "INP",
+          "route": "/feed",
+          "value": 80
+        },
+        {
+          "metric": "LCP",
+          "route": "/feed",
+          "value": 1200
+        }
+      ]
+    }
+  }
+}

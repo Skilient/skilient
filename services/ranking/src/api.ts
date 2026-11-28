@@ -59,7 +59,9 @@ export function createApi(deps: ApiDeps): ServiceImpl<typeof RankingService> {
     const user = callOf(ctx).user;
     return user ? deps.identity.staffRoles(user.id, from(ctx)) : Promise.resolve([]);
   };
-  const trust = async (ctx: HandlerContext) => requireTrustReviewer(callOf(ctx).user, await staffRoles(ctx));
+  // Trust's inbox (W10) has already required a trust reviewer with two-factor; asking identity again would be a third hop.
+  const trust = async (ctx: HandlerContext) =>
+    callOf(ctx).caller === "trust" && callOf(ctx).user?.aal === "aal2" ? callOf(ctx).user!.id : requireTrustReviewer(callOf(ctx).user, await staffRoles(ctx));
   const accounts = async (ctx: HandlerContext) => requireAccounts(callOf(ctx).user, await staffRoles(ctx));
   const scope = (s: string) => parse(z.string().max(20), s);
   const dept = (d: string | undefined) => (d === undefined ? null : parse(z.string().max(200), d));

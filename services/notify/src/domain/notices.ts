@@ -13,6 +13,8 @@ export interface Event {
   type: string;
   payload: Record<string, unknown>;
   at?: string;
+  /** The event's subjects (identity's account events name the user only here). */
+  subjects?: readonly string[];
 }
 
 export interface Notice {
@@ -69,9 +71,18 @@ export interface Wants {
   community: CommunityWants;
   credentials: { entryIds: Set<string>; correctionIds: Set<string>; recordIds: Set<string> };
   cards: Set<string>;
+  /** Trust's cases (excerpts) and view-as sessions (reasons), W10. */
+  trust: { caseIds: Set<string>; viewIds: Set<string> };
+}
+
+/** What trust's notices quote (trust's NoticeFacts, W10). */
+export interface TrustFacts {
+  cases: Map<string, { targetType: string; excerpt: string }>;
+  views: Map<string, string>;
 }
 
 export interface Facts {
+  trust?: TrustFacts;
   comments: Map<string, string>;
   messages: Map<string, { threadId: string; excerpt: string; ventureId: string | null }>;
   work: WorkFacts;
@@ -103,6 +114,7 @@ export function emptyWants(): Wants {
     },
     credentials: { entryIds: s(), correctionIds: s(), recordIds: s() },
     cards: s(),
+    trust: { caseIds: s(), viewIds: s() },
   };
 }
 
@@ -159,6 +171,14 @@ export const NOTICE_EVENTS = {
   "record.claim_held": "svc_credentials",
   "cv.issued": "svc_credentials",
   "cv.revoked": "svc_credentials",
+  "case.resolved": "svc_trust",
+  "sanction.changed": "svc_trust",
+  "appeal.decided": "svc_trust",
+  "view_as.started": "svc_trust",
+  "feedback.updated": "svc_trust",
+  "user.mfa_reset": "svc_identity",
+  "user.deletion_requested": "svc_identity",
+  "user.deletion_cancelled": "svc_identity",
 } as const;
 export type NoticeEvent = keyof typeof NOTICE_EVENTS;
 
@@ -167,6 +187,12 @@ export function want(e: Event, w: Wants): void {
   const p = e.payload;
   const c = w.community;
   switch (e.type) {
+    case "case.resolved":
+      add(w.trust.caseIds, p["case_id"]);
+      return;
+    case "view_as.started":
+      add(w.trust.viewIds, p["session_id"]);
+      return;
     case "post.created":
       if (str(p["society_id"])) {
         add(c.societyIds, p["society_id"]);
@@ -702,6 +728,46 @@ export function build(e: Event, f: Facts): Op[] {
       if (p["reason"] !== "staff") return [];
       const rec = ids(p["record_ids"])[0];
       return notice(p["user_id"], null, "cv_revoked", "cv", rec, { count: p["count"] ?? ids(p["record_ids"]).length, code: f.credentials.records.get(rec ?? "")?.code ?? null });
+    }
+
+    // ---- trust (W10): resolve_case, sanction_user, lift_sanction_row, decide_appeal, ops_view_as_start, respond_feedback ----
+    case "case.resolved": {
+      const owner = str(p["owner_id"]);
+      if (!owner) return [];
+      const c = f.trust?.cases.get(String(p["case_id"]));
+      const target = c?.targetType ?? str(p["target_type"]);
+      const excerpt = c?.excerpt ?? "";
+      const action = { remove: "removed", clear_profile: "cleared", unlist: "unlisted" }[String(p["action"])] ?? null;
+      const out: Op[] = [];
+      if (action && p["action"] !== "warn") out.push(...notice(owner, null, "content_removed", "report_case", p["case_id"], { target_type: target, action, excerpt }));
+      if (p["warned"] === true) out.push(...notice(owner, null, "moderation_warning", "report_case", p["case_id"], { target_type: target, excerpt }));
+      return out;
+    }
+    case "sanction.changed": {
+      const user = str(p["user_id"]);
+      if (!user) return [];
+      if (p["lifted"] === true) return p["kind"] === "suspend" || p["kind"] === "ban" ? notice(user, null, "restriction_lifted", "sanction", p["sanction_id"], { kind: p["kind"] }) : [];
+      return notice(user, null, "account_restricted", "sanction", p["sanction_id"], { kind: p["kind"], until: p["until"] ?? null });
+    }
+    case "appeal.decided":
+      return notice(p["appellant_id"], null, "appeal_decided", "appeal", p["appeal_id"], { outcome: p["outcome"], decision_type: p["decision_type"] });
+    case "view_as.started":
+      return notice(p["user_id"], null, "account_viewed", "ops_view", p["session_id"], { reason: f.trust?.views.get(String(p["session_id"])) ?? null, viewed_at: p["viewed_at"] ?? null });
+    case "feedback.updated":
+      return notice(p["user_id"], null, "feedback_update", "feedback", p["feedback_id"], { status: p["status"], replied: p["replied"] === true });
+
+    // ---- identity (W1's events, noticed from W10) ----
+    case "user.mfa_reset": {
+      const user = e.subjects?.[0];
+      return notice(user, null, "mfa_reset", "user", user, { reset_at: p["reset_at"] ?? null });
+    }
+    case "user.deletion_requested": {
+      const user = e.subjects?.[0];
+      return notice(user, null, "deletion_requested", "account", user, { delete_after: p["delete_after"] ?? null });
+    }
+    case "user.deletion_cancelled": {
+      const user = e.subjects?.[0];
+      return notice(user, null, "deletion_cancelled", "account", user);
     }
     default:
       return [];

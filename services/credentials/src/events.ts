@@ -1,4 +1,5 @@
 import { COPY_EVENTS, ISSUING_EVENTS } from "./store/consumers";
+import { TRUST_EVENTS } from "./store/trust";
 
 /**
  * What credentials publishes and handles. Every type is listed in packages/contracts/events.json, and
@@ -19,5 +20,5 @@ export const events = {
     "audit.recorded",
     "user.deletion_confirmed",
   ],
-  handles: [...COPY_EVENTS, ...ISSUING_EVENTS],
+  handles: [...COPY_EVENTS, ...ISSUING_EVENTS, ...TRUST_EVENTS],
 } as const;

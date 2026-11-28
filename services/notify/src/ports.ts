@@ -6,8 +6,10 @@ import { IdentityService } from "@skilient/contracts/identity/v1/identity_pb";
 import { MessagingService } from "@skilient/contracts/messaging/v1/messaging_pb";
 import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
 import { RankingService } from "@skilient/contracts/ranking/v1/ranking_pb";
+import { TrustService } from "@skilient/contracts/trust/v1/trust_pb";
 import { WorkService } from "@skilient/contracts/work/v1/work_pb";
 import type { ClientFactory } from "@skilient/platform";
+import type { TrustFacts } from "./domain/notices";
 
 /** What people's ProfileCards says about an actor or a reader. */
 export interface Card {
@@ -92,7 +94,11 @@ export interface Ports {
   /** Marks and returns a live university's launch recipients (people's ClaimLaunchRecipients; a write in people). */
   launchRecipients(universityId: string, call: unknown): Promise<{ university: string; recipients: { requestId: string; email: string }[] }>;
   scoredStudents(after: string | null, limit: number, call: unknown): Promise<string[]>;
+  /** Cases' excerpts and view-as reasons (trust's NoticeFacts, W10). */
+  trustFacts(q: { caseIds: readonly string[]; viewIds: readonly string[] }, call: unknown): Promise<TrustFacts>;
 }
+
+export const emptyTrust = (): TrustFacts => ({ cases: new Map(), views: new Map() });
 
 const opt = (call: unknown) => call as CallOptions;
 const cap = (xs: Iterable<string>, n = 200) => [...new Set(xs)].slice(0, n);
@@ -210,6 +216,13 @@ export function ports(clients: ClientFactory): Ports {
     async launchRecipients(universityId, call) {
       const r = await people().claimLaunchRecipients({ universityId }, opt(call));
       return { university: r.universityName, recipients: r.recipients.map((x) => ({ requestId: x.requestId, email: x.email })) };
+    },
+    async trustFacts(q, call) {
+      const r = await clients.client(TrustService).noticeFacts({ caseIds: cap(q.caseIds), viewSessionIds: cap(q.viewIds) }, opt(call));
+      return {
+        cases: new Map(r.cases.map((c) => [c.caseId, { targetType: c.targetType, excerpt: c.excerpt }])),
+        views: new Map(r.views.map((v) => [v.sessionId, v.reason])),
+      };
     },
     async scoredStudents(after, limit, call) {
       const r = await clients.client(RankingService).scoredStudents({ afterUserId: after ?? "", limit }, opt(call));

@@ -16,6 +16,7 @@ import { ports, type Files, type Renderer } from "../../src/ports";
 import { signingSecret } from "../../src/signing/keys";
 import { generateSigningKey, type SigningKey } from "../../src/signing/sign";
 import { copiesConsumer, COPIES_CONSUMER, COPY_EVENTS, issuingConsumer, ISSUING_CONSUMER, ISSUING_EVENTS } from "../../src/store/consumers";
+import { trustConsumer, TRUST_CONSUMER, TRUST_EVENTS } from "../../src/store/trust";
 
 export const MIGRATIONS = join(import.meta.dirname, "../../migrations");
 export { NU, NUTECH, stopWorlds, student } from "../../../community/test/contract/world";
@@ -68,6 +69,7 @@ export async function drain(w: CredentialsWorld, host: { clientsFor(caller: stri
   for (const [c, name, types] of [
     [copiesConsumer({ sql: w.credentials }), COPIES_CONSUMER, COPY_EVENTS],
     [issuingConsumer({ sql: w.credentials, ports: p }), ISSUING_CONSUMER, ISSUING_EVENTS],
+    [trustConsumer({ sql: w.credentials }), TRUST_CONSUMER, TRUST_EVENTS],
   ] as const) {
     for (let i = 0; i < 200 && (await pending(w.credentials, name, types)) > 0; i++) await c.runOnce();
     if ((await pending(w.credentials, name, types)) > 0) throw new Error(`${name} did not catch up`);

@@ -84,7 +84,7 @@ export async function drainGate(w: PeopleWorld): Promise<void> {
     // Asked as identity: each role sees only its own applied-event rows.
     const [pending] = await w.sql`
       select count(*)::int as n from platform.events e
-       where e.type in ('university.domains_changed', 'profile.gate_changed')
+       where e.type in ('university.domains_changed', 'profile.gate_changed', 'config.portals_changed')
          and not exists (select 1 from platform.applied_events a where a.consumer = ${GATE_CONSUMER} and a.event_id = e.id)`;
     if (pending!.n === 0) return;
     await gate.runOnce();
@@ -193,3 +193,7 @@ export const groupMembersOf = (w: PeopleWorld, kind: "venture" | "society", grou
 /** The true-or-false shell facts people holds for a user (milestone.reached keys), for the owners' tests (W8 credentials). */
 export const milestonesOf = (w: PeopleWorld, userId: string) =>
   w.people<{ key: string }[]>`select key from people.shell_facts where user_id = ${userId} order by key`.then((r) => r.map((x) => x.key));
+
+/** A profile's bio and photo (trust's "clear bio and photo", W10). */
+export const bioOf = (w: PeopleWorld, userId: string) =>
+  w.people<{ bio: string | null; avatar_path: string | null }[]>`select bio, avatar_path from people.profiles where user_id = ${userId}`.then((r) => r[0] ?? null);

@@ -85,7 +85,7 @@ describeTransports(
       });
 
       it.todo("W13 web: the phone shell (dock, header, shorter tour) and the welcome film's skip and replay");
-      it.todo("W10 trust: feedback (send, follow its status, read the reply)");
+      // W10 trust: feedback is test/journeys/feedback.journey.test.ts (this world can't host trust).
       it.todo("W13 web: a deleting account is locked to /settings/account/delete");
     });
 

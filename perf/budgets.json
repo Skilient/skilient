@@ -1631,5 +1631,213 @@
   "skilient.credentials.v1.CredentialsService/NoticeFacts": {
     "p95Ms": 40,
     "dbTrips": 1
+  },
+  "skilient.trust.v1.TrustService/SubmitReport": {
+    "p95Ms": 120,
+    "dbTrips": 10
+  },
+  "skilient.trust.v1.TrustService/OpsQueue": {
+    "p95Ms": 80,
+    "dbTrips": 1
+  },
+  "skilient.trust.v1.TrustService/OpsCase": {
+    "p95Ms": 80,
+    "dbTrips": 1
+  },
+  "skilient.trust.v1.TrustService/OpsCaseOwner": {
+    "p95Ms": 20,
+    "dbTrips": 1
+  },
+  "skilient.trust.v1.TrustService/ClaimCase": {
+    "p95Ms": 50,
+    "dbTrips": 6
+  },
+  "skilient.trust.v1.TrustService/ResolveCase": {
+    "p95Ms": 80,
+    "dbTrips": 12
+  },
+  "skilient.trust.v1.TrustService/MyModerationNotice": {
+    "p95Ms": 20,
+    "dbTrips": 1
+  },
+  "skilient.trust.v1.TrustService/SanctionUser": {
+    "p95Ms": 120,
+    "dbTrips": 12
+  },
+  "skilient.trust.v1.TrustService/SanctionOrg": {
+    "p95Ms": 60,
+    "dbTrips": 6
+  },
+  "skilient.trust.v1.TrustService/LiftSanction": {
+    "p95Ms": 100,
+    "dbTrips": 10
+  },
+  "skilient.trust.v1.TrustService/OpsSanctions": {
+    "p95Ms": 60,
+    "dbTrips": 1
+  },
+  "skilient.trust.v1.TrustService/OpsFindAccount": {
+    "p95Ms": 60,
+    "dbTrips": 1
+  },
+  "skilient.trust.v1.TrustService/MyRestriction": {
+    "p95Ms": 20,
+    "dbTrips": 1
+  },
+  "skilient.trust.v1.TrustService/MyAppealable": {
+    "p95Ms": 80,
+    "dbTrips": 3
+  },
+  "skilient.trust.v1.TrustService/MyAppeals": {
+    "p95Ms": 20,
+    "dbTrips": 1
+  },
+  "skilient.trust.v1.TrustService/SubmitAppeal": {
+    "p95Ms": 80,
+    "dbTrips": 7
+  },
+  "skilient.trust.v1.TrustService/OpsFileAppeal": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.trust.v1.TrustService/OpsAppeals": {
+    "p95Ms": 80,
+    "dbTrips": 1
+  },
+  "skilient.trust.v1.TrustService/OpsAppealCase": {
+    "p95Ms": 60,
+    "dbTrips": 2
+  },
+  "skilient.trust.v1.TrustService/ClaimAppeal": {
+    "p95Ms": 50,
+    "dbTrips": 6
+  },
+  "skilient.trust.v1.TrustService/DecideAppeal": {
+    "p95Ms": 120,
+    "dbTrips": 14
+  },
+  "skilient.trust.v1.TrustService/OpsAuditSearch": {
+    "p95Ms": 80,
+    "dbTrips": 1
+  },
+  "skilient.trust.v1.TrustService/OpsAuditFilters": {
+    "p95Ms": 60,
+    "dbTrips": 1
+  },
+  "skilient.trust.v1.TrustService/OpsAuditExport": {
+    "p95Ms": 1500,
+    "dbTrips": 6
+  },
+  "skilient.trust.v1.TrustService/OpsInbox": {
+    "p95Ms": 150,
+    "dbTrips": 1
+  },
+  "skilient.trust.v1.TrustService/OpsUserSearch": {
+    "p95Ms": 80,
+    "dbTrips": 1
+  },
+  "skilient.trust.v1.TrustService/OpsUserRecord": {
+    "p95Ms": 80,
+    "dbTrips": 1
+  },
+  "skilient.trust.v1.TrustService/OpsViewAsStart": {
+    "p95Ms": 60,
+    "dbTrips": 6
+  },
+  "skilient.trust.v1.TrustService/OpsViewAsPage": {
+    "p95Ms": 40,
+    "dbTrips": 6
+  },
+  "skilient.trust.v1.TrustService/OpsConfigKeys": {
+    "p95Ms": 40,
+    "dbTrips": 1
+  },
+  "skilient.trust.v1.TrustService/OpsConfigHistory": {
+    "p95Ms": 40,
+    "dbTrips": 1
+  },
+  "skilient.trust.v1.TrustService/OpsSetConfig": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.trust.v1.TrustService/ConfigValues": {
+    "p95Ms": 20,
+    "dbTrips": 1
+  },
+  "skilient.trust.v1.TrustService/SubmitFeedback": {
+    "p95Ms": 60,
+    "dbTrips": 7
+  },
+  "skilient.trust.v1.TrustService/MyFeedback": {
+    "p95Ms": 20,
+    "dbTrips": 1
+  },
+  "skilient.trust.v1.TrustService/FeedbackQueue": {
+    "p95Ms": 40,
+    "dbTrips": 1
+  },
+  "skilient.trust.v1.TrustService/FeedbackCase": {
+    "p95Ms": 60,
+    "dbTrips": 1
+  },
+  "skilient.trust.v1.TrustService/ClaimFeedback": {
+    "p95Ms": 40,
+    "dbTrips": 6
+  },
+  "skilient.trust.v1.TrustService/RespondFeedback": {
+    "p95Ms": 50,
+    "dbTrips": 7
+  },
+  "skilient.trust.v1.TrustService/OpsMetrics": {
+    "p95Ms": 80,
+    "dbTrips": 1
+  },
+  "skilient.trust.v1.TrustService/RecordServiceSignal": {
+    "p95Ms": 30,
+    "dbTrips": 4
+  },
+  "skilient.trust.v1.TrustService/RecordWebVitals": {
+    "p95Ms": 30,
+    "dbTrips": 7
+  },
+  "skilient.trust.v1.TrustService/RecordEmailSignal": {
+    "p95Ms": 30,
+    "dbTrips": 5
+  },
+  "skilient.trust.v1.TrustService/NoticeFacts": {
+    "p95Ms": 20,
+    "dbTrips": 1
+  },
+  "skilient.content.v1.ContentService/ReportTargets": {
+    "p95Ms": 40,
+    "dbTrips": 2
+  },
+  "skilient.messaging.v1.MessagingService/ReportTargets": {
+    "p95Ms": 40,
+    "dbTrips": 2
+  },
+  "skilient.people.v1.PeopleService/ReportTargets": {
+    "p95Ms": 40,
+    "dbTrips": 2
+  },
+  "skilient.work.v1.WorkService/ReportTargets": {
+    "p95Ms": 40,
+    "dbTrips": 2
+  },
+  "skilient.community.v1.CommunityService/ReportTargets": {
+    "p95Ms": 40,
+    "dbTrips": 2
+  },
+  "skilient.credentials.v1.CredentialsService/ReportTargets": {
+    "p95Ms": 40,
+    "dbTrips": 2
+  },
+  "skilient.work.v1.WorkService/AppealSubjects": {
+    "p95Ms": 30,
+    "dbTrips": 1
+  },
+  "skilient.credentials.v1.CredentialsService/AppealSubjects": {
+    "p95Ms": 30,
+    "dbTrips": 1
   }
 }

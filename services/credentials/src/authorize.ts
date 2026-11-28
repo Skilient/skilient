@@ -47,4 +47,6 @@ export const callers: CallerPolicy<typeof CredentialsService> = {
   revokeRecordEntry: WEB,
   opsRecordEntry: WEB,
   noticeFacts: ["notify"],
+  reportTargets: ["trust"],
+  appealSubjects: ["trust"],
 };

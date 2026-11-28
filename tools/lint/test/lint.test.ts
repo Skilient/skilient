@@ -21,6 +21,10 @@ describe("no-foreign-schema", () => {
         { filename: "/r/services/people/src/x.ts", code: 'const t = "Identity.Users";', options: [{ services }] },
         // A platform config key named after a service (CONFIG_KEYS).
         { filename: "/r/services/people/src/x.ts", code: 'if (key === "ranking.formula") go();', options: [{ services: [...services, "ranking"] }] },
+        // A registered event type named after a service (events.json; W10).
+        { filename: "/r/services/trust/src/x.ts", code: 'const types = ["ranking.published"];', options: [{ services: [...services, "ranking"] }] },
+        // Trust holds every key (W10): billing.* and credentials.limits are keys too, from any service.
+        { filename: "/r/services/trust/src/x.ts", code: 'const k = ["credentials.limits", "billing.lifecycle", "billing.live_mode"];', options: [{ services: [...services, "billing", "credentials"] }] },
       ],
       invalid: [
         { filename: "/r/services/people/src/store/q.ts", code: 'db.selectFrom("identity.users")', options: [{ services }], errors: [{ messageId: "foreign" }] },
@@ -30,6 +34,8 @@ describe("no-foreign-schema", () => {
         // The config-key allowance is for that key only: the same schema's tables are still flagged, in the same string too.
         { filename: "/r/services/people/src/x.ts", code: 'q("select * from ranking.ranking_scores")', options: [{ services: [...services, "ranking"] }], errors: [{ messageId: "foreign" }] },
         { filename: "/r/services/people/src/x.ts", code: 'q("ranking.formula and ranking.scores")', options: [{ services: [...services, "ranking"] }], errors: [{ messageId: "foreign" }] },
+        { filename: "/r/services/trust/src/x.ts", code: 'q("select * from billing.plans")', options: [{ services: [...services, "billing"] }], errors: [{ messageId: "foreign" }] },
+        { filename: "/r/services/trust/src/x.ts", code: 'q("ranking.publishings")', options: [{ services: [...services, "ranking"] }], errors: [{ messageId: "foreign" }] },
         // Repeated use (the pattern keeps no state between strings).
         { filename: "/r/services/people/src/x.ts", code: 'q("content.posts"); q("content.posts");', options: [{ services }], errors: [{ messageId: "foreign" }, { messageId: "foreign" }] },
       ],

@@ -166,5 +166,26 @@ export function postsApi(deps: ApiDeps): Partial<ServiceImpl<typeof ContentServi
         select id::text, post_id::text, left(body, 120) as excerpt from content.post_comments where id = any(${ids}::uuid[]) and deleted_at is null`;
       return { comments: rows.map((x) => ({ commentId: x.id, postId: x.post_id, excerpt: x.excerpt })) };
     },
+    // trust's SubmitReport (W10): can_report and report_snapshot for posts and comments. Names are trust's to fill.
+    async reportTargets(req) {
+      const r = parse(z.object({ viewerId: z.uuid(), targets: z.array(z.object({ type: z.enum(["post", "comment"]), id: z.uuid() })).max(50) }), req);
+      const posts = r.targets.filter((t) => t.type === "post").map((t) => t.id);
+      const comments = r.targets.filter((t) => t.type === "comment").map((t) => t.id);
+      const rows = await sql<{ type: string; id: string; reportable: boolean; author_id: string; snapshot: Record<string, unknown> }[]>`
+        select 'post' as type, p.id::text, ${canViewPost(sql, r.viewerId)} as reportable, p.author_id::text,
+               jsonb_build_object('body', p.body, 'type', p.type, 'audience', p.audience, 'author', '$name:' || p.author_id,
+                                  'author_username', '$username:' || p.author_id, 'created_at', p.created_at,
+                                  'images', (select count(*) from content.post_media m where m.post_id = p.id)) as snapshot
+          from content.posts p where p.id = any(${posts}::uuid[])
+        union all
+        select 'comment', c.id::text, c.deleted_at is null and exists (select 1 from content.posts p where p.id = c.post_id and ${canViewPost(sql, r.viewerId)}),
+               c.author_id::text,
+               jsonb_build_object('body', c.body, 'post_id', c.post_id, 'author', '$name:' || c.author_id,
+                                  'author_username', '$username:' || c.author_id, 'created_at', c.created_at)
+          from content.post_comments c where c.id = any(${comments}::uuid[])`;
+      return {
+        facts: rows.map((x) => ({ type: x.type, id: x.id, reportable: x.reportable, ownerId: x.author_id, authorId: x.author_id, snapshotJson: JSON.stringify(x.snapshot) })),
+      };
+    },
   };
 }

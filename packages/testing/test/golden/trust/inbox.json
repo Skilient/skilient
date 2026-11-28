@@ -1,0 +1,169 @@
+{
+  "inbox": {
+    "feedbackOnly": {
+      "ok": true,
+      "value": {
+        "items": [
+          {
+            "claimable": true,
+            "claimed_by_me": null,
+            "claimed_by_name": null,
+            "detail": "The leaderboard filter forgets my department when I come back to the page.",
+            "href": "/ops/feedback/<uuid:1>",
+            "id": "<uuid:1>",
+            "overdue": false,
+            "queue": "feedback",
+            "title": "bug",
+            "waiting_since": "<time>"
+          }
+        ],
+        "queues": [
+          {
+            "claimable": true,
+            "mine": 0,
+            "oldest": "<time>",
+            "overdue": 0,
+            "queue": "feedback",
+            "sla_hours": 168,
+            "total": 1,
+            "unclaimed": 1
+          }
+        ]
+      }
+    },
+    "moderator": {
+      "ok": true,
+      "value": {
+        "items": [
+          {
+            "claimable": true,
+            "claimed_by_me": true,
+            "claimed_by_name": "Mona Harrier",
+            "detail": "Selling answers to the database midterm, message me for the price list.",
+            "href": "/ops/reports/<uuid:2>",
+            "id": "<uuid:2>",
+            "overdue": true,
+            "queue": "reports",
+            "title": "post",
+            "waiting_since": "<time>"
+          },
+          {
+            "claimable": true,
+            "claimed_by_me": null,
+            "claimed_by_name": null,
+            "detail": "The leaderboard filter forgets my department when I come back to the page.",
+            "href": "/ops/feedback/<uuid:1>",
+            "id": "<uuid:1>",
+            "overdue": false,
+            "queue": "feedback",
+            "title": "bug",
+            "waiting_since": "<time>"
+          }
+        ],
+        "queues": [
+          {
+            "claimable": true,
+            "mine": 1,
+            "oldest": "<time>",
+            "overdue": 1,
+            "queue": "reports",
+            "sla_hours": 24,
+            "total": 1,
+            "unclaimed": 0
+          },
+          {
+            "claimable": true,
+            "mine": 0,
+            "oldest": "<time>",
+            "overdue": 0,
+            "queue": "feedback",
+            "sla_hours": 168,
+            "total": 1,
+            "unclaimed": 1
+          }
+        ]
+      }
+    },
+    "moderatorOther": {
+      "ok": true,
+      "value": {
+        "items": [
+          {
+            "claimable": true,
+            "claimed_by_me": false,
+            "claimed_by_name": "Mona Harrier",
+            "detail": "Selling answers to the database midterm, message me for the price list.",
+            "href": "/ops/reports/<uuid:2>",
+            "id": "<uuid:2>",
+            "overdue": true,
+            "queue": "reports",
+            "title": "post",
+            "waiting_since": "<time>"
+          },
+          {
+            "claimable": true,
+            "claimed_by_me": null,
+            "claimed_by_name": null,
+            "detail": "The leaderboard filter forgets my department when I come back to the page.",
+            "href": "/ops/feedback/<uuid:1>",
+            "id": "<uuid:1>",
+            "overdue": false,
+            "queue": "feedback",
+            "title": "bug",
+            "waiting_since": "<time>"
+          }
+        ],
+        "queues": [
+          {
+            "claimable": true,
+            "mine": 0,
+            "oldest": "<time>",
+            "overdue": 1,
+            "queue": "reports",
+            "sla_hours": 24,
+            "total": 1,
+            "unclaimed": 0
+          },
+          {
+            "claimable": true,
+            "mine": 0,
+            "oldest": "<time>",
+            "overdue": 0,
+            "queue": "feedback",
+            "sla_hours": 168,
+            "total": 1,
+            "unclaimed": 1
+          }
+        ]
+      }
+    },
+    "noTwoFactor": {
+      "code": "42501",
+      "message": "staff only, with two-factor on",
+      "ok": false
+    },
+    "reviewerReports": {
+      "ok": true,
+      "value": {
+        "items": [],
+        "queues": [
+          {
+            "claimable": true,
+            "mine": 0,
+            "oldest": "<time>",
+            "overdue": 0,
+            "queue": "feedback",
+            "sla_hours": 168,
+            "total": 1,
+            "unclaimed": 1
+          }
+        ]
+      }
+    },
+    "student": {
+      "code": "42501",
+      "message": "staff only, with two-factor on",
+      "ok": false
+    }
+  }
+}

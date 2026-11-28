@@ -3,6 +3,7 @@ import type { CommunityService } from "@skilient/contracts/community/v1/communit
 import { z } from "zod";
 import { noticeFacts } from "../store/notice-facts";
 import { recordFacts } from "../store/record-facts";
+import { reportTargets } from "../store/report-targets";
 import { eventsApi } from "./events";
 import { paymentsApi } from "./payments";
 import { societiesApi } from "./societies";
@@ -26,6 +27,16 @@ export function createApi(deps: ApiDeps): ServiceImpl<typeof CommunityService> {
     async recordFacts(req) {
       const ids = (v: string[]) => parse(z.array(z.uuid()).max(200), v);
       return recordFacts(deps.sql, { eventIds: ids(req.eventIds), termIds: ids(req.termIds), attendeeIds: ids(req.attendeeIds), societyIds: ids(req.societyIds) });
+    },
+    async reportTargets(req) {
+      const r = parse(
+        z.object({ viewerId: z.uuid(), targets: z.array(z.object({ type: z.enum(["society", "event", "event_registration"]), id: z.uuid() })).max(50) }),
+        { viewerId: req.viewerId, targets: req.targets.map((t) => ({ type: t.type, id: t.id })) },
+      );
+      const rows = await reportTargets(deps.sql, r.viewerId, r.targets);
+      return {
+        facts: rows.map((x) => ({ type: x.type, id: x.id, reportable: x.reportable, ownerId: x.owner_id ?? "", authorId: x.owner_id ?? "", snapshotJson: JSON.stringify(x.snapshot) })),
+      };
     },
     async noticeFacts(req) {
       const ids = (v: string[]) => parse(z.array(z.uuid()).max(200), v);

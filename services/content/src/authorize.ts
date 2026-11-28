@@ -34,4 +34,5 @@ export const callers: CallerPolicy<typeof ContentService> = {
   queueLinkPreviews: ["messaging"],
   canListenFeed: ["realtime"],
   commentExcerpts: ["notify"],
+  reportTargets: ["trust"],
 };

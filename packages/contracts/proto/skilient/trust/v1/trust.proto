@@ -1,0 +1,520 @@
+syntax = "proto3";
+
+package skilient.trust.v1;
+
+// trust: reports and cases, sanctions, appeals, the staff audit log (its own and a copy of every service's
+// audit.recorded), the /ops inbox, view-as, platform config, feedback, ops metrics, alerts and analytics forwarding
+// (docs/azure/prd.md, service catalogue; docs/azure/trust-function-bins.md maps every ported SQL function and the
+// analytics worker's logic to a method, a consumer or a job here).
+//
+// Staff methods need the role and a two-factor session (aal2); every staff write is audited before and after in its
+// transaction. Refusals carry a short snake_case reason in the x-refusal metadata (services/trust/src/refusals.ts
+// lists each with today's wording). Times are RFC 3339 strings; an empty string means none. Documents (`json`) have
+// the shape the stack's function returned, so web reads them as it does today.
+service TrustService {
+  // ---- Reports and cases ----
+
+  // SubmitReport: one report per reporter and target; opens or joins the target's case. What was reported is read
+  // from its owner (one call); earlier messages of a reported message are copied as context.
+  rpc SubmitReport(SubmitReportRequest) returns (SubmitReportResponse);
+  // OpsQueue: open or resolved cases (moderators). One database trip and one call to people for names.
+  rpc OpsQueue(OpsQueueRequest) returns (OpsQueueResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // OpsCase: one case with its reports and copied messages (moderators).
+  rpc OpsCase(OpsCaseRequest) returns (OpsCaseResponse);
+  // OpsCaseOwner: the case's owner, for the sanction form (moderators). One database trip.
+  rpc OpsCaseOwner(OpsCaseOwnerRequest) returns (OpsCaseOwnerResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ClaimCase(ClaimCaseRequest) returns (ClaimCaseResponse);
+  // ResolveCase: dismiss | remove | clear_profile | unlist | warn, with a severity where it costs points.
+  rpc ResolveCase(ResolveCaseRequest) returns (ResolveCaseResponse);
+  // MyModerationNotice: what was decided about the caller's content (/moderation/[id]). One database trip.
+  rpc MyModerationNotice(MyModerationNoticeRequest) returns (MyModerationNoticeResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // ---- Sanctions ----
+
+  // SanctionUser: warn | suspend (moderators, at most 7 days) | ban (super admins); identity applies its half.
+  rpc SanctionUser(SanctionUserRequest) returns (SanctionUserResponse);
+  // SanctionOrg: an organisation's suspension or contact throttle (accounts staff); market applies it (W11).
+  rpc SanctionOrg(SanctionOrgRequest) returns (SanctionOrgResponse);
+  rpc LiftSanction(LiftSanctionRequest) returns (LiftSanctionResponse);
+  rpc OpsSanctions(OpsSanctionsRequest) returns (OpsSanctionsResponse);
+  // OpsFindAccount: by address or @username (moderators).
+  rpc OpsFindAccount(OpsFindAccountRequest) returns (OpsFindAccountResponse);
+  // MyRestriction: the caller's suspension or ban in force, for the banner. One database trip.
+  rpc MyRestriction(MyRestrictionRequest) returns (MyRestrictionResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // ---- Appeals ----
+
+  rpc MyAppealable(MyAppealableRequest) returns (MyAppealableResponse);
+  // MyAppeals: the caller's appeals. One database trip.
+  rpc MyAppeals(MyAppealsRequest) returns (MyAppealsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc SubmitAppeal(SubmitAppealRequest) returns (SubmitAppealResponse);
+  rpc OpsFileAppeal(OpsFileAppealRequest) returns (OpsFileAppealResponse);
+  rpc OpsAppeals(OpsAppealsRequest) returns (OpsAppealsResponse);
+  rpc OpsAppealCase(OpsAppealCaseRequest) returns (OpsAppealCaseResponse);
+  rpc ClaimAppeal(ClaimAppealRequest) returns (ClaimAppealResponse);
+  // DecideAppeal: upheld | overturned; never by the original decider.
+  rpc DecideAppeal(DecideAppealRequest) returns (DecideAppealResponse);
+
+  // ---- The audit log and the inbox ----
+
+  rpc OpsAuditSearch(OpsAuditSearchRequest) returns (OpsAuditSearchResponse);
+  rpc OpsAuditFilters(OpsAuditFiltersRequest) returns (OpsAuditFiltersResponse);
+  // OpsAuditExport: up to 10,000 rows (super admins; audited; the reply is not kept for retries).
+  rpc OpsAuditExport(OpsAuditExportRequest) returns (OpsAuditExportResponse);
+  // OpsInbox: counts, ages and claims across every queue the caller's roles open, with each owner's queue read once.
+  rpc OpsInbox(OpsInboxRequest) returns (OpsInboxResponse);
+
+  // ---- Users and view-as ----
+
+  rpc OpsUserSearch(OpsUserSearchRequest) returns (OpsUserSearchResponse);
+  rpc OpsUserRecord(OpsUserRecordRequest) returns (OpsUserRecordResponse);
+  // OpsViewAsStart: one hour, with a reason the user reads (account_viewed notice).
+  rpc OpsViewAsStart(OpsViewAsStartRequest) returns (OpsViewAsStartResponse);
+  // OpsViewAsPage: records the page in the session (never chats).
+  rpc OpsViewAsPage(OpsViewAsPageRequest) returns (OpsViewAsPageResponse);
+
+  // ---- Platform config ----
+
+  rpc OpsConfigKeys(OpsConfigKeysRequest) returns (OpsConfigKeysResponse);
+  rpc OpsConfigHistory(OpsConfigHistoryRequest) returns (OpsConfigHistoryResponse);
+  // OpsSetConfig: super admins; the value must match the key's schema; `expected_version` guards against a newer save.
+  rpc OpsSetConfig(OpsSetConfigRequest) returns (OpsSetConfigResponse);
+  // ConfigValues: current values (services and web). One database trip.
+  rpc ConfigValues(ConfigValuesRequest) returns (ConfigValuesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // ---- Feedback ----
+
+  rpc SubmitFeedback(SubmitFeedbackRequest) returns (SubmitFeedbackResponse);
+  // MyFeedback: the caller's last 50. One database trip.
+  rpc MyFeedback(MyFeedbackRequest) returns (MyFeedbackResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc FeedbackQueue(FeedbackQueueRequest) returns (FeedbackQueueResponse);
+  // FeedbackCase: with a short-lived link to the screenshot (media).
+  rpc FeedbackCase(FeedbackCaseRequest) returns (FeedbackCaseResponse);
+  rpc ClaimFeedback(ClaimFeedbackRequest) returns (ClaimFeedbackResponse);
+  rpc RespondFeedback(RespondFeedbackRequest) returns (RespondFeedbackResponse);
+
+  // ---- Metrics and signals ----
+
+  rpc OpsMetrics(OpsMetricsRequest) returns (OpsMetricsResponse);
+  // RecordServiceSignal: a count or level from a service or web (billing webhooks, GitHub headroom).
+  rpc RecordServiceSignal(RecordServiceSignalRequest) returns (RecordServiceSignalResponse);
+  // RecordWebVitals: LCP, INP and CLS from a page (web, for anyone; capped a day).
+  rpc RecordWebVitals(RecordWebVitalsRequest) returns (RecordWebVitalsResponse);
+  // RecordEmailSignal: a delivery or bounce from Azure Communication Services (through Event Grid and web), once.
+  rpc RecordEmailSignal(RecordEmailSignalRequest) returns (RecordEmailSignalResponse);
+
+  // ---- For other services ----
+
+  // NoticeFacts: what trust's notices quote (a case's excerpt, a view's reason), for notify. One database trip.
+  rpc NoticeFacts(NoticeFactsRequest) returns (NoticeFactsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message NoticeFactsRequest {
+  repeated string case_ids = 1;
+  repeated string view_session_ids = 2;
+}
+message NoticeFactsResponse {
+  message Case {
+    string case_id = 1;
+    string target_type = 2;
+    // The first 120 characters of what was reported (body, bio or title).
+    string excerpt = 3;
+  }
+  message View {
+    string session_id = 1;
+    string reason = 2;
+  }
+  repeated Case cases = 1;
+  repeated View views = 2;
+}
+
+// ---- Reports and cases ----
+
+message SubmitReportRequest {
+  // post | comment | message | profile | venture | society | event | event_registration | record_entry | swap
+  string target_type = 1;
+  string target_id = 2;
+  // spam | harassment | inappropriate | misinformation | impersonation | other
+  string reason = 3;
+  string detail = 4;
+  // Up to 10 earlier messages of the same chat, for a message report.
+  repeated string message_ids = 5;
+}
+message SubmitReportResponse {
+  string case_id = 1;
+}
+
+message OpsQueueRequest {
+  // open | resolved
+  string status = 1;
+}
+// json: [{id, target_type, reports, soft_signal, reasons, excerpt, owner_name, status, claimed_by_name,
+// claimed_by_me, opened_at, last_reported_at}]
+message OpsQueueResponse {
+  string json = 1;
+}
+
+message OpsCaseRequest {
+  string case_id = 1;
+}
+// json: the case document, or "null" when there is no such case.
+message OpsCaseResponse {
+  string json = 1;
+}
+
+message OpsCaseOwnerRequest {
+  string case_id = 1;
+}
+message OpsCaseOwnerResponse {
+  string owner_id = 1;
+}
+
+message ClaimCaseRequest {
+  string case_id = 1;
+  bool claim = 2;
+}
+message ClaimCaseResponse {}
+
+message ResolveCaseRequest {
+  string case_id = 1;
+  string action = 2;
+  string reason = 3;
+  // low | medium | high, or empty.
+  string severity = 4;
+}
+message ResolveCaseResponse {}
+
+message MyModerationNoticeRequest {
+  string case_id = 1;
+}
+message MyModerationNoticeResponse {
+  bool found = 1;
+  string target_type = 2;
+  string excerpt = 3;
+  string status = 4;
+  string reason = 5;
+  string action = 6;
+}
+
+// ---- Sanctions ----
+
+message SanctionUserRequest {
+  string user_id = 1;
+  // warn | suspend | ban
+  string kind = 2;
+  // RFC 3339; empty for a warning or a permanent ban.
+  string until = 3;
+  string reason = 4;
+  string case_id = 5;
+}
+message SanctionUserResponse {
+  string sanction_id = 1;
+}
+
+message SanctionOrgRequest {
+  string org_id = 1;
+  // suspend | throttle
+  string kind = 2;
+  string until = 3;
+  int32 per_day = 4;
+  string reason = 5;
+}
+message SanctionOrgResponse {
+  string sanction_id = 1;
+}
+
+message LiftSanctionRequest {
+  string sanction_id = 1;
+  string reason = 2;
+}
+message LiftSanctionResponse {}
+
+message OpsSanctionsRequest {
+  bool active = 1;
+}
+message OpsSanctionsResponse {
+  string json = 1;
+}
+
+message OpsFindAccountRequest {
+  string query = 1;
+}
+// json: {user_id, name, username, email, active} or "null".
+message OpsFindAccountResponse {
+  string json = 1;
+}
+
+message MyRestrictionRequest {}
+// json: {id, kind, until, reason} or "null".
+message MyRestrictionResponse {
+  string json = 1;
+}
+
+// ---- Appeals ----
+
+message MyAppealableRequest {}
+message MyAppealableResponse {
+  string json = 1;
+}
+
+message MyAppealsRequest {}
+message MyAppealsResponse {
+  string json = 1;
+}
+
+message SubmitAppealRequest {
+  // sanction | report_case | cv_revocation | credential | code_check | record_revocation
+  string decision_type = 1;
+  string decision_id = 2;
+  string body = 3;
+}
+message SubmitAppealResponse {
+  string appeal_id = 1;
+}
+
+message OpsFileAppealRequest {
+  string decision_type = 1;
+  string decision_id = 2;
+  string body = 3;
+  string reason = 4;
+}
+message OpsFileAppealResponse {
+  string appeal_id = 1;
+}
+
+message OpsAppealsRequest {
+  bool open = 1;
+}
+message OpsAppealsResponse {
+  string json = 1;
+}
+
+message OpsAppealCaseRequest {
+  string appeal_id = 1;
+}
+message OpsAppealCaseResponse {
+  string json = 1;
+}
+
+message ClaimAppealRequest {
+  string appeal_id = 1;
+  bool claim = 2;
+}
+message ClaimAppealResponse {}
+
+message DecideAppealRequest {
+  string appeal_id = 1;
+  // upheld | overturned
+  string outcome = 2;
+  string reason = 3;
+}
+message DecideAppealResponse {}
+
+// ---- Audit and inbox ----
+
+message OpsAuditSearchRequest {
+  string staff_id = 1;
+  string action = 2;
+  string target_type = 3;
+  string target_id = 4;
+  string from = 5;
+  string to = 6;
+  // Keyset paging: rows older than this.
+  string before = 7;
+  int32 limit = 8;
+}
+message OpsAuditSearchResponse {
+  string json = 1;
+}
+
+message OpsAuditFiltersRequest {}
+message OpsAuditFiltersResponse {
+  string json = 1;
+}
+
+message OpsAuditExportRequest {
+  string reason = 1;
+  string staff_id = 2;
+  string action = 3;
+  string target_type = 4;
+  string from = 5;
+  string to = 6;
+}
+message OpsAuditExportResponse {
+  string json = 1;
+}
+
+message OpsInboxRequest {
+  // One queue's items, or empty for all.
+  string queue = 1;
+}
+// json: {queues: [{queue, total, unclaimed, mine, overdue, oldest, sla_hours, claimable}], items: [...]}
+message OpsInboxResponse {
+  string json = 1;
+}
+
+// ---- Users and view-as ----
+
+message OpsUserSearchRequest {
+  string query = 1;
+}
+message OpsUserSearchResponse {
+  string json = 1;
+}
+
+message OpsUserRecordRequest {
+  string user_id = 1;
+}
+message OpsUserRecordResponse {
+  string json = 1;
+}
+
+message OpsViewAsStartRequest {
+  string user_id = 1;
+  string reason = 2;
+}
+message OpsViewAsStartResponse {
+  string session_id = 1;
+  string expires_at = 2;
+}
+
+message OpsViewAsPageRequest {
+  string user_id = 1;
+  // profile | me | cv | opportunities | privacy | notifications
+  string page = 2;
+}
+message OpsViewAsPageResponse {
+  string session_id = 1;
+  string page = 2;
+  string expires_at = 3;
+}
+
+// ---- Config ----
+
+message OpsConfigKeysRequest {}
+message OpsConfigKeysResponse {
+  string json = 1;
+}
+
+message OpsConfigHistoryRequest {
+  string key = 1;
+}
+message OpsConfigHistoryResponse {
+  string json = 1;
+}
+
+message OpsSetConfigRequest {
+  string key = 1;
+  string value_json = 2;
+  string reason = 3;
+  int32 expected_version = 4;
+}
+message OpsSetConfigResponse {
+  int32 version = 1;
+}
+
+message ConfigValuesRequest {
+  // At most 50; empty for every key.
+  repeated string keys = 1;
+}
+message ConfigValuesResponse {
+  message Value {
+    string key = 1;
+    int32 version = 2;
+    string value_json = 3;
+  }
+  repeated Value values = 1;
+}
+
+// ---- Feedback ----
+
+message SubmitFeedbackRequest {
+  // bug | idea | confusing | praise
+  string type = 1;
+  string body = 2;
+  // A file the caller uploaded to media's feedback bucket, or empty.
+  string screenshot_path = 3;
+  string page = 4;
+  string device = 5;
+  string app_version = 6;
+}
+message SubmitFeedbackResponse {
+  string feedback_id = 1;
+}
+
+message MyFeedbackRequest {}
+message MyFeedbackResponse {
+  string json = 1;
+}
+
+message FeedbackQueueRequest {
+  bool open = 1;
+}
+message FeedbackQueueResponse {
+  string json = 1;
+}
+
+message FeedbackCaseRequest {
+  string feedback_id = 1;
+}
+message FeedbackCaseResponse {
+  string json = 1;
+}
+
+message ClaimFeedbackRequest {
+  string feedback_id = 1;
+  bool claim = 2;
+}
+message ClaimFeedbackResponse {}
+
+message RespondFeedbackRequest {
+  string feedback_id = 1;
+  // received | reviewing | planned | shipped | wont_do
+  string status = 2;
+  string reply = 3;
+}
+message RespondFeedbackResponse {}
+
+// ---- Metrics and signals ----
+
+message OpsMetricsRequest {}
+message OpsMetricsResponse {
+  string json = 1;
+}
+
+message RecordServiceSignalRequest {
+  string kind = 1;
+  double value = 2;
+}
+message RecordServiceSignalResponse {}
+
+message RecordWebVitalsRequest {
+  string route = 1;
+  // {"LCP": ms, "INP": ms, "CLS": score}
+  string metrics_json = 2;
+}
+message RecordWebVitalsResponse {}
+
+message RecordEmailSignalRequest {
+  // sha256 hex of the delivery report's id.
+  string event_key = 1;
+  // email_delivered | email_bounced
+  string kind = 2;
+}
+message RecordEmailSignalResponse {}

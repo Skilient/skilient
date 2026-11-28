@@ -83,3 +83,7 @@ export const publishTier = (w: RankingWorld, userId: string, tier: string, perce
   w.ranking`insert into ranking.ranking_scores (user_id, formula_version, components, proof, momentum, adjustments, total, ranked, tier, percentile, computed_at, published_at)
             values (${userId}, 2, '{}', 0, 0, 0, 120, true, ${tier}, ${percentile}, now(), now())
             on conflict (user_id) do update set tier = excluded.tier, percentile = excluded.percentile`.then(() => undefined);
+
+/** Ranking's penalties from a trust case (case.resolved, case.overturned; W10). */
+export const penaltiesOf = (w: RankingWorld, caseId: string) =>
+  w.ranking<{ user_id: string; severity: string }[]>`select user_id::text, severity from ranking.ranking_adjustments where case_id = ${caseId}`.then((r) => [...r]);

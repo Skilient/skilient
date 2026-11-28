@@ -780,6 +780,13 @@ export KV=skilient-kv-tohnfutbiqx5
 psql "$PROD_DB_URL" -Atc "select json_build_object('public_key', max(decrypted_secret) filter (where name = 'vapid_public_key'), 'private_key', max(decrypted_secret) filter (where name = 'vapid_private_key'), 'subject', max(decrypted_secret) filter (where name = 'vapid_subject')) from vault.decrypted_secrets where name in ('vapid_public_key', 'vapid_private_key', 'vapid_subject')" | tr -d '\n' | az keyvault secret set --vault-name "$KV" --name notify-vapid-keys --file /dev/stdin --query id -o tsv
 ```
 
+**Trust's PostHog key (before T+0, once).** Trust holds no Supabase Vault value: the stack's analytics worker had PostHog's keys as Edge Function secrets, which SQL can't read. `trust-posthog` is set once from PostHog itself (Settings: the EU project's key and id, and a personal API key scoped to `person:write`), typed at a hidden prompt and piped straight into Key Vault, never to disk, a file or shell history. Trust's config history, cases, sanctions, appeals, feedback and audit rows come over with the W14 import (the 43 keys are seeded at the stack's current versions; the import adds the earlier versions).
+
+```bash
+export KV=skilient-kv-tohnfutbiqx5
+read -rs PH_KEY && read -rs PH_ID && read -rs PH_PERSONAL && jq -cn --arg k "$PH_KEY" --arg i "$PH_ID" --arg p "$PH_PERSONAL" '{project_key: $k, project_id: $i, personal_key: $p}' | tr -d '\n' | az keyvault secret set --vault-name "$KV" --name trust-posthog --file /dev/stdin --query id -o tsv; unset PH_KEY PH_ID PH_PERSONAL
+```
+
 **Media's files (T+5 min, the final file sync).** Every object in Supabase Storage's 13 buckets is copied into the container of the same name, and `media.files` gets one row per object (bucket, path, uploader from `owner_id`, type and size from its metadata, status `stored`); W14's tooling.
 
 ### 6. Rollback

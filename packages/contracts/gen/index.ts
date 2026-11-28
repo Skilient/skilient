@@ -12,6 +12,7 @@ import { RankingService as RankingService_8 } from "./skilient/ranking/v1/rankin
 import { RealtimeService as RealtimeService_9 } from "./skilient/realtime/v1/realtime_pb";
 import { SampleService as SampleService_10 } from "./skilient/sample/v1/sample_pb";
 import { SampleRelayService as SampleRelayService_11 } from "./skilient/sample_relay/v1/sample_relay_pb";
-import { WorkService as WorkService_12 } from "./skilient/work/v1/work_pb";
+import { TrustService as TrustService_12 } from "./skilient/trust/v1/trust_pb";
+import { WorkService as WorkService_13 } from "./skilient/work/v1/work_pb";
 
-export const allServices: readonly DescService[] = [CommunityService_0, ContentService_1, CredentialsService_2, IdentityService_3, MediaService_4, MessagingService_5, NotifyService_6, PeopleService_7, RankingService_8, RealtimeService_9, SampleService_10, SampleRelayService_11, WorkService_12];
+export const allServices: readonly DescService[] = [CommunityService_0, ContentService_1, CredentialsService_2, IdentityService_3, MediaService_4, MessagingService_5, NotifyService_6, PeopleService_7, RankingService_8, RealtimeService_9, SampleService_10, SampleRelayService_11, TrustService_12, WorkService_13];

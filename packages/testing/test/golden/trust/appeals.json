@@ -1,0 +1,335 @@
+{
+  "report_case": {
+    "again": {
+      "code": "23505",
+      "message": "this decision has already been appealed",
+      "ok": false
+    },
+    "appealable": {
+      "ok": true,
+      "value": [
+        {
+          "deadline": "<time>",
+          "decided_at": "<time>",
+          "id": "<uuid:1>",
+          "summary": {
+            "kind": "suspend",
+            "org_name": null,
+            "per_day": null,
+            "reason": "Cool off",
+            "until": "<time>"
+          },
+          "type": "sanction"
+        },
+        {
+          "deadline": "<time>",
+          "decided_at": "<time>",
+          "id": "<uuid:2>",
+          "summary": {
+            "excerpt": "Selling answers to the database midterm, message me for the price list.",
+            "reason": "Selling exam answers",
+            "status": "removed",
+            "target_type": "post"
+          },
+          "type": "report_case"
+        }
+      ]
+    },
+    "appealableOther": {
+      "ok": true,
+      "value": []
+    },
+    "badOutcome": {
+      "code": "22023",
+      "message": "choose upheld or overturned",
+      "ok": false
+    },
+    "badType": {
+      "code": "22023",
+      "message": "this decision can't be appealed",
+      "ok": false
+    },
+    "case": {
+      "ok": true,
+      "value": {
+        "appellant_id": "<uuid:3>",
+        "appellant_name": "Amna Kestrel",
+        "body": "The post was a joke between classmates and I removed the price list straight away.",
+        "claimed_by_me": true,
+        "claimed_by_name": "Omar Harrier",
+        "created_at": "<time>",
+        "decided_at": "<time>",
+        "decided_by_name": "Omar Harrier",
+        "decider_role": "moderator",
+        "decision_id": "<uuid:2>",
+        "decision_reason": "Removed before anyone bought",
+        "filed_by_staff": false,
+        "id": "<uuid:4>",
+        "mine_originally": false,
+        "org_name": null,
+        "original_staff_name": "Mona Harrier",
+        "outcome": {
+          "penalties_removed": 1,
+          "post_restored": true
+        },
+        "status": "overturned",
+        "summary": {
+          "excerpt": "Selling answers to the database midterm, message me for the price list.",
+          "reason": "Selling exam answers",
+          "status": "removed",
+          "target_type": "post"
+        },
+        "type": "report_case"
+      }
+    },
+    "caseReviewer": {
+      "code": "P0002",
+      "message": "appeal not found",
+      "ok": false
+    },
+    "claim": {
+      "ok": true,
+      "value": [
+        {
+          "claim_appeal": null
+        }
+      ]
+    },
+    "claimOriginal": {
+      "code": "42501",
+      "message": "you made the original decision, so another staff member must decide this appeal",
+      "ok": false
+    },
+    "decideAgain": {
+      "code": "55000",
+      "message": "this appeal was decided; the decision is final",
+      "ok": false
+    },
+    "decideUnclaimed": {
+      "code": "55000",
+      "message": "claim the appeal first",
+      "ok": false
+    },
+    "mine": {
+      "ok": true,
+      "value": [
+        {
+          "body": "The post was a joke between classmates and I removed the price list straight away.",
+          "created_at": "<time>",
+          "decided_at": null,
+          "decision_reason": null,
+          "id": "<uuid:4>",
+          "status": "pending",
+          "summary": {
+            "excerpt": "Selling answers to the database midterm, message me for the price list.",
+            "reason": "Selling exam answers",
+            "status": "removed",
+            "target_type": "post"
+          },
+          "type": "report_case"
+        }
+      ]
+    },
+    "mineAfter": {
+      "ok": true,
+      "value": [
+        {
+          "body": "The post was a joke between classmates and I removed the price list straight away.",
+          "created_at": "<time>",
+          "decided_at": "<time>",
+          "decision_reason": "Removed before anyone bought",
+          "id": "<uuid:4>",
+          "status": "overturned",
+          "summary": {
+            "excerpt": "Selling answers to the database midterm, message me for the price list.",
+            "reason": "Selling exam answers",
+            "status": "removed",
+            "target_type": "post"
+          },
+          "type": "report_case"
+        }
+      ]
+    },
+    "notice": {
+      "ok": true,
+      "value": [
+        {
+          "data": {
+            "decision_type": "report_case",
+            "outcome": "overturned"
+          },
+          "type": "appeal_decided"
+        }
+      ]
+    },
+    "notMine": {
+      "code": "P0002",
+      "message": "this decision can't be appealed",
+      "ok": false
+    },
+    "overturn": {
+      "ok": true,
+      "value": [
+        {
+          "decide_appeal": null
+        }
+      ]
+    },
+    "penalties": {
+      "ok": true,
+      "value": 0
+    },
+    "postRestored": {
+      "ok": true,
+      "value": true
+    },
+    "queueMona": {
+      "ok": true,
+      "value": [
+        {
+          "appellant_name": "Amna Kestrel",
+          "claimed_by_me": null,
+          "claimed_by_name": null,
+          "created_at": "<time>",
+          "decided_at": null,
+          "decider_role": "moderator",
+          "id": "<uuid:4>",
+          "mine_originally": true,
+          "status": "pending",
+          "stuck": false,
+          "summary": {
+            "excerpt": "Selling answers to the database midterm, message me for the price list.",
+            "reason": "Selling exam answers",
+            "status": "removed",
+            "target_type": "post"
+          },
+          "type": "report_case"
+        }
+      ]
+    },
+    "queueReviewer": {
+      "ok": true,
+      "value": []
+    },
+    "restriction": {
+      "ok": true,
+      "value": null
+    },
+    "short": {
+      "code": "22023",
+      "message": "explain your appeal in 10 to 2,000 characters",
+      "ok": false
+    },
+    "shortReason": {
+      "code": "22023",
+      "message": "give a reason",
+      "ok": false
+    },
+    "signedOut": {
+      "code": "42501",
+      "message": "permission denied for function submit_appeal",
+      "ok": false
+    },
+    "submit": {
+      "ok": true,
+      "value": [
+        {
+          "filed": true
+        }
+      ]
+    }
+  },
+  "sanction": {
+    "case": {
+      "ok": true,
+      "value": {
+        "appellant_id": "<uuid:1>",
+        "appellant_name": "Amna Kestrel",
+        "body": "The post was a joke between classmates and I removed the price list straight away.",
+        "claimed_by_me": true,
+        "claimed_by_name": "Omar Harrier",
+        "created_at": "<time>",
+        "decided_at": "<time>",
+        "decided_by_name": "Omar Harrier",
+        "decider_role": "moderator",
+        "decision_id": "<uuid:2>",
+        "decision_reason": "The suspension stands",
+        "filed_by_staff": true,
+        "id": "<uuid:3>",
+        "mine_originally": false,
+        "org_name": null,
+        "original_staff_name": "Mona Harrier",
+        "outcome": {},
+        "status": "upheld",
+        "summary": {
+          "kind": "suspend",
+          "org_name": null,
+          "per_day": null,
+          "reason": "Cool off",
+          "until": "<time>"
+        },
+        "type": "sanction"
+      }
+    },
+    "closed": {
+      "ok": true,
+      "value": [
+        {
+          "appellant_name": "Amna Kestrel",
+          "claimed_by_me": true,
+          "claimed_by_name": "Omar Harrier",
+          "created_at": "<time>",
+          "decided_at": "<time>",
+          "decider_role": "moderator",
+          "id": "<uuid:3>",
+          "mine_originally": false,
+          "status": "upheld",
+          "stuck": false,
+          "summary": {
+            "kind": "suspend",
+            "org_name": null,
+            "per_day": null,
+            "reason": "Cool off",
+            "until": "<time>"
+          },
+          "type": "sanction"
+        }
+      ]
+    },
+    "file": {
+      "ok": true,
+      "value": [
+        {
+          "filed": true
+        }
+      ]
+    },
+    "fileShortReason": {
+      "code": "22023",
+      "message": "give a reason",
+      "ok": false
+    },
+    "fileStudent": {
+      "code": "42501",
+      "message": "staff only, with two-factor on",
+      "ok": false
+    },
+    "releaseOther": {
+      "code": "55000",
+      "message": "you haven't claimed this appeal",
+      "ok": false
+    },
+    "restriction": {
+      "ok": true,
+      "value": true
+    },
+    "uphold": {
+      "ok": true,
+      "value": [
+        {
+          "decide_appeal": null
+        }
+      ]
+    }
+  }
+}

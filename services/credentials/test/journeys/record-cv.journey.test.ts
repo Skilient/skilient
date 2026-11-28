@@ -134,7 +134,7 @@ describeTransports(
 
       it.todo("W13: /me/record, /record/[username], /verify/[code], /verify/transcript/[id], the society's Record tab and /ops/record, axe in both themes");
       it.todo("W13: the empty Record points to the next society event (community's events list)");
-      it.todo("W10: a revoked entry's appeal (trust's appeals, record_revocation)");
+      // W10: a revoked entry's appeal is test/journeys/record-appeal.journey.test.ts (this world can't host trust).
     });
 
     describe("cv.spec", () => {

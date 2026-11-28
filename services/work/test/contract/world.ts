@@ -12,6 +12,7 @@ import type postgres from "postgres";
 import { drainCopies as drainMessaging, messagingWorld, type MessagingWorld } from "../../../messaging/test/contract/world";
 import { workJobs } from "../../src/jobs";
 import { copiesConsumer, COPIES_CONSUMER, COPY_EVENTS } from "../../src/store/copies";
+import { trustConsumer, TRUST_CONSUMER, TRUST_EVENTS } from "../../src/store/moderation";
 import { APP_ID, FakeGithub } from "./fake-github";
 
 export const MIGRATIONS = join(import.meta.dirname, "../../migrations");
@@ -73,11 +74,28 @@ export async function drainCopies(w: WorkWorld): Promise<void> {
       select count(*)::int as n from platform.events e
        where e.type = any(${[...COPY_EVENTS]}::text[])
          and not exists (select 1 from platform.applied_events a where a.consumer = ${COPIES_CONSUMER} and a.event_id = e.id)`;
-    if (pending!.n === 0) return drainMessaging(w);
+    if (pending!.n === 0) {
+      await drainTrustEvents(w);
+      return drainMessaging(w);
+    }
     await c.runOnce();
     await new Promise((r) => setTimeout(r, 10));
   }
   throw new Error("work's copies consumer did not catch up");
+}
+
+/** Work's consumer of trust's decisions (W10: unlist and restore, overturned credentials and code checks). */
+async function drainTrustEvents(w: WorkWorld): Promise<void> {
+  const c = trustConsumer({ sql: w.work });
+  for (let i = 0; i < 100; i++) {
+    const [pending] = await w.work`
+      select count(*)::int as n from platform.events e
+       where e.type = any(${[...TRUST_EVENTS]}::text[])
+         and not exists (select 1 from platform.applied_events a where a.consumer = ${TRUST_CONSUMER} and a.event_id = e.id)`;
+    if (pending!.n === 0) return;
+    await c.runOnce();
+  }
+  throw new Error("work's trust consumer did not catch up");
 }
 
 /** Runs work's queued jobs (the harvest stages and anything else queued) until none is left. */
@@ -121,3 +139,7 @@ export const giveSkill = (w: WorkWorld, userId: string, skillId: string, level: 
 /** Moves a swap session into the past so it can be confirmed (W8 credentials' Taught entry). */
 export const pastSwapSession = (w: WorkWorld, sessionId: string) =>
   w.work`update work.swap_sessions set starts_at = now() - interval '2 hours' where id = ${sessionId}`.then(() => undefined);
+
+/** A venture's visibility (trust's unlist and restore, W10). */
+export const ventureVisibilityOf = (w: WorkWorld, ventureId: string) =>
+  w.work<{ visibility: string }[]>`select visibility from work.ventures where id = ${ventureId}`.then((r) => r[0]?.visibility ?? null);

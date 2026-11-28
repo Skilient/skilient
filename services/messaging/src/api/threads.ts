@@ -16,7 +16,7 @@ import {
 import { z } from "zod";
 import type { ApiDeps } from "../deps";
 import { refused } from "../refusals";
-import { isMember } from "../store/db";
+import { dmBlocked, isMember } from "../store/db";
 import { closeThread, dmReceipt, getOrCreateDm, markThreadRead, muteThread, myThreads, openContactThread, threadPeople, unreadChatCount, ventureChat } from "../store/threads";
 import { iso, meOf, onward, parse, Uuid, write } from "./util";
 
@@ -118,6 +118,28 @@ export function threadsApi(deps: ApiDeps): Partial<ServiceImpl<typeof MessagingS
           from messaging.messages m join messaging.threads t on t.id = m.thread_id
          where m.id = any(${ids}::uuid[]) and m.deleted_at is null`;
       return { messages: rows.map((m) => ({ messageId: m.id, threadId: m.thread_id, excerpt: m.excerpt, ventureId: m.venture_id ?? "" })) };
+    },
+    // trust's SubmitReport (W10): can_report and report_snapshot for a message, and the earlier messages of the same
+    // chat to copy as context (sent before it, not deleted). Bodies go to trust only, never to a browser.
+    async reportTargets(req) {
+      const r = parse(z.object({ viewerId: Uuid, targets: z.array(z.object({ type: z.literal("message"), id: Uuid })).max(1), contextIds: z.array(Uuid).max(10) }), req);
+      const target = r.targets[0];
+      if (!target) return { facts: [], messages: [] };
+      const [m] = await sql<{ id: string; thread_id: string; sender_id: string; reportable: boolean; snapshot: Record<string, unknown>; created_at: Date }[]>`
+        select m.id::text, m.thread_id::text, m.sender_id::text, m.created_at,
+               m.deleted_at is null and ${isMember(sql, r.viewerId, "m.thread_id")} and not ${dmBlocked(sql, r.viewerId, "m.thread_id")} as reportable,
+               jsonb_build_object('body', m.body, 'thread_type', t.type, 'author', '$name:' || m.sender_id, 'author_username', '$username:' || m.sender_id,
+                                  'created_at', m.created_at, 'had_image', m.media_path is not null) as snapshot
+          from messaging.messages m join messaging.threads t on t.id = m.thread_id where m.id = ${target.id}`;
+      if (!m) return { facts: [], messages: [] };
+      const ctx = await sql<{ id: string; sender_id: string; body: string; had_image: boolean; created_at: Date }[]>`
+        select x.id::text, x.sender_id::text, x.body, x.media_path is not null as had_image, x.created_at
+          from messaging.messages x
+         where x.id = ${m.id} or (x.id = any(${r.contextIds}::uuid[]) and x.thread_id = ${m.thread_id} and x.created_at < ${m.created_at} and x.deleted_at is null)`;
+      return {
+        facts: [{ type: "message", id: m.id, reportable: m.reportable, ownerId: m.sender_id, authorId: m.sender_id, snapshotJson: JSON.stringify(m.snapshot) }],
+        messages: ctx.map((x) => ({ messageId: x.id, senderId: x.sender_id, body: x.body, hadImage: x.had_image, sentAt: iso(x.created_at), isReported: x.id === m.id })),
+      };
     },
     async openContactThread(req, ctx) {
       const r = parse(z.object({ studentId: Uuid, recruiterId: Uuid, orgId: Uuid }), req);

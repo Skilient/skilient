@@ -183,6 +183,11 @@ service PeopleService {
   // ClaimLaunchRecipients: the requesters a newly live university's launch email goes to (consented, confirmed,
   // not unsubscribed, not yet emailed), marked notified in the same transaction (notify, W9). At most 500 a call.
   rpc ClaimLaunchRecipients(ClaimLaunchRecipientsRequest) returns (ClaimLaunchRecipientsResponse);
+
+  // ---- For trust (W10) ----
+
+  // ReportTargets: whether the viewer may report each target, its owner and its snapshot (trust's SubmitReport).
+  rpc ReportTargets(ReportTargetsRequest) returns (ReportTargetsResponse);
 }
 
 // ---------------------------------------------------------------------------
@@ -952,4 +957,32 @@ message ClaimLaunchRecipientsResponse {
   }
   string university_name = 1;
   repeated Recipient recipients = 2;
+}
+
+// ---- For trust (W10): what was reported ----
+
+message ReportTargetsRequest {
+  message Target {
+    // profile
+    string type = 1;
+    string id = 2;
+  }
+  // The reporter: whether each target is reportable is decided for this user.
+  string viewer_id = 1;
+  repeated Target targets = 2;
+}
+message ReportTargetsResponse {
+  message Fact {
+    string type = 1;
+    string id = 2;
+    // The viewer may report it (it exists and they can see it).
+    bool reportable = 3;
+    // Whose it is (the case's owner); empty when nobody's.
+    string owner_id = 4;
+    // The snapshot as the stack's report_snapshot built it, without names (trust adds the author's from people):
+    // the user whose name goes in "author" (and "student" for a registration) is `author_id`.
+    string snapshot_json = 5;
+    string author_id = 6;
+  }
+  repeated Fact facts = 1;
 }

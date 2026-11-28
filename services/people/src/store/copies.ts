@@ -1,4 +1,4 @@
-import { createConsumer, type Consumer, type LoggedEvent, type Logger } from "@skilient/platform";
+import { appendEvents, createConsumer, type Consumer, type LoggedEvent, type Logger } from "@skilient/platform";
 import type postgres from "postgres";
 import { z } from "zod";
 import { COUNT_KEYS, FACT_SCHEMAS, MILESTONE_KEYS } from "../domain/shell";
@@ -11,7 +11,7 @@ import type { Tx } from "./publish";
  * gate copies do. Counts and facts carry the whole current value, so applying the newest is enough.
  */
 export const COPIES_CONSUMER = "people.copies";
-export const COPY_EVENTS = ["badge.count_changed", "milestone.reached", "milestone.cleared", "fact.value_changed", "skill.changed", "group.member_changed"] as const;
+export const COPY_EVENTS = ["badge.count_changed", "milestone.reached", "milestone.cleared", "fact.value_changed", "skill.changed", "group.member_changed", "moderation.removed"] as const;
 
 const Count = z.object({ user_id: z.uuid(), key: z.string(), count: z.number().int().min(0).max(1_000_000) });
 const Milestone = z.object({ user_id: z.uuid(), key: z.string() });
@@ -24,6 +24,7 @@ const Skill = z.object({
   level: z.number().int().min(0).max(5),
 });
 const Group = z.object({ kind: z.enum(["venture", "society"]), group_id: z.uuid(), user_id: z.uuid(), member: z.boolean() });
+const Removal = z.object({ target_type: z.string(), target_id: z.uuid() });
 const GROUP_OWNER = { venture: "svc_work", society: "svc_community" } as const;
 
 export type CopyOutcome = "applied" | "wrong_producer" | "unknown_key" | "invalid_payload" | "unknown_type";
@@ -88,6 +89,18 @@ export async function applyCopyEvent(tx: Tx, event: Pick<LoggedEvent, "type" | "
       if (p.data.member)
         await tx`insert into people.group_members (kind, group_id, user_id) values (${p.data.kind}, ${p.data.group_id}, ${p.data.user_id}) on conflict do nothing`;
       else await tx`delete from people.group_members where kind = ${p.data.kind} and group_id = ${p.data.group_id} and user_id = ${p.data.user_id}`;
+      return "applied";
+    }
+    case "moderation.removed": {
+      // Trust's "clear bio and photo" (resolve_case clear_profile, W10): the bio and photo go; media deletes the photo.
+      if (event.producer !== "svc_trust") return "wrong_producer";
+      const p = Removal.safeParse(event.payload);
+      if (!p.success) return "invalid_payload";
+      if (p.data.target_type !== "profile") return "applied";
+      const [old] = await tx<{ avatar_path: string | null }[]>`select avatar_path from people.profiles where user_id = ${p.data.target_id} for update`;
+      await tx`update people.profiles set bio = null, avatar_path = null where user_id = ${p.data.target_id}`;
+      if (old?.avatar_path)
+        await appendEvents(tx, [{ type: "profile.image_replaced", subjects: [p.data.target_id], payload: { user_id: p.data.target_id, kind: "avatar", old_path: old.avatar_path } }]);
       return "applied";
     }
     default:

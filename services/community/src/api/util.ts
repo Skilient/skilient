@@ -73,6 +73,8 @@ export const staffCheck = (deps: ApiDeps, ctx: HandlerContext): StaffCheck => as
 /** `require_trust_reviewer()`: one identity call per staff request. */
 export async function trust(deps: ApiDeps, ctx: HandlerContext): Promise<string> {
   const user = callOf(ctx).user;
+  // Trust's inbox (W10, the only service caller of OpsSocieties) has already required a trust reviewer with two-factor.
+  if (callOf(ctx).caller === "trust" && user?.aal === "aal2") return user.id;
   const roles = user && user.aal === "aal2" ? await deps.ports.staffRoles(user.id, onward(ctx)) : [];
   return requireTrustReviewer(user, roles);
 }

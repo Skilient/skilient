@@ -36,7 +36,7 @@ export const callers: CallerPolicy<typeof CommunityService> = {
   inductionRoundPage: WEB,
   applyInduction: WEB,
   decideInductionApplication: WEB,
-  opsSocieties: WEB,
+  opsSocieties: ["web", "trust"],
   opsSocietyCase: WEB,
   claimSociety: WEB,
   decideSociety: WEB,
@@ -85,4 +85,5 @@ export const callers: CallerPolicy<typeof CommunityService> = {
   canListenEvent: ["realtime"],
   recordFacts: ["credentials", "notify"],
   noticeFacts: ["notify"],
+  reportTargets: ["trust"],
 };

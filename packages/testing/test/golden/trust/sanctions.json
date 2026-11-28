@@ -1,0 +1,300 @@
+{
+  "ban": {
+    "ban": {
+      "ok": true,
+      "value": [
+        {
+          "sanction_user": "<uuid:1>"
+        }
+      ]
+    },
+    "lift": {
+      "ok": true,
+      "value": [
+        {
+          "lift_sanction": null
+        }
+      ]
+    },
+    "liftModerator": {
+      "code": "42501",
+      "message": "your role can't lift this sanction",
+      "ok": false
+    },
+    "longSuspendSuper": {
+      "ok": true,
+      "value": [
+        {
+          "sanction_user": "<uuid:2>"
+        }
+      ]
+    },
+    "pastEnd": {
+      "code": "22023",
+      "message": "the ban must end in the future, or leave the end empty for a permanent ban",
+      "ok": false
+    },
+    "restriction": {
+      "ok": true,
+      "value": {
+        "id": "<uuid:1>",
+        "kind": "ban",
+        "reason": "Spam ring",
+        "until": null
+      }
+    },
+    "restrictionAfter": {
+      "ok": true,
+      "value": null
+    }
+  },
+  "moderator": {
+    "active": {
+      "ok": true,
+      "value": [
+        {
+          "case_id": null,
+          "created_at": "<time>",
+          "id": "<uuid:1>",
+          "kind": "suspend",
+          "lift_reason": null,
+          "lifted_at": null,
+          "org_id": null,
+          "org_name": null,
+          "per_day": null,
+          "reason": "Cool off",
+          "staff_is_me": true,
+          "staff_name": "Mona Harrier",
+          "until": "<time>",
+          "user_id": "<uuid:2>",
+          "user_name": "Amna Kestrel"
+        }
+      ]
+    },
+    "badKind": {
+      "code": "22023",
+      "message": "choose warn, suspend or ban",
+      "ok": false
+    },
+    "ban": {
+      "code": "42501",
+      "message": "only a super admin can ban an account",
+      "ok": false
+    },
+    "caseElsewhere": {
+      "code": "22023",
+      "message": "that report case isn't about this account",
+      "ok": false
+    },
+    "find": {
+      "ok": true,
+      "value": {
+        "active": {
+          "case_id": null,
+          "id": "<uuid:1>",
+          "kind": "suspend",
+          "lift_reason": null,
+          "lifted_at": null,
+          "per_day": null,
+          "reason": "Cool off",
+          "staff_id": "<uuid:3>",
+          "until": "<time>"
+        },
+        "email": "amna@trust-golden.test",
+        "name": "Amna Kestrel",
+        "user_id": "<uuid:2>",
+        "username": "tg_amna"
+      }
+    },
+    "findUsername": {
+      "ok": true,
+      "value": {
+        "active": {
+          "case_id": null,
+          "id": "<uuid:1>",
+          "kind": "suspend",
+          "lift_reason": null,
+          "lifted_at": null,
+          "per_day": null,
+          "reason": "Cool off",
+          "staff_id": "<uuid:3>",
+          "until": "<time>"
+        },
+        "email": "amna@trust-golden.test",
+        "name": "Amna Kestrel",
+        "user_id": "<uuid:2>",
+        "username": "tg_amna"
+      }
+    },
+    "lift": {
+      "ok": true,
+      "value": [
+        {
+          "lift_sanction": null
+        }
+      ]
+    },
+    "liftAgain": {
+      "code": "55000",
+      "message": "that sanction was already lifted",
+      "ok": false
+    },
+    "liftMissing": {
+      "code": "P0002",
+      "message": "sanction not found",
+      "ok": false
+    },
+    "liftReviewer": {
+      "code": "42501",
+      "message": "your role can't lift this sanction",
+      "ok": false
+    },
+    "liftShort": {
+      "code": "22023",
+      "message": "give a reason",
+      "ok": false
+    },
+    "listReviewer": {
+      "code": "42501",
+      "message": "moderators and accounts staff only",
+      "ok": false
+    },
+    "missing": {
+      "code": "P0002",
+      "message": "account not found",
+      "ok": false
+    },
+    "notices": {
+      "ok": true,
+      "value": [
+        {
+          "data": {
+            "kind": "suspend",
+            "until": "<time>"
+          },
+          "type": "account_restricted"
+        },
+        {
+          "data": {
+            "kind": "warn",
+            "until": null
+          },
+          "type": "account_restricted"
+        },
+        {
+          "data": {
+            "kind": "suspend"
+          },
+          "type": "restriction_lifted"
+        }
+      ]
+    },
+    "recent": {
+      "ok": true,
+      "value": [
+        {
+          "case_id": null,
+          "created_at": "<time>",
+          "id": "<uuid:4>",
+          "kind": "warn",
+          "lift_reason": null,
+          "lifted_at": null,
+          "org_id": null,
+          "org_name": null,
+          "per_day": null,
+          "reason": "Mind the rules",
+          "staff_is_me": true,
+          "staff_name": "Omar Harrier",
+          "until": null,
+          "user_id": "<uuid:2>",
+          "user_name": "Amna Kestrel"
+        },
+        {
+          "case_id": null,
+          "created_at": "<time>",
+          "id": "<uuid:1>",
+          "kind": "suspend",
+          "lift_reason": null,
+          "lifted_at": null,
+          "org_id": null,
+          "org_name": null,
+          "per_day": null,
+          "reason": "Cool off",
+          "staff_is_me": false,
+          "staff_name": "Mona Harrier",
+          "until": "<time>",
+          "user_id": "<uuid:2>",
+          "user_name": "Amna Kestrel"
+        }
+      ]
+    },
+    "restriction": {
+      "ok": true,
+      "value": {
+        "id": "<uuid:1>",
+        "kind": "suspend",
+        "reason": "Cool off",
+        "until": "<time>"
+      }
+    },
+    "restrictionAfter": {
+      "ok": true,
+      "value": null
+    },
+    "restrictionOther": {
+      "ok": true,
+      "value": null
+    },
+    "self": {
+      "code": "42501",
+      "message": "you can't sanction your own account",
+      "ok": false
+    },
+    "shortReason": {
+      "code": "22023",
+      "message": "give a reason",
+      "ok": false
+    },
+    "student": {
+      "code": "42501",
+      "message": "moderators only, with two-factor on",
+      "ok": false
+    },
+    "suspend": {
+      "ok": true,
+      "value": [
+        {
+          "sanction_user": "<uuid:1>"
+        }
+      ]
+    },
+    "suspendAgain": {
+      "code": "55000",
+      "message": "this account already has an active suspend; lift it first",
+      "ok": false
+    },
+    "suspendNoEnd": {
+      "code": "22023",
+      "message": "choose when the suspension ends",
+      "ok": false
+    },
+    "suspendTooLong": {
+      "code": "42501",
+      "message": "moderators can suspend for at most 7 days",
+      "ok": false
+    },
+    "warn": {
+      "ok": true,
+      "value": [
+        {
+          "sanction_user": "<uuid:4>"
+        }
+      ]
+    },
+    "warnUntil": {
+      "code": "22023",
+      "message": "a warning has no end date",
+      "ok": false
+    }
+  }
+}

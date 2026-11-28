@@ -23,6 +23,7 @@ export const callers: CallerPolicy<typeof PeopleService> = {
   resolveUsernames: SERVICES,
   filterByName: ["community"],
   relations: SERVICES,
+  reportTargets: ["trust"],
   claimLaunchRecipients: ["notify"],
   usernameAvailable: WEB,
   updateProfile: WEB,

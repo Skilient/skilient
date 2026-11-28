@@ -8,6 +8,7 @@ import { workJobs, workSchedules } from "./jobs";
 import { identityPort } from "./identity";
 import { peoplePort } from "./ports";
 import { copiesConsumer } from "./store/copies";
+import { trustConsumer } from "./store/moderation";
 import { recomputeUserSkills } from "./store/skills";
 
 let sql: postgres.Sql | undefined;
@@ -46,7 +47,7 @@ export default defineService({
       };
     }
     if (env["WORK_JOBS"] !== "off") {
-      consumers = [copiesConsumer({ sql, logger: deps.logger })];
+      consumers = [copiesConsumer({ sql, logger: deps.logger }), trustConsumer({ sql, logger: deps.logger })];
       for (const c of consumers) await c.start();
       worker = createWorker({ sql, workerId: deps.instance, handlers: workJobs({ logger: deps.logger, harvest: github ? { ...github, logger: deps.logger } : null }), logger: deps.logger });
       scheduler = createScheduler({ sql, schedules: workSchedules(), logger: deps.logger });

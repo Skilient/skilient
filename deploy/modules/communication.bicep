@@ -56,3 +56,44 @@ resource comms 'Microsoft.Communication/communicationServices@2023-04-01' = {
 
 output communicationName string = comms.name
 output emailEndpoint string = 'https://${comms.properties.hostName}'
+
+// Email delivery reports for trust's bounce alert (decisions.md 2026-11-28, W10): Communication Services publishes
+// Microsoft.Communication.EmailDeliveryReportReceived to an Event Grid system topic; a push subscription delivers
+// each report to web's webhook route (W13 builds it: it answers Event Grid's validation handshake, checks the shared
+// secret in the query, and calls trust's RecordEmailSignal with a hash of the report id). Event Grid's first 100,000
+// operations a month are free, which covers the floor's email volume. Empty URL: no topic (before W13 ships the route).
+@description('https://<web>/api/webhooks/email?key=<secret>; empty until web serves it (W13).')
+@secure()
+param deliveryWebhookUrl string = ''
+
+resource deliveryTopic 'Microsoft.EventGrid/systemTopics@2022-06-15' = if (!empty(deliveryWebhookUrl)) {
+  name: '${prefix}-comms-events'
+  location: 'global'
+  properties: {
+    source: comms.id
+    topicType: 'Microsoft.Communication.CommunicationServices'
+  }
+}
+
+resource deliverySubscription 'Microsoft.EventGrid/systemTopics/eventSubscriptions@2022-06-15' = if (!empty(deliveryWebhookUrl)) {
+  parent: deliveryTopic
+  name: 'email-delivery-to-trust'
+  properties: {
+    destination: {
+      endpointType: 'WebHook'
+      properties: {
+        endpointUrl: deliveryWebhookUrl
+        maxEventsPerBatch: 50
+        preferredBatchSizeInKilobytes: 64
+      }
+    }
+    filter: {
+      includedEventTypes: ['Microsoft.Communication.EmailDeliveryReportReceived']
+    }
+    eventDeliverySchema: 'EventGridSchema'
+    retryPolicy: {
+      maxDeliveryAttempts: 10
+      eventTimeToLiveInMinutes: 1440
+    }
+  }
+}

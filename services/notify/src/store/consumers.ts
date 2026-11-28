@@ -2,7 +2,7 @@ import { createConsumer, startCall, type Consumer, type LoggedEvent, type Logger
 import type postgres from "postgres";
 import { z } from "zod";
 import { build, emptyWants, NOTICE_EVENTS, want, type Facts, type NoticeEvent } from "../domain/notices";
-import { emptyCommunity, emptyCredentials, emptyWork, type Ports } from "../ports";
+import { emptyCommunity, emptyCredentials, emptyTrust, emptyWork, type Ports } from "../ports";
 import { deleteUser } from "./bell";
 import { publish, publishCounts, type Tx } from "./db";
 import { apply } from "./write";
@@ -92,7 +92,12 @@ export async function gatherFacts(events: readonly Event[], ports: Ports, logger
   // A team chat's venture title comes from work too: asked with the batch's other ventures, after messaging says which.
   for (const m of (messages as Map<string, { ventureId: string | null }>).values()) if (m.ventureId) w.work.ventureIds.add(m.ventureId);
   const work = needWork || w.work.ventureIds.size ? await settle(ports.work(w.work, call), emptyWork(), logger, "work") : emptyWork();
+  const trust =
+    w.trust.caseIds.size || w.trust.viewIds.size
+      ? await settle(ports.trustFacts({ caseIds: [...w.trust.caseIds], viewIds: [...w.trust.viewIds] }, call), emptyTrust(), logger, "trust")
+      : emptyTrust();
   return {
+    trust,
     comments,
     messages,
     work,
@@ -106,7 +111,7 @@ export async function gatherFacts(events: readonly Event[], ports: Ports, logger
 export async function applyNoticeEvent(tx: Tx, event: Event, facts: Facts): Promise<Outcome> {
   const bad = ownerOk(event);
   if (bad) return bad;
-  const ops = build({ type: event.type, payload: event.payload, ...(event.at ? { at: event.at } : {}) }, facts);
+  const ops = build({ type: event.type, payload: event.payload, subjects: event.subjects, ...(event.at ? { at: event.at } : {}) }, facts);
   if (ops.length === 0) return "ignored";
   await apply(tx, ops);
   return "applied";

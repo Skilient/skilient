@@ -1,0 +1,476 @@
+{
+  "decide": {
+    "again": {
+      "code": "55000",
+      "message": "this case is already closed",
+      "ok": false
+    },
+    "badSeverity": {
+      "code": "22023",
+      "message": "choose a severity: low, medium or high",
+      "ok": false
+    },
+    "case": {
+      "ok": true,
+      "value": {
+        "claimed_by": "Mona Harrier",
+        "claimed_by_me": true,
+        "id": "<uuid:1>",
+        "messages": [],
+        "opened_at": "<time>",
+        "owner": {
+          "actioned": 1,
+          "cases": 0,
+          "name": "Amna Kestrel",
+          "username": "tg_amna",
+          "warnings": 0
+        },
+        "reports": [
+          {
+            "created_at": "<time>",
+            "detail": "Asks for money for exam answers.",
+            "reason": "spam",
+            "reporter": "Bilal Kestrel",
+            "reporter_reports": 1,
+            "reporter_upheld": 1
+          }
+        ],
+        "reports_count": 1,
+        "resolution_reason": "Selling exam answers",
+        "resolved_at": "<time>",
+        "resolved_by": "Mona Harrier",
+        "snapshot": {
+          "audience": "university",
+          "author": "Amna Kestrel",
+          "author_username": "tg_amna",
+          "body": "Selling answers to the database midterm, message me for the price list.",
+          "created_at": "<time>",
+          "images": 0,
+          "type": "general"
+        },
+        "soft_signal": false,
+        "status": "removed",
+        "target_id": "<uuid:2>",
+        "target_type": "post"
+      }
+    },
+    "claim": {
+      "ok": true,
+      "value": [
+        {
+          "claim_case": null
+        }
+      ]
+    },
+    "claimClosed": {
+      "code": "55000",
+      "message": "this case is closed",
+      "ok": false
+    },
+    "claimOther": {
+      "code": "55000",
+      "message": "someone else is working on this case",
+      "ok": false
+    },
+    "noSeverity": {
+      "code": "22023",
+      "message": "choose a severity: low, medium or high",
+      "ok": false
+    },
+    "noticeOther": {
+      "ok": true,
+      "value": []
+    },
+    "noticeOwner": {
+      "ok": true,
+      "value": [
+        {
+          "action": "remove",
+          "excerpt": "Selling answers to the database midterm, message me for the price list.",
+          "reason": "Selling exam answers",
+          "status": "removed",
+          "target_type": "post"
+        }
+      ]
+    },
+    "notices": {
+      "ok": true,
+      "value": [
+        {
+          "data": {
+            "action": "removed",
+            "excerpt": "Selling answers to the database midterm, message me for the price list.",
+            "target_type": "post"
+          },
+          "type": "content_removed"
+        }
+      ]
+    },
+    "penalty": {
+      "ok": true,
+      "value": [
+        {
+          "kind": "penalty",
+          "severity": "medium"
+        }
+      ]
+    },
+    "postRemoved": {
+      "ok": true,
+      "value": true
+    },
+    "releaseUnclaimed": {
+      "code": "55000",
+      "message": "you haven't claimed this case",
+      "ok": false
+    },
+    "remove": {
+      "ok": true,
+      "value": [
+        {
+          "resolve_case": null
+        }
+      ]
+    },
+    "resolved": {
+      "ok": true,
+      "value": [
+        {
+          "claimed_by_me": true,
+          "claimed_by_name": "Mona Harrier",
+          "excerpt": "Selling answers to the database midterm, message me for the price list.",
+          "id": "<uuid:1>",
+          "last_reported_at": "<time>",
+          "opened_at": "<time>",
+          "owner_name": "Amna Kestrel",
+          "reasons": [
+            "spam"
+          ],
+          "reports": 1,
+          "soft_signal": false,
+          "status": "removed",
+          "target_type": "post"
+        }
+      ]
+    },
+    "resolveOther": {
+      "code": "55000",
+      "message": "claim the case first",
+      "ok": false
+    },
+    "resolveUnclaimed": {
+      "code": "55000",
+      "message": "claim the case first",
+      "ok": false
+    },
+    "shortReason": {
+      "code": "23514",
+      "message": "give a reason",
+      "ok": false
+    },
+    "unknownAction": {
+      "code": "22023",
+      "message": "choose dismiss, remove, clear, unlist or warn",
+      "ok": false
+    },
+    "unlistPost": {
+      "code": "22023",
+      "message": "only a venture can be unlisted",
+      "ok": false
+    }
+  },
+  "dismiss_warn": {
+    "afterDismiss": {
+      "ok": true,
+      "value": {
+        "claimed_by": "Omar Harrier",
+        "claimed_by_me": true,
+        "id": "<uuid:1>",
+        "messages": [],
+        "opened_at": "<time>",
+        "owner": {
+          "actioned": 0,
+          "cases": 0,
+          "name": "Amna Kestrel",
+          "username": "tg_amna",
+          "warnings": 0
+        },
+        "reports": [
+          {
+            "created_at": "<time>",
+            "detail": null,
+            "reason": "misinformation",
+            "reporter": "Bilal Kestrel",
+            "reporter_reports": 1,
+            "reporter_upheld": 0
+          }
+        ],
+        "reports_count": 1,
+        "resolution_reason": "Ordinary club notice",
+        "resolved_at": "<time>",
+        "resolved_by": "Omar Harrier",
+        "snapshot": {
+          "audience": "university",
+          "author": "Amna Kestrel",
+          "author_username": "tg_amna",
+          "body": "Our robotics team meets on Thursday in the old lab, all welcome.",
+          "created_at": "<time>",
+          "images": 0,
+          "type": "general"
+        },
+        "soft_signal": false,
+        "status": "dismissed",
+        "target_id": "<uuid:2>",
+        "target_type": "post"
+      }
+    },
+    "afterWarn": {
+      "ok": true,
+      "value": {
+        "claimed_by": "Mona Harrier",
+        "claimed_by_me": true,
+        "id": "<uuid:1>",
+        "messages": [],
+        "opened_at": "<time>",
+        "owner": {
+          "actioned": 1,
+          "cases": 0,
+          "name": "Amna Kestrel",
+          "username": "tg_amna",
+          "warnings": 1
+        },
+        "reports": [
+          {
+            "created_at": "<time>",
+            "detail": null,
+            "reason": "misinformation",
+            "reporter": "Bilal Kestrel",
+            "reporter_reports": 1,
+            "reporter_upheld": 1
+          },
+          {
+            "created_at": "<time>",
+            "detail": null,
+            "reason": "spam",
+            "reporter": "Chen Kestrel",
+            "reporter_reports": 1,
+            "reporter_upheld": 1
+          }
+        ],
+        "reports_count": 2,
+        "resolution_reason": "Please keep notices accurate",
+        "resolved_at": "<time>",
+        "resolved_by": "Mona Harrier",
+        "snapshot": {
+          "audience": "university",
+          "author": "Amna Kestrel",
+          "author_username": "tg_amna",
+          "body": "Our robotics team meets on Thursday in the old lab, all welcome.",
+          "created_at": "<time>",
+          "images": 0,
+          "type": "general"
+        },
+        "soft_signal": false,
+        "status": "warned",
+        "target_id": "<uuid:2>",
+        "target_type": "post"
+      }
+    },
+    "dismiss": {
+      "ok": true,
+      "value": [
+        {
+          "resolve_case": null
+        }
+      ]
+    },
+    "noticeOwner": {
+      "ok": true,
+      "value": [
+        {
+          "action": "dismiss",
+          "excerpt": "Our robotics team meets on Thursday in the old lab, all welcome.",
+          "reason": "Please keep notices accurate",
+          "status": "warned",
+          "target_type": "post"
+        }
+      ]
+    },
+    "reopen": {
+      "ok": true,
+      "value": [
+        {
+          "submit_report": null
+        }
+      ]
+    },
+    "sanctions": {
+      "ok": true,
+      "value": [
+        {
+          "kind": "warn",
+          "open_ended": true,
+          "reason": "Please keep notices accurate"
+        }
+      ]
+    },
+    "warn": {
+      "ok": true,
+      "value": [
+        {
+          "resolve_case": null
+        }
+      ]
+    }
+  },
+  "submit": {
+    "again": {
+      "code": "23505",
+      "message": "you've already reported this; we'll review it",
+      "ok": false
+    },
+    "bilal": {
+      "ok": true,
+      "value": [
+        {
+          "submit_report": null
+        }
+      ]
+    },
+    "case": {
+      "ok": true,
+      "value": {
+        "claimed_by": null,
+        "claimed_by_me": null,
+        "id": "<uuid:1>",
+        "messages": [],
+        "opened_at": "<time>",
+        "owner": {
+          "actioned": 0,
+          "cases": 0,
+          "name": "Amna Kestrel",
+          "username": "tg_amna",
+          "warnings": 0
+        },
+        "reports": [
+          {
+            "created_at": "<time>",
+            "detail": "Asks for money for exam answers.",
+            "reason": "spam",
+            "reporter": "Bilal Kestrel",
+            "reporter_reports": 1,
+            "reporter_upheld": 0
+          },
+          {
+            "created_at": "<time>",
+            "detail": null,
+            "reason": "inappropriate",
+            "reporter": "Chen Kestrel",
+            "reporter_reports": 1,
+            "reporter_upheld": 0
+          }
+        ],
+        "reports_count": 2,
+        "resolution_reason": null,
+        "resolved_at": null,
+        "resolved_by": null,
+        "snapshot": {
+          "audience": "university",
+          "author": "Amna Kestrel",
+          "author_username": "tg_amna",
+          "body": "Selling answers to the database midterm, message me for the price list.",
+          "created_at": "<time>",
+          "images": 0,
+          "type": "general"
+        },
+        "soft_signal": false,
+        "status": "open",
+        "target_id": "<uuid:2>",
+        "target_type": "post"
+      }
+    },
+    "caseMissing": {
+      "ok": true,
+      "value": null
+    },
+    "caseOwner": {
+      "ok": true,
+      "value": "<uuid:3>"
+    },
+    "chen": {
+      "ok": true,
+      "value": [
+        {
+          "submit_report": null
+        }
+      ]
+    },
+    "messagesOnPost": {
+      "code": "22023",
+      "message": "earlier messages go with a message report",
+      "ok": false
+    },
+    "missing": {
+      "code": "P0002",
+      "message": "that isn't available to report",
+      "ok": false
+    },
+    "own": {
+      "code": "22023",
+      "message": "you can't report your own content",
+      "ok": false
+    },
+    "queue": {
+      "ok": true,
+      "value": [
+        {
+          "claimed_by_me": null,
+          "claimed_by_name": null,
+          "excerpt": "Selling answers to the database midterm, message me for the price list.",
+          "id": "<uuid:1>",
+          "last_reported_at": "<time>",
+          "opened_at": "<time>",
+          "owner_name": "Amna Kestrel",
+          "reasons": [
+            "spam",
+            "inappropriate"
+          ],
+          "reports": 2,
+          "soft_signal": false,
+          "status": "open",
+          "target_type": "post"
+        }
+      ]
+    },
+    "queueNoTwoFactor": {
+      "code": "42501",
+      "message": "moderators only, with two-factor on",
+      "ok": false
+    },
+    "queueReviewer": {
+      "code": "42501",
+      "message": "moderators only, with two-factor on",
+      "ok": false
+    },
+    "queueStudent": {
+      "code": "42501",
+      "message": "moderators only, with two-factor on",
+      "ok": false
+    },
+    "signedOut": {
+      "code": "42501",
+      "message": "permission denied for function submit_report",
+      "ok": false
+    },
+    "tooLong": {
+      "code": "23514",
+      "message": "details are up to 500 characters",
+      "ok": false
+    },
+    "tooSoon": {
+      "code": "54000",
+      "message": "wait a minute before sending another report",
+      "ok": false
+    }
+  }
+}

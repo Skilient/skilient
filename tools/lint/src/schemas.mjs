@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /** Every service in docs/azure/prd.md ("Service catalogue"); each owns the schema of the same name. */
@@ -26,7 +26,17 @@ export function ownerOf(filename) {
  * Platform config keys that share their first part with a service's name. They are names of settings (trust's
  * config, copied by the services that read them), never tables, so the schema rule skips them (decisions.md, W9).
  */
-export const CONFIG_KEYS = ["ranking.formula"];
+export const CONFIG_KEYS = [
+  "ranking.formula",
+  // Trust holds every key (W10): these also start with a service's name.
+  "credentials.limits",
+  "billing.add_ons",
+  "billing.company",
+  "billing.hire_fees",
+  "billing.lifecycle",
+  "billing.live_mode",
+  "billing.simulated_testers",
+];
 
 /**
  * A pattern matching `schema.` for any of the given schemas, not inside a
@@ -40,12 +50,20 @@ export function foreignPattern(schemas) {
   return new RegExp(`(?<![\\w.$/@-])"?(${schemas.join("|")})"?\\.(?!${files})"?[a-z_]`, "g");
 }
 
-/** The first match of `pattern` in `text` that is not a known config key, or null. */
+/**
+ * Event types registered in packages/contracts/events.json. Some start with a service's name (`ranking.published`);
+ * they are names in the event log, never tables, so the schema rule skips them (decisions.md, W10). Only registered
+ * types: an unregistered `ranking.anything` is still flagged.
+ */
+const EVENTS_JSON = join(import.meta.dirname, "../../../packages/contracts/events.json");
+export const EVENT_TYPES = new Set(existsSync(EVENTS_JSON) ? Object.keys(JSON.parse(readFileSync(EVENTS_JSON, "utf8")).events) : []);
+
+/** The first match of `pattern` in `text` that is not a known config key or event type, or null. */
 export function firstForeign(pattern, text) {
   pattern.lastIndex = 0;
   for (const m of text.matchAll(pattern)) {
     const word = /^[a-z_]+\.[a-z_]+/.exec(text.slice(m.index).replace(/"/g, ""))?.[0];
-    if (word && CONFIG_KEYS.includes(word)) continue;
+    if (word && (CONFIG_KEYS.includes(word) || EVENT_TYPES.has(word))) continue;
     return m;
   }
   return null;

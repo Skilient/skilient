@@ -33,6 +33,8 @@ export function evidenceApi(deps: ApiDeps): Partial<ServiceImpl<typeof W.WorkSer
   /** `require_trust_reviewer()`: two-factor and the role, from identity (one call per request). */
   const staff = async (ctx: HandlerContext) => {
     const user = callOf(ctx).user;
+    // Trust's inbox (W10, the only service caller of the queues) has already required a trust reviewer with two-factor.
+    if (callOf(ctx).caller === "trust" && user?.aal === "aal2") return user.id;
     return requireTrustReviewer(user, user ? await deps.identity.staffRoles(user.id, from(ctx)) : []);
   };
   const credential = (c: Awaited<ReturnType<typeof CR.myCredentials>>[number] | Awaited<ReturnType<typeof CR.credentialsFor>>[number]) => ({

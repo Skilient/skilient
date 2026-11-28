@@ -77,3 +77,13 @@ export async function publishAs(role: postgres.Sql, type: string, subjects: stri
 export const societyRolesOf = (w: ContentWorld, societyId: string) =>
   w.content<{ user_id: string; role: string }[]>`
     select user_id::text, role from content.group_members where kind = 'society' and group_id = ${societyId} order by role, user_id`.then((r) => [...r]);
+
+/** A post's moderation state and open reports (trust's moderation.removed, moderation.restored, post.reports_changed; W10). */
+export const postModerationOf = (w: ContentWorld, postId: string) =>
+  w.content<{ removed: boolean; reports: number; held: boolean }[]>`
+    select p.removed_at is not null as removed, coalesce(s.reports, 0)::int as reports, p.stage = 'held' as held
+      from content.posts p left join content.post_stats s on s.post_id = p.id where p.id = ${postId}`.then((r) => r[0] ?? null);
+
+/** content's copy of a config key (trust's config.changed, W10). */
+export const configCopyOf = (w: ContentWorld, key: string) =>
+  w.content<{ version: number; value: unknown }[]>`select version, value from content.config where key = ${key}`.then((r) => r[0] ?? null);

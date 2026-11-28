@@ -94,6 +94,11 @@ service MessagingService {
   rpc MessageExcerpts(MessageExcerptsRequest) returns (MessageExcerptsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+
+  // ---- For trust (W10) ----
+
+  // ReportTargets: whether the viewer may report each target, its owner and its snapshot (trust's SubmitReport).
+  rpc ReportTargets(ReportTargetsRequest) returns (ReportTargetsResponse);
 }
 
 message GetOrCreateDmRequest {
@@ -370,4 +375,44 @@ message MessageExcerptsResponse {
     string venture_id = 4;
   }
   repeated Entry messages = 1;
+}
+
+// ---- For trust (W10): what was reported ----
+
+message ReportTargetsRequest {
+  message Target {
+    // message
+    string type = 1;
+    string id = 2;
+  }
+  // The reporter: whether each target is reportable is decided for this user.
+  string viewer_id = 1;
+  repeated Target targets = 2;
+  // Earlier messages to copy with a message report: only those of the same chat, sent before it, not deleted.
+  repeated string context_ids = 3;
+}
+message ReportTargetsResponse {
+  message Fact {
+    string type = 1;
+    string id = 2;
+    // The viewer may report it (it exists and they can see it).
+    bool reportable = 3;
+    // Whose it is (the case's owner); empty when nobody's.
+    string owner_id = 4;
+    // The snapshot as the stack's report_snapshot built it, without names (trust adds the author's from people):
+    // the user whose name goes in "author" (and "student" for a registration) is `author_id`.
+    string snapshot_json = 5;
+    string author_id = 6;
+  }
+  repeated Fact facts = 1;
+  message ContextMessage {
+    string message_id = 1;
+    string sender_id = 2;
+    string body = 3;
+    bool had_image = 4;
+    string sent_at = 5;
+    bool is_reported = 6;
+  }
+  // The reported message and the valid context messages (body as stored; never sent to the browser).
+  repeated ContextMessage messages = 2;
 }

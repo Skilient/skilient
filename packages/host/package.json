@@ -25,6 +25,7 @@
     "@skilient/media": "workspace:*",
     "@skilient/messaging": "workspace:*",
     "@skilient/notify": "workspace:*",
+    "@skilient/trust": "workspace:*",
     "@skilient/work": "workspace:*",
     "@skilient/ranking": "workspace:*",
     "@skilient/people": "workspace:*",

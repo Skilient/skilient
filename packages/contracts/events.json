@@ -9,7 +9,8 @@
         "people",
         "content",
         "work",
-        "credentials"
+        "credentials",
+        "trust"
       ],
       "payload": "user_id, role, university_id, provider, visibility, onboarding defaults, status, agreement_accepted; credentials (W8) matches held Record claims to the confirmed address (identity's EmailsOf)"
     },
@@ -38,18 +39,20 @@
         "identity"
       ],
       "consumers": [
-        "people"
+        "people",
+        "notify"
       ],
-      "payload": "delete_after"
+      "payload": "delete_after; notify's deletion_requested notice (W10)"
     },
     "user.deletion_cancelled": {
       "producers": [
         "identity"
       ],
       "consumers": [
-        "people"
+        "people",
+        "notify"
       ],
-      "payload": "(subject only)"
+      "payload": "(subject only); notify's deletion_cancelled notice (W10)"
     },
     "user.deletion_confirmed": {
       "producers": [
@@ -96,8 +99,10 @@
       "producers": [
         "identity"
       ],
-      "consumers": [],
-      "payload": "reset_at"
+      "consumers": [
+        "notify"
+      ],
+      "payload": "reset_at; notify's mfa_reset notice (W10)"
     },
     "user.email_domain_changed": {
       "producers": [
@@ -454,18 +459,21 @@
       ],
       "consumers": [
         "content",
-        "messaging"
+        "messaging",
+        "people",
+        "work"
       ],
-      "payload": "target_type (post | comment | message), target_id, staff_id (W10)"
+      "payload": "target_type (post | comment | message | profile | venture), target_id, staff_id, case_id (W10): profile clears bio and photo, venture unlists"
     },
     "moderation.restored": {
       "producers": [
         "trust"
       ],
       "consumers": [
-        "content"
+        "content",
+        "work"
       ],
-      "payload": "target_type, target_id (W10; an appeal overturned)"
+      "payload": "target_type (post | venture), target_id, case_id (W10; an appeal overturned)"
     },
     "post.reports_changed": {
       "producers": [
@@ -702,9 +710,10 @@
         "trust"
       ],
       "consumers": [
-        "ranking"
+        "ranking",
+        "notify"
       ],
-      "payload": "case_id, owner_id, severity (low | medium | high, or null when dismissed), staff_id, resolved_at (W10): ranking penalties for 12 months (W6)"
+      "payload": "case_id, owner_id, severity (low | medium | high, or null when dismissed), staff_id, resolved_at, target_type, action (dismiss | remove | clear_profile | unlist | warn), warned (W10): ranking penalties for 12 months (W6); notify's content_removed and moderation_warning (excerpt from trust's NoticeFacts)"
     },
     "case.overturned": {
       "producers": [
@@ -954,6 +963,62 @@
         "media"
       ],
       "payload": "bucket, path, owner_id (W8): a CV PDF's file goes after 30 days (its hash stays); media deletes it (W9)"
+    },
+    "sanction.changed": {
+      "producers": [
+        "trust"
+      ],
+      "consumers": [
+        "notify",
+        "market"
+      ],
+      "payload": "sanction_id, user_id or org_id, kind (warn | suspend | ban | throttle), until, per_day, lifted, case_id (W10): notify's account_restricted and restriction_lifted; market's organisation throttle and suspension (W11)"
+    },
+    "appeal.decided": {
+      "producers": [
+        "trust"
+      ],
+      "consumers": [
+        "notify"
+      ],
+      "payload": "appeal_id, appellant_id, decision_type, outcome (upheld | overturned) (W10): notify's appeal_decided"
+    },
+    "appeal.overturned": {
+      "producers": [
+        "trust"
+      ],
+      "consumers": [
+        "work",
+        "credentials"
+      ],
+      "payload": "appeal_id, decision_type (credential | code_check | cv_revocation | record_revocation), decision_id, staff_id (W10): the owner undoes its decision (work approves the credential or passes the check; credentials reissues the entry)"
+    },
+    "view_as.started": {
+      "producers": [
+        "trust"
+      ],
+      "consumers": [
+        "notify"
+      ],
+      "payload": "session_id, user_id, viewed_at (W10): notify's account_viewed (the reason from trust's NoticeFacts)"
+    },
+    "feedback.updated": {
+      "producers": [
+        "trust"
+      ],
+      "consumers": [
+        "notify"
+      ],
+      "payload": "feedback_id, user_id, status, replied (W10): notify's feedback_update"
+    },
+    "feedback_file.released": {
+      "producers": [
+        "trust"
+      ],
+      "consumers": [
+        "media"
+      ],
+      "payload": "bucket (feedback), path, owner_id (W10): a feedback screenshot no longer kept; media deletes it"
     }
   }
 }

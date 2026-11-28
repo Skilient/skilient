@@ -6,6 +6,7 @@ import identity from "@skilient/identity";
 import media from "@skilient/media";
 import messaging from "@skilient/messaging";
 import notify from "@skilient/notify";
+import trust from "@skilient/trust";
 import people from "@skilient/people";
 import ranking from "@skilient/ranking";
 import realtime from "@skilient/realtime";
@@ -22,6 +23,7 @@ export const registry: Readonly<Record<string, ServiceModule>> = {
   [media.name]: media as unknown as ServiceModule,
   [messaging.name]: messaging as unknown as ServiceModule,
   [notify.name]: notify as unknown as ServiceModule,
+  [trust.name]: trust as unknown as ServiceModule,
   [people.name]: people as unknown as ServiceModule,
   [ranking.name]: ranking as unknown as ServiceModule,
   [realtime.name]: realtime as unknown as ServiceModule,

@@ -76,7 +76,7 @@
     "pdf-parse": "2.4.5",
     "postgres": "3.4.9",
     "size-limit": "14.2.0",
-    "supabase": "3.2.0",
+    "supabase": "3.4.0",
     "tailwindcss": "4.3.4",
     "typescript": "6.0.3",
     "vitest": "5.1.1",

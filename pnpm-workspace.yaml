@@ -16,3 +16,5 @@ onlyBuiltDependencies:
 overrides:
   # GHSA-cg2g-xh64-v4q7: posthog-js allows ^3.4.13; 3.4.17 is the patched release.
   dompurify: ">=3.4.17"
+  # GHSA-ghv9-86vm-4v8m (critical, published after W10): testcontainers' archiver reaches cross-spawn 7.0.x; 7.1.x is patched.
+  cross-spawn: ">=7.1.0 <8"

@@ -212,6 +212,7 @@ export const callers: CallerPolicy<typeof MarketService> = {
   noticeFacts: ["notify"],
   opsInboxQueues: ["trust"],
   appealSubjects: ["trust"],
+  billingSubjects: ["billing"],
 };
 
 /** Staff roles (identity's). */

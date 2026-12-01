@@ -1,4 +1,5 @@
 import type { ServiceModule } from "@skilient/platform";
+import billing from "@skilient/billing";
 import community from "@skilient/community";
 import content from "@skilient/content";
 import credentials from "@skilient/credentials";
@@ -17,6 +18,7 @@ import work from "@skilient/work";
 
 /** Every service the image can host. A new service adds one line here. */
 export const registry: Readonly<Record<string, ServiceModule>> = {
+  [billing.name]: billing as unknown as ServiceModule,
   [community.name]: community as unknown as ServiceModule,
   [content.name]: content as unknown as ServiceModule,
   [credentials.name]: credentials as unknown as ServiceModule,

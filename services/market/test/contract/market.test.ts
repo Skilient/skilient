@@ -53,7 +53,7 @@ const STAFF_READS = [
   "opsUniQuestions",
   "opsUniversityHides",
 ];
-const SERVICE_CALLS = ["noticeFacts", "opsInboxQueues", "appealSubjects", "awardsFor"];
+const SERVICE_CALLS = ["noticeFacts", "opsInboxQueues", "appealSubjects", "awardsFor", "billingSubjects"];
 const all = MarketService.methods.map((x) => x.localName);
 const PORTAL_METHODS = Object.keys(PORTAL);
 /** Open to signed-in users (or anyone) whatever the flag: Openings, leads, events, the /u pages, hackathon pages. */
@@ -114,6 +114,11 @@ describeTransports(
       it("service reads are their caller's; the owners' new methods are market's alone", async () => {
         expect(await reason(m().noticeFacts({ noticesJson: "{}" }, env().call()))).not.toBeNull();
         expect(await reason(m().opsInboxQueues({}, env().call()))).not.toBeNull();
+        expect(await reason(m().billingSubjects({ orgIds: [], universityIds: [], userId: "", query: "" }, env().call()))).not.toBeNull();
+        expect(JSON.parse((await env().client(MarketService, "billing").billingSubjects({ orgIds: [], universityIds: [NU.id], userId: "", query: "" }, env().call())).json)).toMatchObject({
+          universities: { [NU.id]: { claimed: false, readers: [] } },
+          seat: { org: null, university: null },
+        });
         expect(JSON.parse((await env().client(MarketService, "notify").noticeFacts({ noticesJson: "{}" }, env().call())).json)).toMatchObject({ organizations: {} });
         for (const p of [
           () => env().client(PeopleService).universityFacts({ universityIds: [] }, env().call()),

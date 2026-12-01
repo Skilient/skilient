@@ -95,7 +95,7 @@ export async function requirePortal(db: Db, portal: "recruiter" | "university"):
   if (!(await portals(db))[portal]) throw refused("portal_closed");
 }
 
-/** A grant's value (entitlement.changed copy); null when none (fail-closed until billing, W12, publishes). */
+/** A grant's value (entitlement.changed copy); null when none (billing publishes null when a key is at its free value). */
 export async function grant(db: Db, subjectId: string | null, key: string): Promise<unknown> {
   if (!subjectId) return null;
   const [r] = await db<{ value: unknown }[]>`select value from market.entitlements where subject_id = ${subjectId} and key = ${key}`;
@@ -105,23 +105,38 @@ export async function grant(db: Db, subjectId: string | null, key: string): Prom
 export async function entitled(db: Db, subjectId: string | null, key: string): Promise<boolean> {
   return (await grant(db, subjectId, key)) !== null;
 }
-/** `org_limit(key)` / `uni_limit(key)`: a numeric grant, or null (no grant). */
+/**
+ * The registry's free value of the numeric keys market reads (billing's entitlement_keys): what a subject holds when
+ * no grant is copied (billing publishes null once a key is back at its free value).
+ */
+export const FREE_LIMITS: Readonly<Record<string, number>> = { seats: 1, "org.seats": 1, "jobs.active_posts": 1, "uni.admin_seats": 1 };
+/** `org_limit(key)` / `uni_limit(key)`: a numeric grant, else the key's free value, else null (no allowance). */
 export async function limitOf(db: Db, subjectId: string | null, key: string): Promise<number | null> {
   const v = await grant(db, subjectId, key);
   if (v === true) return 2147483647;
-  return typeof v === "number" ? v : null;
+  return typeof v === "number" ? v : (FREE_LIMITS[key] ?? null);
 }
 
-const periodStart = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString().slice(0, 10);
+/**
+ * The start of a metered key's current counter period as billing published it with the grant (`quota_period_start`:
+ * contact credits' billing period, competitions' quarter, fairs' and hackathons' licence year); `fallback` when none.
+ */
+export async function periodOf(db: Db, subjectId: string, key: string, fallback: Date): Promise<Date> {
+  const [r] = await db<{ at: Date | null }[]>`select period_start as at from market.entitlements where subject_id = ${subjectId} and key = ${key}`;
+  return r?.at ?? fallback;
+}
+
+const monthStart = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
+const day = (d: Date) => d.toISOString().slice(0, 10);
 
 /**
- * `consume_quota(subject, key, n)`: takes n from this month's allowance under a row lock, or refuses with the
- * stack's PT402 wording. Billing (W12) owns prices and plans; market counts usage against the copied grant.
+ * `consume_quota(subject, key, n)`: takes n from this period's allowance under a row lock, or refuses with the stack's
+ * PT402 wording. Billing owns prices, plans and the period; market counts usage against the copied grant (market Q7).
  */
 export async function consumeQuota(tx: Tx, subjectId: string, key: string, n = 1): Promise<void> {
   const cap = await limitOf(tx, subjectId, key);
   if (cap === null) throw refused("upgrade_required");
-  const at = periodStart(await now(tx));
+  const at = day(await periodOf(tx, subjectId, key, monthStart(await now(tx))));
   await tx`insert into market.quota_usage (subject_id, key, period_start) values (${subjectId}, ${key}, ${at}) on conflict do nothing`;
   const [u] = await tx<{ used: number }[]>`
     select used from market.quota_usage where subject_id = ${subjectId} and key = ${key} and period_start = ${at} for update`;
@@ -130,7 +145,7 @@ export async function consumeQuota(tx: Tx, subjectId: string, key: string, n = 1
 }
 /** `release_quota`: gives n back (a declined or expired contact request). */
 export async function releaseQuota(tx: Tx, subjectId: string, key: string, n = 1): Promise<void> {
-  const at = periodStart(await now(tx));
+  const at = day(await periodOf(tx, subjectId, key, monthStart(await now(tx))));
   await tx`update market.quota_usage set used = greatest(used - ${n}, 0) where subject_id = ${subjectId} and key = ${key} and period_start = ${at}`;
 }
 

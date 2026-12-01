@@ -1,0 +1,1935 @@
+{
+  "failed": {
+    "cancelled": {
+      "applied": {
+        "ok": true,
+        "value": "checkout_cancelled"
+      },
+      "recorded": {
+        "duplicate": false
+      }
+    },
+    "converted": {
+      "applied": {
+        "ok": true,
+        "value": "paid"
+      },
+      "recorded": {
+        "duplicate": false
+      }
+    },
+    "failedCheckout": {
+      "applied": {
+        "ok": true,
+        "value": "checkout_failed"
+      },
+      "recorded": {
+        "duplicate": false
+      }
+    },
+    "grants": [
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "cv.insights",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:1>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "cv.insights",
+        "revoked_reason": "subscription changed",
+        "source": "trial",
+        "subject_id": "<uuid:1>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "cv.pdf_export",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:1>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "cv.pdf_export",
+        "revoked_reason": "subscription changed",
+        "source": "trial",
+        "subject_id": "<uuid:1>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "cv.refresh_on_demand",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:1>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "cv.refresh_on_demand",
+        "revoked_reason": "subscription changed",
+        "source": "trial",
+        "subject_id": "<uuid:1>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "cv.templates",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:1>",
+        "value": 5
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "cv.templates",
+        "revoked_reason": "subscription changed",
+        "source": "trial",
+        "subject_id": "<uuid:1>",
+        "value": 5
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "cv.viewer_names",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:1>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "cv.viewer_names",
+        "revoked_reason": "subscription changed",
+        "source": "trial",
+        "subject_id": "<uuid:1>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "insights.post_survey",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:1>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "insights.post_survey",
+        "revoked_reason": "subscription changed",
+        "source": "trial",
+        "subject_id": "<uuid:1>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "privacy.record_viewers",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:1>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "privacy.record_viewers",
+        "revoked_reason": "subscription changed",
+        "source": "trial",
+        "subject_id": "<uuid:1>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "student.plan",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:1>",
+        "value": "pro"
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "student.plan",
+        "revoked_reason": "subscription changed",
+        "source": "trial",
+        "subject_id": "<uuid:1>",
+        "value": "pro"
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "api.access",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "competitions.run",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": 1
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "contact.credits",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": 25
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "contact.credits",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": 25
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "contact.credits",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": 25
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "contact.credits",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": 100
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "hire_fee.waived",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "jobs.active_posts",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": 3
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "jobs.active_posts",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": 3
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "jobs.active_posts",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": 3
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "jobs.active_posts",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": 10
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "org.plan",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": "starter"
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "org.plan",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": "starter"
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "org.plan",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": "starter"
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "org.plan",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": "growth"
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "org.seats",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": 5
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "org.seats",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": 1
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "org.seats",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": 1
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "org.seats",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": 1
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "recruit.analytics",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "recruit.saved_searches",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "recruit.saved_searches",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "recruit.saved_searches",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "recruit.saved_searches",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "recruit.shortlists",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "recruit.shortlists",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "recruit.shortlists",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "recruit.shortlists",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "talent.full_profile",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "talent.full_profile",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "talent.full_profile",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "talent.full_profile",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": true
+      }
+    ],
+    "invoices": [
+      {
+        "bill_to": {
+          "address": "Karachi",
+          "domain": "kestrelpay.test",
+          "name": "Kestrel Pay",
+          "ntn": null,
+          "province": "Sindh"
+        },
+        "content_hash": "<hash>",
+        "credits": null,
+        "currency": "PKR",
+        "draft_reasons": [
+          "test_mode",
+          "company_details_missing"
+        ],
+        "due": false,
+        "kind": "invoice",
+        "lines": [
+          {
+            "amount": 15000,
+            "description": "Starter (monthly)",
+            "quantity": 1,
+            "unit_amount": 15000
+          }
+        ],
+        "live": false,
+        "number": "TEST-<year>-n+1",
+        "purpose": "subscription",
+        "status": "paid",
+        "subtotal": "15000.00",
+        "tax_lines": [
+          {
+            "amount": 1950,
+            "label": "Sindh sales tax on services",
+            "province": "Sindh",
+            "rate": 0.13
+          }
+        ],
+        "tax_total": "1950.00",
+        "total": "16950.00"
+      },
+      {
+        "bill_to": {
+          "email": "bilal@billing-golden.test",
+          "name": "Bilal Plover"
+        },
+        "content_hash": "<hash>",
+        "credits": null,
+        "currency": "PKR",
+        "draft_reasons": [
+          "test_mode",
+          "company_details_missing"
+        ],
+        "due": false,
+        "kind": "receipt",
+        "lines": [
+          {
+            "amount": 3499,
+            "description": "Student Pro (yearly)",
+            "quantity": 1,
+            "unit_amount": 3499
+          }
+        ],
+        "live": false,
+        "number": "TEST-<year>-n+2",
+        "purpose": "subscription",
+        "status": "paid",
+        "subtotal": "3499.00",
+        "tax_lines": [],
+        "tax_total": "0.00",
+        "total": "3499.00"
+      },
+      {
+        "bill_to": {
+          "address": "Karachi",
+          "domain": "kestrelpay.test",
+          "name": "Kestrel Pay",
+          "ntn": null,
+          "province": "Sindh"
+        },
+        "content_hash": "<hash>",
+        "credits": null,
+        "currency": "PKR",
+        "draft_reasons": [
+          "test_mode",
+          "company_details_missing"
+        ],
+        "due": false,
+        "kind": "invoice",
+        "lines": [
+          {
+            "amount": 45000,
+            "description": "Growth (monthly)",
+            "quantity": 1,
+            "unit_amount": 45000
+          }
+        ],
+        "live": false,
+        "number": "TEST-<year>-n+3",
+        "purpose": "subscription",
+        "status": "paid",
+        "subtotal": "45000.00",
+        "tax_lines": [
+          {
+            "amount": 5850,
+            "label": "Sindh sales tax on services",
+            "province": "Sindh",
+            "rate": 0.13
+          }
+        ],
+        "tax_total": "5850.00",
+        "total": "50850.00"
+      }
+    ],
+    "notices": [
+      {
+        "data": {
+          "days": 7,
+          "subject": "user"
+        },
+        "type": "billing_trial_started",
+        "user_id": "<uuid:1>"
+      },
+      {
+        "data": {
+          "amount": 50850,
+          "currency": "PKR",
+          "live": false,
+          "subject": "org",
+          "title": "Growth"
+        },
+        "type": "billing_payment_succeeded",
+        "user_id": "<uuid:3>"
+      },
+      {
+        "data": {
+          "amount": 16950,
+          "currency": "PKR",
+          "live": false,
+          "subject": "org",
+          "title": "Starter"
+        },
+        "type": "billing_payment_succeeded",
+        "user_id": "<uuid:3>"
+      },
+      {
+        "data": {
+          "amount": 50850,
+          "currency": "PKR",
+          "live": false,
+          "subject": "org",
+          "title": "Growth"
+        },
+        "type": "billing_payment_succeeded",
+        "user_id": "<uuid:4>"
+      },
+      {
+        "data": {
+          "amount": 16950,
+          "currency": "PKR",
+          "live": false,
+          "subject": "org",
+          "title": "Starter"
+        },
+        "type": "billing_payment_succeeded",
+        "user_id": "<uuid:4>"
+      },
+      {
+        "data": {
+          "amount": 3499,
+          "currency": "PKR",
+          "live": false,
+          "subject": "user",
+          "title": "Student Pro"
+        },
+        "type": "billing_payment_succeeded",
+        "user_id": "<uuid:1>"
+      },
+      {
+        "data": {
+          "reason": "card_declined",
+          "renewal": true,
+          "subject": "org",
+          "title": "Starter renewal"
+        },
+        "type": "billing_payment_failed",
+        "user_id": "<uuid:3>"
+      },
+      {
+        "data": {
+          "reason": "card_declined",
+          "renewal": true,
+          "subject": "org",
+          "title": "Starter renewal"
+        },
+        "type": "billing_payment_failed",
+        "user_id": "<uuid:3>"
+      },
+      {
+        "data": {
+          "reason": "card_declined",
+          "renewal": true,
+          "subject": "org",
+          "title": "Starter renewal"
+        },
+        "type": "billing_payment_failed",
+        "user_id": "<uuid:4>"
+      },
+      {
+        "data": {
+          "reason": "card_declined",
+          "renewal": true,
+          "subject": "org",
+          "title": "Starter renewal"
+        },
+        "type": "billing_payment_failed",
+        "user_id": "<uuid:4>"
+      },
+      {
+        "data": {
+          "reason": "card_declined",
+          "renewal": false,
+          "subject": "user",
+          "title": "Student Pro"
+        },
+        "type": "billing_payment_failed",
+        "user_id": "<uuid:5>"
+      }
+    ],
+    "payments": [
+      {
+        "amount": "16950.00",
+        "currency": "PKR",
+        "gateway": "simulated",
+        "gateway_payment_id": "pay_golden_org_first",
+        "kind": "subscription",
+        "live": false,
+        "method": "card",
+        "refunded_amount": "0.00",
+        "status": "succeeded"
+      },
+      {
+        "amount": "3499.00",
+        "currency": "PKR",
+        "gateway": "simulated",
+        "gateway_payment_id": "pay_golden_trial",
+        "kind": "subscription",
+        "live": false,
+        "method": "card",
+        "refunded_amount": "0.00",
+        "status": "succeeded"
+      },
+      {
+        "amount": "50850.00",
+        "currency": "PKR",
+        "gateway": "simulated",
+        "gateway_payment_id": "pay_golden_up",
+        "kind": "subscription",
+        "live": false,
+        "method": "card",
+        "refunded_amount": "0.00",
+        "status": "succeeded"
+      }
+    ],
+    "renewalFailed": {
+      "applied": {
+        "ok": true,
+        "value": "past_due"
+      },
+      "recorded": {
+        "duplicate": false
+      }
+    },
+    "secondFail": {
+      "applied": {
+        "ok": true,
+        "value": "past_due"
+      },
+      "recorded": {
+        "duplicate": false
+      }
+    },
+    "subscriptions": [
+      {
+        "cancel_at_period_end": false,
+        "charge_pending": false,
+        "currency": "PKR",
+        "ended_reason": null,
+        "gateway": "simulated",
+        "grace": false,
+        "live": false,
+        "next_period_paid": false,
+        "next_plan_id": null,
+        "payment_method": "card",
+        "period_amount": "3499.00",
+        "period_ends": "future",
+        "plan_id": "student_pro_yearly",
+        "retry_count": 0,
+        "retry_set": false,
+        "status": "active",
+        "subject_id": "<uuid:1>",
+        "subject_type": "user"
+      },
+      {
+        "cancel_at_period_end": false,
+        "charge_pending": false,
+        "currency": "PKR",
+        "ended_reason": null,
+        "gateway": "simulated",
+        "grace": false,
+        "live": false,
+        "next_period_paid": false,
+        "next_plan_id": null,
+        "payment_method": "card",
+        "period_amount": "45000.00",
+        "period_ends": "future",
+        "plan_id": "recruiter_growth_monthly",
+        "retry_count": 0,
+        "retry_set": false,
+        "status": "active",
+        "subject_id": "<uuid:2>",
+        "subject_type": "org"
+      },
+      {
+        "cancel_at_period_end": false,
+        "charge_pending": false,
+        "currency": "PKR",
+        "ended_reason": "upgraded",
+        "gateway": "simulated",
+        "grace": true,
+        "live": false,
+        "next_period_paid": false,
+        "next_plan_id": null,
+        "payment_method": "card",
+        "period_amount": "15000.00",
+        "period_ends": "past",
+        "plan_id": "recruiter_starter_monthly",
+        "retry_count": 2,
+        "retry_set": true,
+        "status": "cancelled",
+        "subject_id": "<uuid:2>",
+        "subject_type": "org"
+      }
+    ],
+    "tick": {
+      "licences_unpaid": 0,
+      "past_due": 0,
+      "periods_ended": 1,
+      "reminders": 0,
+      "trials_ended": 0
+    },
+    "trial": {
+      "ok": true,
+      "value": true
+    },
+    "upgraded": {
+      "applied": {
+        "ok": true,
+        "value": "paid"
+      },
+      "recorded": {
+        "duplicate": false
+      }
+    },
+    "upQuote": {
+      "amount": 50850,
+      "currency": "PKR",
+      "gateway": "simulated",
+      "live": false,
+      "quote": {
+        "currency": "PKR",
+        "document": "invoice",
+        "draft_reasons": [
+          "company_details_missing"
+        ],
+        "lines": [
+          {
+            "amount": 45000,
+            "description": "Growth (monthly)",
+            "quantity": 1,
+            "unit_amount": 45000
+          }
+        ],
+        "subtotal": 45000,
+        "tax_lines": [
+          {
+            "amount": 5850,
+            "label": "Sindh sales tax on services",
+            "province": "Sindh",
+            "rate": 0.13
+          }
+        ],
+        "tax_total": 5850,
+        "total": 50850
+      },
+      "session_id": "<uuid:6>",
+      "status": "open"
+    }
+  },
+  "paid": {
+    "again": {
+      "applied": null,
+      "recorded": {
+        "duplicate": true
+      }
+    },
+    "events": [
+      {
+        "error": null,
+        "event_id": "evt_pay_golden_student",
+        "gateway": "simulated",
+        "live": false,
+        "outcome": "paid",
+        "processed": true,
+        "type": "payment.succeeded"
+      },
+      {
+        "error": "paid 1.00 PKR for a session of 16950.00 PKR",
+        "event_id": "evt_mismatch",
+        "gateway": "simulated",
+        "live": false,
+        "outcome": "amount_mismatch",
+        "processed": true,
+        "type": "payment.succeeded"
+      },
+      {
+        "error": "the event's gateway or mode does not match its checkout session",
+        "event_id": "evt_wrong_gw",
+        "gateway": "safepay",
+        "live": false,
+        "outcome": "session_mismatch",
+        "processed": true,
+        "type": "payment.succeeded"
+      },
+      {
+        "error": null,
+        "event_id": "evt_pay_golden_org",
+        "gateway": "simulated",
+        "live": false,
+        "outcome": "paid",
+        "processed": true,
+        "type": "payment.succeeded"
+      }
+    ],
+    "first": {
+      "applied": {
+        "ok": true,
+        "value": "paid"
+      },
+      "recorded": {
+        "duplicate": false
+      }
+    },
+    "grants": [
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "cv.insights",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:1>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "cv.pdf_export",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:1>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "cv.refresh_on_demand",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:1>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "cv.templates",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:1>",
+        "value": 5
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "cv.viewer_names",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:1>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "insights.post_survey",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:1>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "privacy.record_viewers",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:1>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "student.plan",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:1>",
+        "value": "pro"
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "contact.credits",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": 25
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "jobs.active_posts",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": 3
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "org.plan",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": "starter"
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "org.seats",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": 1
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "recruit.saved_searches",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "recruit.shortlists",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "talent.full_profile",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": true
+      }
+    ],
+    "invoices": [
+      {
+        "bill_to": {
+          "email": "amna@billing-golden.test",
+          "name": "Amna Plover"
+        },
+        "content_hash": "<hash>",
+        "credits": null,
+        "currency": "PKR",
+        "draft_reasons": [
+          "test_mode",
+          "company_details_missing"
+        ],
+        "due": false,
+        "kind": "receipt",
+        "lines": [
+          {
+            "amount": 399,
+            "description": "Student Pro (monthly)",
+            "quantity": 1,
+            "unit_amount": 399
+          }
+        ],
+        "live": false,
+        "number": "TEST-<year>-n+1",
+        "purpose": "subscription",
+        "status": "paid",
+        "subtotal": "399.00",
+        "tax_lines": [],
+        "tax_total": "0.00",
+        "total": "399.00"
+      },
+      {
+        "bill_to": {
+          "address": "Karachi",
+          "domain": "kestrelpay.test",
+          "name": "Kestrel Pay",
+          "ntn": null,
+          "province": "Sindh"
+        },
+        "content_hash": "<hash>",
+        "credits": null,
+        "currency": "PKR",
+        "draft_reasons": [
+          "test_mode",
+          "company_details_missing"
+        ],
+        "due": false,
+        "kind": "invoice",
+        "lines": [
+          {
+            "amount": 15000,
+            "description": "Starter (monthly)",
+            "quantity": 1,
+            "unit_amount": 15000
+          }
+        ],
+        "live": false,
+        "number": "TEST-<year>-n+2",
+        "purpose": "subscription",
+        "status": "paid",
+        "subtotal": "15000.00",
+        "tax_lines": [
+          {
+            "amount": 1950,
+            "label": "Sindh sales tax on services",
+            "province": "Sindh",
+            "rate": 0.13
+          }
+        ],
+        "tax_total": "1950.00",
+        "total": "16950.00"
+      }
+    ],
+    "mismatch": {
+      "applied": {
+        "ok": true,
+        "value": "amount_mismatch"
+      },
+      "recorded": {
+        "duplicate": false
+      }
+    },
+    "notices": [
+      {
+        "data": {
+          "amount": 16950,
+          "currency": "PKR",
+          "live": false,
+          "subject": "org",
+          "title": "Starter"
+        },
+        "type": "billing_payment_succeeded",
+        "user_id": "<uuid:3>"
+      },
+      {
+        "data": {
+          "amount": 16950,
+          "currency": "PKR",
+          "live": false,
+          "subject": "org",
+          "title": "Starter"
+        },
+        "type": "billing_payment_succeeded",
+        "user_id": "<uuid:4>"
+      },
+      {
+        "data": {
+          "amount": 399,
+          "currency": "PKR",
+          "live": false,
+          "subject": "user",
+          "title": "Student Pro"
+        },
+        "type": "billing_payment_succeeded",
+        "user_id": "<uuid:1>"
+      }
+    ],
+    "orgPaid": {
+      "applied": {
+        "ok": true,
+        "value": "paid"
+      },
+      "recorded": {
+        "duplicate": false
+      }
+    },
+    "payments": [
+      {
+        "amount": "16950.00",
+        "currency": "PKR",
+        "gateway": "simulated",
+        "gateway_payment_id": "pay_golden_org",
+        "kind": "subscription",
+        "live": false,
+        "method": "wallet",
+        "refunded_amount": "0.00",
+        "status": "succeeded"
+      },
+      {
+        "amount": "399.00",
+        "currency": "PKR",
+        "gateway": "simulated",
+        "gateway_payment_id": "pay_golden_student",
+        "kind": "subscription",
+        "live": false,
+        "method": "card",
+        "refunded_amount": "0.00",
+        "status": "succeeded"
+      }
+    ],
+    "sessions": [
+      {
+        "live": false,
+        "purpose": "subscription",
+        "status": "paid"
+      },
+      {
+        "live": false,
+        "purpose": "subscription",
+        "status": "paid"
+      }
+    ],
+    "subscriptions": [
+      {
+        "cancel_at_period_end": false,
+        "charge_pending": false,
+        "currency": "PKR",
+        "ended_reason": null,
+        "gateway": "simulated",
+        "grace": false,
+        "live": false,
+        "next_period_paid": false,
+        "next_plan_id": null,
+        "payment_method": "card",
+        "period_amount": "399.00",
+        "period_ends": "future",
+        "plan_id": "student_pro_monthly",
+        "retry_count": 0,
+        "retry_set": false,
+        "status": "active",
+        "subject_id": "<uuid:1>",
+        "subject_type": "user"
+      },
+      {
+        "cancel_at_period_end": false,
+        "charge_pending": false,
+        "currency": "PKR",
+        "ended_reason": null,
+        "gateway": "simulated",
+        "grace": false,
+        "live": false,
+        "next_period_paid": false,
+        "next_plan_id": null,
+        "payment_method": "wallet",
+        "period_amount": "15000.00",
+        "period_ends": "future",
+        "plan_id": "recruiter_starter_monthly",
+        "retry_count": 0,
+        "retry_set": false,
+        "status": "active",
+        "subject_id": "<uuid:2>",
+        "subject_type": "org"
+      }
+    ],
+    "tasks": [
+      {
+        "detail": {
+          "expected": 16950,
+          "paid": 1
+        },
+        "kind": "amount_mismatch",
+        "subject_type": "org"
+      }
+    ],
+    "unknownSession": {
+      "code": "P0001",
+      "message": "event evt_unknown names an unknown checkout session",
+      "ok": false
+    },
+    "wrongGateway": {
+      "applied": {
+        "ok": true,
+        "value": "session_mismatch"
+      },
+      "recorded": {
+        "duplicate": false
+      }
+    }
+  },
+  "refunds": {
+    "addOnPaid": {
+      "applied": {
+        "ok": true,
+        "value": "paid"
+      },
+      "recorded": {
+        "duplicate": false
+      }
+    },
+    "addOnRefund": {
+      "applied": {
+        "ok": true,
+        "value": "refunded"
+      },
+      "recorded": {
+        "duplicate": false
+      }
+    },
+    "full": {
+      "applied": {
+        "ok": true,
+        "value": "refunded"
+      },
+      "recorded": {
+        "duplicate": false
+      }
+    },
+    "grants": [
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "contact.credits",
+        "revoked_reason": "refunded",
+        "source": "add_on",
+        "subject_id": "<uuid:1>",
+        "value": 10
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "contact.credits",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:1>",
+        "value": 25
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "contact.credits",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:1>",
+        "value": 25
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "jobs.active_posts",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:1>",
+        "value": 3
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "jobs.active_posts",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:1>",
+        "value": 3
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "org.plan",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:1>",
+        "value": "starter"
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "org.plan",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:1>",
+        "value": "starter"
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "org.seats",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:1>",
+        "value": 1
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "org.seats",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:1>",
+        "value": 1
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "recruit.saved_searches",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:1>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "recruit.saved_searches",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:1>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "recruit.shortlists",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:1>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "recruit.shortlists",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:1>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "talent.full_profile",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:1>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "talent.full_profile",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:1>",
+        "value": true
+      }
+    ],
+    "invoices": [
+      {
+        "bill_to": {
+          "address": "Karachi",
+          "domain": "kestrelpay.test",
+          "name": "Kestrel Pay",
+          "ntn": null,
+          "province": "Sindh"
+        },
+        "content_hash": "<hash>",
+        "credits": null,
+        "currency": "PKR",
+        "draft_reasons": [
+          "test_mode",
+          "company_details_missing"
+        ],
+        "due": false,
+        "kind": "invoice",
+        "lines": [
+          {
+            "amount": 15000,
+            "description": "Starter (monthly)",
+            "quantity": 1,
+            "unit_amount": 15000
+          }
+        ],
+        "live": false,
+        "number": "TEST-<year>-n+1",
+        "purpose": "subscription",
+        "status": "paid",
+        "subtotal": "15000.00",
+        "tax_lines": [
+          {
+            "amount": 1950,
+            "label": "Sindh sales tax on services",
+            "province": "Sindh",
+            "rate": 0.13
+          }
+        ],
+        "tax_total": "1950.00",
+        "total": "16950.00"
+      },
+      {
+        "bill_to": {
+          "address": "Karachi",
+          "domain": "kestrelpay.test",
+          "name": "Kestrel Pay",
+          "ntn": null,
+          "province": "Sindh"
+        },
+        "content_hash": "<hash>",
+        "credits": null,
+        "currency": "PKR",
+        "draft_reasons": [
+          "test_mode",
+          "company_details_missing"
+        ],
+        "due": false,
+        "kind": "invoice",
+        "lines": [
+          {
+            "amount": 15000,
+            "description": "Starter (monthly) renewal",
+            "quantity": 1,
+            "unit_amount": 15000
+          }
+        ],
+        "live": false,
+        "number": "TEST-<year>-n+2",
+        "purpose": "subscription",
+        "status": "paid",
+        "subtotal": "15000.00",
+        "tax_lines": [
+          {
+            "amount": 1950,
+            "label": "Sindh sales tax on services",
+            "province": "Sindh",
+            "rate": 0.13
+          }
+        ],
+        "tax_total": "1950.00",
+        "total": "16950.00"
+      },
+      {
+        "bill_to": {
+          "address": "Karachi",
+          "domain": "kestrelpay.test",
+          "name": "Kestrel Pay",
+          "ntn": null,
+          "province": "Sindh"
+        },
+        "content_hash": "<hash>",
+        "credits": null,
+        "currency": "PKR",
+        "draft_reasons": [
+          "test_mode",
+          "company_details_missing"
+        ],
+        "due": false,
+        "kind": "invoice",
+        "lines": [
+          {
+            "amount": 3000,
+            "description": "Contact credits (valid 90 days)",
+            "quantity": 10,
+            "unit_amount": 300
+          }
+        ],
+        "live": false,
+        "number": "TEST-<year>-n+3",
+        "purpose": "add_on",
+        "status": "paid",
+        "subtotal": "3000.00",
+        "tax_lines": [
+          {
+            "amount": 390,
+            "label": "Sindh sales tax on services",
+            "province": "Sindh",
+            "rate": 0.13
+          }
+        ],
+        "tax_total": "390.00",
+        "total": "3390.00"
+      },
+      {
+        "bill_to": {
+          "address": "Karachi",
+          "domain": "kestrelpay.test",
+          "name": "Kestrel Pay",
+          "ntn": null,
+          "province": "Sindh"
+        },
+        "content_hash": "<hash>",
+        "credits": "TEST-<year>-n+2",
+        "currency": "PKR",
+        "draft_reasons": [
+          "test_mode"
+        ],
+        "due": false,
+        "kind": "credit_note",
+        "lines": [
+          {
+            "amount": -1000,
+            "description": "Refund of TEST-<year>-n+2",
+            "quantity": 1,
+            "unit_amount": -1000
+          }
+        ],
+        "live": false,
+        "number": "TEST-CN-<year>-n+1",
+        "purpose": "refund",
+        "status": "issued",
+        "subtotal": "-1000.00",
+        "tax_lines": [],
+        "tax_total": "0.00",
+        "total": "-1000.00"
+      },
+      {
+        "bill_to": {
+          "address": "Karachi",
+          "domain": "kestrelpay.test",
+          "name": "Kestrel Pay",
+          "ntn": null,
+          "province": "Sindh"
+        },
+        "content_hash": "<hash>",
+        "credits": "TEST-<year>-n+2",
+        "currency": "PKR",
+        "draft_reasons": [
+          "test_mode"
+        ],
+        "due": false,
+        "kind": "credit_note",
+        "lines": [
+          {
+            "amount": -15950,
+            "description": "Refund of TEST-<year>-n+2",
+            "quantity": 1,
+            "unit_amount": -15950
+          }
+        ],
+        "live": false,
+        "number": "TEST-CN-<year>-n+2",
+        "purpose": "refund",
+        "status": "issued",
+        "subtotal": "-15950.00",
+        "tax_lines": [],
+        "tax_total": "0.00",
+        "total": "-15950.00"
+      },
+      {
+        "bill_to": {
+          "address": "Karachi",
+          "domain": "kestrelpay.test",
+          "name": "Kestrel Pay",
+          "ntn": null,
+          "province": "Sindh"
+        },
+        "content_hash": "<hash>",
+        "credits": "TEST-<year>-n+3",
+        "currency": "PKR",
+        "draft_reasons": [
+          "test_mode"
+        ],
+        "due": false,
+        "kind": "credit_note",
+        "lines": [
+          {
+            "amount": -3390,
+            "description": "Refund of TEST-<year>-n+3",
+            "quantity": 1,
+            "unit_amount": -3390
+          }
+        ],
+        "live": false,
+        "number": "TEST-CN-<year>-n+3",
+        "purpose": "refund",
+        "status": "issued",
+        "subtotal": "-3390.00",
+        "tax_lines": [],
+        "tax_total": "0.00",
+        "total": "-3390.00"
+      }
+    ],
+    "nothing": {
+      "applied": {
+        "ok": true,
+        "value": "nothing_to_refund"
+      },
+      "recorded": {
+        "duplicate": false
+      }
+    },
+    "notices": [
+      {
+        "data": {
+          "plan": "Starter",
+          "reason": "refunded",
+          "subject": "org"
+        },
+        "type": "billing_subscription_ended",
+        "user_id": "<uuid:2>"
+      },
+      {
+        "data": {
+          "plan": "Starter",
+          "reason": "refunded",
+          "subject": "org"
+        },
+        "type": "billing_subscription_ended",
+        "user_id": "<uuid:3>"
+      },
+      {
+        "data": {
+          "amount": 1000,
+          "currency": "PKR",
+          "subject": "org"
+        },
+        "type": "billing_refund",
+        "user_id": "<uuid:2>"
+      },
+      {
+        "data": {
+          "amount": 15950,
+          "currency": "PKR",
+          "subject": "org"
+        },
+        "type": "billing_refund",
+        "user_id": "<uuid:2>"
+      },
+      {
+        "data": {
+          "amount": 3390,
+          "currency": "PKR",
+          "subject": "org"
+        },
+        "type": "billing_refund",
+        "user_id": "<uuid:2>"
+      },
+      {
+        "data": {
+          "amount": 1000,
+          "currency": "PKR",
+          "subject": "org"
+        },
+        "type": "billing_refund",
+        "user_id": "<uuid:3>"
+      },
+      {
+        "data": {
+          "amount": 15950,
+          "currency": "PKR",
+          "subject": "org"
+        },
+        "type": "billing_refund",
+        "user_id": "<uuid:3>"
+      },
+      {
+        "data": {
+          "amount": 3390,
+          "currency": "PKR",
+          "subject": "org"
+        },
+        "type": "billing_refund",
+        "user_id": "<uuid:3>"
+      },
+      {
+        "data": {
+          "amount": 3390,
+          "currency": "PKR",
+          "live": false,
+          "subject": "org",
+          "title": "10 contact credits"
+        },
+        "type": "billing_payment_succeeded",
+        "user_id": "<uuid:2>"
+      },
+      {
+        "data": {
+          "amount": 16950,
+          "currency": "PKR",
+          "live": false,
+          "subject": "org",
+          "title": "Starter renewal"
+        },
+        "type": "billing_payment_succeeded",
+        "user_id": "<uuid:2>"
+      },
+      {
+        "data": {
+          "amount": 16950,
+          "currency": "PKR",
+          "live": false,
+          "subject": "org",
+          "title": "Starter"
+        },
+        "type": "billing_payment_succeeded",
+        "user_id": "<uuid:2>"
+      },
+      {
+        "data": {
+          "amount": 3390,
+          "currency": "PKR",
+          "live": false,
+          "subject": "org",
+          "title": "10 contact credits"
+        },
+        "type": "billing_payment_succeeded",
+        "user_id": "<uuid:3>"
+      },
+      {
+        "data": {
+          "amount": 16950,
+          "currency": "PKR",
+          "live": false,
+          "subject": "org",
+          "title": "Starter renewal"
+        },
+        "type": "billing_payment_succeeded",
+        "user_id": "<uuid:3>"
+      },
+      {
+        "data": {
+          "amount": 16950,
+          "currency": "PKR",
+          "live": false,
+          "subject": "org",
+          "title": "Starter"
+        },
+        "type": "billing_payment_succeeded",
+        "user_id": "<uuid:3>"
+      }
+    ],
+    "partial": {
+      "applied": {
+        "ok": true,
+        "value": "refunded"
+      },
+      "recorded": {
+        "duplicate": false
+      }
+    },
+    "payments": [
+      {
+        "amount": "3390.00",
+        "currency": "PKR",
+        "gateway": "simulated",
+        "gateway_payment_id": "pay_golden_credits",
+        "kind": "add_on",
+        "live": false,
+        "method": "card",
+        "refunded_amount": "3390.00",
+        "status": "refunded"
+      },
+      {
+        "amount": "16950.00",
+        "currency": "PKR",
+        "gateway": "simulated",
+        "gateway_payment_id": "pay_golden_r1",
+        "kind": "subscription",
+        "live": false,
+        "method": "card",
+        "refunded_amount": "0.00",
+        "status": "succeeded"
+      },
+      {
+        "amount": "16950.00",
+        "currency": "PKR",
+        "gateway": "simulated",
+        "gateway_payment_id": "pay_golden_r2",
+        "kind": "subscription",
+        "live": false,
+        "method": "card",
+        "refunded_amount": "16950.00",
+        "status": "refunded"
+      }
+    ],
+    "pending": [
+      {
+        "charge_pending": true,
+        "pending_charge": {
+          "currency": "PKR",
+          "document": "invoice",
+          "draft_reasons": [
+            "company_details_missing"
+          ],
+          "lines": [
+            {
+              "amount": 15000,
+              "description": "Starter (monthly) renewal",
+              "quantity": 1,
+              "unit_amount": 15000
+            }
+          ],
+          "subtotal": 15000,
+          "tax_lines": [
+            {
+              "amount": 1950,
+              "label": "Sindh sales tax on services",
+              "province": "Sindh",
+              "rate": 0.13
+            }
+          ],
+          "tax_total": 1950,
+          "total": 16950
+        }
+      }
+    ],
+    "renewed": {
+      "applied": {
+        "ok": true,
+        "value": "renewed"
+      },
+      "recorded": {
+        "duplicate": false
+      }
+    },
+    "subscriptions": [
+      {
+        "cancel_at_period_end": false,
+        "charge_pending": false,
+        "currency": "PKR",
+        "ended_reason": "refunded",
+        "gateway": "simulated",
+        "grace": false,
+        "live": false,
+        "next_period_paid": false,
+        "next_plan_id": null,
+        "payment_method": "card",
+        "period_amount": "15000.00",
+        "period_ends": "future",
+        "plan_id": "recruiter_starter_monthly",
+        "retry_count": 0,
+        "retry_set": false,
+        "status": "expired",
+        "subject_id": "<uuid:1>",
+        "subject_type": "org"
+      }
+    ],
+    "unknown": {
+      "code": "P0001",
+      "message": "refund re_golden_x names an unknown payment",
+      "ok": false
+    }
+  }
+}

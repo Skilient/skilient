@@ -58,8 +58,8 @@ describe("config", () => {
     expect(sameJson([1, 2], [2, 1])).toBe(false);
   });
   it("publishes only keys other services copy (never alerts.recipients' addresses), and the portals flag for identity", () => {
-    for (const k of ["feed.score", "survey.weights", "ranking.formula", "teacher.limits", "societies.limits", "events.ticket_limits", "graduates.rule"]) expect(isCopiedKey(k), k).toBe(true);
-    for (const k of ["alerts.recipients", "alerts.limits", "analytics.muted_events", "billing.live_mode", "portals.enabled"]) expect(isCopiedKey(k), k).toBe(false);
+    for (const k of ["feed.score", "survey.weights", "ranking.formula", "teacher.limits", "societies.limits", "events.ticket_limits", "graduates.rule", "billing.live_mode", "billing.add_ons", "billing.lifecycle", "billing.hire_fees", "billing.company", "billing.simulated_testers"]) expect(isCopiedKey(k), k).toBe(true);
+    for (const k of ["alerts.recipients", "alerts.limits", "analytics.muted_events", "portals.enabled"]) expect(isCopiedKey(k), k).toBe(false);
     expect(portalsPayload({ faculty: true, recruiter: false, university: true })).toEqual({ faculty: true, recruiter: false, university: true });
     expect(portalsPayload(null)).toBeNull();
   });

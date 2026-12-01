@@ -111,3 +111,7 @@ export async function jobs(w: CredentialsWorld, host: { clientsFor(caller: strin
 /** Credentials' events of a type (what ranking, notify, people and media read). */
 export const eventsOf = (w: CredentialsWorld, type: string) =>
   w.credentials<{ payload: Record<string, unknown>; producer: string }[]>`select payload, producer from platform.events where type = ${type} order by seq`.then((r) => [...r]);
+
+/** Credentials' copy of billing's entitlement.changed for a user (key to value), for other services' tests. */
+export const credentialsEntitlementsOf = (sql: postgres.Sql, subjectId: string) =>
+  sql<{ key: string; value: unknown }[]>`select key, value from credentials.entitlements where subject_id = ${subjectId} order by key`.then((r) => Object.fromEntries(r.map((x) => [x.key, x.value])));

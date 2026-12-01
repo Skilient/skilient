@@ -2683,5 +2683,189 @@
   "skilient.notify.v1.NotifyService/LastActive": {
     "p95Ms": 30,
     "dbTrips": 1
+  },
+  "skilient.billing.v1.BillingService/MyEntitlements": {
+    "p95Ms": 120,
+    "dbTrips": 70
+  },
+  "skilient.billing.v1.BillingService/RequireEntitlement": {
+    "p95Ms": 60,
+    "dbTrips": 8
+  },
+  "skilient.billing.v1.BillingService/OrgPlan": {
+    "p95Ms": 120,
+    "dbTrips": 40
+  },
+  "skilient.billing.v1.BillingService/UniSponsorship": {
+    "p95Ms": 80,
+    "dbTrips": 6
+  },
+  "skilient.billing.v1.BillingService/ConsumeQuota": {
+    "p95Ms": 60,
+    "dbTrips": 12
+  },
+  "skilient.billing.v1.BillingService/ReleaseQuota": {
+    "p95Ms": 40,
+    "dbTrips": 8
+  },
+  "skilient.billing.v1.BillingService/CreateCheckout": {
+    "p95Ms": 150,
+    "dbTrips": 20
+  },
+  "skilient.billing.v1.BillingService/CreateAddOnCheckout": {
+    "p95Ms": 150,
+    "dbTrips": 16
+  },
+  "skilient.billing.v1.BillingService/CreateInvoiceCheckout": {
+    "p95Ms": 100,
+    "dbTrips": 10
+  },
+  "skilient.billing.v1.BillingService/CheckoutSession": {
+    "p95Ms": 40,
+    "dbTrips": 1
+  },
+  "skilient.billing.v1.BillingService/CancelCheckout": {
+    "p95Ms": 40,
+    "dbTrips": 4
+  },
+  "skilient.billing.v1.BillingService/CompleteSimulatedCheckout": {
+    "p95Ms": 400,
+    "dbTrips": 120
+  },
+  "skilient.billing.v1.BillingService/StartTrial": {
+    "p95Ms": 250,
+    "dbTrips": 90
+  },
+  "skilient.billing.v1.BillingService/SchedulePlanChange": {
+    "p95Ms": 60,
+    "dbTrips": 10
+  },
+  "skilient.billing.v1.BillingService/CancelSubscription": {
+    "p95Ms": 250,
+    "dbTrips": 90
+  },
+  "skilient.billing.v1.BillingService/SaveBillingDetails": {
+    "p95Ms": 40,
+    "dbTrips": 4
+  },
+  "skilient.billing.v1.BillingService/RequestLicence": {
+    "p95Ms": 40,
+    "dbTrips": 6
+  },
+  "skilient.billing.v1.BillingService/DisputeHireFee": {
+    "p95Ms": 40,
+    "dbTrips": 6
+  },
+  "skilient.billing.v1.BillingService/BillingOverview": {
+    "p95Ms": 200,
+    "dbTrips": 90
+  },
+  "skilient.billing.v1.BillingService/InvoiceDocument": {
+    "p95Ms": 40,
+    "dbTrips": 1
+  },
+  "skilient.billing.v1.BillingService/MayUseSimulated": {
+    "p95Ms": 30,
+    "dbTrips": 1
+  },
+  "skilient.billing.v1.BillingService/RecordGatewayEvent": {
+    "p95Ms": 400,
+    "dbTrips": 120
+  },
+  "skilient.billing.v1.BillingService/OpsBillingSearch": {
+    "p95Ms": 200,
+    "dbTrips": 40
+  },
+  "skilient.billing.v1.BillingService/OpsBillingSubject": {
+    "p95Ms": 200,
+    "dbTrips": 120
+  },
+  "skilient.billing.v1.BillingService/OpsGrant": {
+    "p95Ms": 250,
+    "dbTrips": 90
+  },
+  "skilient.billing.v1.BillingService/OpsRevokeGrant": {
+    "p95Ms": 250,
+    "dbTrips": 90
+  },
+  "skilient.billing.v1.BillingService/OpsQuotaOverride": {
+    "p95Ms": 60,
+    "dbTrips": 10
+  },
+  "skilient.billing.v1.BillingService/OpsCompPlan": {
+    "p95Ms": 300,
+    "dbTrips": 120
+  },
+  "skilient.billing.v1.BillingService/OpsEndSubscription": {
+    "p95Ms": 300,
+    "dbTrips": 120
+  },
+  "skilient.billing.v1.BillingService/OpsIssueLicence": {
+    "p95Ms": 300,
+    "dbTrips": 120
+  },
+  "skilient.billing.v1.BillingService/OpsVoidInvoice": {
+    "p95Ms": 80,
+    "dbTrips": 14
+  },
+  "skilient.billing.v1.BillingService/OpsMarkInvoicePaid": {
+    "p95Ms": 250,
+    "dbTrips": 90
+  },
+  "skilient.billing.v1.BillingService/OpsRefund": {
+    "p95Ms": 60,
+    "dbTrips": 10
+  },
+  "skilient.billing.v1.BillingService/OpsResolveHireFee": {
+    "p95Ms": 250,
+    "dbTrips": 90
+  },
+  "skilient.billing.v1.BillingService/OpsSetTaxRate": {
+    "p95Ms": 40,
+    "dbTrips": 6
+  },
+  "skilient.billing.v1.BillingService/OpsSimulate": {
+    "p95Ms": 800,
+    "dbTrips": 400
+  },
+  "skilient.billing.v1.BillingService/OpsBillingTasks": {
+    "p95Ms": 80,
+    "dbTrips": 4
+  },
+  "skilient.billing.v1.BillingService/OpsCloseTask": {
+    "p95Ms": 40,
+    "dbTrips": 6
+  },
+  "skilient.billing.v1.BillingService/OpsRevenue": {
+    "p95Ms": 60,
+    "dbTrips": 2
+  },
+  "skilient.billing.v1.BillingService/OpsGatewayActivity": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.billing.v1.BillingService/OpsPlans": {
+    "p95Ms": 40,
+    "dbTrips": 1
+  },
+  "skilient.billing.v1.BillingService/OpsSetPlanPrice": {
+    "p95Ms": 40,
+    "dbTrips": 6
+  },
+  "skilient.billing.v1.BillingService/OpsPlanHistory": {
+    "p95Ms": 40,
+    "dbTrips": 1
+  },
+  "skilient.billing.v1.BillingService/NoticeFacts": {
+    "p95Ms": 60,
+    "dbTrips": 0
+  },
+  "skilient.billing.v1.BillingService/OpsInboxQueues": {
+    "p95Ms": 40,
+    "dbTrips": 1
+  },
+  "skilient.market.v1.MarketService/BillingSubjects": {
+    "p95Ms": 60,
+    "dbTrips": 5
   }
 }

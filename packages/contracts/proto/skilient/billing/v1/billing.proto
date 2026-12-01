@@ -1,0 +1,432 @@
+syntax = "proto3";
+
+package skilient.billing.v1;
+
+// billing: the entitlement registry, plans and their grant templates, grants (plan, add-on, sponsorship, trial,
+// admin) and their merge, usage counters and add-on top-ups, trials, checkout, subscriptions and their lifecycle,
+// payments, gateway events, invoices (gapless SKL, TEST and -CN series), tax rates, add-ons, hiring fees, billing
+// tasks, sponsorship and the staff billing tools (docs/azure/prd.md, service catalogue; docs/azure/billing-function-bins.md
+// maps every ported SQL function, the billing worker and web's billing code to a method, a consumer or a job here).
+//
+// Grants reach the services that gate paid actions as entitlement.changed (absolute values; null when a key is back
+// at its free value). Staff methods need the role and two-factor and are audited before and after in their
+// transaction. Refusals carry a short snake_case reason in the x-refusal metadata (services/billing/src/refusals.ts
+// lists each with today's wording; payment_required keeps the stack's SQLSTATE PT402). Times are RFC 3339 strings;
+// an empty string means none. Documents (`json`) have the shape the stack's function returned, so web reads them as
+// it does today. Nothing here takes a price, an amount owed or an entitlement from the client.
+service BillingService {
+  // ---- Entitlements (web; students, organisation members and university owners for their own subject) ----
+
+  // MyEntitlements: The caller's subject's merged entitlements and quotas, for showing or hiding controls only
+  // (my_entitlements). subject: user | org | university.
+  rpc MyEntitlements(MyEntitlementsRequest) returns (MyEntitlementsResponse);
+  // RequireEntitlement: Refuses with payment_required (SQLSTATE PT402) unless the caller's subject holds the key or
+  // has some of a metered key left (require_entitlement).
+  rpc RequireEntitlement(RequireEntitlementRequest) returns (RequireEntitlementResponse);
+  // OrgPlan: The organisation's plan page (/org/plan): the plan, seats, contact credits this period, live posts and
+  // the paid features.
+  rpc OrgPlan(OrgPlanRequest) returns (OrgPlanResponse);
+  // UniSponsorship: The university's sponsorship page (/uni/sponsorship): plan, final year, eligible and sponsored
+  // counts (hidden below 5).
+  rpc UniSponsorship(UniSponsorshipRequest) returns (UniSponsorshipResponse);
+
+  // ---- Quotas (market: the contact credit a contact request spends; one call per request) ----
+
+  // ConsumeQuota: Spends n of a metered key for a subject under the period counter's row lock, plan allowance first,
+  // then add-on top-ups ending soonest; refuses with payment_required when nothing is left, and contact credits while
+  // a hiring-fee invoice is overdue. Returns what is left.
+  rpc ConsumeQuota(ConsumeQuotaRequest) returns (ConsumeQuotaResponse);
+  // ReleaseQuota: Gives back what a failed write spent: this period's counter first, then the newest top-up.
+  rpc ReleaseQuota(ReleaseQuotaRequest) returns (ReleaseQuotaResponse);
+
+  // ---- Checkout and plans (web). Prices come from plans and config only; the reply holds a checkout link and is not stored ----
+
+  // CreateCheckout: Buy or change to a self-serve plan (create_checkout); the gateway is chosen by billing from its
+  // configuration.
+  rpc CreateCheckout(CreateCheckoutRequest) returns (CreateCheckoutResponse);
+  // CreateAddOnCheckout: Contact credits (5 to 100) or a sponsored post (create_add_on_checkout).
+  rpc CreateAddOnCheckout(CreateAddOnCheckoutRequest) returns (CreateAddOnCheckoutResponse);
+  // CreateInvoiceCheckout: Pay an issued invoice through the local gateway (create_invoice_checkout).
+  rpc CreateInvoiceCheckout(CreateInvoiceCheckoutRequest) returns (CreateInvoiceCheckoutResponse);
+  // CheckoutSession: What the checkout and return pages show (checkout_session).
+  rpc CheckoutSession(CheckoutSessionRequest) returns (CheckoutSessionResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // CancelCheckout: The payer leaves the checkout (cancel_checkout).
+  rpc CancelCheckout(CancelCheckoutRequest) returns (CancelCheckoutResponse);
+  // CompleteSimulatedCheckout: The simulated gateway's page: pays, fails or cancels the session as a signed simulated
+  // webhook through the same path a real gateway's takes. outcome: paid | failed | cancelled.
+  rpc CompleteSimulatedCheckout(CompleteSimulatedCheckoutRequest) returns (CompleteSimulatedCheckoutResponse);
+  // StartTrial: One 7-day Student Pro trial per student (start_trial).
+  rpc StartTrial(StartTrialRequest) returns (StartTrialResponse);
+  // SchedulePlanChange: A downgrade or interval change at renewal; plan_id 'free' cancels at period end
+  // (schedule_plan_change).
+  rpc SchedulePlanChange(SchedulePlanChangeRequest) returns (SchedulePlanChangeResponse);
+  // CancelSubscription: Cancel at period end, or resume (cancel_subscription).
+  rpc CancelSubscription(CancelSubscriptionRequest) returns (CancelSubscriptionResponse);
+  // SaveBillingDetails: Province, NTN and address of an organisation (admin or billing) or a university (owner)
+  // (save_billing_details).
+  rpc SaveBillingDetails(SaveBillingDetailsRequest) returns (SaveBillingDetailsResponse);
+  // RequestLicence: A university owner asks accounts staff for a licence (request_licence).
+  rpc RequestLicence(RequestLicenceRequest) returns (RequestLicenceResponse);
+  // DisputeHireFee: An organisation disputes a hiring fee within 14 days (dispute_hire_fee).
+  rpc DisputeHireFee(DisputeHireFeeRequest) returns (DisputeHireFeeResponse);
+  // BillingOverview: Everything /settings/billing, /org/billing and /uni/billing show, in one call (billing_overview).
+  rpc BillingOverview(BillingOverviewRequest) returns (BillingOverviewResponse);
+  // InvoiceDocument: One invoice, receipt or credit note with everything the PDF prints (invoice_document); its
+  // readers and accounts staff.
+  rpc InvoiceDocument(InvoiceDocumentRequest) returns (InvoiceDocumentResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // MayUseSimulated: Whether this person may use the simulated gateway (staff and billing.simulated_testers).
+  rpc MayUseSimulated(MayUseSimulatedRequest) returns (MayUseSimulatedResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // ---- Gateway webhooks (web forwards the raw body and headers; billing verifies, stores once and applies) ----
+
+  // RecordGatewayEvent: Verifies the gateway's signature and timestamp with its adapter, stores each event once
+  // (gateway + event id unique) and applies it. status is the HTTP status web answers the gateway with.
+  rpc RecordGatewayEvent(RecordGatewayEventRequest) returns (RecordGatewayEventResponse);
+
+  // ---- Staff (accounts staff with two-factor; plan prices super admins; writes audited before and after) ----
+
+  // OpsBillingSearch: Students, organisations and universities by name or id (ops_billing_search).
+  rpc OpsBillingSearch(OpsBillingSearchRequest) returns (OpsBillingSearchResponse);
+  // OpsBillingSubject: One subject's entitlements, subscriptions, grants, counters, fees, add-ons, payments and
+  // invoices (ops_billing_subject).
+  rpc OpsBillingSubject(OpsBillingSubjectRequest) returns (OpsBillingSubjectResponse);
+  // OpsGrant: A manual grant with a reason and an expiry within three years (ops_grant).
+  rpc OpsGrant(OpsGrantRequest) returns (OpsGrantResponse);
+  rpc OpsRevokeGrant(OpsRevokeGrantRequest) returns (OpsRevokeGrantResponse);
+  // OpsQuotaOverride: Sets what this period's counter shows as used (ops_quota_override).
+  rpc OpsQuotaOverride(OpsQuotaOverrideRequest) returns (OpsQuotaOverrideResponse);
+  // OpsCompPlan: A plan's grants for 1 to 36 months, no payment (ops_comp_plan).
+  rpc OpsCompPlan(OpsCompPlanRequest) returns (OpsCompPlanResponse);
+  rpc OpsEndSubscription(OpsEndSubscriptionRequest) returns (OpsEndSubscriptionResponse);
+  // OpsIssueLicence: A university licence or its renewal: active on issue, invoice due in 30 days (ops_issue_licence).
+  rpc OpsIssueLicence(OpsIssueLicenceRequest) returns (OpsIssueLicenceResponse);
+  rpc OpsVoidInvoice(OpsVoidInvoiceRequest) returns (OpsVoidInvoiceResponse);
+  // OpsMarkInvoicePaid: A bank transfer arrived (ops_mark_invoice_paid).
+  rpc OpsMarkInvoicePaid(OpsMarkInvoicePaidRequest) returns (OpsMarkInvoicePaidResponse);
+  // OpsRefund: Refund through the gateway (the billing-refund job) or recorded for a bank transfer (ops_refund).
+  // Without an amount it refunds what is left.
+  rpc OpsRefund(OpsRefundRequest) returns (OpsRefundResponse);
+  // OpsResolveHireFee: outcome: paid | void | waived (ops_resolve_hire_fee).
+  rpc OpsResolveHireFee(OpsResolveHireFeeRequest) returns (OpsResolveHireFeeResponse);
+  rpc OpsSetTaxRate(OpsSetTaxRateRequest) returns (OpsSetTaxRateResponse);
+  // OpsSimulate: Test tools on a test subscription: fail_next | renew_now | end_grace | retry_now; then runs the tick
+  // (ops_simulate).
+  rpc OpsSimulate(OpsSimulateRequest) returns (OpsSimulateResponse);
+  // OpsBillingTasks: Open billing tasks, disputed hiring fees and failed gateway events (ops_billing_tasks).
+  rpc OpsBillingTasks(OpsBillingTasksRequest) returns (OpsBillingTasksResponse);
+  rpc OpsCloseTask(OpsCloseTaskRequest) returns (OpsCloseTaskResponse);
+  // OpsRevenue: Live money only: MRR, active plans, last 30 days, churn, open hiring fees (ops_revenue).
+  rpc OpsRevenue(OpsRevenueRequest) returns (OpsRevenueResponse);
+  // OpsGatewayActivity: Events per gateway, queues, tax rates, readiness of each adapter (ops_gateway_activity).
+  rpc OpsGatewayActivity(OpsGatewayActivityRequest) returns (OpsGatewayActivityResponse);
+  // OpsPlans: Plans and prices for /ops/config/plans (any staff) (ops_plans).
+  rpc OpsPlans(OpsPlansRequest) returns (OpsPlansResponse);
+  // OpsSetPlanPrice: New subscriptions and renewals use it (super admin) (ops_set_plan_price). A price left out means
+  // the plan has none in that currency.
+  rpc OpsSetPlanPrice(OpsSetPlanPriceRequest) returns (OpsSetPlanPriceResponse);
+  rpc OpsPlanHistory(OpsPlanHistoryRequest) returns (OpsPlanHistoryResponse);
+
+  // ---- Other services' batch reads (billing's own staff check accepted for trust's inbox) ----
+
+  // NoticeFacts: Who each billing notice goes to (billing_readers: the student; an organisation's active admin and
+  // billing members; a university's owner) and the universities' names sponsorship notices quote. subjects_json:
+  // [{subject_type, subject_id}].
+  rpc NoticeFacts(NoticeFactsRequest) returns (NoticeFactsResponse);
+  // OpsInboxQueues: Open billing tasks for trust's /ops inbox (accounts staff, checked by trust).
+  rpc OpsInboxQueues(OpsInboxQueuesRequest) returns (OpsInboxQueuesResponse);
+}
+
+message MyEntitlementsRequest {
+  string subject = 1;
+}
+message MyEntitlementsResponse {
+  string json = 1;
+}
+message RequireEntitlementRequest {
+  string key = 1;
+}
+message RequireEntitlementResponse {}
+message OrgPlanRequest {}
+message OrgPlanResponse {
+  string json = 1;
+}
+message UniSponsorshipRequest {}
+message UniSponsorshipResponse {
+  string json = 1;
+}
+message ConsumeQuotaRequest {
+  string subject_id = 1;
+  string key = 2;
+  int32 amount = 3;
+}
+message ConsumeQuotaResponse {
+  int32 remaining = 1;
+}
+message ReleaseQuotaRequest {
+  string subject_id = 1;
+  string key = 2;
+  int32 amount = 3;
+}
+message ReleaseQuotaResponse {}
+message CreateCheckoutRequest {
+  string subject = 1;
+  string plan_id = 2;
+  string currency = 3;
+  string key = 4;
+  string origin = 5;
+}
+message CreateCheckoutResponse {
+  string json = 1;
+  string redirect_url = 2;
+}
+message CreateAddOnCheckoutRequest {
+  string kind = 1;
+  int32 quantity = 2;
+  string job_id = 3;
+  string currency = 4;
+  string key = 5;
+  string origin = 6;
+}
+message CreateAddOnCheckoutResponse {
+  string json = 1;
+  string redirect_url = 2;
+}
+message CreateInvoiceCheckoutRequest {
+  string subject = 1;
+  string invoice_id = 2;
+  string key = 3;
+  string origin = 4;
+}
+message CreateInvoiceCheckoutResponse {
+  string json = 1;
+  string redirect_url = 2;
+}
+message CheckoutSessionRequest {
+  string session_id = 1;
+}
+message CheckoutSessionResponse {
+  string json = 1;
+}
+message CancelCheckoutRequest {
+  string session_id = 1;
+}
+message CancelCheckoutResponse {}
+message CompleteSimulatedCheckoutRequest {
+  string session_id = 1;
+  string outcome = 2;
+}
+message CompleteSimulatedCheckoutResponse {
+  string outcome = 1;
+}
+message StartTrialRequest {}
+message StartTrialResponse {
+  string subscription_id = 1;
+}
+message SchedulePlanChangeRequest {
+  string subject = 1;
+  string plan_id = 2;
+}
+message SchedulePlanChangeResponse {}
+message CancelSubscriptionRequest {
+  string subject = 1;
+  bool resume = 2;
+}
+message CancelSubscriptionResponse {}
+message SaveBillingDetailsRequest {
+  string subject = 1;
+  string json = 2;
+}
+message SaveBillingDetailsResponse {}
+message RequestLicenceRequest {
+  string level = 1;
+  string note = 2;
+}
+message RequestLicenceResponse {}
+message DisputeHireFeeRequest {
+  string fee_id = 1;
+  string kind = 2;
+  string reason = 3;
+}
+message DisputeHireFeeResponse {}
+message BillingOverviewRequest {
+  string subject = 1;
+}
+message BillingOverviewResponse {
+  string json = 1;
+}
+message InvoiceDocumentRequest {
+  string invoice_id = 1;
+}
+message InvoiceDocumentResponse {
+  string json = 1;
+}
+message MayUseSimulatedRequest {}
+message MayUseSimulatedResponse {
+  bool allowed = 1;
+}
+message RecordGatewayEventRequest {
+  string gateway = 1;
+  bytes raw_body = 2;
+  string headers_json = 3;
+}
+message RecordGatewayEventResponse {
+  int32 status = 1;
+  string outcome = 2;
+  string error_code = 3;
+  int32 stored = 4;
+  int32 duplicates = 5;
+}
+message OpsBillingSearchRequest {
+  string q = 1;
+}
+message OpsBillingSearchResponse {
+  string json = 1;
+}
+message OpsBillingSubjectRequest {
+  string subject_type = 1;
+  string subject_id = 2;
+}
+message OpsBillingSubjectResponse {
+  string json = 1;
+}
+message OpsGrantRequest {
+  string subject_type = 1;
+  string subject_id = 2;
+  string key = 3;
+  string value_json = 4;
+  string ends_at = 5;
+  string reason = 6;
+}
+message OpsGrantResponse {
+  string grant_id = 1;
+}
+message OpsRevokeGrantRequest {
+  string grant_id = 1;
+  string reason = 2;
+}
+message OpsRevokeGrantResponse {}
+message OpsQuotaOverrideRequest {
+  string subject_type = 1;
+  string subject_id = 2;
+  string key = 3;
+  int32 used = 4;
+  string reason = 5;
+}
+message OpsQuotaOverrideResponse {}
+message OpsCompPlanRequest {
+  string subject_type = 1;
+  string subject_id = 2;
+  string plan_id = 3;
+  int32 months = 4;
+  string reason = 5;
+  string po_number = 6;
+}
+message OpsCompPlanResponse {
+  string subscription_id = 1;
+}
+message OpsEndSubscriptionRequest {
+  string subscription_id = 1;
+  string reason = 2;
+}
+message OpsEndSubscriptionResponse {}
+message OpsIssueLicenceRequest {
+  string university_id = 1;
+  string level = 2;
+  string starts = 3;
+  string po_number = 4;
+  string reason = 5;
+}
+message OpsIssueLicenceResponse {
+  string invoice_id = 1;
+}
+message OpsVoidInvoiceRequest {
+  string invoice_id = 1;
+  string reason = 2;
+}
+message OpsVoidInvoiceResponse {}
+message OpsMarkInvoicePaidRequest {
+  string invoice_id = 1;
+  string reference = 2;
+  string reason = 3;
+}
+message OpsMarkInvoicePaidResponse {}
+message OpsRefundRequest {
+  string payment_id = 1;
+  optional double amount = 2;
+  string reason = 3;
+}
+message OpsRefundResponse {}
+message OpsResolveHireFeeRequest {
+  string fee_id = 1;
+  string outcome = 2;
+  string reason = 3;
+}
+message OpsResolveHireFeeResponse {}
+message OpsSetTaxRateRequest {
+  string province = 1;
+  string label = 2;
+  double rate = 3;
+  string effective_from = 4;
+  string reason = 5;
+}
+message OpsSetTaxRateResponse {
+  string tax_rate_id = 1;
+}
+message OpsSimulateRequest {
+  string subscription_id = 1;
+  string action = 2;
+  string reason = 3;
+}
+message OpsSimulateResponse {
+  string json = 1;
+}
+message OpsBillingTasksRequest {}
+message OpsBillingTasksResponse {
+  string json = 1;
+}
+message OpsCloseTaskRequest {
+  string task_id = 1;
+  string note = 2;
+}
+message OpsCloseTaskResponse {}
+message OpsRevenueRequest {}
+message OpsRevenueResponse {
+  string json = 1;
+}
+message OpsGatewayActivityRequest {}
+message OpsGatewayActivityResponse {
+  string json = 1;
+}
+message OpsPlansRequest {}
+message OpsPlansResponse {
+  string json = 1;
+}
+message OpsSetPlanPriceRequest {
+  string plan_id = 1;
+  optional double price_pkr = 2;
+  optional double price_usd = 3;
+  string reason = 4;
+}
+message OpsSetPlanPriceResponse {}
+message OpsPlanHistoryRequest {
+  string plan_id = 1;
+}
+message OpsPlanHistoryResponse {
+  string json = 1;
+}
+message NoticeFactsRequest {
+  string subjects_json = 1;
+}
+message NoticeFactsResponse {
+  string json = 1;
+}
+message OpsInboxQueuesRequest {}
+message OpsInboxQueuesResponse {
+  string json = 1;
+}

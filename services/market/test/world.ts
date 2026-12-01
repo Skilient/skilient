@@ -20,7 +20,11 @@ export const MARKET_MIGRATIONS = join(import.meta.dirname, "../migrations");
 
 export interface MarketParts {
   market: postgres.Sql;
-  /** billing's role (W12 isn't built): tests publish its entitlement.changed as payload-only events. */
+  /**
+   * billing's role: with no billing migrations given, a bare schema whose role publishes entitlement.changed as
+   * payload-only events (`grant`, `recruiterPlan`, `universityPlan`) for tests that don't host billing; with them, the
+   * real billing schema (billing's own world, services/billing/test/world.ts).
+   */
   billing: postgres.Sql;
   webhookKey: Buffer;
   checkinKey: Buffer;
@@ -32,12 +36,13 @@ export function withMarket<W extends { pg: { service(name: string, dir: string):
   start: () => Promise<TransportOptions>,
   base: () => W,
   onParts: (p: MarketParts) => void,
+  options: { billingMigrations?: string } = {},
 ): () => Promise<TransportOptions> {
   process.env["MARKET_JOBS"] = "off";
   return async () => {
     const o = await start();
     const market = await base().pg.service("market", MARKET_MIGRATIONS);
-    const billing = await base().pg.service("billing", mkdtempSync(join(tmpdir(), "billing-")));
+    const billing = await base().pg.service("billing", options.billingMigrations ?? mkdtempSync(join(tmpdir(), "billing-")));
     const webhookKey = randomBytes(32);
     const checkinKey = randomBytes(32);
     onParts({ market, billing, webhookKey, checkinKey });
@@ -45,7 +50,7 @@ export function withMarket<W extends { pg: { service(name: string, dir: string):
     return {
       ...o,
       secrets: { ...o.secrets, "market-webhook-key": webhookKey.toString("base64url"), "market-checkin-key": checkinKey.toString("base64url") },
-      database: (s: string) => (s === "market" ? market : db(s)),
+      database: (s: string) => (s === "market" ? market : s === "billing" && options.billingMigrations ? billing : db(s)),
     };
   };
 }
@@ -114,3 +119,12 @@ export const marketAudit = (p: MarketParts) =>
 /** A university's own audit log, oldest first. */
 export const uniAuditOf = (p: MarketParts, universityId: string) =>
   p.market<{ action: string; target_type: string }[]>`select action, target_type from market.university_audit_log where university_id = ${universityId} order by id`.then((r) => [...r]);
+
+/** Market's copy of billing's entitlement.changed for a subject (key to value and period start), for other services' tests. */
+export const marketEntitlementsOf = (p: MarketParts, subjectId: string) =>
+  p.market<{ key: string; value: unknown; period_start: Date | null }[]>`select key, value, period_start from market.entitlements where subject_id = ${subjectId} order by key`.then((r) =>
+    Object.fromEntries(r.map((x) => [x.key, x.value])),
+  );
+/** When market counts a subject's metered key from (billing's published period start). */
+export const marketPeriodOf = (p: MarketParts, subjectId: string, key: string) =>
+  p.market<{ at: Date | null }[]>`select period_start as at from market.entitlements where subject_id = ${subjectId} and key = ${key}`.then((r) => r[0]?.at ?? null);

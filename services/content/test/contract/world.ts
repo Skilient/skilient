@@ -87,3 +87,7 @@ export const postModerationOf = (w: ContentWorld, postId: string) =>
 /** content's copy of a config key (trust's config.changed, W10). */
 export const configCopyOf = (w: ContentWorld, key: string) =>
   w.content<{ version: number; value: unknown }[]>`select version, value from content.config where key = ${key}`.then((r) => r[0] ?? null);
+
+/** Content's copy of billing's entitlement.changed for a user (key to value), for other services' tests. */
+export const contentEntitlementsOf = (sql: postgres.Sql, subjectId: string) =>
+  sql<{ key: string; value: unknown }[]>`select key, value from content.entitlements where subject_id = ${subjectId} order by key`.then((r) => Object.fromEntries(r.map((x) => [x.key, x.value])));

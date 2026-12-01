@@ -1,0 +1,476 @@
+{
+  "hireFees": {
+    "dispute": {
+      "again": {
+        "code": "55000",
+        "message": "this fee can't be disputed now",
+        "ok": false
+      },
+      "kind": {
+        "code": "22023",
+        "message": "say what happened (10 to 1,000 characters)",
+        "ok": false
+      },
+      "ok": {
+        "ok": true,
+        "value": ""
+      },
+      "short": {
+        "code": "22023",
+        "message": "say what happened (10 to 1,000 characters)",
+        "ok": false
+      },
+      "student": {
+        "code": "42501",
+        "message": "turn on two-factor sign-in to use the recruiter portal",
+        "ok": false
+      }
+    },
+    "document": {
+      "ok": true,
+      "value": {
+        "bill_to": {
+          "address": "Karachi",
+          "domain": "kestrelpay.test",
+          "name": "Kestrel Pay",
+          "ntn": null,
+          "province": "Sindh"
+        },
+        "content_hash": "<hash>",
+        "credits": null,
+        "currency": "PKR",
+        "draft_reasons": [
+          "test_mode",
+          "company_details_missing"
+        ],
+        "due_at": "<time>",
+        "id": "<uuid:1>",
+        "issued_at": "<time>",
+        "kind": "invoice",
+        "lines": [
+          {
+            "amount": 10000,
+            "description": "Hiring fee: internship hire on <date>",
+            "quantity": 1,
+            "unit_amount": 10000
+          }
+        ],
+        "live": false,
+        "number": "TEST-<year>-n+1",
+        "paid_at": null,
+        "pay_by_bank": true,
+        "po_number": null,
+        "purpose": "hire_fee",
+        "seller": {
+          "address": "",
+          "bank": {
+            "account_title": "",
+            "bank_name": "",
+            "branch": "",
+            "iban": "",
+            "swift": ""
+          },
+          "email": "",
+          "legal_name": "",
+          "ntn": "",
+          "phone": "",
+          "strn": "",
+          "trading_name": "Skilient"
+        },
+        "status": "issued",
+        "subject_type": "org",
+        "subtotal": 10000,
+        "tax_lines": [
+          {
+            "amount": 1300,
+            "label": "Sindh sales tax on services",
+            "province": "Sindh",
+            "rate": 0.13
+          }
+        ],
+        "tax_total": 1300,
+        "total": 11300,
+        "voided_at": null
+      }
+    },
+    "documentAal1": {
+      "code": "42501",
+      "message": "turn on two-factor sign-in to use the recruiter portal",
+      "ok": false
+    },
+    "documentBilling": {
+      "ok": true,
+      "value": "TEST-<year>-n+1"
+    },
+    "documentStaff": {
+      "ok": true,
+      "value": "TEST-<year>-n+1"
+    },
+    "documentStudent": {
+      "code": "P0002",
+      "message": "invoice not found",
+      "ok": false
+    },
+    "fees": [
+      {
+        "amount": "30000.00",
+        "due": false,
+        "fee_status": "waived",
+        "invoiced": false,
+        "kind": "full_time",
+        "resolution_reason": "waived by the plan",
+        "status": "waived"
+      },
+      {
+        "amount": "10000.00",
+        "due": true,
+        "fee_status": "invoiced",
+        "invoiced": true,
+        "kind": "intern",
+        "resolution_reason": null,
+        "status": "invoiced"
+      }
+    ],
+    "grants": [
+      {
+        "consumed": 0,
+        "ends": false,
+        "key": "hire_fee.waived",
+        "revoked_reason": null,
+        "source": "admin",
+        "subject_id": "<uuid:2>",
+        "value": true
+      }
+    ],
+    "invoices": [
+      {
+        "bill_to": {
+          "address": "Karachi",
+          "domain": "kestrelpay.test",
+          "name": "Kestrel Pay",
+          "ntn": null,
+          "province": "Sindh"
+        },
+        "content_hash": "<hash>",
+        "credits": null,
+        "currency": "PKR",
+        "draft_reasons": [
+          "test_mode",
+          "company_details_missing"
+        ],
+        "due": true,
+        "kind": "invoice",
+        "lines": [
+          {
+            "amount": 10000,
+            "description": "Hiring fee: internship hire on <date>",
+            "quantity": 1,
+            "unit_amount": 10000
+          }
+        ],
+        "live": false,
+        "number": "TEST-<year>-n+1",
+        "purpose": "hire_fee",
+        "status": "issued",
+        "subtotal": "10000.00",
+        "tax_lines": [
+          {
+            "amount": 1300,
+            "label": "Sindh sales tax on services",
+            "province": "Sindh",
+            "rate": 0.13
+          }
+        ],
+        "tax_total": "1300.00",
+        "total": "11300.00"
+      }
+    ],
+    "notices": [
+      {
+        "data": {
+          "amount": 10000,
+          "due": "<date>",
+          "kind": "intern",
+          "subject": "org"
+        },
+        "type": "billing_hire_fee",
+        "user_id": "<uuid:3>"
+      },
+      {
+        "data": {
+          "amount": 10000,
+          "due": "<date>",
+          "kind": "intern",
+          "subject": "org"
+        },
+        "type": "billing_hire_fee",
+        "user_id": "<uuid:4>"
+      }
+    ],
+    "payments": [],
+    "subscriptions": []
+  },
+  "numbering": {
+    "invoices": [
+      {
+        "bill_to": {
+          "address": "Karachi",
+          "domain": "kestrelpay.test",
+          "name": "Kestrel Pay",
+          "ntn": null,
+          "province": "Sindh"
+        },
+        "content_hash": "<hash>",
+        "credits": null,
+        "currency": "PKR",
+        "draft_reasons": [
+          "company_details_missing"
+        ],
+        "due": false,
+        "kind": "invoice",
+        "lines": [
+          {
+            "amount": 1000,
+            "description": "Line",
+            "quantity": 1,
+            "unit_amount": 1000
+          }
+        ],
+        "live": true,
+        "number": "SKL-<year>-n+1",
+        "purpose": "hire_fee",
+        "status": "void",
+        "subtotal": "1000.00",
+        "tax_lines": [
+          {
+            "amount": 130,
+            "label": "Sindh sales tax on services",
+            "province": "Sindh",
+            "rate": 0.13
+          }
+        ],
+        "tax_total": "130.00",
+        "total": "1130.00"
+      },
+      {
+        "bill_to": {
+          "address": "Karachi",
+          "domain": "kestrelpay.test",
+          "name": "Kestrel Pay",
+          "ntn": null,
+          "province": "Sindh"
+        },
+        "content_hash": "<hash>",
+        "credits": null,
+        "currency": "PKR",
+        "draft_reasons": [
+          "company_details_missing"
+        ],
+        "due": false,
+        "kind": "invoice",
+        "lines": [
+          {
+            "amount": 1000,
+            "description": "Line",
+            "quantity": 1,
+            "unit_amount": 1000
+          }
+        ],
+        "live": true,
+        "number": "SKL-<year>-n+2",
+        "purpose": "hire_fee",
+        "status": "issued",
+        "subtotal": "1000.00",
+        "tax_lines": [
+          {
+            "amount": 130,
+            "label": "Sindh sales tax on services",
+            "province": "Sindh",
+            "rate": 0.13
+          }
+        ],
+        "tax_total": "130.00",
+        "total": "1130.00"
+      },
+      {
+        "bill_to": {
+          "address": "Karachi",
+          "domain": "kestrelpay.test",
+          "name": "Kestrel Pay",
+          "ntn": null,
+          "province": "Sindh"
+        },
+        "content_hash": "<hash>",
+        "credits": null,
+        "currency": "PKR",
+        "draft_reasons": [],
+        "due": false,
+        "kind": "invoice",
+        "lines": [
+          {
+            "amount": 1000,
+            "description": "Line",
+            "quantity": 1,
+            "unit_amount": 1000
+          }
+        ],
+        "live": true,
+        "number": "SKL-<year>-n+3",
+        "purpose": "hire_fee",
+        "status": "issued",
+        "subtotal": "1000.00",
+        "tax_lines": [
+          {
+            "amount": 130,
+            "label": "Sindh sales tax on services",
+            "province": "Sindh",
+            "rate": 0.13
+          }
+        ],
+        "tax_total": "130.00",
+        "total": "1130.00"
+      },
+      {
+        "bill_to": {
+          "address": "Karachi",
+          "domain": "kestrelpay.test",
+          "name": "Kestrel Pay",
+          "ntn": null,
+          "province": "Sindh"
+        },
+        "content_hash": "<hash>",
+        "credits": null,
+        "currency": "PKR",
+        "draft_reasons": [
+          "test_mode",
+          "company_details_missing"
+        ],
+        "due": false,
+        "kind": "invoice",
+        "lines": [
+          {
+            "amount": 1000,
+            "description": "Line",
+            "quantity": 1,
+            "unit_amount": 1000
+          }
+        ],
+        "live": false,
+        "number": "TEST-<year>-n+1",
+        "purpose": "hire_fee",
+        "status": "issued",
+        "subtotal": "1000.00",
+        "tax_lines": [
+          {
+            "amount": 130,
+            "label": "Sindh sales tax on services",
+            "province": "Sindh",
+            "rate": 0.13
+          }
+        ],
+        "tax_total": "130.00",
+        "total": "1130.00"
+      },
+      {
+        "bill_to": {
+          "address": "Karachi",
+          "domain": "kestrelpay.test",
+          "name": "Kestrel Pay",
+          "ntn": null,
+          "province": "Sindh"
+        },
+        "content_hash": "<hash>",
+        "credits": null,
+        "currency": "PKR",
+        "draft_reasons": [
+          "test_mode",
+          "company_details_missing"
+        ],
+        "due": false,
+        "kind": "invoice",
+        "lines": [
+          {
+            "amount": 1000,
+            "description": "Line",
+            "quantity": 1,
+            "unit_amount": 1000
+          }
+        ],
+        "live": false,
+        "number": "TEST-<year>-n+2",
+        "purpose": "hire_fee",
+        "status": "issued",
+        "subtotal": "1000.00",
+        "tax_lines": [
+          {
+            "amount": 130,
+            "label": "Sindh sales tax on services",
+            "province": "Sindh",
+            "rate": 0.13
+          }
+        ],
+        "tax_total": "130.00",
+        "total": "1130.00"
+      },
+      {
+        "bill_to": {
+          "address": "Karachi",
+          "domain": "kestrelpay.test",
+          "name": "Kestrel Pay",
+          "ntn": null,
+          "province": "Sindh"
+        },
+        "content_hash": "<hash>",
+        "credits": "SKL-<year>-n+1",
+        "currency": "PKR",
+        "draft_reasons": [
+          "test_mode"
+        ],
+        "due": false,
+        "kind": "credit_note",
+        "lines": [],
+        "live": false,
+        "number": "TEST-CN-<year>-n+1",
+        "purpose": "refund",
+        "status": "issued",
+        "subtotal": "-1000.00",
+        "tax_lines": [],
+        "tax_total": "0.00",
+        "total": "-1000.00"
+      }
+    ],
+    "numbers": [
+      "TEST-<year>-n+1",
+      "TEST-<year>-n+2",
+      "SKL-<year>-n+1",
+      "TEST-CN-<year>-n+1",
+      "SKL-<year>-n+2",
+      "SKL-<year>-n+3"
+    ],
+    "refusals": {
+      "change": {
+        "code": "42501",
+        "message": "an issued invoice can't change; issue a credit note",
+        "ok": false
+      },
+      "creditWithoutTarget": {
+        "code": "23514",
+        "message": "new row for relation \"invoices\" violates check constraint \"invoices_check\"",
+        "ok": false
+      },
+      "delete": {
+        "code": "42501",
+        "message": "invoices are never deleted; void them with a credit note",
+        "ok": false
+      },
+      "statusOnly": {
+        "ok": true,
+        "value": [
+          {
+            "status": "void"
+          }
+        ]
+      }
+    }
+  }
+}

@@ -75,6 +75,8 @@ export interface Wants {
   trust: { caseIds: Set<string>; viewIds: Set<string> };
   /** Market's ids by NoticeFacts kind (W11). */
   market: Map<string, Set<string>>;
+  /** Billing's notice subjects (id to subject type), whose readers billing's NoticeFacts names (W12). */
+  billing: Map<string, string>;
 }
 
 /** What trust's notices quote (trust's NoticeFacts, W10). */
@@ -89,6 +91,8 @@ export type MarketFacts = Record<string, Record<string, Record<string, unknown>>
 export interface Facts {
   trust?: TrustFacts;
   market?: MarketFacts;
+  /** Who each billing subject's notices go to (billing's NoticeFacts, W12). */
+  billing?: Map<string, string[]>;
   comments: Map<string, string>;
   messages: Map<string, { threadId: string; excerpt: string; ventureId: string | null }>;
   work: WorkFacts;
@@ -122,6 +126,7 @@ export function emptyWants(): Wants {
     cards: s(),
     trust: { caseIds: s(), viewIds: s() },
     market: new Map(),
+    billing: new Map(),
   };
 }
 
@@ -188,6 +193,7 @@ export const NOTICE_EVENTS = {
   "user.deletion_cancelled": "svc_identity",
   "market.notice": "svc_market",
   "market.notice_batch": "svc_market",
+  "billing.notice": "svc_billing",
 } as const;
 export type NoticeEvent = keyof typeof NOTICE_EVENTS;
 
@@ -258,9 +264,41 @@ export function marketData(p: Record<string, unknown>, f: MarketFacts | undefine
   return d;
 }
 
+/**
+ * `billing_notify`'s readers: the student; an organisation's active admin and billing members; a university's owner
+ * (billing's NoticeFacts). A student's notice reaches the student even when the read failed.
+ */
+export function billingReaders(p: Record<string, unknown>, f: Facts): string[] {
+  const subject = str(p["subject_id"]);
+  if (!subject) return [];
+  return f.billing?.get(subject) ?? (p["subject_type"] === "user" ? [subject] : []);
+}
+
+/** A billing notice's data as the stack wrote it: the payload's data, a sponsorship's university by name. */
+export function billingData(p: Record<string, unknown>, f: MarketFacts | undefined): Record<string, unknown> {
+  const d = { ...((p["data"] ?? {}) as Record<string, unknown>) };
+  const uni = str(d["university_id"]);
+  if (uni) {
+    const name = f?.["universities"]?.[uni] as unknown;
+    d["university"] = typeof name === "string" ? name : null;
+    delete d["university_id"];
+  }
+  return d;
+}
+
 export function want(e: Event, w: Wants): void {
   const p = e.payload;
   const c = w.community;
+  if (e.type === "billing.notice") {
+    const subject = str(p["subject_id"]);
+    if (subject) w.billing.set(subject, String(p["subject_type"] ?? ""));
+    const uni = str(((p["data"] ?? {}) as Record<string, unknown>)["university_id"]);
+    if (uni) {
+      if (!w.market.has("universities")) w.market.set("universities", new Set());
+      w.market.get("universities")!.add(uni);
+    }
+    return;
+  }
   if (e.type === "market.notice" || e.type === "market.notice_batch") {
     for (const [kind, key] of marketWants(p)) {
       if (!w.market.has(kind)) w.market.set(kind, new Set());
@@ -817,6 +855,8 @@ export function build(e: Event, f: Facts): Op[] {
       return notice(p["user_id"], p["actor_id"], String(p["notice_type"]), String(p["entity_type"]), p["entity_id"], marketData(p, f.market));
     case "market.notice_batch":
       return each(ids(p["user_ids"]), (u) => notice(u, p["actor_id"], String(p["notice_type"]), String(p["entity_type"]), p["entity_id"], marketData(p, f.market)));
+    case "billing.notice":
+      return each(billingReaders(p, f), (u) => notice(u, null, String(p["notice_type"]), "billing", p["entity_id"], billingData(p, f.market)));
     case "case.resolved": {
       const owner = str(p["owner_id"]);
       if (!owner) return [];

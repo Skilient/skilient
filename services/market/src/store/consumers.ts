@@ -70,7 +70,7 @@ const S = {
   config: z.object({ key: z.string().max(80), version: z.number().int().optional(), value: z.unknown() }),
   portals: z.object({ recruiter: z.boolean(), university: z.boolean(), faculty: z.boolean() }),
   resolved: z.object({ case_id: id, staff_id: id.nullable().optional(), action: z.string().max(40).nullable().optional() }),
-  entitlement: z.object({ subject_id: id, key: z.string().max(80), value: z.unknown() }),
+  entitlement: z.object({ subject_id: id, key: z.string().max(80), value: z.unknown(), period_start: z.string().max(40).nullable().optional() }),
   event: z.object({ event_id: id, society_id: id.nullable().optional(), university_id: id.nullable().optional(), status: z.string().max(20), starts_at: ts, paid: z.boolean().optional() }),
   induction: z.object({ round_id: id, society_id: id.nullable().optional(), university_id: id.nullable().optional(), status: z.string().max(20), deadline: ts }),
 };
@@ -157,8 +157,9 @@ export async function applyCopyEvent(tx: Tx, event: Pick<LoggedEvent, "type" | "
       if (p.value === null || p.value === undefined || p.value === false) await tx`delete from market.entitlements where subject_id = ${p.subject_id} and key = ${p.key}`;
       else
         await tx`
-          insert into market.entitlements (subject_id, key, value) values (${p.subject_id}, ${p.key}, ${JSON.stringify(p.value)}::text::jsonb)
-          on conflict (subject_id, key) do update set value = excluded.value, updated_at = now()`;
+          insert into market.entitlements (subject_id, key, value, period_start)
+          values (${p.subject_id}, ${p.key}, ${JSON.stringify(p.value)}::text::jsonb, ${p.period_start ?? null}::text::timestamptz)
+          on conflict (subject_id, key) do update set value = excluded.value, period_start = excluded.period_start, updated_at = now()`;
       return "applied";
     }
     case "event.updated": {

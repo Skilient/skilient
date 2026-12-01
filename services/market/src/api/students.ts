@@ -3,6 +3,7 @@ import type { HandlerContext, ServiceImpl } from "@connectrpc/connect";
 import * as M from "@skilient/contracts/market/v1/market_pb";
 import { z } from "zod";
 import { member, portals, type Row } from "../store/db";
+import { billingSubjects } from "../store/billing";
 import * as OP from "../store/openings";
 import { doc, json, me, onward, opt, parse, staff, write, type ApiDeps } from "./util";
 
@@ -170,6 +171,11 @@ export function studentsApi(deps: ApiDeps): Impl {
         select o.id::text as org_id, o.name from market.org_members m join market.organizations o on o.id = m.org_id
          where m.user_id = ${user} and m.role = 'admin' and m.status = 'active'`;
       return create(M.AppealSubjectsResponseSchema, { json: JSON.stringify({ admin_of: orgs }) });
+    },
+    async billingSubjects(req) {
+      const ids = (xs: string[]) => xs.map((x) => parse(z.uuid(), x));
+      const v = await billingSubjects(sql, { orgIds: ids(req.orgIds), universityIds: ids(req.universityIds), userId: req.userId === "" ? null : parse(z.uuid(), req.userId), query: req.query.slice(0, 100) });
+      return create(M.BillingSubjectsResponseSchema, { json: JSON.stringify(v) });
     },
   };
 }

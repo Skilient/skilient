@@ -89,3 +89,7 @@ export const auditRowsOf = (p: TrustParts, service: string) =>
 /** The analytics outbox's captures, oldest first. */
 export const capturesOf = (p: TrustParts) =>
   p.trust<{ kind: string; message: Record<string, unknown> }[]>`select kind, message from trust.analytics_outbox order by id`.then((r) => [...r]);
+
+/** Service signals of a kind recorded by RecordServiceSignal (the payment webhook alert's input), for other services' tests. */
+export const signalsOf = (p: TrustParts, kind: string) =>
+  p.trust<{ n: number }[]>`select coalesce(sum(value), 0)::int as n from trust.service_signals where kind = ${kind}`.then((r) => r[0]!.n);

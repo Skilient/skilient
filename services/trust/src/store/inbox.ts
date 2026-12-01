@@ -17,6 +17,7 @@ export const SLA: Record<string, { hours: number; claimable: boolean }> = {
   organizations: { hours: 72, claimable: false },
   university_claims: { hours: 72, claimable: false },
   university_domains: { hours: 72, claimable: false },
+  billing_tasks: { hours: 72, claimable: false },
 };
 
 export async function inbox(db: Db, p: { me: string; moderator: boolean; deciders: string[]; others: QueueItem[]; queue: string; now?: number }) {

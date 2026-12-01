@@ -1,0 +1,1019 @@
+{
+  "details": {
+    "again": {
+      "ending": 0,
+      "restored": 0,
+      "started": 0
+    },
+    "details": {
+      "badProvince": {
+        "code": "22023",
+        "message": "choose a province",
+        "ok": false
+      },
+      "org": {
+        "ok": true,
+        "value": ""
+      },
+      "saved": [
+        {
+          "billing_address": "2 Golden Street, Lahore",
+          "billing_ntn": "7654321-0",
+          "province": "Punjab"
+        },
+        {
+          "billing_address": "Golden Campus, Karachi",
+          "billing_ntn": "1112223-4",
+          "province": "Sindh"
+        }
+      ],
+      "student": {
+        "code": "22023",
+        "message": "students have no invoice details",
+        "ok": false
+      },
+      "uni": {
+        "ok": true,
+        "value": ""
+      }
+    },
+    "endDate": "01:true",
+    "ending": {
+      "ending": 1,
+      "restored": 0,
+      "started": 0
+    },
+    "endsAt": true,
+    "growth": {
+      "ending": 0,
+      "restored": 0,
+      "started": 1
+    },
+    "licence": {
+      "badLevel": {
+        "code": "22023",
+        "message": "choose Basic, Growth or Campus",
+        "ok": false
+      },
+      "long": {
+        "code": "22023",
+        "message": "keep the note under 1,000 characters",
+        "ok": false
+      },
+      "notOwner": {
+        "code": "42501",
+        "message": "you don't have access to this part of the university portal",
+        "ok": false
+      },
+      "ok": {
+        "ok": true,
+        "value": ""
+      },
+      "tasks": [
+        {
+          "detail": {
+            "level": "campus",
+            "note": "For all students"
+          },
+          "kind": "licence_request",
+          "subject_type": "university"
+        }
+      ]
+    },
+    "notices": [
+      {
+        "data": {
+          "paying": false,
+          "subject": "user",
+          "university": "Billing Golden University"
+        },
+        "type": "billing_sponsorship_started",
+        "user_id": "<uuid:1>"
+      },
+      {
+        "data": {
+          "paying": false,
+          "subject": "user",
+          "university": "Billing Golden University"
+        },
+        "type": "billing_sponsorship_started",
+        "user_id": "<uuid:2>"
+      },
+      {
+        "data": {
+          "paying": false,
+          "subject": "user",
+          "university": "Billing Golden University"
+        },
+        "type": "billing_sponsorship_started",
+        "user_id": "<uuid:3>"
+      },
+      {
+        "data": {
+          "paying": false,
+          "subject": "user",
+          "university": "Billing Golden University"
+        },
+        "type": "billing_sponsorship_started",
+        "user_id": "<uuid:4>"
+      },
+      {
+        "data": {
+          "ends": "<date>",
+          "subject": "user",
+          "university": "Billing Golden University"
+        },
+        "type": "billing_sponsorship_ending",
+        "user_id": "<uuid:3>"
+      }
+    ],
+    "overview": {
+      "ok": true,
+      "value": {
+        "ends_at": null,
+        "university": "Billing Golden University"
+      }
+    },
+    "restored": {
+      "ending": 0,
+      "restored": 1,
+      "started": 3
+    },
+    "sponsoredAll": [
+      {
+        "open": true,
+        "subject_id": "<uuid:4>"
+      },
+      {
+        "open": true,
+        "subject_id": "<uuid:3>"
+      },
+      {
+        "open": true,
+        "subject_id": "<uuid:2>"
+      },
+      {
+        "open": true,
+        "subject_id": "<uuid:1>"
+      }
+    ],
+    "sponsoredGrowth": [
+      {
+        "grants": 8,
+        "open": true,
+        "subject_id": "<uuid:3>"
+      }
+    ]
+  },
+  "plans": {
+    "cancel": {
+      "ok": true,
+      "value": ""
+    },
+    "cancelNone": {
+      "code": "P0002",
+      "message": "there's no plan you can cancel here",
+      "ok": false
+    },
+    "cancelTrial": {
+      "ok": true,
+      "value": ""
+    },
+    "change": {
+      "downgrade": {
+        "ok": true,
+        "value": ""
+      },
+      "free": {
+        "ok": true,
+        "value": ""
+      },
+      "none": {
+        "code": "P0002",
+        "message": "there's no paid plan to change",
+        "ok": false
+      },
+      "same": {
+        "ok": true,
+        "value": ""
+      },
+      "unknown": {
+        "code": "P0002",
+        "message": "that plan isn't available here",
+        "ok": false
+      },
+      "upgrade": {
+        "code": "55000",
+        "message": "upgrades are paid now at checkout",
+        "ok": false
+      }
+    },
+    "grants": [
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "cv.insights",
+        "revoked_reason": "subscription changed",
+        "source": "trial",
+        "subject_id": "<uuid:1>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "cv.pdf_export",
+        "revoked_reason": "subscription changed",
+        "source": "trial",
+        "subject_id": "<uuid:1>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "cv.refresh_on_demand",
+        "revoked_reason": "subscription changed",
+        "source": "trial",
+        "subject_id": "<uuid:1>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "cv.templates",
+        "revoked_reason": "subscription changed",
+        "source": "trial",
+        "subject_id": "<uuid:1>",
+        "value": 5
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "cv.viewer_names",
+        "revoked_reason": "subscription changed",
+        "source": "trial",
+        "subject_id": "<uuid:1>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "insights.post_survey",
+        "revoked_reason": "subscription changed",
+        "source": "trial",
+        "subject_id": "<uuid:1>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "privacy.record_viewers",
+        "revoked_reason": "subscription changed",
+        "source": "trial",
+        "subject_id": "<uuid:1>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "student.plan",
+        "revoked_reason": "subscription changed",
+        "source": "trial",
+        "subject_id": "<uuid:1>",
+        "value": "pro"
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "api.access",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "competitions.run",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": 1
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "contact.credits",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": 100
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "hire_fee.waived",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "jobs.active_posts",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": 10
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "org.plan",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": "growth"
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "org.seats",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": 5
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "recruit.analytics",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "recruit.saved_searches",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "recruit.shortlists",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "talent.full_profile",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:2>",
+        "value": true
+      }
+    ],
+    "invoices": [
+      {
+        "bill_to": {
+          "address": "Karachi",
+          "domain": "kestrelpay.test",
+          "name": "Kestrel Pay",
+          "ntn": null,
+          "province": "Sindh"
+        },
+        "content_hash": "<hash>",
+        "credits": null,
+        "currency": "PKR",
+        "draft_reasons": [
+          "test_mode",
+          "company_details_missing"
+        ],
+        "due": false,
+        "kind": "invoice",
+        "lines": [
+          {
+            "amount": 45000,
+            "description": "Growth (monthly)",
+            "quantity": 1,
+            "unit_amount": 45000
+          }
+        ],
+        "live": false,
+        "number": "TEST-<year>-n+1",
+        "purpose": "subscription",
+        "status": "paid",
+        "subtotal": "45000.00",
+        "tax_lines": [
+          {
+            "amount": 5850,
+            "label": "Sindh sales tax on services",
+            "province": "Sindh",
+            "rate": 0.13
+          }
+        ],
+        "tax_total": "5850.00",
+        "total": "50850.00"
+      }
+    ],
+    "notices": [
+      {
+        "data": {
+          "days": 7,
+          "subject": "user"
+        },
+        "type": "billing_trial_started",
+        "user_id": "<uuid:1>"
+      },
+      {
+        "data": {
+          "plan": "Student Pro",
+          "reason": "cancelled",
+          "subject": "user"
+        },
+        "type": "billing_subscription_ended",
+        "user_id": "<uuid:1>"
+      },
+      {
+        "data": {
+          "subject": "org",
+          "to": "Free"
+        },
+        "type": "billing_plan_changed",
+        "user_id": "<uuid:3>"
+      },
+      {
+        "data": {
+          "subject": "org",
+          "to": "Starter"
+        },
+        "type": "billing_plan_changed",
+        "user_id": "<uuid:3>"
+      },
+      {
+        "data": {
+          "subject": "org",
+          "to": "Free"
+        },
+        "type": "billing_plan_changed",
+        "user_id": "<uuid:4>"
+      },
+      {
+        "data": {
+          "subject": "org",
+          "to": "Starter"
+        },
+        "type": "billing_plan_changed",
+        "user_id": "<uuid:4>"
+      },
+      {
+        "data": {
+          "amount": 50850,
+          "currency": "PKR",
+          "live": false,
+          "subject": "org",
+          "title": "Growth"
+        },
+        "type": "billing_payment_succeeded",
+        "user_id": "<uuid:3>"
+      },
+      {
+        "data": {
+          "amount": 50850,
+          "currency": "PKR",
+          "live": false,
+          "subject": "org",
+          "title": "Growth"
+        },
+        "type": "billing_payment_succeeded",
+        "user_id": "<uuid:4>"
+      }
+    ],
+    "overviewOrg": {
+      "ok": true,
+      "value": {
+        "company_complete": false,
+        "details": {
+          "address": null,
+          "ntn": null,
+          "province": "Sindh"
+        },
+        "entitlements": {
+          "quotas": {
+            "competitions.run": {
+              "extras": 0,
+              "key": "competitions.run",
+              "limit": 1,
+              "period_start": "<time>",
+              "remaining": 1,
+              "used": 0
+            },
+            "contact.credits": {
+              "extras": 0,
+              "key": "contact.credits",
+              "limit": 100,
+              "period_start": "<time>",
+              "remaining": 100,
+              "used": 0
+            }
+          },
+          "values": {
+            "api.access": true,
+            "competitions.run": 1,
+            "contact.credits": 100,
+            "hire_fee.waived": true,
+            "jobs.active_posts": 10,
+            "org.plan": "growth",
+            "org.seats": 5,
+            "org.sso": false,
+            "recruit.analytics": true,
+            "recruit.saved_searches": true,
+            "recruit.shortlists": true,
+            "talent.full_profile": true
+          }
+        },
+        "hire_fees": [],
+        "invoices": [
+          {
+            "currency": "PKR",
+            "draft": true,
+            "due_at": null,
+            "id": "<uuid:5>",
+            "issued_at": "<time>",
+            "kind": "invoice",
+            "live": false,
+            "number": "TEST-<year>-n+1",
+            "purpose": "subscription",
+            "status": "paid",
+            "total": 50850
+          }
+        ],
+        "live_mode": false,
+        "live_posts": 0,
+        "name": "Kestrel Pay",
+        "payments": [
+          {
+            "amount": 50850,
+            "created_at": "<time>",
+            "currency": "PKR",
+            "gateway": "simulated",
+            "id": "<uuid:6>",
+            "invoice_id": "<uuid:5>",
+            "kind": "subscription",
+            "live": false,
+            "method": "card",
+            "refunded_amount": 0,
+            "status": "succeeded"
+          }
+        ],
+        "plans": [
+          {
+            "grants": {
+              "contact.credits": 25,
+              "jobs.active_posts": 3,
+              "org.plan": "starter",
+              "org.seats": 1,
+              "recruit.saved_searches": true,
+              "recruit.shortlists": true,
+              "talent.full_profile": true
+            },
+            "id": "recruiter_starter_monthly",
+            "interval": "month",
+            "label": "Starter",
+            "price_pkr": 15000,
+            "price_usd": 55,
+            "rank": 10,
+            "self_serve": true,
+            "tier": "starter"
+          },
+          {
+            "grants": {
+              "contact.credits": 25,
+              "jobs.active_posts": 3,
+              "org.plan": "starter",
+              "org.seats": 1,
+              "recruit.saved_searches": true,
+              "recruit.shortlists": true,
+              "talent.full_profile": true
+            },
+            "id": "recruiter_starter_yearly",
+            "interval": "year",
+            "label": "Starter",
+            "price_pkr": 150000,
+            "price_usd": 550,
+            "rank": 11,
+            "self_serve": true,
+            "tier": "starter"
+          },
+          {
+            "grants": {
+              "api.access": true,
+              "competitions.run": 1,
+              "contact.credits": 100,
+              "hire_fee.waived": true,
+              "jobs.active_posts": 10,
+              "org.plan": "growth",
+              "org.seats": 5,
+              "recruit.analytics": true,
+              "recruit.saved_searches": true,
+              "recruit.shortlists": true,
+              "talent.full_profile": true
+            },
+            "id": "recruiter_growth_monthly",
+            "interval": "month",
+            "label": "Growth",
+            "price_pkr": 45000,
+            "price_usd": 160,
+            "rank": 20,
+            "self_serve": true,
+            "tier": "growth"
+          },
+          {
+            "grants": {
+              "api.access": true,
+              "competitions.run": 1,
+              "contact.credits": 100,
+              "hire_fee.waived": true,
+              "jobs.active_posts": 10,
+              "org.plan": "growth",
+              "org.seats": 5,
+              "recruit.analytics": true,
+              "recruit.saved_searches": true,
+              "recruit.shortlists": true,
+              "talent.full_profile": true
+            },
+            "id": "recruiter_growth_yearly",
+            "interval": "year",
+            "label": "Growth",
+            "price_pkr": 450000,
+            "price_usd": 1600,
+            "rank": 21,
+            "self_serve": true,
+            "tier": "growth"
+          },
+          {
+            "grants": {
+              "api.access": true,
+              "competitions.run": 4,
+              "contact.credits": 500,
+              "hire_fee.waived": true,
+              "jobs.active_posts": 100000,
+              "org.plan": "enterprise",
+              "org.seats": 25,
+              "org.sso": true,
+              "recruit.analytics": true,
+              "recruit.saved_searches": true,
+              "recruit.shortlists": true,
+              "talent.full_profile": true
+            },
+            "id": "recruiter_enterprise_yearly",
+            "interval": "year",
+            "label": "Enterprise",
+            "price_pkr": null,
+            "price_usd": null,
+            "rank": 31,
+            "self_serve": false,
+            "tier": "enterprise"
+          }
+        ],
+        "sponsored": null,
+        "subject_type": "org",
+        "subscription": {
+          "cancel_at_period_end": true,
+          "currency": "PKR",
+          "current_period_end": "<time>",
+          "current_period_start": "<time>",
+          "gateway": "simulated",
+          "grace_ends_at": null,
+          "id": "<uuid:7>",
+          "interval": "month",
+          "live": false,
+          "next_period_paid": false,
+          "next_plan": null,
+          "next_plan_id": null,
+          "payment_method": "card",
+          "plan": "Growth",
+          "plan_id": "recruiter_growth_monthly",
+          "po_number": null,
+          "saved_card": true,
+          "status": "active",
+          "tier": "growth",
+          "trial_ends_at": null
+        },
+        "trial_available": false
+      }
+    },
+    "overviewStudentAsOrg": {
+      "code": "42501",
+      "message": "turn on two-factor sign-in to use the recruiter portal",
+      "ok": false
+    },
+    "overviewTrial": {
+      "ok": true,
+      "value": {
+        "company_complete": false,
+        "details": null,
+        "entitlements": {
+          "quotas": {},
+          "values": {
+            "cv.insights": true,
+            "cv.pdf_export": true,
+            "cv.refresh_on_demand": true,
+            "cv.templates": 5,
+            "cv.viewer_names": true,
+            "insights.post_survey": true,
+            "privacy.record_viewers": true,
+            "student.plan": "pro"
+          }
+        },
+        "hire_fees": null,
+        "invoices": [],
+        "live_jobs": null,
+        "live_mode": false,
+        "live_posts": null,
+        "members": null,
+        "name": "Amna Plover",
+        "paused_posts": null,
+        "payments": [],
+        "plans": [
+          {
+            "grants": {
+              "cv.insights": true,
+              "cv.pdf_export": true,
+              "cv.refresh_on_demand": true,
+              "cv.templates": 5,
+              "cv.viewer_names": true,
+              "insights.post_survey": true,
+              "privacy.record_viewers": true,
+              "student.plan": "pro"
+            },
+            "id": "student_pro_monthly",
+            "interval": "month",
+            "label": "Student Pro",
+            "price_pkr": 399,
+            "price_usd": null,
+            "rank": 10,
+            "self_serve": true,
+            "tier": "pro"
+          },
+          {
+            "grants": {
+              "cv.insights": true,
+              "cv.pdf_export": true,
+              "cv.refresh_on_demand": true,
+              "cv.templates": 5,
+              "cv.viewer_names": true,
+              "insights.post_survey": true,
+              "privacy.record_viewers": true,
+              "student.plan": "pro"
+            },
+            "id": "student_pro_yearly",
+            "interval": "year",
+            "label": "Student Pro",
+            "price_pkr": 3499,
+            "price_usd": null,
+            "rank": 11,
+            "self_serve": true,
+            "tier": "pro"
+          }
+        ],
+        "sponsored": null,
+        "subject_type": "user",
+        "subscription": {
+          "cancel_at_period_end": false,
+          "currency": "PKR",
+          "current_period_end": "<time>",
+          "current_period_start": "<time>",
+          "gateway": "none",
+          "grace_ends_at": null,
+          "id": "<uuid:8>",
+          "interval": "month",
+          "live": false,
+          "next_period_paid": false,
+          "next_plan": null,
+          "next_plan_id": null,
+          "payment_method": "none",
+          "plan": "Student Pro",
+          "plan_id": "student_pro_monthly",
+          "po_number": null,
+          "saved_card": false,
+          "status": "trialing",
+          "tier": "pro",
+          "trial_ends_at": "<time>"
+        },
+        "trial_available": false
+      }
+    },
+    "overviewUni": {
+      "ok": true,
+      "value": {
+        "company_complete": false,
+        "details": {
+          "address": null,
+          "ntn": null,
+          "province": "Sindh"
+        },
+        "entitlements": {
+          "quotas": {
+            "uni.hackathons": {
+              "extras": 0,
+              "key": "uni.hackathons",
+              "limit": 0,
+              "period_start": "<time>",
+              "remaining": 0,
+              "used": 0
+            },
+            "uni.job_fairs": {
+              "extras": 0,
+              "key": "uni.job_fairs",
+              "limit": 0,
+              "period_start": "<time>",
+              "remaining": 0,
+              "used": 0
+            }
+          },
+          "values": {
+            "uni.accreditation": false,
+            "uni.admin_seats": 1,
+            "uni.benchmark": false,
+            "uni.dashboard": "none",
+            "uni.exports": false,
+            "uni.faculty_panel": false,
+            "uni.hackathons": 0,
+            "uni.job_fairs": 0,
+            "uni.outcomes": false,
+            "uni.plan": "free",
+            "uni.skills_gap": false,
+            "uni.sponsored_pro": "none",
+            "uni.student_records": false
+          }
+        },
+        "hire_fees": null,
+        "invoices": [],
+        "live_jobs": null,
+        "live_mode": false,
+        "live_posts": null,
+        "members": null,
+        "name": "Billing Golden University",
+        "paused_posts": null,
+        "payments": [],
+        "plans": [
+          {
+            "grants": {
+              "uni.admin_seats": 2,
+              "uni.dashboard": "summary",
+              "uni.plan": "basic"
+            },
+            "id": "uni_basic_yearly",
+            "interval": "year",
+            "label": "Basic",
+            "price_pkr": 300000,
+            "price_usd": null,
+            "rank": 11,
+            "self_serve": false,
+            "tier": "basic"
+          },
+          {
+            "grants": {
+              "uni.admin_seats": 5,
+              "uni.benchmark": true,
+              "uni.dashboard": "full",
+              "uni.exports": true,
+              "uni.faculty_panel": true,
+              "uni.hackathons": 2,
+              "uni.job_fairs": 1,
+              "uni.outcomes": true,
+              "uni.plan": "growth",
+              "uni.skills_gap": true,
+              "uni.sponsored_pro": "final_year",
+              "uni.student_records": true
+            },
+            "id": "uni_growth_yearly",
+            "interval": "year",
+            "label": "Growth",
+            "price_pkr": 900000,
+            "price_usd": null,
+            "rank": 21,
+            "self_serve": false,
+            "tier": "growth"
+          },
+          {
+            "grants": {
+              "uni.accreditation": true,
+              "uni.admin_seats": 10,
+              "uni.benchmark": true,
+              "uni.dashboard": "accreditation",
+              "uni.exports": true,
+              "uni.faculty_panel": true,
+              "uni.hackathons": 4,
+              "uni.job_fairs": 2,
+              "uni.outcomes": true,
+              "uni.plan": "campus",
+              "uni.skills_gap": true,
+              "uni.sponsored_pro": "all",
+              "uni.student_records": true
+            },
+            "id": "uni_campus_yearly",
+            "interval": "year",
+            "label": "Campus",
+            "price_pkr": 2000000,
+            "price_usd": null,
+            "rank": 31,
+            "self_serve": false,
+            "tier": "campus"
+          }
+        ],
+        "sponsored": null,
+        "subject_type": "university",
+        "subscription": null,
+        "trial_available": false
+      }
+    },
+    "payments": [
+      {
+        "amount": "50850.00",
+        "currency": "PKR",
+        "gateway": "simulated",
+        "gateway_payment_id": "pay_golden_plans",
+        "kind": "subscription",
+        "live": false,
+        "method": "card",
+        "refunded_amount": "0.00",
+        "status": "succeeded"
+      }
+    ],
+    "resume": {
+      "ok": true,
+      "value": ""
+    },
+    "subscriptions": [
+      {
+        "cancel_at_period_end": false,
+        "charge_pending": false,
+        "currency": "PKR",
+        "ended_reason": "cancelled",
+        "gateway": "none",
+        "grace": false,
+        "live": false,
+        "next_period_paid": false,
+        "next_plan_id": null,
+        "payment_method": "none",
+        "period_amount": "0.00",
+        "period_ends": "future",
+        "plan_id": "student_pro_monthly",
+        "retry_count": 0,
+        "retry_set": false,
+        "status": "expired",
+        "subject_id": "<uuid:1>",
+        "subject_type": "user"
+      },
+      {
+        "cancel_at_period_end": true,
+        "charge_pending": false,
+        "currency": "PKR",
+        "ended_reason": null,
+        "gateway": "simulated",
+        "grace": false,
+        "live": false,
+        "next_period_paid": false,
+        "next_plan_id": null,
+        "payment_method": "card",
+        "period_amount": "45000.00",
+        "period_ends": "future",
+        "plan_id": "recruiter_growth_monthly",
+        "retry_count": 0,
+        "retry_set": false,
+        "status": "active",
+        "subject_id": "<uuid:2>",
+        "subject_type": "org"
+      }
+    ],
+    "trial": {
+      "ok": true,
+      "value": true
+    },
+    "trialAgain": {
+      "code": "23505",
+      "message": "you already have Student Pro",
+      "ok": false
+    },
+    "trialOver": {
+      "code": "23505",
+      "message": "you've already used your free trial",
+      "ok": false
+    },
+    "trialRecruiter": {
+      "code": "42501",
+      "message": "the trial is for students",
+      "ok": false
+    }
+  }
+}

@@ -1,0 +1,125 @@
+{
+  "consume": {
+    "afterFive": {
+      "extras": 4,
+      "key": "contact.credits",
+      "limit": 3,
+      "period_start": "<time>",
+      "remaining": 4,
+      "used": 3
+    },
+    "full": {
+      "extras": 0,
+      "key": "contact.credits",
+      "limit": 3,
+      "period_start": "<time>",
+      "remaining": 0,
+      "used": 3
+    },
+    "refused": {
+      "alias": {
+        "code": "PT402",
+        "message": "you've used this period's allowance",
+        "ok": false
+      },
+      "notLimit": {
+        "code": "PT402",
+        "message": "this isn't included in your plan",
+        "ok": false
+      },
+      "tooMany": {
+        "code": "22023",
+        "message": "invalid amount",
+        "ok": false
+      },
+      "wrongSubject": {
+        "code": "PT402",
+        "message": "this isn't included in your plan",
+        "ok": false
+      },
+      "zero": {
+        "code": "22023",
+        "message": "invalid amount",
+        "ok": false
+      }
+    },
+    "released": {
+      "extras": 1,
+      "key": "contact.credits",
+      "limit": 3,
+      "period_start": "<time>",
+      "remaining": 4,
+      "used": 0
+    },
+    "take": [
+      {
+        "ok": true,
+        "value": 7
+      },
+      {
+        "ok": true,
+        "value": 4
+      },
+      {
+        "code": "PT402",
+        "message": "you've used this period's allowance",
+        "ok": false
+      },
+      {
+        "ok": true,
+        "value": 0
+      },
+      {
+        "code": "PT402",
+        "message": "you've used this period's allowance",
+        "ok": false
+      }
+    ],
+    "topups1": [
+      {
+        "consumed": 2,
+        "sooner": true,
+        "value": 4
+      },
+      {
+        "consumed": 0,
+        "sooner": false,
+        "value": 2
+      }
+    ],
+    "topups2": [
+      {
+        "consumed": 2,
+        "value": 4
+      },
+      {
+        "consumed": 0,
+        "value": 2
+      }
+    ]
+  },
+  "periods": {
+    "counters": [
+      {
+        "current": false,
+        "used": 2
+      },
+      {
+        "current": true,
+        "used": 2
+      }
+    ],
+    "starts": {
+      "competitionsQuarter": true,
+      "contactNoSubscription": true,
+      "contactSubscription": true,
+      "fairsLicenceAnniversary": true,
+      "fairsNoLicence": true,
+      "notLimit": true
+    },
+    "take": {
+      "ok": true,
+      "value": 0
+    }
+  }
+}

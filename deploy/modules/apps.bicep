@@ -342,6 +342,11 @@ resource coreB 'Microsoft.App/containerApps@2024-03-01' = {
               value: 'messaging,community,work,ranking,credentials,market,billing'
             }
             {
+              // Billing's simulated checkout page and the gateways' return links.
+              name: 'APP_URL'
+              value: 'https://skilient.com'
+            }
+            {
               name: 'DB_HOST'
               value: postgresFqdn
             }

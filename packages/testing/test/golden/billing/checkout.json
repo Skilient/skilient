@@ -1,0 +1,788 @@
+{
+  "addOns": {
+    "afterCancel": [
+      {
+        "order_status": "cancelled",
+        "status": "cancelled"
+      }
+    ],
+    "cancel": {
+      "ok": true,
+      "value": ""
+    },
+    "cancelOther": {
+      "ok": true,
+      "value": ""
+    },
+    "credits": {
+      "ok": true,
+      "value": {
+        "amount": 3390,
+        "currency": "PKR",
+        "gateway": "simulated",
+        "live": false,
+        "quote": {
+          "currency": "PKR",
+          "document": "invoice",
+          "draft_reasons": [
+            "company_details_missing"
+          ],
+          "lines": [
+            {
+              "amount": 3000,
+              "description": "Contact credits (valid 90 days)",
+              "quantity": 10,
+              "unit_amount": 300
+            }
+          ],
+          "subtotal": 3000,
+          "tax_lines": [
+            {
+              "amount": 390,
+              "label": "Sindh sales tax on services",
+              "province": "Sindh",
+              "rate": 0.13
+            }
+          ],
+          "tax_total": 390,
+          "total": 3390
+        },
+        "session_id": "<uuid:1>",
+        "status": "open"
+      }
+    },
+    "creditsUsd": {
+      "ok": true,
+      "value": {
+        "amount": 22,
+        "currency": "USD",
+        "gateway": "simulated",
+        "live": false,
+        "quote": {
+          "currency": "USD",
+          "document": "invoice",
+          "draft_reasons": [
+            "company_details_missing"
+          ],
+          "lines": [
+            {
+              "amount": 22,
+              "description": "Contact credits (valid 90 days)",
+              "quantity": 20,
+              "unit_amount": 1.1
+            }
+          ],
+          "subtotal": 22,
+          "tax_lines": [],
+          "tax_total": 0,
+          "total": 22
+        },
+        "session_id": "<uuid:2>",
+        "status": "open"
+      }
+    },
+    "invoiceCheckout": {
+      "ok": true,
+      "value": {
+        "amount": 33900,
+        "currency": "PKR",
+        "gateway": "simulated",
+        "live": false,
+        "quote": {
+          "currency": "PKR",
+          "document": "invoice",
+          "draft_reasons": [
+            "test_mode",
+            "company_details_missing"
+          ],
+          "lines": [
+            {
+              "amount": 30000,
+              "description": "Hiring fee",
+              "quantity": 1,
+              "unit_amount": 30000
+            }
+          ],
+          "subtotal": 30000,
+          "tax_lines": [
+            {
+              "amount": 3900,
+              "label": "Sindh sales tax on services",
+              "province": "Sindh",
+              "rate": 0.13
+            }
+          ],
+          "tax_total": 3900,
+          "total": 33900
+        },
+        "session_id": "<uuid:3>",
+        "status": "open"
+      }
+    },
+    "invoiceOther": {
+      "code": "P0002",
+      "message": "invoice not found",
+      "ok": false
+    },
+    "invoiceWrongGateway": {
+      "code": "22023",
+      "message": "that payment option isn't available for this invoice",
+      "ok": false
+    },
+    "notLive": {
+      "code": "P0002",
+      "message": "only a live post of yours can be sponsored",
+      "ok": false
+    },
+    "orders": [
+      {
+        "amount": "3000.00",
+        "currency": "PKR",
+        "kind": "contact_credits",
+        "live": false,
+        "quantity": 10,
+        "status": "pending"
+      },
+      {
+        "amount": "22.00",
+        "currency": "USD",
+        "kind": "contact_credits",
+        "live": false,
+        "quantity": 20,
+        "status": "pending"
+      },
+      {
+        "amount": "5000.00",
+        "currency": "PKR",
+        "kind": "sponsored_post",
+        "live": false,
+        "quantity": 1,
+        "status": "pending"
+      }
+    ],
+    "session": {
+      "ok": true,
+      "value": {
+        "amount": 3390,
+        "change": null,
+        "completed_at": null,
+        "currency": "PKR",
+        "expires_at": "<time>",
+        "failure_reason": null,
+        "gateway": "simulated",
+        "id": "<uuid:1>",
+        "live": false,
+        "purpose": "add_on",
+        "quote": {
+          "currency": "PKR",
+          "document": "invoice",
+          "draft_reasons": [
+            "company_details_missing"
+          ],
+          "lines": [
+            {
+              "amount": 3000,
+              "description": "Contact credits (valid 90 days)",
+              "quantity": 10,
+              "unit_amount": 300
+            }
+          ],
+          "subtotal": 3000,
+          "tax_lines": [
+            {
+              "amount": 390,
+              "label": "Sindh sales tax on services",
+              "province": "Sindh",
+              "rate": 0.13
+            }
+          ],
+          "tax_total": 390,
+          "total": 3390
+        },
+        "recurring_allowed": false,
+        "return_to": "/org/billing",
+        "status": "open",
+        "subject_type": "org",
+        "title": "10 contact credits"
+      }
+    },
+    "sessionAal1": {
+      "code": "42501",
+      "message": "turn on two-factor sign-in to pay for your organisation",
+      "ok": false
+    },
+    "sessionOther": {
+      "code": "P0002",
+      "message": "checkout not found",
+      "ok": false
+    },
+    "sponsored": {
+      "ok": true,
+      "value": {
+        "amount": 5650,
+        "currency": "PKR",
+        "gateway": "simulated",
+        "live": false,
+        "quote": {
+          "currency": "PKR",
+          "document": "invoice",
+          "draft_reasons": [
+            "company_details_missing"
+          ],
+          "lines": [
+            {
+              "amount": 5000,
+              "description": "Sponsored job post (14 days)",
+              "quantity": 1,
+              "unit_amount": 5000
+            }
+          ],
+          "subtotal": 5000,
+          "tax_lines": [
+            {
+              "amount": 650,
+              "label": "Sindh sales tax on services",
+              "province": "Sindh",
+              "rate": 0.13
+            }
+          ],
+          "tax_total": 650,
+          "total": 5650
+        },
+        "session_id": "<uuid:4>",
+        "status": "open"
+      }
+    },
+    "student": {
+      "code": "42501",
+      "message": "turn on two-factor sign-in to use the recruiter portal",
+      "ok": false
+    },
+    "tooFew": {
+      "code": "22023",
+      "message": "buy between 5 and 100 credits",
+      "ok": false
+    },
+    "tooMany": {
+      "code": "22023",
+      "message": "buy between 5 and 100 credits",
+      "ok": false
+    },
+    "unknownKind": {
+      "code": "22023",
+      "message": "unknown add-on",
+      "ok": false
+    }
+  },
+  "changes": {
+    "downgrade": {
+      "code": "55000",
+      "message": "downgrades take effect at renewal; choose it under \"Change plan\"",
+      "ok": false
+    },
+    "pastDue": {
+      "ok": true,
+      "value": {
+        "amount": 16950,
+        "currency": "PKR",
+        "gateway": "simulated",
+        "live": false,
+        "quote": {
+          "currency": "PKR",
+          "document": "invoice",
+          "draft_reasons": [
+            "company_details_missing"
+          ],
+          "lines": [
+            {
+              "amount": 15000,
+              "description": "Starter (monthly)",
+              "quantity": 1,
+              "unit_amount": 15000
+            }
+          ],
+          "subtotal": 15000,
+          "tax_lines": [
+            {
+              "amount": 1950,
+              "label": "Sindh sales tax on services",
+              "province": "Sindh",
+              "rate": 0.13
+            }
+          ],
+          "tax_total": 1950,
+          "total": 16950
+        },
+        "session_id": "<uuid:1>",
+        "status": "open"
+      }
+    },
+    "renew": {
+      "ok": true,
+      "value": {
+        "amount": 16950,
+        "currency": "PKR",
+        "gateway": "simulated",
+        "live": false,
+        "quote": {
+          "currency": "PKR",
+          "document": "invoice",
+          "draft_reasons": [
+            "company_details_missing"
+          ],
+          "lines": [
+            {
+              "amount": 15000,
+              "description": "Starter (monthly)",
+              "quantity": 1,
+              "unit_amount": 15000
+            }
+          ],
+          "subtotal": 15000,
+          "tax_lines": [
+            {
+              "amount": 1950,
+              "label": "Sindh sales tax on services",
+              "province": "Sindh",
+              "rate": 0.13
+            }
+          ],
+          "tax_total": 1950,
+          "total": 16950
+        },
+        "session_id": "<uuid:2>",
+        "status": "open"
+      }
+    },
+    "samePlan": {
+      "code": "23505",
+      "message": "you're already on this plan",
+      "ok": false
+    },
+    "upgrade": {
+      "ok": true,
+      "value": {
+        "amount": 45200,
+        "currency": "PKR",
+        "gateway": "simulated",
+        "live": false,
+        "quote": {
+          "currency": "PKR",
+          "document": "invoice",
+          "draft_reasons": [
+            "company_details_missing"
+          ],
+          "lines": [
+            {
+              "amount": 45000,
+              "description": "Growth (monthly)",
+              "quantity": 1,
+              "unit_amount": 45000
+            },
+            {
+              "amount": -5000,
+              "description": "Unused time on your current plan",
+              "quantity": 1,
+              "unit_amount": -5000
+            }
+          ],
+          "subtotal": 40000,
+          "tax_lines": [
+            {
+              "amount": 5200,
+              "label": "Sindh sales tax on services",
+              "province": "Sindh",
+              "rate": 0.13
+            }
+          ],
+          "tax_total": 5200,
+          "total": 45200
+        },
+        "session_id": "<uuid:3>",
+        "status": "open"
+      }
+    },
+    "yearlySame": {
+      "ok": true,
+      "value": {
+        "amount": 163850,
+        "currency": "PKR",
+        "gateway": "simulated",
+        "live": false,
+        "quote": {
+          "currency": "PKR",
+          "document": "invoice",
+          "draft_reasons": [
+            "company_details_missing"
+          ],
+          "lines": [
+            {
+              "amount": 150000,
+              "description": "Starter (yearly)",
+              "quantity": 1,
+              "unit_amount": 150000
+            },
+            {
+              "amount": -5000,
+              "description": "Unused time on your current plan",
+              "quantity": 1,
+              "unit_amount": -5000
+            }
+          ],
+          "subtotal": 145000,
+          "tax_lines": [
+            {
+              "amount": 18850,
+              "label": "Sindh sales tax on services",
+              "province": "Sindh",
+              "rate": 0.13
+            }
+          ],
+          "tax_total": 18850,
+          "total": 163850
+        },
+        "session_id": "<uuid:4>",
+        "status": "open"
+      }
+    }
+  },
+  "pricing": {
+    "billingMember": {
+      "ok": true,
+      "value": {
+        "amount": 50850,
+        "currency": "PKR",
+        "gateway": "simulated",
+        "live": false,
+        "quote": {
+          "currency": "PKR",
+          "document": "invoice",
+          "draft_reasons": [
+            "company_details_missing"
+          ],
+          "lines": [
+            {
+              "amount": 45000,
+              "description": "Growth (monthly)",
+              "quantity": 1,
+              "unit_amount": 45000
+            }
+          ],
+          "subtotal": 45000,
+          "tax_lines": [
+            {
+              "amount": 5850,
+              "label": "Sindh sales tax on services",
+              "province": "Sindh",
+              "rate": 0.13
+            }
+          ],
+          "tax_total": 5850,
+          "total": 50850
+        },
+        "session_id": "<uuid:1>",
+        "status": "open"
+      }
+    },
+    "faculty": {
+      "code": "42501",
+      "message": "Student Pro is for students",
+      "ok": false
+    },
+    "noProvince": {
+      "code": "55000",
+      "message": "add your organisation's province first (it decides the sales tax on the invoice)",
+      "ok": false
+    },
+    "noProvinceUsd": {
+      "ok": true,
+      "value": {
+        "amount": 550,
+        "currency": "USD",
+        "gateway": "simulated",
+        "live": false,
+        "quote": {
+          "currency": "USD",
+          "document": "invoice",
+          "draft_reasons": [
+            "company_details_missing"
+          ],
+          "lines": [
+            {
+              "amount": 550,
+              "description": "Starter (yearly)",
+              "quantity": 1,
+              "unit_amount": 550
+            }
+          ],
+          "subtotal": 550,
+          "tax_lines": [],
+          "tax_total": 0,
+          "total": 550
+        },
+        "session_id": "<uuid:2>",
+        "status": "open"
+      }
+    },
+    "noTaxRate": {
+      "ok": true,
+      "value": {
+        "amount": 150000,
+        "currency": "PKR",
+        "gateway": "simulated",
+        "live": false,
+        "quote": {
+          "currency": "PKR",
+          "document": "invoice",
+          "draft_reasons": [
+            "tax_rate_missing",
+            "company_details_missing"
+          ],
+          "lines": [
+            {
+              "amount": 150000,
+              "description": "Starter (yearly)",
+              "quantity": 1,
+              "unit_amount": 150000
+            }
+          ],
+          "subtotal": 150000,
+          "tax_lines": [],
+          "tax_total": 0,
+          "total": 150000
+        },
+        "session_id": "<uuid:3>",
+        "status": "open"
+      }
+    },
+    "orgAal1": {
+      "ok": true,
+      "value": {
+        "amount": 50850,
+        "currency": "PKR",
+        "gateway": "simulated",
+        "live": false,
+        "quote": {
+          "currency": "PKR",
+          "document": "invoice",
+          "draft_reasons": [
+            "company_details_missing"
+          ],
+          "lines": [
+            {
+              "amount": 45000,
+              "description": "Growth (monthly)",
+              "quantity": 1,
+              "unit_amount": 45000
+            }
+          ],
+          "subtotal": 45000,
+          "tax_lines": [
+            {
+              "amount": 5850,
+              "label": "Sindh sales tax on services",
+              "province": "Sindh",
+              "rate": 0.13
+            }
+          ],
+          "tax_total": 5850,
+          "total": 50850
+        },
+        "session_id": "<uuid:4>",
+        "status": "open"
+      }
+    },
+    "orgEnterprise": {
+      "code": "P0002",
+      "message": "that plan isn't available here",
+      "ok": false
+    },
+    "orgGrowthUsd": {
+      "ok": true,
+      "value": {
+        "amount": 1600,
+        "currency": "USD",
+        "gateway": "simulated",
+        "live": false,
+        "quote": {
+          "currency": "USD",
+          "document": "invoice",
+          "draft_reasons": [
+            "company_details_missing"
+          ],
+          "lines": [
+            {
+              "amount": 1600,
+              "description": "Growth (yearly)",
+              "quantity": 1,
+              "unit_amount": 1600
+            }
+          ],
+          "subtotal": 1600,
+          "tax_lines": [],
+          "tax_total": 0,
+          "total": 1600
+        },
+        "session_id": "<uuid:5>",
+        "status": "open"
+      }
+    },
+    "orgStarterPkr": {
+      "ok": true,
+      "value": {
+        "amount": 16950,
+        "currency": "PKR",
+        "gateway": "simulated",
+        "live": false,
+        "quote": {
+          "currency": "PKR",
+          "document": "invoice",
+          "draft_reasons": [
+            "company_details_missing"
+          ],
+          "lines": [
+            {
+              "amount": 15000,
+              "description": "Starter (monthly)",
+              "quantity": 1,
+              "unit_amount": 15000
+            }
+          ],
+          "subtotal": 15000,
+          "tax_lines": [
+            {
+              "amount": 1950,
+              "label": "Sindh sales tax on services",
+              "province": "Sindh",
+              "rate": 0.13
+            }
+          ],
+          "tax_total": 1950,
+          "total": 16950
+        },
+        "session_id": "<uuid:6>",
+        "status": "open"
+      }
+    },
+    "orgWrongGateway": {
+      "code": "22023",
+      "message": "that payment option isn't available",
+      "ok": false
+    },
+    "repeat": {
+      "ok": true,
+      "value": {
+        "amount": 399,
+        "currency": "PKR",
+        "gateway": "simulated",
+        "live": false,
+        "quote": {
+          "currency": "PKR",
+          "document": "receipt",
+          "draft_reasons": [
+            "company_details_missing"
+          ],
+          "lines": [
+            {
+              "amount": 399,
+              "description": "Student Pro (monthly)",
+              "quantity": 1,
+              "unit_amount": 399
+            }
+          ],
+          "subtotal": 399,
+          "tax_lines": [],
+          "tax_total": 0,
+          "total": 399
+        },
+        "session_id": "<uuid:7>",
+        "status": "open"
+      }
+    },
+    "shortKey": {
+      "code": "22023",
+      "message": "invalid checkout key",
+      "ok": false
+    },
+    "studentMonthly": {
+      "ok": true,
+      "value": {
+        "amount": 399,
+        "currency": "PKR",
+        "gateway": "simulated",
+        "live": false,
+        "quote": {
+          "currency": "PKR",
+          "document": "receipt",
+          "draft_reasons": [
+            "company_details_missing"
+          ],
+          "lines": [
+            {
+              "amount": 399,
+              "description": "Student Pro (monthly)",
+              "quantity": 1,
+              "unit_amount": 399
+            }
+          ],
+          "subtotal": 399,
+          "tax_lines": [],
+          "tax_total": 0,
+          "total": 399
+        },
+        "session_id": "<uuid:7>",
+        "status": "open"
+      }
+    },
+    "studentUsd": {
+      "code": "22023",
+      "message": "that payment option isn't available",
+      "ok": false
+    },
+    "studentYearly": {
+      "ok": true,
+      "value": {
+        "amount": 3499,
+        "currency": "PKR",
+        "gateway": "simulated",
+        "live": false,
+        "quote": {
+          "currency": "PKR",
+          "document": "receipt",
+          "draft_reasons": [
+            "company_details_missing"
+          ],
+          "lines": [
+            {
+              "amount": 3499,
+              "description": "Student Pro (yearly)",
+              "quantity": 1,
+              "unit_amount": 3499
+            }
+          ],
+          "subtotal": 3499,
+          "tax_lines": [],
+          "tax_total": 0,
+          "total": 3499
+        },
+        "session_id": "<uuid:8>",
+        "status": "open"
+      }
+    },
+    "uniPlan": {
+      "code": "P0002",
+      "message": "that plan isn't available here",
+      "ok": false
+    },
+    "unknownPlan": {
+      "code": "P0002",
+      "message": "that plan isn't available here",
+      "ok": false
+    },
+    "unverified": {
+      "code": "42501",
+      "message": "your organisation needs to be verified before it can buy a plan",
+      "ok": false
+    }
+  }
+}

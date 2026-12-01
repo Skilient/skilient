@@ -3,6 +3,7 @@ import { CommunityService } from "@skilient/contracts/community/v1/community_pb"
 import { ContentService } from "@skilient/contracts/content/v1/content_pb";
 import { CredentialsService } from "@skilient/contracts/credentials/v1/credentials_pb";
 import { IdentityService, StaffRole } from "@skilient/contracts/identity/v1/identity_pb";
+import { BillingService } from "@skilient/contracts/billing/v1/billing_pb";
 import { MarketService } from "@skilient/contracts/market/v1/market_pb";
 import { MediaService } from "@skilient/contracts/media/v1/media_pb";
 import { MessagingService } from "@skilient/contracts/messaging/v1/messaging_pb";
@@ -250,7 +251,26 @@ export function ports(clients: ClientFactory): Ports {
             )
             .catch(() => [] as QueueItem[])
         : Promise.resolve([] as QueueItem[]);
-      if (!which.trustReviewer) return market;
+      // Billing's open tasks (accounts staff, W12).
+      const billing = which.accounts
+        ? clients
+            .client(BillingService)
+            .opsInboxQueues({}, opt(call))
+            .then((r) =>
+              parseList(r.json).map((i) => ({
+                queue: String(i["queue"]),
+                id: String(i["id"]),
+                title: str(i["title"]) ?? "",
+                detail: str(i["detail"]),
+                waitingSince: str(i["waiting_since"]) ?? "",
+                claimedBy: null,
+                claimedByName: null,
+                href: String(i["href"]),
+              })),
+            )
+            .catch(() => [] as QueueItem[])
+        : Promise.resolve([] as QueueItem[]);
+      if (!which.trustReviewer) return [...(await market), ...(await billing)];
       const work = clients.client(WorkService);
       const settle = <T>(p: Promise<T>, fallback: T) => p.catch(() => fallback);
       const [creds, checks, flags, ranking, societies] = await Promise.all([
@@ -260,7 +280,7 @@ export function ports(clients: ClientFactory): Ports {
         settle(clients.client(RankingService).rankingFlagQueue({ status: "open" }, opt(call)).then((r) => r.flags), []),
         settle(clients.client(CommunityService).opsSocieties({ status: "open" }, opt(call)).then((r) => parseList(r.json)), []),
       ]);
-      const out: QueueItem[] = [...(await market)];
+      const out: QueueItem[] = [...(await market), ...(await billing)];
       for (const c of creds)
         out.push({ queue: "credentials", id: String(c["id"]), title: str(c["title"]) ?? "", detail: str(c["issuer"]), waitingSince: str(c["created_at"]) ?? "", claimedBy: str(c["claimed_by"]), claimedByName: null, href: `/ops/evidence/credentials/${String(c["id"])}` });
       for (const f of flags)

@@ -1,0 +1,492 @@
+{
+  "effective": {
+    "effective": {
+      "org": {
+        "quotas": {
+          "competitions.run": {
+            "extras": 0,
+            "key": "competitions.run",
+            "limit": 0,
+            "period_start": "<time>",
+            "remaining": 0,
+            "used": 0
+          },
+          "contact.credits": {
+            "extras": 0,
+            "key": "contact.credits",
+            "limit": 10,
+            "period_start": "<time>",
+            "remaining": 10,
+            "used": 0
+          }
+        },
+        "values": {
+          "api.access": false,
+          "competitions.run": 0,
+          "contact.credits": 10,
+          "hire_fee.waived": false,
+          "jobs.active_posts": 1,
+          "org.plan": "explore",
+          "org.seats": 1,
+          "org.sso": false,
+          "recruit.analytics": false,
+          "recruit.saved_searches": false,
+          "recruit.shortlists": false,
+          "talent.full_profile": true
+        }
+      },
+      "university": {
+        "quotas": {
+          "uni.hackathons": {
+            "extras": 0,
+            "key": "uni.hackathons",
+            "limit": 0,
+            "period_start": "<time>",
+            "remaining": 0,
+            "used": 0
+          },
+          "uni.job_fairs": {
+            "extras": 0,
+            "key": "uni.job_fairs",
+            "limit": 1,
+            "period_start": "<time>",
+            "remaining": 1,
+            "used": 0
+          }
+        },
+        "values": {
+          "uni.accreditation": false,
+          "uni.admin_seats": 1,
+          "uni.benchmark": false,
+          "uni.dashboard": "none",
+          "uni.exports": false,
+          "uni.faculty_panel": false,
+          "uni.hackathons": 0,
+          "uni.job_fairs": 1,
+          "uni.outcomes": false,
+          "uni.plan": "growth",
+          "uni.skills_gap": false,
+          "uni.sponsored_pro": "none",
+          "uni.student_records": false
+        }
+      },
+      "user": {
+        "quotas": {},
+        "values": {
+          "cv.insights": false,
+          "cv.pdf_export": true,
+          "cv.refresh_on_demand": false,
+          "cv.templates": 1,
+          "cv.viewer_names": false,
+          "insights.post_survey": false,
+          "privacy.record_viewers": false,
+          "student.plan": "free"
+        }
+      }
+    },
+    "mine": {
+      "badSubject": {
+        "code": "22023",
+        "message": "unknown subject",
+        "ok": false
+      },
+      "org": {
+        "ok": true,
+        "value": {
+          "quotas": {
+            "competitions.run": {
+              "extras": 0,
+              "key": "competitions.run",
+              "limit": 0,
+              "period_start": "<time>",
+              "remaining": 0,
+              "used": 0
+            },
+            "contact.credits": {
+              "extras": 0,
+              "key": "contact.credits",
+              "limit": 10,
+              "period_start": "<time>",
+              "remaining": 10,
+              "used": 0
+            }
+          },
+          "subject_id": "<uuid:1>",
+          "subject_type": "org",
+          "values": {
+            "api.access": false,
+            "competitions.run": 0,
+            "contact.credits": 10,
+            "hire_fee.waived": false,
+            "jobs.active_posts": 1,
+            "org.plan": "explore",
+            "org.seats": 1,
+            "org.sso": false,
+            "recruit.analytics": false,
+            "recruit.saved_searches": false,
+            "recruit.shortlists": false,
+            "talent.full_profile": true
+          }
+        }
+      },
+      "orgAal1": {
+        "code": "42501",
+        "message": "turn on two-factor sign-in to use the recruiter portal",
+        "ok": false
+      },
+      "studentAsOrg": {
+        "code": "42501",
+        "message": "turn on two-factor sign-in to use the recruiter portal",
+        "ok": false
+      },
+      "university": {
+        "ok": true,
+        "value": {
+          "quotas": {
+            "uni.hackathons": {
+              "extras": 0,
+              "key": "uni.hackathons",
+              "limit": 0,
+              "period_start": "<time>",
+              "remaining": 0,
+              "used": 0
+            },
+            "uni.job_fairs": {
+              "extras": 0,
+              "key": "uni.job_fairs",
+              "limit": 1,
+              "period_start": "<time>",
+              "remaining": 1,
+              "used": 0
+            }
+          },
+          "subject_id": "<uuid:2>",
+          "subject_type": "university",
+          "values": {
+            "uni.accreditation": false,
+            "uni.admin_seats": 1,
+            "uni.benchmark": false,
+            "uni.dashboard": "none",
+            "uni.exports": false,
+            "uni.faculty_panel": false,
+            "uni.hackathons": 0,
+            "uni.job_fairs": 1,
+            "uni.outcomes": false,
+            "uni.plan": "growth",
+            "uni.skills_gap": false,
+            "uni.sponsored_pro": "none",
+            "uni.student_records": false
+          }
+        }
+      },
+      "user": {
+        "ok": true,
+        "value": {
+          "quotas": {},
+          "subject_id": "<uuid:3>",
+          "subject_type": "user",
+          "values": {
+            "cv.insights": false,
+            "cv.pdf_export": true,
+            "cv.refresh_on_demand": false,
+            "cv.templates": 1,
+            "cv.viewer_names": false,
+            "insights.post_survey": false,
+            "privacy.record_viewers": false,
+            "student.plan": "free"
+          }
+        }
+      }
+    },
+    "require": {
+      "orgBool": {
+        "ok": true,
+        "value": ""
+      },
+      "orgLacks": {
+        "code": "PT402",
+        "message": "API and ATS export: not included in your plan",
+        "ok": false
+      },
+      "orgMetered": {
+        "ok": true,
+        "value": ""
+      },
+      "studentAlias": {
+        "code": "PT402",
+        "message": "Company names on CV views: not included in your plan",
+        "ok": false
+      },
+      "studentHas": {
+        "ok": true,
+        "value": ""
+      },
+      "studentLacks": {
+        "code": "PT402",
+        "message": "Refresh your CV anytime: not included in your plan",
+        "ok": false
+      },
+      "studentOrgKey": {
+        "code": "42501",
+        "message": "turn on two-factor sign-in to use the recruiter portal",
+        "ok": false
+      },
+      "uniLacks": {
+        "code": "PT402",
+        "message": "University hackathons: not included in your plan",
+        "ok": false
+      },
+      "uniLimit": {
+        "ok": true,
+        "value": ""
+      },
+      "unknown": {
+        "code": "PT402",
+        "message": "this isn't included in any plan",
+        "ok": false
+      }
+    }
+  },
+  "merge": {
+    "after": {
+      "org": {
+        "api.access": {
+          "entitled": false,
+          "value": false
+        },
+        "competitions.create": {
+          "entitled": false,
+          "value": 0
+        },
+        "contact.credits": {
+          "entitled": false,
+          "value": 0
+        },
+        "org.plan": {
+          "entitled": true,
+          "value": "growth"
+        },
+        "org.seats": {
+          "entitled": true,
+          "value": 4
+        },
+        "saved_searches": {
+          "entitled": false,
+          "value": false
+        },
+        "seats": {
+          "entitled": true,
+          "value": 4
+        },
+        "student.plan": {
+          "entitled": false,
+          "value": null
+        }
+      },
+      "university": {
+        "uni.admin_seats": {
+          "entitled": false,
+          "value": 1
+        },
+        "uni.dashboard": {
+          "entitled": true,
+          "value": "full"
+        },
+        "uni.hackathons": {
+          "entitled": false,
+          "value": 0
+        },
+        "uni.job_fairs": {
+          "entitled": true,
+          "value": 2
+        },
+        "uni.plan": {
+          "entitled": false,
+          "value": "free"
+        },
+        "uni.sponsored_pro": {
+          "entitled": false,
+          "value": "none"
+        }
+      },
+      "user": {
+        "cv.pdf_export": {
+          "entitled": true,
+          "value": true
+        },
+        "cv.templates": {
+          "entitled": true,
+          "value": 5
+        },
+        "cv.viewer_names": {
+          "entitled": false,
+          "value": false
+        },
+        "insights.post_survey": {
+          "entitled": false,
+          "value": false
+        },
+        "nope.key": {
+          "entitled": false,
+          "value": null
+        },
+        "org.seats": {
+          "entitled": false,
+          "value": null
+        },
+        "privacy.viewer_names": {
+          "entitled": false,
+          "value": false
+        },
+        "student.plan": {
+          "entitled": true,
+          "value": "pro"
+        }
+      }
+    },
+    "before": {
+      "org": {
+        "api.access": {
+          "entitled": false,
+          "value": false
+        },
+        "competitions.create": {
+          "entitled": false,
+          "value": 0
+        },
+        "contact.credits": {
+          "entitled": false,
+          "value": 0
+        },
+        "org.plan": {
+          "entitled": false,
+          "value": "explore"
+        },
+        "org.seats": {
+          "entitled": false,
+          "value": 1
+        },
+        "saved_searches": {
+          "entitled": false,
+          "value": false
+        },
+        "seats": {
+          "entitled": false,
+          "value": 1
+        },
+        "student.plan": {
+          "entitled": false,
+          "value": null
+        }
+      },
+      "university": {
+        "uni.admin_seats": {
+          "entitled": false,
+          "value": 1
+        },
+        "uni.dashboard": {
+          "entitled": false,
+          "value": "none"
+        },
+        "uni.hackathons": {
+          "entitled": false,
+          "value": 0
+        },
+        "uni.job_fairs": {
+          "entitled": false,
+          "value": 0
+        },
+        "uni.plan": {
+          "entitled": false,
+          "value": "free"
+        },
+        "uni.sponsored_pro": {
+          "entitled": false,
+          "value": "none"
+        }
+      },
+      "user": {
+        "cv.pdf_export": {
+          "entitled": false,
+          "value": false
+        },
+        "cv.templates": {
+          "entitled": false,
+          "value": 1
+        },
+        "cv.viewer_names": {
+          "entitled": false,
+          "value": false
+        },
+        "insights.post_survey": {
+          "entitled": false,
+          "value": false
+        },
+        "nope.key": {
+          "entitled": false,
+          "value": null
+        },
+        "org.seats": {
+          "entitled": false,
+          "value": null
+        },
+        "privacy.viewer_names": {
+          "entitled": false,
+          "value": false
+        },
+        "student.plan": {
+          "entitled": false,
+          "value": "free"
+        }
+      }
+    },
+    "ended": {
+      "cv.pdf_export": {
+        "entitled": false,
+        "value": false
+      }
+    },
+    "refused": {
+      "addOnBool": {
+        "code": "22023",
+        "message": "add-ons only top up limits",
+        "ok": false
+      },
+      "badBool": {
+        "code": "22023",
+        "message": "that value doesn't fit entitlement cv.pdf_export",
+        "ok": false
+      },
+      "badEnum": {
+        "code": "22023",
+        "message": "that value doesn't fit entitlement org.plan",
+        "ok": false
+      },
+      "fraction": {
+        "code": "22023",
+        "message": "that value doesn't fit entitlement org.seats",
+        "ok": false
+      },
+      "negative": {
+        "code": "22023",
+        "message": "that value doesn't fit entitlement org.seats",
+        "ok": false
+      },
+      "wrongSubject": {
+        "code": "22023",
+        "message": "entitlement org.seats belongs to a org subject",
+        "ok": false
+      }
+    },
+    "revoked": {
+      "org.seats": {
+        "entitled": false,
+        "value": 1
+      },
+      "seats": {
+        "entitled": false,
+        "value": 1
+      }
+    }
+  }
+}

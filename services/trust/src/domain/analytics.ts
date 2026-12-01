@@ -36,6 +36,7 @@ export const ANALYTICS_EVENTS = {
   "application.moved": "svc_market",
   "contact.changed": "svc_market",
   "hire.recorded": "svc_market",
+  "subscription.changed": "svc_billing",
 } as const;
 export type AnalyticsEvent = keyof typeof ANALYTICS_EVENTS;
 
@@ -140,6 +141,14 @@ export function captures(type: string, p: Record<string, unknown>): Capture[] {
     case "hire.recorded": {
       const u = s(p["hired_by"]);
       return u ? [{ user: u, event: "hire_confirmed", props: { kind: s(p["kind"]), job_type: s(p["job_type"]) } }] : [];
+    }
+    case "subscription.changed": {
+      // analytics_subscription: who started or cancelled it; a student's plan is a person property on start.
+      const u = s(p["actor_id"]);
+      if (!u) return [];
+      const props = { subject_type: s(p["subject_type"]), plan_id: s(p["plan_id"]), status: s(p["status"]), gateway: s(p["gateway"]), live: p["live"] === true };
+      if (p["change"] === "started") return [{ user: u, event: "subscription_started", props, ...(p["subject_type"] === "user" ? { set: { plan: s(p["plan_id"]) } } : {}) }];
+      return p["change"] === "cancelled" ? [{ user: u, event: "subscription_cancelled", props }] : [];
     }
     default:
       return [];

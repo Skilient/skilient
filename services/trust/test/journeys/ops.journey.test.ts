@@ -81,7 +81,6 @@ describeTransports(
       });
 
       it.todo("W13 web: /ops/config (+ [key], plans, skills) and /ops/metrics with the table view, axe in both themes");
-      it.todo("W12 billing: /ops/config/plans (ops_plans, ops_set_plan_price) is billing's");
     });
 
     describe("the shell, audit and inbox (ops-shell.spec.ts, ops-wrapup.spec.ts)", () => {

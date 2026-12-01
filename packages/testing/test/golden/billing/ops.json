@@ -1,0 +1,2065 @@
+{
+  "grants": {
+    "audit": [
+      {
+        "action": "billing.revoke_grant",
+        "after": {
+          "consumed": 0,
+          "created_at": "<time>",
+          "created_by": "<uuid:1>",
+          "ends_at": "<time>",
+          "id": "<uuid:2>",
+          "key": "api.access",
+          "notice_sent_at": null,
+          "reason": "Launch partner",
+          "revoked_at": "<time>",
+          "revoked_reason": "Partner ended",
+          "source": "admin",
+          "source_id": null,
+          "starts_at": "<time>",
+          "subject_id": "<uuid:3>",
+          "subject_type": "org",
+          "value": true
+        },
+        "before": {
+          "consumed": 0,
+          "created_at": "<time>",
+          "created_by": "<uuid:1>",
+          "ends_at": "<time>",
+          "id": "<uuid:2>",
+          "key": "api.access",
+          "notice_sent_at": null,
+          "reason": "Launch partner",
+          "revoked_at": null,
+          "revoked_reason": null,
+          "source": "admin",
+          "source_id": null,
+          "starts_at": "<time>",
+          "subject_id": "<uuid:3>",
+          "subject_type": "org",
+          "value": true
+        },
+        "reason": "Partner ended",
+        "target_type": "org"
+      },
+      {
+        "action": "billing.quota_override",
+        "after": {
+          "key": "contact.credits",
+          "period_start": "<time>",
+          "used": 7
+        },
+        "before": {
+          "key": "contact.credits",
+          "period_start": "<time>",
+          "used": 0
+        },
+        "reason": "Goodwill reset",
+        "target_type": "org"
+      },
+      {
+        "action": "billing.grant",
+        "after": {
+          "consumed": 0,
+          "created_at": "<time>",
+          "created_by": "<uuid:1>",
+          "ends_at": "<time>",
+          "id": "<uuid:2>",
+          "key": "api.access",
+          "notice_sent_at": null,
+          "reason": "Launch partner",
+          "revoked_at": null,
+          "revoked_reason": null,
+          "source": "admin",
+          "source_id": null,
+          "starts_at": "<time>",
+          "subject_id": "<uuid:3>",
+          "subject_type": "org",
+          "value": true
+        },
+        "before": {
+          "api.access": true
+        },
+        "reason": "Launch partner",
+        "target_type": "org"
+      },
+      {
+        "action": "billing.end_subscription",
+        "after": {
+          "cancel_at_period_end": false,
+          "currency": "PKR",
+          "current_period_end": "<time>",
+          "current_period_start": "<time>",
+          "gateway": "comp",
+          "grace_ends_at": null,
+          "id": "<uuid:4>",
+          "interval": "year",
+          "live": true,
+          "next_period_paid": false,
+          "next_plan": null,
+          "next_plan_id": null,
+          "payment_method": "none",
+          "plan": "Growth",
+          "plan_id": "recruiter_growth_yearly",
+          "po_number": "PO-1",
+          "saved_card": false,
+          "status": "expired",
+          "tier": "growth",
+          "trial_ends_at": null
+        },
+        "before": {
+          "cancel_at_period_end": false,
+          "currency": "PKR",
+          "current_period_end": "<time>",
+          "current_period_start": "<time>",
+          "gateway": "comp",
+          "grace_ends_at": null,
+          "id": "<uuid:4>",
+          "interval": "year",
+          "live": true,
+          "next_period_paid": false,
+          "next_plan": null,
+          "next_plan_id": null,
+          "payment_method": "none",
+          "plan": "Growth",
+          "plan_id": "recruiter_growth_yearly",
+          "po_number": "PO-1",
+          "saved_card": false,
+          "status": "active",
+          "tier": "growth",
+          "trial_ends_at": null
+        },
+        "reason": "Contract ended",
+        "target_type": "org"
+      },
+      {
+        "action": "billing.comp_plan",
+        "after": {
+          "cancel_at_period_end": false,
+          "currency": "PKR",
+          "current_period_end": "<time>",
+          "current_period_start": "<time>",
+          "gateway": "comp",
+          "grace_ends_at": null,
+          "id": "<uuid:5>",
+          "interval": "month",
+          "live": true,
+          "next_period_paid": false,
+          "next_plan": null,
+          "next_plan_id": null,
+          "payment_method": "none",
+          "plan": "Student Pro",
+          "plan_id": "student_pro_monthly",
+          "po_number": null,
+          "saved_card": false,
+          "status": "active",
+          "tier": "pro",
+          "trial_ends_at": null
+        },
+        "before": {
+          "cancel_at_period_end": false,
+          "currency": "PKR",
+          "current_period_end": "<time>",
+          "current_period_start": "<time>",
+          "gateway": "none",
+          "grace_ends_at": null,
+          "id": "<uuid:6>",
+          "interval": "month",
+          "live": false,
+          "next_period_paid": false,
+          "next_plan": null,
+          "next_plan_id": null,
+          "payment_method": "none",
+          "plan": "Student Pro",
+          "plan_id": "student_pro_monthly",
+          "po_number": null,
+          "saved_card": false,
+          "status": "trialing",
+          "tier": "pro",
+          "trial_ends_at": "<time>"
+        },
+        "reason": "Moving to a comp plan",
+        "target_type": "user"
+      },
+      {
+        "action": "billing.comp_plan",
+        "after": {
+          "cancel_at_period_end": false,
+          "currency": "PKR",
+          "current_period_end": "<time>",
+          "current_period_start": "<time>",
+          "gateway": "comp",
+          "grace_ends_at": null,
+          "id": "<uuid:4>",
+          "interval": "year",
+          "live": true,
+          "next_period_paid": false,
+          "next_plan": null,
+          "next_plan_id": null,
+          "payment_method": "none",
+          "plan": "Growth",
+          "plan_id": "recruiter_growth_yearly",
+          "po_number": "PO-1",
+          "saved_card": false,
+          "status": "active",
+          "tier": "growth",
+          "trial_ends_at": null
+        },
+        "before": null,
+        "reason": "Launch partner",
+        "target_type": "org"
+      }
+    ],
+    "comp": {
+      "ok": true,
+      "value": true
+    },
+    "compAgain": {
+      "code": "55000",
+      "message": "this account already has a plan; let it end or change it first",
+      "ok": false
+    },
+    "compBadPlan": {
+      "code": "22023",
+      "message": "that plan isn't for this kind of account",
+      "ok": false
+    },
+    "compMonths": {
+      "code": "22023",
+      "message": "comp plans last 1 to 36 months",
+      "ok": false
+    },
+    "compOverTrial": {
+      "ok": true,
+      "value": true
+    },
+    "counters": [
+      {
+        "key": "contact.credits",
+        "used": 7
+      }
+    ],
+    "end": {
+      "ok": true,
+      "value": ""
+    },
+    "endAgain": {
+      "code": "P0002",
+      "message": "no running subscription",
+      "ok": false
+    },
+    "g": {
+      "ok": true,
+      "value": true
+    },
+    "grants": [
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "cv.insights",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:7>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "cv.insights",
+        "revoked_reason": "subscription changed",
+        "source": "trial",
+        "subject_id": "<uuid:7>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "cv.pdf_export",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:7>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "cv.pdf_export",
+        "revoked_reason": "subscription changed",
+        "source": "trial",
+        "subject_id": "<uuid:7>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "cv.refresh_on_demand",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:7>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "cv.refresh_on_demand",
+        "revoked_reason": "subscription changed",
+        "source": "trial",
+        "subject_id": "<uuid:7>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "cv.templates",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:7>",
+        "value": 5
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "cv.templates",
+        "revoked_reason": "subscription changed",
+        "source": "trial",
+        "subject_id": "<uuid:7>",
+        "value": 5
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "cv.viewer_names",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:7>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "cv.viewer_names",
+        "revoked_reason": "subscription changed",
+        "source": "trial",
+        "subject_id": "<uuid:7>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "insights.post_survey",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:7>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "insights.post_survey",
+        "revoked_reason": "subscription changed",
+        "source": "trial",
+        "subject_id": "<uuid:7>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "privacy.record_viewers",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:7>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "privacy.record_viewers",
+        "revoked_reason": "subscription changed",
+        "source": "trial",
+        "subject_id": "<uuid:7>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "student.plan",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:7>",
+        "value": "pro"
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "student.plan",
+        "revoked_reason": "subscription changed",
+        "source": "trial",
+        "subject_id": "<uuid:7>",
+        "value": "pro"
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "api.access",
+        "revoked_reason": "Partner ended",
+        "source": "admin",
+        "subject_id": "<uuid:3>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "api.access",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:3>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "competitions.run",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:3>",
+        "value": 1
+      },
+      {
+        "consumed": 0,
+        "ends": false,
+        "key": "contact.credits",
+        "revoked_reason": null,
+        "source": "admin",
+        "subject_id": "<uuid:3>",
+        "value": 25
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "contact.credits",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:3>",
+        "value": 100
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "hire_fee.waived",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:3>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "jobs.active_posts",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:3>",
+        "value": 10
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "org.plan",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:3>",
+        "value": "growth"
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "org.seats",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:3>",
+        "value": 5
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "recruit.analytics",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:3>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "recruit.saved_searches",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:3>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "recruit.shortlists",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:3>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "talent.full_profile",
+        "revoked_reason": "subscription changed",
+        "source": "plan",
+        "subject_id": "<uuid:3>",
+        "value": true
+      }
+    ],
+    "invoices": [],
+    "notices": [
+      {
+        "data": {
+          "days": 7,
+          "subject": "user"
+        },
+        "type": "billing_trial_started",
+        "user_id": "<uuid:7>"
+      },
+      {
+        "data": {
+          "plan": "Growth",
+          "reason": "ended_by_staff",
+          "subject": "org"
+        },
+        "type": "billing_subscription_ended",
+        "user_id": "<uuid:8>"
+      },
+      {
+        "data": {
+          "plan": "Growth",
+          "reason": "ended_by_staff",
+          "subject": "org"
+        },
+        "type": "billing_subscription_ended",
+        "user_id": "<uuid:9>"
+      },
+      {
+        "data": {
+          "plan": "Student Pro",
+          "reason": "replaced_by_comp",
+          "subject": "user"
+        },
+        "type": "billing_subscription_ended",
+        "user_id": "<uuid:7>"
+      }
+    ],
+    "override": {
+      "ok": true,
+      "value": ""
+    },
+    "overrideBool": {
+      "code": "22023",
+      "message": "choose a metered entitlement and a count",
+      "ok": false
+    },
+    "payments": [],
+    "refusals": {
+      "aal1": {
+        "code": "42501",
+        "message": "accounts staff only, with two-factor on",
+        "ok": false
+      },
+      "badValue": {
+        "code": "22023",
+        "message": "that value doesn't fit entitlement org.seats",
+        "ok": false
+      },
+      "noExpiry": {
+        "code": "22023",
+        "message": "grants need an expiry within three years",
+        "ok": false
+      },
+      "noReason": {
+        "code": "23514",
+        "message": "new row for relation \"entitlement_grants\" violates check constraint \"entitlement_grants_reason_check\"",
+        "ok": false
+      },
+      "notStaff": {
+        "code": "42501",
+        "message": "accounts staff only, with two-factor on",
+        "ok": false
+      },
+      "tooLong": {
+        "code": "22023",
+        "message": "grants need an expiry within three years",
+        "ok": false
+      },
+      "unknownSubject": {
+        "code": "P0002",
+        "message": "not found",
+        "ok": false
+      },
+      "wrongKey": {
+        "code": "22023",
+        "message": "unknown entitlement for this kind of account",
+        "ok": false
+      }
+    },
+    "revoke": {
+      "ok": true,
+      "value": ""
+    },
+    "revokeAgain": {
+      "code": "P0002",
+      "message": "grant not found",
+      "ok": false
+    },
+    "subscriptions": [
+      {
+        "cancel_at_period_end": false,
+        "charge_pending": false,
+        "currency": "PKR",
+        "ended_reason": null,
+        "gateway": "comp",
+        "grace": false,
+        "live": true,
+        "next_period_paid": false,
+        "next_plan_id": null,
+        "payment_method": "none",
+        "period_amount": "0.00",
+        "period_ends": "future",
+        "plan_id": "student_pro_monthly",
+        "retry_count": 0,
+        "retry_set": false,
+        "status": "active",
+        "subject_id": "<uuid:7>",
+        "subject_type": "user"
+      },
+      {
+        "cancel_at_period_end": false,
+        "charge_pending": false,
+        "currency": "PKR",
+        "ended_reason": "replaced_by_comp",
+        "gateway": "none",
+        "grace": false,
+        "live": false,
+        "next_period_paid": false,
+        "next_plan_id": null,
+        "payment_method": "none",
+        "period_amount": "0.00",
+        "period_ends": "future",
+        "plan_id": "student_pro_monthly",
+        "retry_count": 0,
+        "retry_set": false,
+        "status": "expired",
+        "subject_id": "<uuid:7>",
+        "subject_type": "user"
+      },
+      {
+        "cancel_at_period_end": false,
+        "charge_pending": false,
+        "currency": "PKR",
+        "ended_reason": "ended_by_staff",
+        "gateway": "comp",
+        "grace": false,
+        "live": true,
+        "next_period_paid": false,
+        "next_plan_id": null,
+        "payment_method": "none",
+        "period_amount": "0.00",
+        "period_ends": "future",
+        "plan_id": "recruiter_growth_yearly",
+        "retry_count": 0,
+        "retry_set": false,
+        "status": "expired",
+        "subject_id": "<uuid:3>",
+        "subject_type": "org"
+      }
+    ]
+  },
+  "money": {
+    "applied": "refunded",
+    "audit": [
+      {
+        "action": "billing.void_invoice",
+        "after": {
+          "number": "TEST-<year>-n+3",
+          "status": "void",
+          "total": 33900
+        },
+        "before": {
+          "number": "TEST-<year>-n+3",
+          "status": "issued",
+          "total": 33900
+        },
+        "reason": "Issued in error",
+        "target_type": "invoice"
+      },
+      {
+        "action": "billing.tax_rate",
+        "after": {
+          "created_at": "<time>",
+          "effective_from": "2026-12-02",
+          "entered_by": "<uuid:1>",
+          "id": "<uuid:2>",
+          "label": "Punjab sales tax on services",
+          "province": "Punjab",
+          "rate": 0.16,
+          "reason": "Accountant advice"
+        },
+        "before": null,
+        "reason": "Accountant advice",
+        "target_type": "tax_rate"
+      },
+      {
+        "action": "billing.simulate",
+        "after": {
+          "action": "fail_next",
+          "cancel_at_period_end": false,
+          "currency": "PKR",
+          "current_period_end": "<time>",
+          "current_period_start": "<time>",
+          "gateway": "manual",
+          "grace_ends_at": null,
+          "id": "<uuid:3>",
+          "interval": "year",
+          "live": false,
+          "next_period_paid": false,
+          "next_plan": null,
+          "next_plan_id": null,
+          "payment_method": "bank_transfer",
+          "plan": "Growth",
+          "plan_id": "uni_growth_yearly",
+          "po_number": "PO-77",
+          "saved_card": false,
+          "status": "active",
+          "tier": "growth",
+          "trial_ends_at": null
+        },
+        "before": {
+          "cancel_at_period_end": false,
+          "currency": "PKR",
+          "current_period_end": "<time>",
+          "current_period_start": "<time>",
+          "gateway": "manual",
+          "grace_ends_at": null,
+          "id": "<uuid:3>",
+          "interval": "year",
+          "live": false,
+          "next_period_paid": false,
+          "next_plan": null,
+          "next_plan_id": null,
+          "payment_method": "bank_transfer",
+          "plan": "Growth",
+          "plan_id": "uni_growth_yearly",
+          "po_number": "PO-77",
+          "saved_card": false,
+          "status": "active",
+          "tier": "growth",
+          "trial_ends_at": null
+        },
+        "reason": "Testing",
+        "target_type": "subscription"
+      },
+      {
+        "action": "billing.resolve_hire_fee",
+        "after": {
+          "resolution": "Agreed, marked in error",
+          "status": "void"
+        },
+        "before": {
+          "dispute_kind": "marked_in_error",
+          "status": "disputed"
+        },
+        "reason": "Agreed, marked in error",
+        "target_type": "hire_fee"
+      },
+      {
+        "action": "billing.refund",
+        "after": {
+          "amount": 1017000,
+          "refund_requested": 100000
+        },
+        "before": {
+          "amount": 1017000,
+          "refunded": 0,
+          "status": "succeeded"
+        },
+        "reason": "Goodwill",
+        "target_type": "payment"
+      },
+      {
+        "action": "billing.refund",
+        "after": {
+          "amount": 1017000,
+          "refund_requested": 1000000
+        },
+        "before": {
+          "amount": 1017000,
+          "refunded": 0,
+          "status": "succeeded"
+        },
+        "reason": "Goodwill",
+        "target_type": "payment"
+      },
+      {
+        "action": "billing.mark_paid",
+        "after": {
+          "number": "TEST-<year>-n+1",
+          "payment_id": "<uuid:4>",
+          "reference": "HBL-2026-0001",
+          "status": "paid"
+        },
+        "before": {
+          "number": "TEST-<year>-n+1",
+          "status": "issued"
+        },
+        "reason": "Transfer arrived",
+        "target_type": "invoice"
+      },
+      {
+        "action": "billing.issue_licence",
+        "after": {
+          "cancel_at_period_end": false,
+          "currency": "PKR",
+          "current_period_end": "<time>",
+          "current_period_start": "<time>",
+          "gateway": "manual",
+          "grace_ends_at": null,
+          "id": "<uuid:3>",
+          "interval": "year",
+          "invoice_id": "<uuid:5>",
+          "live": false,
+          "next_period_paid": false,
+          "next_plan": null,
+          "next_plan_id": null,
+          "payment_method": "bank_transfer",
+          "plan": "Growth",
+          "plan_id": "uni_growth_yearly",
+          "po_number": "PO-77",
+          "saved_card": false,
+          "status": "active",
+          "tier": "growth",
+          "trial_ends_at": null
+        },
+        "before": null,
+        "reason": "Signed contract",
+        "target_type": "university"
+      }
+    ],
+    "closeAgain": {
+      "code": "P0002",
+      "message": "task not found",
+      "ok": false
+    },
+    "fees": [
+      {
+        "dispute_kind": null,
+        "kind": "full_time",
+        "resolution_reason": "Issued in error",
+        "status": "void"
+      },
+      {
+        "dispute_kind": "marked_in_error",
+        "kind": "intern",
+        "resolution_reason": "Agreed, marked in error",
+        "status": "void"
+      }
+    ],
+    "grants": [
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "uni.admin_seats",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:6>",
+        "value": 5
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "uni.benchmark",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:6>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "uni.dashboard",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:6>",
+        "value": "full"
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "uni.exports",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:6>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "uni.faculty_panel",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:6>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "uni.hackathons",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:6>",
+        "value": 2
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "uni.job_fairs",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:6>",
+        "value": 1
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "uni.outcomes",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:6>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "uni.plan",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:6>",
+        "value": "growth"
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "uni.skills_gap",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:6>",
+        "value": true
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "uni.sponsored_pro",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:6>",
+        "value": "final_year"
+      },
+      {
+        "consumed": 0,
+        "ends": true,
+        "key": "uni.student_records",
+        "revoked_reason": null,
+        "source": "plan",
+        "subject_id": "<uuid:6>",
+        "value": true
+      }
+    ],
+    "invoices": [
+      {
+        "bill_to": {
+          "address": "Karachi",
+          "name": "Billing Golden University",
+          "ntn": null,
+          "province": "Sindh"
+        },
+        "content_hash": "<hash>",
+        "credits": null,
+        "currency": "PKR",
+        "draft_reasons": [
+          "test_mode",
+          "company_details_missing"
+        ],
+        "due": true,
+        "kind": "invoice",
+        "lines": [
+          {
+            "amount": 900000,
+            "description": "Growth licence, one year from <date>",
+            "quantity": 1,
+            "unit_amount": 900000
+          }
+        ],
+        "live": false,
+        "number": "TEST-<year>-n+1",
+        "purpose": "licence",
+        "status": "paid",
+        "subtotal": "900000.00",
+        "tax_lines": [
+          {
+            "amount": 117000,
+            "label": "Sindh sales tax on services",
+            "province": "Sindh",
+            "rate": 0.13
+          }
+        ],
+        "tax_total": "117000.00",
+        "total": "1017000.00"
+      },
+      {
+        "bill_to": {
+          "address": "Karachi",
+          "domain": "kestrelpay.test",
+          "name": "Kestrel Pay",
+          "ntn": null,
+          "province": "Sindh"
+        },
+        "content_hash": "<hash>",
+        "credits": null,
+        "currency": "PKR",
+        "draft_reasons": [
+          "test_mode",
+          "company_details_missing"
+        ],
+        "due": true,
+        "kind": "invoice",
+        "lines": [
+          {
+            "amount": 10000,
+            "description": "Hiring fee: internship hire on <date>",
+            "quantity": 1,
+            "unit_amount": 10000
+          }
+        ],
+        "live": false,
+        "number": "TEST-<year>-n+2",
+        "purpose": "hire_fee",
+        "status": "void",
+        "subtotal": "10000.00",
+        "tax_lines": [
+          {
+            "amount": 1300,
+            "label": "Sindh sales tax on services",
+            "province": "Sindh",
+            "rate": 0.13
+          }
+        ],
+        "tax_total": "1300.00",
+        "total": "11300.00"
+      },
+      {
+        "bill_to": {
+          "address": "Karachi",
+          "domain": "kestrelpay.test",
+          "name": "Kestrel Pay",
+          "ntn": null,
+          "province": "Sindh"
+        },
+        "content_hash": "<hash>",
+        "credits": null,
+        "currency": "PKR",
+        "draft_reasons": [
+          "test_mode",
+          "company_details_missing"
+        ],
+        "due": true,
+        "kind": "invoice",
+        "lines": [
+          {
+            "amount": 30000,
+            "description": "Hiring fee: full-time hire on <date>",
+            "quantity": 1,
+            "unit_amount": 30000
+          }
+        ],
+        "live": false,
+        "number": "TEST-<year>-n+3",
+        "purpose": "hire_fee",
+        "status": "void",
+        "subtotal": "30000.00",
+        "tax_lines": [
+          {
+            "amount": 3900,
+            "label": "Sindh sales tax on services",
+            "province": "Sindh",
+            "rate": 0.13
+          }
+        ],
+        "tax_total": "3900.00",
+        "total": "33900.00"
+      },
+      {
+        "bill_to": {
+          "address": "Karachi",
+          "name": "Billing Golden University",
+          "ntn": null,
+          "province": "Sindh"
+        },
+        "content_hash": "<hash>",
+        "credits": "TEST-<year>-n+1",
+        "currency": "PKR",
+        "draft_reasons": [
+          "test_mode"
+        ],
+        "due": false,
+        "kind": "credit_note",
+        "lines": [
+          {
+            "amount": -1000000,
+            "description": "Refund of TEST-<year>-n+1",
+            "quantity": 1,
+            "unit_amount": -1000000
+          }
+        ],
+        "live": false,
+        "number": "TEST-CN-<year>-n+1",
+        "purpose": "refund",
+        "status": "issued",
+        "subtotal": "-1000000.00",
+        "tax_lines": [],
+        "tax_total": "0.00",
+        "total": "-1000000.00"
+      },
+      {
+        "bill_to": {
+          "address": "Karachi",
+          "name": "Billing Golden University",
+          "ntn": null,
+          "province": "Sindh"
+        },
+        "content_hash": "<hash>",
+        "credits": "TEST-<year>-n+1",
+        "currency": "PKR",
+        "draft_reasons": [
+          "test_mode"
+        ],
+        "due": false,
+        "kind": "credit_note",
+        "lines": [
+          {
+            "amount": -17000,
+            "description": "Refund of TEST-<year>-n+1",
+            "quantity": 1,
+            "unit_amount": -17000
+          }
+        ],
+        "live": false,
+        "number": "TEST-CN-<year>-n+2",
+        "purpose": "refund",
+        "status": "issued",
+        "subtotal": "-17000.00",
+        "tax_lines": [],
+        "tax_total": "0.00",
+        "total": "-17000.00"
+      },
+      {
+        "bill_to": {
+          "address": "Karachi",
+          "domain": "kestrelpay.test",
+          "name": "Kestrel Pay",
+          "ntn": null,
+          "province": "Sindh"
+        },
+        "content_hash": "<hash>",
+        "credits": "TEST-<year>-n+2",
+        "currency": "PKR",
+        "draft_reasons": [
+          "test_mode"
+        ],
+        "due": false,
+        "kind": "credit_note",
+        "lines": [
+          {
+            "amount": -11300,
+            "description": "Cancels invoice TEST-<year>-n+2",
+            "quantity": 1,
+            "unit_amount": -11300
+          }
+        ],
+        "live": false,
+        "number": "TEST-CN-<year>-n+3",
+        "purpose": "refund",
+        "status": "issued",
+        "subtotal": "-11300.00",
+        "tax_lines": [],
+        "tax_total": "0.00",
+        "total": "-11300.00"
+      },
+      {
+        "bill_to": {
+          "address": "Karachi",
+          "domain": "kestrelpay.test",
+          "name": "Kestrel Pay",
+          "ntn": null,
+          "province": "Sindh"
+        },
+        "content_hash": "<hash>",
+        "credits": "TEST-<year>-n+3",
+        "currency": "PKR",
+        "draft_reasons": [
+          "test_mode"
+        ],
+        "due": false,
+        "kind": "credit_note",
+        "lines": [
+          {
+            "amount": -33900,
+            "description": "Cancels invoice TEST-<year>-n+3",
+            "quantity": 1,
+            "unit_amount": -33900
+          }
+        ],
+        "live": false,
+        "number": "TEST-CN-<year>-n+4",
+        "purpose": "refund",
+        "status": "issued",
+        "subtotal": "-33900.00",
+        "tax_lines": [],
+        "tax_total": "0.00",
+        "total": "-33900.00"
+      }
+    ],
+    "licence": {
+      "ok": true,
+      "value": true
+    },
+    "licenceAgain": {
+      "code": "55000",
+      "message": "a licence can be renewed in its last 60 days",
+      "ok": false
+    },
+    "licenceLevel": {
+      "code": "22023",
+      "message": "choose Basic, Growth or Campus",
+      "ok": false
+    },
+    "licenceNoPo": {
+      "code": "22023",
+      "message": "enter the university's purchase order number",
+      "ok": false
+    },
+    "notices": [
+      {
+        "data": {
+          "amount": 1000000,
+          "currency": "PKR",
+          "subject": "university"
+        },
+        "type": "billing_refund",
+        "user_id": "<uuid:7>"
+      },
+      {
+        "data": {
+          "amount": 17000,
+          "currency": "PKR",
+          "subject": "university"
+        },
+        "type": "billing_refund",
+        "user_id": "<uuid:7>"
+      },
+      {
+        "data": {
+          "due": "<date>",
+          "subject": "university",
+          "title": "Growth licence"
+        },
+        "type": "billing_invoice_issued",
+        "user_id": "<uuid:7>"
+      },
+      {
+        "data": {
+          "amount": 30000,
+          "due": "<date>",
+          "kind": "full_time",
+          "subject": "org"
+        },
+        "type": "billing_hire_fee",
+        "user_id": "<uuid:8>"
+      },
+      {
+        "data": {
+          "amount": 10000,
+          "due": "<date>",
+          "kind": "intern",
+          "subject": "org"
+        },
+        "type": "billing_hire_fee",
+        "user_id": "<uuid:8>"
+      },
+      {
+        "data": {
+          "amount": 30000,
+          "due": "<date>",
+          "kind": "full_time",
+          "subject": "org"
+        },
+        "type": "billing_hire_fee",
+        "user_id": "<uuid:9>"
+      },
+      {
+        "data": {
+          "amount": 10000,
+          "due": "<date>",
+          "kind": "intern",
+          "subject": "org"
+        },
+        "type": "billing_hire_fee",
+        "user_id": "<uuid:9>"
+      }
+    ],
+    "paid": {
+      "ok": true,
+      "value": ""
+    },
+    "paidAgain": {
+      "code": "55000",
+      "message": "this invoice is already paid",
+      "ok": false
+    },
+    "payments": [
+      {
+        "amount": "1017000.00",
+        "currency": "PKR",
+        "gateway": "manual",
+        "gateway_payment_id": "bank:HBL-2026-0001",
+        "kind": "licence",
+        "live": false,
+        "method": "bank_transfer",
+        "refunded_amount": "1017000.00",
+        "status": "refunded"
+      }
+    ],
+    "refund": {
+      "ok": true,
+      "value": ""
+    },
+    "refundEvent": [
+      {
+        "event": {
+          "amount": 1000000,
+          "currency": "PKR",
+          "gateway": "manual"
+        },
+        "gateway": "worker",
+        "type": "payment.refunded"
+      },
+      {
+        "event": {
+          "amount": 100000,
+          "currency": "PKR",
+          "gateway": "manual"
+        },
+        "gateway": "worker",
+        "type": "payment.refunded"
+      }
+    ],
+    "refundTooMuch": {
+      "ok": true,
+      "value": ""
+    },
+    "resolve": {
+      "ok": true,
+      "value": ""
+    },
+    "resolveBad": {
+      "code": "22023",
+      "message": "resolve an open fee to paid, void or waived",
+      "ok": false
+    },
+    "simulateLive": {
+      "ok": true,
+      "value": {
+        "licences_unpaid": 0,
+        "past_due": 0,
+        "periods_ended": 0,
+        "reminders": 0,
+        "trials_ended": 0
+      }
+    },
+    "subscriptions": [
+      {
+        "cancel_at_period_end": false,
+        "charge_pending": false,
+        "currency": "PKR",
+        "ended_reason": null,
+        "gateway": "manual",
+        "grace": false,
+        "live": false,
+        "next_period_paid": false,
+        "next_plan_id": null,
+        "payment_method": "bank_transfer",
+        "period_amount": "900000.00",
+        "period_ends": "future",
+        "plan_id": "uni_growth_yearly",
+        "retry_count": 0,
+        "retry_set": false,
+        "status": "active",
+        "subject_id": "<uuid:6>",
+        "subject_type": "university"
+      }
+    ],
+    "tasks": {
+      "ok": true,
+      "value": [
+        {
+          "created_at": "<time>",
+          "detail": {
+            "amount": 10000,
+            "dispute_kind": "marked_in_error",
+            "reason": "We marked the wrong applicant."
+          },
+          "id": "<uuid:10>",
+          "kind": "hire_fee_dispute",
+          "name": "Kestrel Pay",
+          "subject_id": "<uuid:11>",
+          "subject_type": "org"
+        }
+      ]
+    },
+    "tasksBefore": {
+      "ok": true,
+      "value": [
+        {
+          "created_at": "<time>",
+          "detail": {
+            "by": "<uuid:7>",
+            "level": "growth",
+            "note": "For our careers office"
+          },
+          "id": "<uuid:12>",
+          "kind": "licence_request",
+          "name": "Billing Golden University",
+          "subject_id": "<uuid:6>",
+          "subject_type": "university"
+        }
+      ]
+    },
+    "tax": {
+      "ok": true,
+      "value": true
+    },
+    "taxBad": {
+      "code": "22023",
+      "message": "enter a rate between 0 and 0.5 (50 per cent), effective from this month on",
+      "ok": false
+    },
+    "taxOld": {
+      "code": "22023",
+      "message": "enter a rate between 0 and 0.5 (50 per cent), effective from this month on",
+      "ok": false
+    },
+    "voided": {
+      "ok": true,
+      "value": ""
+    },
+    "voidPaid": {
+      "code": "55000",
+      "message": "only an unpaid invoice can be voided; refund a paid one",
+      "ok": false
+    }
+  },
+  "tools": {
+    "audit": [
+      {
+        "action": "billing.simulate",
+        "after": {
+          "action": "renew_now",
+          "cancel_at_period_end": false,
+          "currency": "PKR",
+          "current_period_end": "<time>",
+          "current_period_start": "<time>",
+          "gateway": "simulated",
+          "grace_ends_at": null,
+          "id": "<uuid:1>",
+          "interval": "month",
+          "live": false,
+          "next_period_paid": false,
+          "next_plan": null,
+          "next_plan_id": null,
+          "payment_method": "card",
+          "plan": "Starter",
+          "plan_id": "recruiter_starter_monthly",
+          "po_number": null,
+          "saved_card": true,
+          "status": "active",
+          "tier": "starter",
+          "trial_ends_at": null
+        },
+        "before": {
+          "cancel_at_period_end": false,
+          "currency": "PKR",
+          "current_period_end": "<time>",
+          "current_period_start": "<time>",
+          "gateway": "simulated",
+          "grace_ends_at": null,
+          "id": "<uuid:1>",
+          "interval": "month",
+          "live": false,
+          "next_period_paid": false,
+          "next_plan": null,
+          "next_plan_id": null,
+          "payment_method": "card",
+          "plan": "Starter",
+          "plan_id": "recruiter_starter_monthly",
+          "po_number": null,
+          "saved_card": true,
+          "status": "active",
+          "tier": "starter",
+          "trial_ends_at": null
+        },
+        "reason": "Testing renewals",
+        "target_type": "subscription"
+      },
+      {
+        "action": "plan.price",
+        "after": {
+          "price_pkr": 449,
+          "price_usd": null
+        },
+        "before": {
+          "price_pkr": 399,
+          "price_usd": null
+        },
+        "reason": "New price",
+        "target_type": "plan"
+      },
+      {
+        "action": "billing.simulate",
+        "after": {
+          "action": "fail_next",
+          "cancel_at_period_end": false,
+          "currency": "PKR",
+          "current_period_end": "<time>",
+          "current_period_start": "<time>",
+          "gateway": "simulated",
+          "grace_ends_at": null,
+          "id": "<uuid:1>",
+          "interval": "month",
+          "live": false,
+          "next_period_paid": false,
+          "next_plan": null,
+          "next_plan_id": null,
+          "payment_method": "card",
+          "plan": "Starter",
+          "plan_id": "recruiter_starter_monthly",
+          "po_number": null,
+          "saved_card": true,
+          "status": "active",
+          "tier": "starter",
+          "trial_ends_at": null
+        },
+        "before": {
+          "cancel_at_period_end": false,
+          "currency": "PKR",
+          "current_period_end": "<time>",
+          "current_period_start": "<time>",
+          "gateway": "simulated",
+          "grace_ends_at": null,
+          "id": "<uuid:1>",
+          "interval": "month",
+          "live": false,
+          "next_period_paid": false,
+          "next_plan": null,
+          "next_plan_id": null,
+          "payment_method": "card",
+          "plan": "Starter",
+          "plan_id": "recruiter_starter_monthly",
+          "po_number": null,
+          "saved_card": true,
+          "status": "active",
+          "tier": "starter",
+          "trial_ends_at": null
+        },
+        "reason": "Testing renewals",
+        "target_type": "subscription"
+      }
+    ],
+    "endGraceActive": {
+      "code": "55000",
+      "message": "only a past-due subscription has a grace period",
+      "ok": false
+    },
+    "failNext": {
+      "ok": true,
+      "value": {
+        "licences_unpaid": 0,
+        "past_due": 0,
+        "periods_ended": 0,
+        "reminders": 0,
+        "trials_ended": 0
+      }
+    },
+    "history": {
+      "ok": true,
+      "value": [
+        {
+          "after": {
+            "price_pkr": 449,
+            "price_usd": null
+          },
+          "before": {
+            "price_pkr": 399,
+            "price_usd": null
+          },
+          "reason": "New price",
+          "staff_name": "Sami Plover"
+        }
+      ]
+    },
+    "job": [
+      {
+        "kind": "charge",
+        "simulate_fail": "true"
+      }
+    ],
+    "mayStaff": {
+      "ok": true,
+      "value": true
+    },
+    "mayStudent": {
+      "ok": true,
+      "value": false
+    },
+    "newPrice": {
+      "ok": true,
+      "value": {
+        "amount": 449,
+        "currency": "PKR",
+        "gateway": "simulated",
+        "live": false,
+        "quote": {
+          "currency": "PKR",
+          "document": "receipt",
+          "draft_reasons": [
+            "company_details_missing"
+          ],
+          "lines": [
+            {
+              "amount": 449,
+              "description": "Student Pro (monthly)",
+              "quantity": 1,
+              "unit_amount": 449
+            }
+          ],
+          "subtotal": 449,
+          "tax_lines": [],
+          "tax_total": 0,
+          "total": 449
+        },
+        "session_id": "<uuid:2>",
+        "status": "open"
+      }
+    },
+    "plans": {
+      "ok": true,
+      "value": [
+        {
+          "active": true,
+          "audience": "user",
+          "id": "student_pro_monthly",
+          "interval": "month",
+          "label": "Student Pro",
+          "price_pkr": 399,
+          "price_usd": null,
+          "self_serve": true,
+          "tier": "pro"
+        },
+        {
+          "active": true,
+          "audience": "user",
+          "id": "student_pro_yearly",
+          "interval": "year",
+          "label": "Student Pro",
+          "price_pkr": 3499,
+          "price_usd": null,
+          "self_serve": true,
+          "tier": "pro"
+        },
+        {
+          "active": true,
+          "audience": "org",
+          "id": "recruiter_starter_monthly",
+          "interval": "month",
+          "label": "Starter",
+          "price_pkr": 15000,
+          "price_usd": 55,
+          "self_serve": true,
+          "tier": "starter"
+        },
+        {
+          "active": true,
+          "audience": "org",
+          "id": "recruiter_starter_yearly",
+          "interval": "year",
+          "label": "Starter",
+          "price_pkr": 150000,
+          "price_usd": 550,
+          "self_serve": true,
+          "tier": "starter"
+        },
+        {
+          "active": true,
+          "audience": "org",
+          "id": "recruiter_growth_monthly",
+          "interval": "month",
+          "label": "Growth",
+          "price_pkr": 45000,
+          "price_usd": 160,
+          "self_serve": true,
+          "tier": "growth"
+        },
+        {
+          "active": true,
+          "audience": "org",
+          "id": "recruiter_growth_yearly",
+          "interval": "year",
+          "label": "Growth",
+          "price_pkr": 450000,
+          "price_usd": 1600,
+          "self_serve": true,
+          "tier": "growth"
+        },
+        {
+          "active": true,
+          "audience": "org",
+          "id": "recruiter_enterprise_yearly",
+          "interval": "year",
+          "label": "Enterprise",
+          "price_pkr": null,
+          "price_usd": null,
+          "self_serve": false,
+          "tier": "enterprise"
+        },
+        {
+          "active": true,
+          "audience": "university",
+          "id": "uni_basic_yearly",
+          "interval": "year",
+          "label": "Basic",
+          "price_pkr": 300000,
+          "price_usd": null,
+          "self_serve": false,
+          "tier": "basic"
+        },
+        {
+          "active": true,
+          "audience": "university",
+          "id": "uni_growth_yearly",
+          "interval": "year",
+          "label": "Growth",
+          "price_pkr": 900000,
+          "price_usd": null,
+          "self_serve": false,
+          "tier": "growth"
+        },
+        {
+          "active": true,
+          "audience": "university",
+          "id": "uni_campus_yearly",
+          "interval": "year",
+          "label": "Campus",
+          "price_pkr": 2000000,
+          "price_usd": null,
+          "self_serve": false,
+          "tier": "campus"
+        }
+      ]
+    },
+    "price": {
+      "ok": true,
+      "value": ""
+    },
+    "priceComp": {
+      "code": "22023",
+      "message": "a plan keeps the currencies it has (staff-applied plans have no price)",
+      "ok": false
+    },
+    "priceCurrency": {
+      "code": "22023",
+      "message": "a plan keeps the currencies it has (staff-applied plans have no price)",
+      "ok": false
+    },
+    "priceNotSuper": {
+      "code": "42501",
+      "message": "super admins only, with two-factor on",
+      "ok": false
+    },
+    "priceSame": {
+      "code": "22023",
+      "message": "nothing changed",
+      "ok": false
+    },
+    "priceUnknown": {
+      "code": "P0002",
+      "message": "unknown plan",
+      "ok": false
+    },
+    "priceZero": {
+      "code": "22023",
+      "message": "prices must be above zero",
+      "ok": false
+    },
+    "renewNow": {
+      "ok": true,
+      "value": {
+        "licences_unpaid": 0,
+        "past_due": 0,
+        "periods_ended": 1,
+        "reminders": 0,
+        "trials_ended": 0
+      }
+    },
+    "search": {
+      "ok": true,
+      "value": [
+        {
+          "detail": "kestrelpay.test",
+          "id": "<uuid:3>",
+          "name": "Kestrel Pay",
+          "plan": "starter",
+          "type": "org"
+        }
+      ]
+    },
+    "searchShort": {
+      "ok": true,
+      "value": []
+    },
+    "searchStudent": {
+      "ok": true,
+      "value": [
+        {
+          "detail": "@bg_amna",
+          "id": "<uuid:4>",
+          "name": "Amna Plover",
+          "plan": "free",
+          "type": "user"
+        }
+      ]
+    },
+    "subject": {
+      "ok": true,
+      "value": {
+        "add_ons": [],
+        "counters": [],
+        "entitlements": {
+          "quotas": {
+            "competitions.run": {
+              "extras": 0,
+              "key": "competitions.run",
+              "limit": 0,
+              "period_start": "<time>",
+              "remaining": 0,
+              "used": 0
+            },
+            "contact.credits": {
+              "extras": 0,
+              "key": "contact.credits",
+              "limit": 25,
+              "period_start": "<time>",
+              "remaining": 25,
+              "used": 0
+            }
+          },
+          "values": {
+            "api.access": false,
+            "competitions.run": 0,
+            "contact.credits": 25,
+            "hire_fee.waived": false,
+            "jobs.active_posts": 3,
+            "org.plan": "starter",
+            "org.seats": 1,
+            "org.sso": false,
+            "recruit.analytics": false,
+            "recruit.saved_searches": true,
+            "recruit.shortlists": true,
+            "talent.full_profile": true
+          }
+        },
+        "grants": [
+          {
+            "active": true,
+            "consumed": 0,
+            "ends_at": "<time>",
+            "id": "<uuid:5>",
+            "key": "contact.credits",
+            "reason": null,
+            "revoked_at": null,
+            "revoked_reason": null,
+            "source": "plan",
+            "source_id": "<uuid:1>",
+            "starts_at": "<time>",
+            "value": 25
+          },
+          {
+            "active": true,
+            "consumed": 0,
+            "ends_at": "<time>",
+            "id": "<uuid:6>",
+            "key": "jobs.active_posts",
+            "reason": null,
+            "revoked_at": null,
+            "revoked_reason": null,
+            "source": "plan",
+            "source_id": "<uuid:1>",
+            "starts_at": "<time>",
+            "value": 3
+          },
+          {
+            "active": true,
+            "consumed": 0,
+            "ends_at": "<time>",
+            "id": "<uuid:7>",
+            "key": "org.plan",
+            "reason": null,
+            "revoked_at": null,
+            "revoked_reason": null,
+            "source": "plan",
+            "source_id": "<uuid:1>",
+            "starts_at": "<time>",
+            "value": "starter"
+          },
+          {
+            "active": true,
+            "consumed": 0,
+            "ends_at": "<time>",
+            "id": "<uuid:8>",
+            "key": "org.seats",
+            "reason": null,
+            "revoked_at": null,
+            "revoked_reason": null,
+            "source": "plan",
+            "source_id": "<uuid:1>",
+            "starts_at": "<time>",
+            "value": 1
+          },
+          {
+            "active": true,
+            "consumed": 0,
+            "ends_at": "<time>",
+            "id": "<uuid:9>",
+            "key": "recruit.saved_searches",
+            "reason": null,
+            "revoked_at": null,
+            "revoked_reason": null,
+            "source": "plan",
+            "source_id": "<uuid:1>",
+            "starts_at": "<time>",
+            "value": true
+          },
+          {
+            "active": true,
+            "consumed": 0,
+            "ends_at": "<time>",
+            "id": "<uuid:10>",
+            "key": "recruit.shortlists",
+            "reason": null,
+            "revoked_at": null,
+            "revoked_reason": null,
+            "source": "plan",
+            "source_id": "<uuid:1>",
+            "starts_at": "<time>",
+            "value": true
+          },
+          {
+            "active": true,
+            "consumed": 0,
+            "ends_at": "<time>",
+            "id": "<uuid:11>",
+            "key": "talent.full_profile",
+            "reason": null,
+            "revoked_at": null,
+            "revoked_reason": null,
+            "source": "plan",
+            "source_id": "<uuid:1>",
+            "starts_at": "<time>",
+            "value": true
+          }
+        ],
+        "hire_fees": [],
+        "id": "<uuid:3>",
+        "invoices": [
+          {
+            "currency": "PKR",
+            "draft": true,
+            "due_at": null,
+            "id": "<uuid:12>",
+            "issued_at": "<time>",
+            "kind": "invoice",
+            "live": false,
+            "number": "TEST-<year>-n+1",
+            "purpose": "subscription",
+            "status": "paid",
+            "total": 16950
+          }
+        ],
+        "name": "Kestrel Pay",
+        "payments": [
+          {
+            "amount": 16950,
+            "created_at": "<time>",
+            "currency": "PKR",
+            "gateway": "simulated",
+            "id": "<uuid:13>",
+            "invoice_id": "<uuid:12>",
+            "kind": "subscription",
+            "live": false,
+            "method": "card",
+            "refunded_amount": 0,
+            "status": "succeeded"
+          }
+        ],
+        "subscriptions": [
+          {
+            "cancel_at_period_end": false,
+            "created_at": "<time>",
+            "currency": "PKR",
+            "current_period_end": "<time>",
+            "current_period_start": "<time>",
+            "ended_at": null,
+            "ended_reason": null,
+            "gateway": "simulated",
+            "grace_ends_at": null,
+            "id": "<uuid:1>",
+            "interval": "month",
+            "live": false,
+            "next_period_paid": false,
+            "next_plan": null,
+            "next_plan_id": null,
+            "payment_method": "card",
+            "plan": "Starter",
+            "plan_id": "recruiter_starter_monthly",
+            "po_number": null,
+            "saved_card": true,
+            "simulate_fail_next": true,
+            "status": "active",
+            "tier": "starter",
+            "trial_ends_at": null
+          }
+        ],
+        "type": "org"
+      }
+    },
+    "subjectMissing": {
+      "code": "P0002",
+      "message": "not found",
+      "ok": false
+    },
+    "unknownAction": {
+      "code": "22023",
+      "message": "unknown test action",
+      "ok": false
+    }
+  }
+}

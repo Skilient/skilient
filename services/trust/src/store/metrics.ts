@@ -39,7 +39,7 @@ export async function snapshotBacklog(tx: Tx): Promise<number> {
 /** `ops_metrics()`: the series web's /ops/metrics draws. */
 export async function opsMetrics(db: Db): Promise<Doc> {
   const [r] = await db<{ v: Doc }[]>`
-    with days as (select (current_date - g)::date as day from generate_series(0, 89) g)
+    with days as (select ((now() at time zone 'Asia/Karachi')::date - g)::date as day from generate_series(0, 89) g)
     select jsonb_build_object(
       'signups', (select jsonb_agg(jsonb_build_object('day', d.day,
                     'student', coalesce((select value from trust.metric_counts m where m.metric = 'signups' and m.day = d.day and m.label = 'student'), 0),

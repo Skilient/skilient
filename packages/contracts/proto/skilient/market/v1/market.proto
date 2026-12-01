@@ -269,6 +269,11 @@ service MarketService {
   rpc NoticeFacts(NoticeFactsRequest) returns (NoticeFactsResponse);
   rpc OpsInboxQueues(OpsInboxQueuesRequest) returns (OpsInboxQueuesResponse);
   rpc AppealSubjects(AppealSubjectsRequest) returns (AppealSubjectsResponse);
+  // BillingSubjects (billing, W12): organisations' and universities' facts billing needs for invoices, notices and
+  // its staff search (name, domain, city, verification, admin and billing members, seats used, live posts; a
+  // university's owners and final-year requests), the caller's own organisation seat and university seat, and
+  // organisations whose name or domain matches `query`. At most 500 ids each.
+  rpc BillingSubjects(BillingSubjectsRequest) returns (BillingSubjectsResponse);
 }
 
 // ---- Portals ----
@@ -1430,5 +1435,14 @@ message AppealSubjectsRequest {
   string subjects_json = 2;
 }
 message AppealSubjectsResponse {
+  string json = 1;
+}
+message BillingSubjectsRequest {
+  repeated string org_ids = 1;
+  repeated string university_ids = 2;
+  string user_id = 3;
+  string query = 4;
+}
+message BillingSubjectsResponse {
   string json = 1;
 }

@@ -1,6 +1,6 @@
 import { refused } from "../refusals";
 import { comp, placeAndAward, rubricOk, rubricTotal } from "./competitions";
-import { limit, limitOf, publish, uniAudit, type Db, type Row, type Tx } from "./db";
+import { limit, limitOf, publish, uniAudit, type Db, type Row, type Tx, periodOf } from "./db";
 import { notice } from "./notices";
 import type { Seat } from "./uni";
 
@@ -22,10 +22,10 @@ export function suppressGroups(groups: { label: string; count: number }[]): { la
     .map((g) => ({ ...g, count: g.count < 5 || g.label === next ? null : g.count }));
 }
 
-/** The start of the university's licence year for a counted feature (billing's quota period; a year back until W12). */
-async function licenceStart(db: Db): Promise<Date> {
+/** The start of the university's licence year for a counted feature (billing's published period; a year back without one). */
+async function licenceStart(db: Db, universityId: string, key: "uni.job_fairs" | "uni.hackathons"): Promise<Date> {
   const [r] = await db<{ at: Date }[]>`select now() - interval '1 year' as at`;
-  return r!.at;
+  return periodOf(db, universityId, key, r!.at);
 }
 
 // ---------------------------------------------------------------------------
@@ -42,7 +42,7 @@ export async function saveFair(tx: Tx, seat: Seat, id: string | null, p: { title
   let out: string;
   if (!id) {
     await tx`select pg_advisory_xact_lock(hashtextextended(${`uni-fairs:${seat.university_id}`}, 0))`;
-    const since = await licenceStart(tx);
+    const since = await licenceStart(tx, seat.university_id, "uni.job_fairs");
     const [n] = await tx<{ n: number }[]>`
       select count(*)::int as n from market.job_fairs where university_id = ${seat.university_id} and status <> 'cancelled' and created_at >= ${since}`;
     if (n!.n >= ((await limitOf(tx, seat.university_id, "uni.job_fairs")) ?? 0)) throw refused("your_university_s_plan_has_no_job_fairs");
@@ -312,7 +312,7 @@ export async function uniFair(db: Db, seat: Seat, id: string): Promise<{ doc: Ro
 }
 
 export async function uniFairs(db: Db, seat: Seat): Promise<Row> {
-  const since = await licenceStart(db);
+  const since = await licenceStart(db, seat.university_id, "uni.job_fairs");
   const [r] = await db<{ used: number; v: Row[] }[]>`
     select (select count(*)::int from market.job_fairs f where f.university_id = ${seat.university_id} and f.status <> 'cancelled' and f.created_at >= ${since}) as used,
            coalesce((select jsonb_agg(jsonb_build_object('id', f.id, 'title', f.title, 'status', f.status, 'starts_at', f.starts_at, 'ends_at', f.ends_at,
@@ -363,7 +363,7 @@ export async function saveHackathon(tx: Tx, seat: Seat, id: string | null, p: Ha
   let out: string;
   if (!id) {
     await tx`select pg_advisory_xact_lock(hashtextextended(${`uni-hackathons:${seat.university_id}`}, 0))`;
-    const since = await licenceStart(tx);
+    const since = await licenceStart(tx, seat.university_id, "uni.hackathons");
     const [n] = await tx<{ n: number }[]>`select count(*)::int as n from market.competitions where university_id = ${seat.university_id} and status <> 'rejected' and created_at >= ${since}`;
     if (n!.n >= ((await limitOf(tx, seat.university_id, "uni.hackathons")) ?? 0)) throw refused("your_university_s_plan_has_no_hackathons");
     const [c] = await tx<{ id: string }[]>`
@@ -388,7 +388,7 @@ export async function saveHackathon(tx: Tx, seat: Seat, id: string | null, p: Ha
 }
 
 export async function uniHackathons(db: Db, seat: Seat): Promise<Row> {
-  const since = await licenceStart(db);
+  const since = await licenceStart(db, seat.university_id, "uni.hackathons");
   const [r] = await db<{ used: number; v: Row[] }[]>`
     select (select count(*)::int from market.competitions c where c.university_id = ${seat.university_id} and c.status <> 'rejected' and c.created_at >= ${since}) as used,
            coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'title', c.title, 'status', c.status, 'starts_at', c.starts_at, 'ends_at', c.ends_at,

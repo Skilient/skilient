@@ -33,7 +33,7 @@ export function sameJson(a: unknown, b: unknown): boolean {
  * graduation rule, market's recruit.limits, openings.limits and marketing.stats_min (W11). Others (alerts.recipients holds addresses) stay in trust and are read through ConfigValues.
  */
 export function isCopiedKey(key: string): boolean {
-  return key.startsWith("feed.") || key.startsWith("survey.") || ["ranking.formula", "teacher.limits", "societies.limits", "events.ticket_limits", "graduates.rule", "recruit.limits", "openings.limits", "marketing.stats_min"].includes(key);
+  return key.startsWith("feed.") || key.startsWith("survey.") || key.startsWith("billing.") || ["ranking.formula", "teacher.limits", "societies.limits", "events.ticket_limits", "graduates.rule", "recruit.limits", "openings.limits", "marketing.stats_min"].includes(key);
 }
 
 /** The portals flag's event for identity's gate (config.portals_changed), from portals.enabled's value. */

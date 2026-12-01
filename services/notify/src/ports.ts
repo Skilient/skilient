@@ -3,6 +3,7 @@ import { CommunityService } from "@skilient/contracts/community/v1/community_pb"
 import { ContentService } from "@skilient/contracts/content/v1/content_pb";
 import { CredentialsService } from "@skilient/contracts/credentials/v1/credentials_pb";
 import { IdentityService } from "@skilient/contracts/identity/v1/identity_pb";
+import { BillingService } from "@skilient/contracts/billing/v1/billing_pb";
 import { MarketService } from "@skilient/contracts/market/v1/market_pb";
 import { MessagingService } from "@skilient/contracts/messaging/v1/messaging_pb";
 import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
@@ -97,6 +98,8 @@ export interface Ports {
   scoredStudents(after: string | null, limit: number, call: unknown): Promise<string[]>;
   /** Cases' excerpts and view-as reasons (trust's NoticeFacts, W10). */
   trustFacts(q: { caseIds: readonly string[]; viewIds: readonly string[] }, call: unknown): Promise<TrustFacts>;
+  /** Who each billing subject's notices go to (billing's NoticeFacts, W12). */
+  billingFacts(subjects: { subject_type: string; subject_id: string }[], call: unknown): Promise<Map<string, string[]>>;
   /** What market's notices quote (market's NoticeFacts, W11): kind to id to fields. */
   marketFacts(q: Record<string, string[]>, call: unknown): Promise<Record<string, Record<string, Record<string, unknown>>>>;
 }
@@ -226,6 +229,11 @@ export function ports(clients: ClientFactory): Ports {
         cases: new Map(r.cases.map((c) => [c.caseId, { targetType: c.targetType, excerpt: c.excerpt }])),
         views: new Map(r.views.map((v) => [v.sessionId, v.reason])),
       };
+    },
+    async billingFacts(subjects, call) {
+      const r = await clients.client(BillingService).noticeFacts({ subjectsJson: JSON.stringify(subjects.slice(0, 500)) }, opt(call));
+      const v = JSON.parse(r.json || "{}") as { readers?: Record<string, string[]> };
+      return new Map(Object.entries(v.readers ?? {}));
     },
     async marketFacts(q, call) {
       const r = await clients.client(MarketService).noticeFacts({ noticesJson: JSON.stringify(Object.fromEntries(Object.entries(q).map(([k, v]) => [k, cap(v)]))) }, opt(call));

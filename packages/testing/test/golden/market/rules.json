@@ -1,0 +1,231 @@
+{
+  "checks": {
+    "filters": {
+      "badAvailability": {
+        "code": "22023",
+        "message": "availability is internship, full_time or part_time",
+        "ok": false
+      },
+      "badBatch": {
+        "code": "22023",
+        "message": "batch is a graduation year",
+        "ok": false
+      },
+      "badCity": {
+        "code": "22023",
+        "message": "check the city and the yes/no filters",
+        "ok": false
+      },
+      "badDays": {
+        "code": "22023",
+        "message": "activity is 30, 90 or 180 days",
+        "ok": false
+      },
+      "badLevel": {
+        "code": "22023",
+        "message": "each skill needs a name and a level from 1 to 4",
+        "ok": false
+      },
+      "badTier": {
+        "code": "22023",
+        "message": "unknown tier",
+        "ok": false
+      },
+      "badUniversities": {
+        "code": "22023",
+        "message": "pick universities from the list",
+        "ok": false
+      },
+      "notObject": {
+        "code": "22023",
+        "message": "filters must be an object",
+        "ok": false
+      },
+      "ok": {
+        "ok": true,
+        "value": true
+      },
+      "tooManySkills": {
+        "code": "22023",
+        "message": "pick up to 10 skills",
+        "ok": false
+      },
+      "unknownKey": {
+        "code": "22023",
+        "message": "you can't filter by salary",
+        "ok": false
+      }
+    },
+    "requirements": {
+      "notArray": {
+        "ok": true,
+        "value": false
+      },
+      "ok": {
+        "ok": true,
+        "value": true
+      },
+      "upper": {
+        "ok": true,
+        "value": false
+      },
+      "zero": {
+        "ok": true,
+        "value": false
+      }
+    },
+    "rubric": {
+      "notHundred": {
+        "ok": true,
+        "value": false
+      },
+      "ok": {
+        "ok": true,
+        "value": true
+      },
+      "one": {
+        "ok": true,
+        "value": false
+      },
+      "shortName": {
+        "ok": true,
+        "value": false
+      }
+    }
+  },
+  "ecosphere": {
+    "blocks": {
+      "count": {
+        "ok": true,
+        "value": "show 1 to 10 items"
+      },
+      "ids": {
+        "ok": true,
+        "value": "pick from the list"
+      },
+      "image": {
+        "ok": true,
+        "value": "upload the image first (captions up to 200 characters)"
+      },
+      "links": {
+        "ok": true,
+        "value": "each link needs a label and an https:// address"
+      },
+      "ok": {
+        "ok": true,
+        "value": null
+      },
+      "unknown": {
+        "ok": true,
+        "value": "unknown block type"
+      }
+    },
+    "colours": {
+      "darkLow": {
+        "ok": true,
+        "value": "the accent colour for dark mode is only 1.05:1 against the page; it needs 4.5:1"
+      },
+      "lightLow": {
+        "ok": true,
+        "value": "the primary colour for light mode is only 1.15:1 against the page; it needs 4.5:1"
+      },
+      "notHex": {
+        "ok": true,
+        "value": "colours are #RRGGBB, one for light and one for dark"
+      },
+      "ok": {
+        "ok": true,
+        "value": null
+      }
+    },
+    "groups": [
+      {
+        "ok": true,
+        "value": [
+          {
+            "count": 9,
+            "label": "CS"
+          },
+          {
+            "count": null,
+            "label": "EE"
+          },
+          {
+            "count": null,
+            "label": "ME"
+          }
+        ]
+      },
+      {
+        "ok": true,
+        "value": [
+          {
+            "count": null,
+            "label": "A"
+          },
+          {
+            "count": null,
+            "label": "B"
+          },
+          {
+            "count": 7,
+            "label": "C"
+          }
+        ]
+      },
+      {
+        "ok": true,
+        "value": [
+          {
+            "count": 12,
+            "label": "A"
+          },
+          {
+            "count": 8,
+            "label": "B"
+          }
+        ]
+      }
+    ],
+    "slugs": {
+      "": {
+        "ok": true,
+        "value": ""
+      },
+      "--Hello World--": {
+        "ok": true,
+        "value": "hello-world"
+      },
+      "Kestrel  Labs (Pvt.) Ltd": {
+        "ok": true,
+        "value": "kestrel-labs-pvt-ltd"
+      },
+      "Ünicode café": {
+        "ok": true,
+        "value": "nicode-caf"
+      }
+    },
+    "topics": {
+      "Do you pay zakat?": {
+        "ok": true,
+        "value": true
+      },
+      "unhealthy snacks": {
+        "ok": true,
+        "value": false
+      },
+      "Which club would you join?": {
+        "ok": true,
+        "value": false
+      },
+      "Which Religion do you follow?": {
+        "ok": true,
+        "value": true
+      },
+      "Your political party": {
+        "ok": true,
+        "value": true
+      }
+    }
+  }
+}

@@ -124,7 +124,8 @@ describeTransports(
       });
 
       // The board itself (an opted-out student is left off every board): services/ranking/test/journeys/ranking.journey.test.ts.
-      it.todo("W11 market: who viewed my profile and blocked companies (portal off)");
+      // Who viewed my profile and blocked companies (portal off and on): market's, in
+      // services/market/test/journeys/recruit.journey.test.ts ("students' recruiter settings follow the portal").
     });
   },
   peopleWorld((x) => (w = x), worlds),

@@ -7,6 +7,7 @@ import {
   IssueCvResponseSchema,
   OpenSharedCvRequestSchema,
   OpenSharedCvResponseSchema,
+  RecruiterCvResponseSchema,
   OpsRevokeCvRequestSchema,
   OpsRevokeCvResponseSchema,
   RecordCvExportRequestSchema,
@@ -21,6 +22,7 @@ import {
   SaveCvSettingsResponseSchema,
   type CredentialsService,
 } from "@skilient/contracts/credentials/v1/credentials_pb";
+import { create } from "@bufbuild/protobuf";
 import type { ServiceImpl } from "@connectrpc/connect";
 import { z } from "zod";
 import { PAPERS, TEMPLATES } from "../domain/cv";
@@ -40,6 +42,7 @@ type Impl = ServiceImpl<typeof CredentialsService>;
 export function cvApi(deps: ApiDeps): Pick<
   Impl,
   | "myCv"
+  | "recruiterCv"
   | "cvExportRights"
   | "saveCvSettings"
   | "issueCv"
@@ -170,6 +173,37 @@ export function cvApi(deps: ApiDeps): Pick<
         },
         { storeReply: false },
       );
+    },
+
+    /**
+     * RecruiterCv (market, W11, after its access check): the newest valid signed version (its snapshot, code and
+     * signature), and whether the student shares the CV with recruiters. One trip; no onward call (depth 2): the
+     * snapshot is the signed one, refreshed monthly, not a live rebuild.
+     */
+    async recruiterCv(req) {
+      const userId = req.userId === "" ? null : id(req.userId);
+      const code = req.code.trim().toUpperCase();
+      if (!userId && !/^[0-9ABCDEFGHJKMNPQRSTVWXYZ]{10}$/.test(code)) throw refused("invalid_input");
+      const [r] = await deps.sql<{ user_id: string; record: Record<string, unknown> | null; shared: boolean }[]>`
+        with owner as (
+          select coalesce(${userId}::uuid, (select user_id from credentials.cv_records where code = ${code} and user_id is not null limit 1)) as user_id)
+        select o.user_id::text,
+               (select jsonb_build_object('code', c.code, 'version', c.version, 'issued_at', c.issued_at, 'expires_at', c.expires_at, 'key_id', c.key_id,
+                                          'public_key', k.public_key, 'snapshot', c.snapshot, 'snapshot_hash', c.snapshot_hash, 'signature', c.signature)
+                  from credentials.cv_records c join credentials.signing_keys k on k.key_id = c.key_id
+                 where c.user_id = o.user_id and c.revoked_at is null and c.superseded_by is null and c.expires_at > now()
+                 order by c.version desc limit 1) as record,
+               coalesce((select s.visibility = 'recruiters' from credentials.cv_settings s where s.user_id = o.user_id), false) as shared
+          from owner o where o.user_id is not null`;
+      if (!r) return create(RecruiterCvResponseSchema, {});
+      const rec = r.record;
+      return create(RecruiterCvResponseSchema, {
+        userId: r.user_id,
+        cvJson: rec ? JSON.stringify(rec["snapshot"] ?? null) : "",
+        latestCode: rec ? String(rec["code"]) : "",
+        shared: r.shared,
+        recordJson: rec ? JSON.stringify(rec) : "",
+      });
     },
 
     async verifyCv(req) {

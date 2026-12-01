@@ -96,8 +96,12 @@ export async function gatherFacts(events: readonly Event[], ports: Ports, logger
     w.trust.caseIds.size || w.trust.viewIds.size
       ? await settle(ports.trustFacts({ caseIds: [...w.trust.caseIds], viewIds: [...w.trust.viewIds] }, call), emptyTrust(), logger, "trust")
       : emptyTrust();
+  const market = w.market.size
+    ? await settle(ports.marketFacts(Object.fromEntries([...w.market].map(([k, v]) => [k, [...v]])), call), {}, logger, "market")
+    : {};
   return {
     trust,
+    market,
     comments,
     messages,
     work,

@@ -3,6 +3,7 @@ import { CommunityService } from "@skilient/contracts/community/v1/community_pb"
 import { ContentService } from "@skilient/contracts/content/v1/content_pb";
 import { CredentialsService } from "@skilient/contracts/credentials/v1/credentials_pb";
 import { IdentityService } from "@skilient/contracts/identity/v1/identity_pb";
+import { MarketService } from "@skilient/contracts/market/v1/market_pb";
 import { MessagingService } from "@skilient/contracts/messaging/v1/messaging_pb";
 import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
 import { RankingService } from "@skilient/contracts/ranking/v1/ranking_pb";
@@ -96,6 +97,8 @@ export interface Ports {
   scoredStudents(after: string | null, limit: number, call: unknown): Promise<string[]>;
   /** Cases' excerpts and view-as reasons (trust's NoticeFacts, W10). */
   trustFacts(q: { caseIds: readonly string[]; viewIds: readonly string[] }, call: unknown): Promise<TrustFacts>;
+  /** What market's notices quote (market's NoticeFacts, W11): kind to id to fields. */
+  marketFacts(q: Record<string, string[]>, call: unknown): Promise<Record<string, Record<string, Record<string, unknown>>>>;
 }
 
 export const emptyTrust = (): TrustFacts => ({ cases: new Map(), views: new Map() });
@@ -223,6 +226,11 @@ export function ports(clients: ClientFactory): Ports {
         cases: new Map(r.cases.map((c) => [c.caseId, { targetType: c.targetType, excerpt: c.excerpt }])),
         views: new Map(r.views.map((v) => [v.sessionId, v.reason])),
       };
+    },
+    async marketFacts(q, call) {
+      const r = await clients.client(MarketService).noticeFacts({ noticesJson: JSON.stringify(Object.fromEntries(Object.entries(q).map(([k, v]) => [k, cap(v)]))) }, opt(call));
+      const v = JSON.parse(r.json || "{}") as unknown;
+      return v && typeof v === "object" ? (v as Record<string, Record<string, Record<string, unknown>>>) : {};
     },
     async scoredStudents(after, limit, call) {
       const r = await clients.client(RankingService).scoredStudents({ afterUserId: after ?? "", limit }, opt(call));

@@ -787,6 +787,8 @@ export KV=skilient-kv-tohnfutbiqx5
 read -rs PH_KEY && read -rs PH_ID && read -rs PH_PERSONAL && jq -cn --arg k "$PH_KEY" --arg i "$PH_ID" --arg p "$PH_PERSONAL" '{project_key: $k, project_id: $i, personal_key: $p}' | tr -d '\n' | az keyvault secret set --vault-name "$KV" --name trust-posthog --file /dev/stdin --query id -o tsv; unset PH_KEY PH_ID PH_PERSONAL
 ```
 
+**Market's keys (before T+0, once).** Market holds no Supabase Vault value: the stack kept webhook secrets in `api_webhooks` and event check-in secrets in `event_secrets`. `market-webhook-key` and `market-checkin-key` are made once (`docs/azure/setup-checklist.md`); the W14 import seals each webhook's secret with `market-webhook-key` as it copies the row, and drops `event_secrets` (codes rotate every 30 seconds).
+
 **Media's files (T+5 min, the final file sync).** Every object in Supabase Storage's 13 buckets is copied into the container of the same name, and `media.files` gets one row per object (bucket, path, uploader from `owner_id`, type and size from its metadata, status `stored`); W14's tooling.
 
 ### 6. Rollback

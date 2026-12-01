@@ -3,6 +3,7 @@ import { CommunityService } from "@skilient/contracts/community/v1/community_pb"
 import { ContentService } from "@skilient/contracts/content/v1/content_pb";
 import { CredentialsService } from "@skilient/contracts/credentials/v1/credentials_pb";
 import { IdentityService, StaffRole } from "@skilient/contracts/identity/v1/identity_pb";
+import { MarketService } from "@skilient/contracts/market/v1/market_pb";
 import { MediaService } from "@skilient/contracts/media/v1/media_pb";
 import { MessagingService } from "@skilient/contracts/messaging/v1/messaging_pb";
 import { NotifyService } from "@skilient/contracts/notify/v1/notify_pb";
@@ -92,7 +93,9 @@ export interface Ports {
   reportTargets(owner: string, viewerId: string, targets: { type: string; id: string }[], contextIds: string[], call: unknown): Promise<{ facts: TargetFact[]; messages: ContextMessage[] }>;
   appealSubjects(owner: "work" | "credentials", q: { userId: string; subjects: { type: string; id: string }[] }, call: unknown): Promise<Subject[]>;
   /** The evidence and society queues for the inbox, each owner's queue read once. */
-  queues(which: { trustReviewer: boolean }, call: unknown): Promise<QueueItem[]>;
+  queues(which: { trustReviewer: boolean; accounts?: boolean }, call: unknown): Promise<QueueItem[]>;
+  /** The organisations a user administers (market's AppealSubjects): their organisations' sanctions are theirs to appeal. */
+  adminOf(userId: string, call: unknown): Promise<Map<string, string>>;
   queueOpsAlert(alert: { key: string; state: string; title: string; detail: string; since: string; recipients: string[] }, call: unknown): Promise<void>;
   /** Whether a feedback screenshot is stored and whose (media's CheckFiles). */
   checkFeedbackFile(path: string, call: unknown): Promise<{ stored: boolean; ownerId: string }>;
@@ -222,8 +225,32 @@ export function ports(clients: ClientFactory): Ports {
         summary: parseJson(s.summaryJson),
       }));
     },
+    async adminOf(userId, call) {
+      const r = await clients.client(MarketService).appealSubjects({ userId, subjectsJson: "[]" }, opt(call));
+      const v = parseJson(r.json)["admin_of"];
+      return new Map((Array.isArray(v) ? (v as { org_id: string; name: string }[]) : []).map((o) => [o.org_id, o.name]));
+    },
     async queues(which, call) {
-      if (!which.trustReviewer) return [];
+      // Market's organisations, university claims and domains (accounts staff, W11).
+      const market = which.accounts
+        ? clients
+            .client(MarketService)
+            .opsInboxQueues({}, opt(call))
+            .then((r) =>
+              parseList(r.json).map((i) => ({
+                queue: String(i["queue"]),
+                id: String(i["id"]),
+                title: str(i["title"]) ?? "",
+                detail: str(i["detail"]),
+                waitingSince: str(i["waiting_since"]) ?? "",
+                claimedBy: null,
+                claimedByName: null,
+                href: String(i["href"]),
+              })),
+            )
+            .catch(() => [] as QueueItem[])
+        : Promise.resolve([] as QueueItem[]);
+      if (!which.trustReviewer) return market;
       const work = clients.client(WorkService);
       const settle = <T>(p: Promise<T>, fallback: T) => p.catch(() => fallback);
       const [creds, checks, flags, ranking, societies] = await Promise.all([
@@ -233,7 +260,7 @@ export function ports(clients: ClientFactory): Ports {
         settle(clients.client(RankingService).rankingFlagQueue({ status: "open" }, opt(call)).then((r) => r.flags), []),
         settle(clients.client(CommunityService).opsSocieties({ status: "open" }, opt(call)).then((r) => parseList(r.json)), []),
       ]);
-      const out: QueueItem[] = [];
+      const out: QueueItem[] = [...(await market)];
       for (const c of creds)
         out.push({ queue: "credentials", id: String(c["id"]), title: str(c["title"]) ?? "", detail: str(c["issuer"]), waitingSince: str(c["created_at"]) ?? "", claimedBy: str(c["claimed_by"]), claimedByName: null, href: `/ops/evidence/credentials/${String(c["id"])}` });
       for (const f of flags)

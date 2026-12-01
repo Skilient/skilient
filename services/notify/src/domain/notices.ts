@@ -73,6 +73,8 @@ export interface Wants {
   cards: Set<string>;
   /** Trust's cases (excerpts) and view-as sessions (reasons), W10. */
   trust: { caseIds: Set<string>; viewIds: Set<string> };
+  /** Market's ids by NoticeFacts kind (W11). */
+  market: Map<string, Set<string>>;
 }
 
 /** What trust's notices quote (trust's NoticeFacts, W10). */
@@ -81,8 +83,12 @@ export interface TrustFacts {
   views: Map<string, string>;
 }
 
+/** What market's notices quote, by kind and id (market's NoticeFacts, W11). */
+export type MarketFacts = Record<string, Record<string, Record<string, unknown>>>;
+
 export interface Facts {
   trust?: TrustFacts;
+  market?: MarketFacts;
   comments: Map<string, string>;
   messages: Map<string, { threadId: string; excerpt: string; ventureId: string | null }>;
   work: WorkFacts;
@@ -115,6 +121,7 @@ export function emptyWants(): Wants {
     credentials: { entryIds: s(), correctionIds: s(), recordIds: s() },
     cards: s(),
     trust: { caseIds: s(), viewIds: s() },
+    market: new Map(),
   };
 }
 
@@ -179,13 +186,88 @@ export const NOTICE_EVENTS = {
   "user.mfa_reset": "svc_identity",
   "user.deletion_requested": "svc_identity",
   "user.deletion_cancelled": "svc_identity",
+  "market.notice": "svc_market",
+  "market.notice_batch": "svc_market",
 } as const;
 export type NoticeEvent = keyof typeof NOTICE_EVENTS;
 
 /** Adds what one event needs from owners to the batch's wants. */
+/** Which of market's NoticeFacts kinds a market notice quotes, and the id for each. */
+export function marketWants(p: Record<string, unknown>): [string, unknown][] {
+  const d = (p["data"] ?? {}) as Record<string, unknown>;
+  const id = p["entity_id"];
+  switch (p["notice_type"]) {
+    case "org_decided":
+      return [["organizations", id]];
+    case "contact_request":
+    case "contact_accepted":
+    case "contact_declined":
+      return [["contact_requests", id]];
+    case "job_application_received":
+    case "application_stage":
+      return [["applications", id]];
+    case "job_invite":
+      return [["jobs", id]];
+    case "competition_result":
+    case "competition_decided":
+    case "hackathon_judge":
+      return [["competitions", id]];
+    case "team_invite":
+      return [["competitions", id], ["teams", d["team_id"]]];
+    case "uni_claim_decided":
+      return [["universities", id], ["claims", d["claim_id"]]];
+    case "uni_domain_decided":
+      return [["domain_requests", d["request_id"]]];
+    case "uni_batch_decided":
+      return [["batch_requests", d["request_id"]]];
+    case "uni_award":
+      return [["awards", id]];
+    case "uni_event_cancelled":
+    case "uni_event_reminder":
+      return [["events", id]];
+    case "fair_called":
+      return [["fairs", id], ["queue", d["queue_id"]]];
+    case "saved_search_matches":
+      return [["saved_searches", id]];
+    case "uni_question_removed":
+      return [["questions", d["question_id"]]];
+    case "content_hidden_by_university":
+      return [["hides", d["hide_id"]]];
+    case "uni_announcement":
+      return [["universities", d["university_id"]]];
+    default:
+      return [];
+  }
+}
+
+/** A market notice's data as the stack wrote it: the payload's ids and enums with the quoted facts. */
+const LABEL: Record<string, string> = {
+  skills_gap: "The skills didn't match this role closely enough.",
+  position_filled: "The position has been filled.",
+};
+export function marketData(p: Record<string, unknown>, f: MarketFacts | undefined): Record<string, unknown> {
+  const d = { ...((p["data"] ?? {}) as Record<string, unknown>) };
+  for (const [kind, key] of marketWants(p)) {
+    const row = typeof key === "string" ? (f?.[kind]?.[key] as unknown) : undefined;
+    if (kind === "universities") {
+      if (typeof row === "string") d["university"] = row;
+    } else if (row && typeof row === "object") Object.assign(d, row);
+  }
+  if (p["notice_type"] === "application_stage" && d["stage"] === "rejected") d["reason"] = d["reason"] ? (LABEL[String(d["reason"])] ?? "The company has decided not to go ahead.") : null;
+  if (p["notice_type"] === "content_restored") d["kind"] = p["entity_type"];
+  return d;
+}
+
 export function want(e: Event, w: Wants): void {
   const p = e.payload;
   const c = w.community;
+  if (e.type === "market.notice" || e.type === "market.notice_batch") {
+    for (const [kind, key] of marketWants(p)) {
+      if (!w.market.has(kind)) w.market.set(kind, new Set());
+      add(w.market.get(kind)!, key);
+    }
+    return;
+  }
   switch (e.type) {
     case "case.resolved":
       add(w.trust.caseIds, p["case_id"]);
@@ -731,6 +813,10 @@ export function build(e: Event, f: Facts): Op[] {
     }
 
     // ---- trust (W10): resolve_case, sanction_user, lift_sanction_row, decide_appeal, ops_view_as_start, respond_feedback ----
+    case "market.notice":
+      return notice(p["user_id"], p["actor_id"], String(p["notice_type"]), String(p["entity_type"]), p["entity_id"], marketData(p, f.market));
+    case "market.notice_batch":
+      return each(ids(p["user_ids"]), (u) => notice(u, p["actor_id"], String(p["notice_type"]), String(p["entity_type"]), p["entity_id"], marketData(p, f.market)));
     case "case.resolved": {
       const owner = str(p["owner_id"]);
       if (!owner) return [];

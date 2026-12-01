@@ -214,6 +214,11 @@ service WorkService {
   rpc AppealSubjects(AppealSubjectsRequest) returns (AppealSubjectsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+
+  // ---- Market (W11) ----
+
+  // OpeningItems: a student's Openings items work owns (venture_roles, paths, swaps, new_ventures). Market only.
+  rpc OpeningItems(OpeningItemsRequest) returns (OpeningItemsResponse);
 }
 
 // ---- Ventures ----
@@ -977,6 +982,8 @@ message SkillsOfResponse {
     int32 level = 3;
     bool peer_verified = 4;
     bool ai_assisted = 5;
+    // A passed code check on the skill (market's talent index, W11).
+    bool code_check_passed = 6;
   }
   repeated Entry skills = 1;
 }
@@ -1620,4 +1627,25 @@ message AppealSubjectsResponse {
   }
   // Only decisions that may be appealed now (the stack's appeal_subject conditions).
   repeated Subject subjects = 1;
+}
+
+message OpeningItemsRequest {
+  string user_id = 1;
+  // venture_roles | paths | swaps | new_ventures (the last: the university's ventures of the past week, for "this week").
+  repeated string categories = 2;
+}
+message OpeningItemsResponse {
+  message Item {
+    string category = 1;
+    string id = 2;
+    string kind = 3;
+    string title = 4;
+    string host = 5;
+    string detail = 6;
+    string href = 7;
+    string deadline = 8;
+    string created_at = 9;
+    bool matched = 10;
+  }
+  repeated Item items = 1;
 }

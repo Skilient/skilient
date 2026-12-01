@@ -114,10 +114,11 @@ export const callers: CallerPolicy<typeof WorkService> = {
   opsReviewFlagCase: WEB,
   opsClaimReviewFlag: WEB,
   opsResolveReviewFlag: WEB,
-  ventureCards: ["content"],
+  ventureCards: ["content", "market"],
   ventureTitles: ["messaging", "credentials"],
   noticeFacts: ["notify"],
   reportTargets: ["trust"],
   appealSubjects: ["trust"],
-  cvFacts: ["credentials"],
+  cvFacts: ["credentials", "market"],
+  openingItems: ["market"],
 };

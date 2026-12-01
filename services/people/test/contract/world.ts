@@ -197,3 +197,38 @@ export const milestonesOf = (w: PeopleWorld, userId: string) =>
 /** A profile's bio and photo (trust's "clear bio and photo", W10). */
 export const bioOf = (w: PeopleWorld, userId: string) =>
   w.people<{ bio: string | null; avatar_path: string | null }[]>`select bio, avatar_path from people.profiles where user_id = ${userId}`.then((r) => r[0] ?? null);
+
+/**
+ * Any account people knows, onboarded (market's tests, W11): a recruiter (no university, a company address), a
+ * university official or faculty member, or a student who may be findable by recruiters. Staff roles and two-factor
+ * as `student`.
+ */
+export async function account(
+  w: PeopleWorld,
+  o: { role: "student" | "recruiter" | "university_admin" | "faculty"; fullName: string; uni?: { id: string; domain: string } | null; domain?: string; staffRoles?: string[]; aal2?: boolean; recruiterVisible?: boolean; department?: string; year?: number },
+): Promise<TestUser> {
+  const uni = o.role === "recruiter" ? null : (o.uni ?? NUTECH);
+  const email = unique(o.domain ?? uni!.domain, o.role[0]);
+  const id = await createUser(w.sql, email, PASSWORD, { roles: o.staffRoles ?? [] });
+  const twoFactor = o.aal2 ?? (o.role !== "student" || Boolean(o.staffRoles?.length));
+  if (twoFactor) await addFactor(w.sql, id);
+  await w.people.begin((tx) =>
+    applyUserCreated(
+      tx,
+      id,
+      { role: o.role, university_id: uni?.id ?? null, visibility: "university", onboarding_complete: false, onboarding_step: 1, onboarding_completed_at: null, status: "active" },
+      new Map([[id, { fullName: o.fullName, emailDomain: email.split("@")[1]! }]]),
+    ),
+  );
+  await w.people.begin(async (tx) => {
+    const before = await profileFlags(tx, id);
+    await tx`
+      update people.profiles p set username = ${`a${Date.now().toString(36)}${++n}`}, department = ${o.department ?? "Computer Science"}, graduation_year = ${o.year ?? 2027},
+             onboarding_complete = true, recruiter_visible = ${o.recruiterVisible ?? false},
+             department_id = (select d.id from people.departments d where d.university_id = p.university_id and lower(d.name) = lower(${o.department ?? "Computer Science"}))
+       where user_id = ${id}`;
+    await tx`update people.onboarding_state set step = 6, completed_at = now() where user_id = ${id}`;
+    await publishProfile(tx, id, before);
+  });
+  return { id, email, token: await w.token(id, twoFactor ? "aal2" : "aal1") };
+}

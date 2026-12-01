@@ -33,6 +33,9 @@ export const ANALYTICS_EVENTS = {
   "event.updated": "svc_community",
   "event.registered": "svc_community",
   "ticket.checked_in": "svc_community",
+  "application.moved": "svc_market",
+  "contact.changed": "svc_market",
+  "hire.recorded": "svc_market",
 } as const;
 export type AnalyticsEvent = keyof typeof ANALYTICS_EVENTS;
 
@@ -119,7 +122,25 @@ export function captures(type: string, p: Record<string, unknown>): Capture[] {
       const u = s(p["user_id"]);
       return u ? [{ user: u, event: "event_checked_in", props: { method: s(p["method"]) } }] : [];
     }
-    // application.changed: the stack tracked job applications (market, W11), not venture applications.
+    // application.changed: the stack tracked job applications (market, W11, below), not venture applications.
+    case "application.moved": {
+      // analytics_application: the student when applying, otherwise whoever moved it (a recruiter, or the student withdrawing).
+      const u = s(p["actor_id"]);
+      if (!u) return [];
+      return p["from"] == null ? [{ user: u, event: "application_stage_changed", props: { to: s(p["stage"]) } }] : [{ user: u, event: "application_stage_changed", props: { from: s(p["from"]), to: s(p["stage"]) } }];
+    }
+    case "contact.changed": {
+      if (p["status"] === "pending") {
+        const u = s(p["recruiter_id"]);
+        return u ? [{ user: u, event: "contact_request_sent", props: {} }] : [];
+      }
+      const u = s(p["student_id"]);
+      return u && p["status"] === "accepted" ? [{ user: u, event: "contact_request_accepted", props: {} }] : [];
+    }
+    case "hire.recorded": {
+      const u = s(p["hired_by"]);
+      return u ? [{ user: u, event: "hire_confirmed", props: { kind: s(p["kind"]), job_type: s(p["job_type"]) } }] : [];
+    }
     default:
       return [];
   }

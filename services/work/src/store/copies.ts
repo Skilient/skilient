@@ -14,6 +14,7 @@ import { recomputeUserSkills } from "./skills";
  * | Event (v1)          | From     | Effect                                                                     |
  * | ------------------- | -------- | -------------------------------------------------------------------------- |
  * | user.created        | identity | a members row (role, university, onboarding)                               |
+ * | competition.awarded | market   | competition_awards rows, levels recomputed                                 |
  * | profile.updated     | people   | university, visibility, status (graduate guard), onboarding (require_user) |
  * | friendship.changed  | people   | can_view_profile on team lists                                             |
  * | block.changed       | people   | blocked owners, hidden members, refused invites and endorsements           |
@@ -22,7 +23,7 @@ import { recomputeUserSkills } from "./skills";
  * | ranking_flag.changed| ranking  | work.ranking_flags (the proof-task peer-review check)                      |
  */
 export const COPIES_CONSUMER = "work.copies";
-export const COPY_EVENTS = ["user.created", "profile.updated", "friendship.changed", "block.changed", "user.deleted", "tier.changed", "ranking_flag.changed"] as const;
+export const COPY_EVENTS = ["user.created", "profile.updated", "friendship.changed", "block.changed", "user.deleted", "tier.changed", "ranking_flag.changed", "competition.awarded"] as const;
 
 const OWNER: Record<(typeof COPY_EVENTS)[number], readonly string[]> = {
   "user.created": ["svc_identity"],
@@ -32,6 +33,7 @@ const OWNER: Record<(typeof COPY_EVENTS)[number], readonly string[]> = {
   "user.deleted": ["svc_identity"],
   "tier.changed": ["svc_ranking"],
   "ranking_flag.changed": ["svc_ranking"],
+  "competition.awarded": ["svc_market"],
 };
 
 const id = z.uuid();
@@ -52,6 +54,7 @@ const S = {
   friendship: z.object({ user_a: id, user_b: id, friends: z.boolean() }),
   block: z.object({ blocker_id: id, blocked_id: id, blocked: z.boolean() }),
   tier: z.object({ user_id: id, tier: z.enum(["raw", "spark", "flare", "shine", "radiant", "luminary"]).nullable(), ranked: z.boolean() }),
+  award: z.object({ competition_id: id, student_id: id, kind: z.enum(["participant", "winner"]), skill_ids: z.array(z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/)).max(20) }),
   flag: z.object({ flag_id: id, kind: z.string().max(40), members: z.array(id).max(50), status: z.enum(["open", "cleared", "upheld"]) }),
 };
 
@@ -116,6 +119,18 @@ export async function applyCopyEvent(tx: Tx, event: Pick<LoggedEvent, "type" | "
         await tx`
           insert into work.ranking_tiers (user_id, tier, ranked) values (${p.user_id}, ${p.tier}, ${p.ranked})
           on conflict (user_id) do update set tier = excluded.tier, ranked = excluded.ranked, updated_at = now()`;
+      return "applied";
+    }
+    case "competition.awarded": {
+      // A competition's L3/L4 awards (market, W11: finish_competition and finish_hackathon); levels recomputed.
+      const p = parse(S.award);
+      if (!p) return "invalid_payload";
+      await tx`
+        insert into work.competition_awards (student_id, competition_id, skill_id, kind)
+        select ${p.student_id}, ${p.competition_id}, s, ${p.kind} from unnest(${p.skill_ids}::text[]) s
+         where exists (select 1 from work.skills k where k.id = s)
+        on conflict (student_id, competition_id, skill_id) do update set kind = excluded.kind`;
+      await recomputeUserSkills(tx, [p.student_id]);
       return "applied";
     }
     case "ranking_flag.changed": {

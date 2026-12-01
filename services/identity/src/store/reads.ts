@@ -48,10 +48,11 @@ export async function personalDomains(db: postgres.Sql | postgres.TransactionSql
  * address and eligibility, the Record's claims by email hash; cv_eligible and record_waiting_count read auth.users).
  * One query.
  */
-export async function emailsOf(db: postgres.Sql, userIds: readonly string[]): Promise<{ user_id: string; email: string; confirmed: boolean; banned: boolean }[]> {
-  const rows = await db<{ user_id: string; email: string; confirmed: boolean; banned: boolean }[]>`
+export async function emailsOf(db: postgres.Sql, userIds: readonly string[]): Promise<{ user_id: string; email: string; confirmed: boolean; banned: boolean; two_factor: boolean }[]> {
+  const rows = await db<{ user_id: string; email: string; confirmed: boolean; banned: boolean; two_factor: boolean }[]>`
     select u.id::text as user_id, u.email, u.email_confirmed_at is not null as confirmed,
-           coalesce(u.banned_until > now(), false) as banned
+           coalesce(u.banned_until > now(), false) as banned,
+           exists (select 1 from identity.totp_factors f where f.user_id = u.id and f.status = 'verified') as two_factor
       from identity.users u where u.id = any(${[...userIds]}::uuid[])`;
   return [...rows];
 }

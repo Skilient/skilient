@@ -58,6 +58,11 @@ service NotifyService {
 
   // QueueOpsAlert: an operational alert to the given addresses (trust's watchdog, W10). Never held by the cap.
   rpc QueueOpsAlert(QueueOpsAlertRequest) returns (QueueOpsAlertResponse);
+
+  // ---- Market (W11) ----
+
+  // LastActive: when each account was last active (TouchActivity), for the talent index and university stats.
+  rpc LastActive(LastActiveRequest) returns (LastActiveResponse);
 }
 
 message Notification {
@@ -176,3 +181,15 @@ message QueueOpsAlertRequest {
   repeated string recipients = 6;
 }
 message QueueOpsAlertResponse {}
+
+message LastActiveRequest {
+  // At most 500.
+  repeated string user_ids = 1;
+}
+message LastActiveResponse {
+  message Entry {
+    string user_id = 1;
+    string last_active_at = 2;
+  }
+  repeated Entry users = 1;
+}

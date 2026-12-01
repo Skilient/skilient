@@ -1839,5 +1839,849 @@
   "skilient.credentials.v1.CredentialsService/AppealSubjects": {
     "p95Ms": 30,
     "dbTrips": 1
+  },
+  "skilient.market.v1.MarketService/PortalsState": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/CreateOrganization": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/MyOrg": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/InviteOrgMember": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/AcceptOrgInvite": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/MyOrgInvites": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/OrgInvitePreview": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/OrgMembersList": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/RemoveOrgMember": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/RevokeOrgInvite": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/SetOrgMemberRole": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/OrgActivity": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/SubmitOrgDocument": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/MyOrgDocument": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/OpsOrgs": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/OpsOrgCase": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/DecideOrg": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/OpsOrgReputation": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/OpsOrgDocument": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/OpsSpamReviews": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/ResolveSpamReview": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/SubmitSalesLead": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/OpsSalesLeads": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/UpdateSalesLead": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/TalentExplore": {
+    "p95Ms": 150,
+    "dbTrips": 12
+  },
+  "skilient.market.v1.MarketService/SearchTalent": {
+    "p95Ms": 150,
+    "dbTrips": 12
+  },
+  "skilient.market.v1.MarketService/TalentFacets": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/RecruitCandidate": {
+    "p95Ms": 150,
+    "dbTrips": 12
+  },
+  "skilient.market.v1.MarketService/CandidateForCode": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/SendContactRequest": {
+    "p95Ms": 150,
+    "dbTrips": 12
+  },
+  "skilient.market.v1.MarketService/OrgContactRequests": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/AddNote": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/DeleteNote": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/NotesFor": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/CreateShortlist": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/DeleteShortlist": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/RenameShortlist": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/ReorderShortlist": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/AddToShortlist": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/RemoveFromShortlist": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/ShortlistGet": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/ShortlistsList": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/SaveSearch": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/DeleteSavedSearch": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/SavedSearchesList": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/MyContactRequests": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/RespondContactRequest": {
+    "p95Ms": 150,
+    "dbTrips": 12
+  },
+  "skilient.market.v1.MarketService/CloseContactChat": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/MyRecruiterPrefs": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/SaveRecruiterPrefs": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/BlockCompany": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/UnblockCompany": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/MyBlockedCompanies": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/MyProfileViewers": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/SaveJob": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/PublishJob": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/CloseJob": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/JobsForOrg": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/JobGet": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/JobPublic": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/ApplyToJob": {
+    "p95Ms": 150,
+    "dbTrips": 12
+  },
+  "skilient.market.v1.MarketService/WithdrawJobApplication": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/JobApplicants": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/MoveApplication": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/BulkMoveApplications": {
+    "p95Ms": 150,
+    "dbTrips": 12
+  },
+  "skilient.market.v1.MarketService/ApplicationGet": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/HiresList": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/AnswerHireOutcome": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/InviteToApply": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/CompanyPage": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/UpdateCompanyPage": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/SaveCompetition": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/SubmitCompetition": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/CompetitionManage": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/CompetitionsForOrg": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/CompetitionPublic": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/CreateTeam": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/InviteTeamMember": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/RespondTeamInvite": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/SubmitRepo": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/ScoreTeam": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/FinishCompetition": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/OpsCompetitions": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/ReviewCompetition": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/ApiSettings": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/CreateApiToken": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/RevokeApiToken": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/CreateWebhook": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/DeleteWebhook": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/OrgAnalytics": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/ApiCandidate": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/ApiJobApplications": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/ApiShortlists": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/ApiShortlistCandidates": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/MyUni": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/SubmitUniClaim": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/MyUniClaim": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/InviteUniAdmin": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/AcceptUniInvite": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/UniInvitePreview": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/MyUniInvites": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/RevokeUniInvite": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/RemoveUniAdmin": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/SetUniAdminRole": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/TransferUniOwnership": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/UniAdminsList": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/RequestUniDomain": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/UniDomains": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/RequestFinalYearBatch": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/SaveDepartment": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/DeleteDepartment": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/SaveProgramme": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/DeleteProgramme": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/UniStructure": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/UniAuditList": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/OpsUniQueue": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/OpsUniClaim": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/DecideUniClaim": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/DecideUniDomain": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/DecideFinalYearBatch": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/OpsUniList": {
+    "p95Ms": 150,
+    "dbTrips": 12
+  },
+  "skilient.market.v1.MarketService/OpsUniRecord": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/OpsAssignUniOwner": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/UniEcosphere": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/SaveEcosphereModules": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/SaveBranding": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/SetBrandingImage": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/SaveEcosphereStructure": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/SaveEcospherePage": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/DeleteEcospherePage": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/EcosphereHome": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/EcospherePage": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/MyEcosphere": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/SaveBadge": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/ArchiveBadge": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/AwardBadge": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/RevokeAward": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/UniBadges": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/AwardsFor": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/UniSaveSemester": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/UniDeleteSemester": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/UniCalendar": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/UniAddExamPeriod": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/UniRemoveExamPeriod": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/SaveUniQuestion": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/RemoveUniQuestion": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/UniQuestions": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/MyUniQuestions": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/AnswerUniQuestion": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/OpsUniQuestions": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/OpsRemoveUniQuestion": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/UniPostAnnouncement": {
+    "p95Ms": 150,
+    "dbTrips": 12
+  },
+  "skilient.market.v1.MarketService/UniEndAnnouncement": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/UniAnnouncements": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/UniHide": {
+    "p95Ms": 150,
+    "dbTrips": 12
+  },
+  "skilient.market.v1.MarketService/UniModeration": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/OpsUniversityHides": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/EventsList": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/EventDetail": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/SaveEvent": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/CancelEvent": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/RsvpEvent": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/CancelRsvp": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/EventCheckinCode": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/CheckInEvent": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/UniEvents": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/SaveJobFair": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/SetJobFairStatus": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/InviteFairCompany": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/AcceptFairInvite": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/FairInvitePreview": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/SaveBooth": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/AddBoothSlots": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/LeaveFairBooth": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/MyFairBooths": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/JoinFairQueue": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/BoothQueue": {
+    "p95Ms": 150,
+    "dbTrips": 12
+  },
+  "skilient.market.v1.MarketService/FairCallNext": {
+    "p95Ms": 150,
+    "dbTrips": 12
+  },
+  "skilient.market.v1.MarketService/AnswerFairCall": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/FairMark": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/BookFairSlot": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/FairView": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/UniFair": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/UniFairs": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/SaveHackathon": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/UniHackathons": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/FinishHackathon": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/JudgeScoreTeam": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/MyJudging": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/JudgeHackathon": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/UniversityStudentRecord": {
+    "p95Ms": 150,
+    "dbTrips": 12
+  },
+  "skilient.market.v1.MarketService/MyRecordViewers": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/UniStudents": {
+    "p95Ms": 150,
+    "dbTrips": 12
+  },
+  "skilient.market.v1.MarketService/UniDashboard": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/UniHome": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/OpeningsOverview": {
+    "p95Ms": 150,
+    "dbTrips": 12
+  },
+  "skilient.market.v1.MarketService/Openings": {
+    "p95Ms": 150,
+    "dbTrips": 12
+  },
+  "skilient.market.v1.MarketService/MarkOpeningsSeen": {
+    "p95Ms": 80,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/OpeningsThisWeek": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/NoticeFacts": {
+    "p95Ms": 150,
+    "dbTrips": 12
+  },
+  "skilient.market.v1.MarketService/OpsInboxQueues": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.market.v1.MarketService/AppealSubjects": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.people.v1.PeopleService/UniversityFacts": {
+    "p95Ms": 40,
+    "dbTrips": 1
+  },
+  "skilient.work.v1.WorkService/OpeningItems": {
+    "p95Ms": 80,
+    "dbTrips": 6
+  },
+  "skilient.credentials.v1.CredentialsService/RecruiterCv": {
+    "p95Ms": 30,
+    "dbTrips": 1
+  },
+  "skilient.content.v1.ContentService/PostUniversityAnnouncement": {
+    "p95Ms": 60,
+    "dbTrips": 8
+  },
+  "skilient.content.v1.ContentService/EndUniversityAnnouncement": {
+    "p95Ms": 40,
+    "dbTrips": 4
+  },
+  "skilient.content.v1.ContentService/UniversityAnnouncements": {
+    "p95Ms": 40,
+    "dbTrips": 1
+  },
+  "skilient.content.v1.ContentService/UniversityHideTarget": {
+    "p95Ms": 30,
+    "dbTrips": 1
+  },
+  "skilient.trust.v1.TrustService/OpenUniversityCase": {
+    "p95Ms": 50,
+    "dbTrips": 4
+  },
+  "skilient.notify.v1.NotifyService/LastActive": {
+    "p95Ms": 30,
+    "dbTrips": 1
   }
 }

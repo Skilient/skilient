@@ -23,14 +23,15 @@ export const OWNER_OF: Record<string, "work" | "credentials" | null> = {
 const MONTH_MS = 30 * 24 * 3600 * 1000;
 
 /** `private.appeal_subject` for trust's own decisions: still appealable ones only. */
-export async function ownSubjects(db: Db, q: { userId: string | null; ids: { type: string; id: string }[] }): Promise<Subject[]> {
+export async function ownSubjects(db: Db, q: { userId: string | null; ids: { type: string; id: string }[]; orgs?: Map<string, string> }): Promise<Subject[]> {
+  const orgs = q.orgs ?? new Map<string, string>();
   const sanctionIds = q.ids.filter((x) => x.type === "sanction").map((x) => x.id);
   const caseIds = q.ids.filter((x) => x.type === "report_case").map((x) => x.id);
   const all = q.ids.length === 0;
   const sanctions = await db<{ id: string; user_id: string | null; staff_id: string | null; created_at: Date; kind: string; until: Date | null; per_day: number | null; reason: string; org_id: string | null }[]>`
     select s.id::text, s.user_id::text, s.staff_id::text, s.created_at, s.kind, s.until, s.per_day, s.reason, s.org_id::text
       from trust.sanctions s
-     where (${all} and s.user_id = ${q.userId}::uuid or s.id = any(${sanctionIds}::uuid[]))
+     where (${all} and (s.user_id = ${q.userId}::uuid or s.org_id = any(${[...orgs.keys()]}::uuid[])) or s.id = any(${sanctionIds}::uuid[]))
        and s.lifted_at is null and (s.until is null or s.until > now()) and not (s.kind = 'warn' and s.case_id is not null)`;
   const cases = await db<{ id: string; owner_id: string; resolved_by: string; resolved_at: Date; status: string; target_type: string; resolution_reason: string | null; excerpt: string }[]>`
     select c.id::text, c.owner_id::text, c.resolved_by::text, c.resolved_at, c.status, c.target_type, c.resolution_reason,
@@ -42,11 +43,12 @@ export async function ownSubjects(db: Db, q: { userId: string | null; ids: { typ
     ...sanctions.map((s) => ({
       type: "sanction",
       id: s.id,
-      ownerId: s.user_id ?? "",
+      // An organisation's sanction is its admins' to appeal (market's AppealSubjects names them).
+      ownerId: s.user_id ?? (s.org_id && orgs.has(s.org_id) ? (q.userId ?? "") : ""),
       staffId: s.staff_id,
       decidedAt: stamp(s.created_at)!,
       deciderRole: (s.org_id ? "accounts" : s.kind === "ban" ? "super_admin" : "moderator") as Role,
-      summary: { kind: s.kind, until: stamp(s.until), per_day: s.per_day, reason: s.reason, org_name: null },
+      summary: { kind: s.kind, until: stamp(s.until), per_day: s.per_day, reason: s.reason, org_name: s.org_id ? (orgs.get(s.org_id) ?? null) : null },
     })),
     ...cases.map((c) => ({
       type: "report_case",

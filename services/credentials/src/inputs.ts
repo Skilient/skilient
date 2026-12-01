@@ -8,13 +8,15 @@ import type { SnapshotInputs } from "./store/snapshot";
  * when `call` carries a request on; a root call from a job.
  */
 export async function snapshotInputs(ports: Ports, userId: string, call: unknown): Promise<SnapshotInputs> {
-  const [profiles, accounts, tiers, work] = await Promise.all([
+  const [profiles, accounts, tiers, work, awards] = await Promise.all([
     ports.profiles([userId], call),
     ports.accounts([userId], call),
     ports.tiers([userId], call),
     ports.workFacts(userId, call),
+    // A decoration: a CV is still issued without its awards.
+    ports.awards(userId, call).catch(() => []),
   ]);
-  return { profile: profiles.get(userId), account: accounts.get(userId), tier: tiers.get(userId), work: await ports.fill(work, call) };
+  return { profile: profiles.get(userId), account: accounts.get(userId), tier: tiers.get(userId), work: await ports.fill(work, call), awards };
 }
 
 /** `cv_eligible` for many accounts at once (two batch calls: people and identity). */

@@ -55,6 +55,7 @@ export const callers: CallerPolicy<typeof TrustService> = {
   recordWebVitals: WEB,
   recordEmailSignal: WEB,
   noticeFacts: ["notify"],
+  openUniversityCase: ["market"],
 };
 
 /** Staff roles (identity's). */

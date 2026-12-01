@@ -1,0 +1,130 @@
+{
+  "leads": {
+    "after": {
+      "ok": true,
+      "value": [
+        {
+          "claimed_by": "Sara Osprey",
+          "created_at": "<time>",
+          "email": "nida@market-golden.test",
+          "id": "<uuid:1>",
+          "kind": "university",
+          "message": "We would like the portal for our careers office.",
+          "mine": true,
+          "name": "Nida Osprey",
+          "organisation": "Market Golden University",
+          "role": "Registrar",
+          "staff_note": "Called them",
+          "status": "contacted",
+          "university": "Market Golden University",
+          "university_id": "<uuid:2>"
+        }
+      ]
+    },
+    "again": {
+      "code": "23505",
+      "message": "We already have your message and will reply soon.",
+      "ok": false
+    },
+    "audit": {
+      "ok": true,
+      "value": [
+        {
+          "action": "lead.update",
+          "after": {
+            "claimed_by": "<uuid:3>",
+            "status": "contacted"
+          },
+          "before": {
+            "claimed_by": null,
+            "status": "new"
+          },
+          "reason": "Called them",
+          "target_type": "sales_lead"
+        }
+      ]
+    },
+    "badEmail": {
+      "code": "22023",
+      "message": "Enter a valid email address.",
+      "ok": false
+    },
+    "badKind": {
+      "code": "22023",
+      "message": "unknown kind",
+      "ok": false
+    },
+    "longNote": {
+      "code": "22023",
+      "message": "keep the note under 2,000 characters",
+      "ok": false
+    },
+    "ok": {
+      "ok": true,
+      "value": [
+        {
+          "ok": true
+        }
+      ]
+    },
+    "queue": {
+      "ok": true,
+      "value": [
+        {
+          "claimed_by": null,
+          "created_at": "<time>",
+          "email": "nida@market-golden.test",
+          "id": "<uuid:1>",
+          "kind": "university",
+          "message": "We would like the portal for our careers office.",
+          "mine": null,
+          "name": "Nida Osprey",
+          "organisation": "Market Golden University",
+          "role": "Registrar",
+          "staff_note": null,
+          "status": "new",
+          "university": "Market Golden University",
+          "university_id": "<uuid:2>"
+        }
+      ]
+    },
+    "queueNoTwoFactor": {
+      "code": "42501",
+      "message": "accounts staff only, with two-factor on",
+      "ok": false
+    },
+    "queueStudent": {
+      "code": "42501",
+      "message": "accounts staff only, with two-factor on",
+      "ok": false
+    },
+    "shortMessage": {
+      "code": "22023",
+      "message": "Tell us a little about what you need (10 to 2,000 characters).",
+      "ok": false
+    },
+    "shortName": {
+      "code": "22023",
+      "message": "Enter your name.",
+      "ok": false
+    },
+    "shortOrganisation": {
+      "code": "22023",
+      "message": "Enter your company.",
+      "ok": false
+    },
+    "shortRole": {
+      "code": "22023",
+      "message": "Enter your role.",
+      "ok": false
+    },
+    "update": {
+      "ok": true,
+      "value": [
+        {
+          "ops_update_sales_lead": null
+        }
+      ]
+    }
+  }
+}

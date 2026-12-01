@@ -164,18 +164,31 @@ export async function dmReceipt(db: Db, me: string | null, threadId: string): Pr
   return r?.at ?? null;
 }
 
-/** OpenContactThread (market, W11): the pair's DM, labelled with the organisation; opened again if it was closed. */
-export async function openContactThread(tx: Tx, student: string, recruiter: string, orgId: string): Promise<string> {
+/**
+ * OpenContactThread (market, W11): the pair's DM, labelled with the organisation; opened again if it was closed. An
+ * accepted contact request's message opens the conversation, from the recruiter, at the time it was sent
+ * (respond_contact_request on the stack); posted once per thread and time.
+ */
+export async function openContactThread(tx: Tx, student: string, recruiter: string, orgId: string, opening: { body: string; at: Date } | null = null): Promise<string> {
   const [x, y] = pair(student, recruiter);
   const key = `${x}:${y}`;
   await tx`select pg_advisory_xact_lock(hashtextextended(${"dm:" + key}, 0))`;
-  const [found] = await tx<{ id: string }[]>`
+  let [found] = await tx<{ id: string }[]>`
     update messaging.threads set org_id = ${orgId}, closed_at = null where type = 'dm' and dm_key = ${key} returning id::text`;
-  if (found) return found.id;
-  const id = uuidv7();
-  await tx`insert into messaging.threads (id, type, dm_key, org_id) values (${id}, 'dm', ${key}, ${orgId})`;
-  await tx`insert into messaging.members (thread_id, user_id) values (${id}, ${student}), (${id}, ${recruiter})`;
-  return id;
+  if (!found) {
+    const id = uuidv7();
+    await tx`insert into messaging.threads (id, type, dm_key, org_id) values (${id}, 'dm', ${key}, ${orgId})`;
+    await tx`insert into messaging.members (thread_id, user_id) values (${id}, ${student}), (${id}, ${recruiter})`;
+    found = { id };
+  }
+  if (opening && opening.body.trim()) {
+    const [dup] = await tx`select 1 from messaging.messages where thread_id = ${found.id} and sender_id = ${recruiter} and created_at = ${opening.at}`;
+    if (!dup) {
+      await tx`insert into messaging.messages (id, thread_id, sender_id, body, created_at) values (${uuidv7()}, ${found.id}, ${recruiter}, ${opening.body}, ${opening.at})`;
+      await tx`update messaging.threads set last_message_at = now() where id = ${found.id}`;
+    }
+  }
+  return found.id;
 }
 
 /** CloseThread (market, W11): `close_contact_chat`'s thread half. */

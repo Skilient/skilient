@@ -142,10 +142,11 @@ export function threadsApi(deps: ApiDeps): Partial<ServiceImpl<typeof MessagingS
       };
     },
     async openContactThread(req, ctx) {
-      const r = parse(z.object({ studentId: Uuid, recruiterId: Uuid, orgId: Uuid }), req);
+      const r = parse(z.object({ studentId: Uuid, recruiterId: Uuid, orgId: Uuid, openingMessage: z.string().max(1000), openingSentAt: z.union([z.literal(""), z.iso.datetime({ offset: true })]) }), req);
+      const opening = r.openingMessage && r.openingSentAt ? { body: r.openingMessage, at: new Date(r.openingSentAt) } : null;
       if (r.studentId === r.recruiterId) throw refused("self_message");
       return write(deps, ctx, OpenContactThreadRequestSchema, OpenContactThreadResponseSchema, req, async (tx) =>
-        create(OpenContactThreadResponseSchema, { threadId: await openContactThread(tx, r.studentId, r.recruiterId, r.orgId) }),
+        create(OpenContactThreadResponseSchema, { threadId: await openContactThread(tx, r.studentId, r.recruiterId, r.orgId, opening) }),
       );
     },
     async closeThread(req, ctx) {

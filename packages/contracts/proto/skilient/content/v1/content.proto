@@ -104,6 +104,13 @@ service ContentService {
 
   // ReportTargets: whether the viewer may report each target, its owner and its snapshot (trust's SubmitReport).
   rpc ReportTargets(ReportTargetsRequest) returns (ReportTargetsResponse);
+
+  // ---- Market (W11): university announcements and hides, after market's seat check ----
+
+  rpc PostUniversityAnnouncement(PostUniversityAnnouncementRequest) returns (PostUniversityAnnouncementResponse);
+  rpc EndUniversityAnnouncement(EndUniversityAnnouncementRequest) returns (EndUniversityAnnouncementResponse);
+  rpc UniversityAnnouncements(UniversityAnnouncementsRequest) returns (UniversityAnnouncementsResponse);
+  rpc UniversityHideTarget(UniversityHideTargetRequest) returns (UniversityHideTargetResponse);
 }
 
 message Media {
@@ -483,4 +490,48 @@ message ReportTargetsResponse {
     string author_id = 6;
   }
   repeated Fact facts = 1;
+}
+
+message PostUniversityAnnouncementRequest {
+  string author_id = 1;
+  string university_id = 2;
+  string body = 3;
+  string category = 4;
+  int32 expires_days = 5;
+  int32 pin_days = 6;
+  repeated string department_ids = 7;
+  repeated int32 batches = 8;
+}
+message PostUniversityAnnouncementResponse {
+  string post_id = 1;
+}
+message EndUniversityAnnouncementRequest {
+  string university_id = 1;
+  string post_id = 2;
+}
+message EndUniversityAnnouncementResponse {}
+message UniversityAnnouncementsRequest {
+  string university_id = 1;
+  // Only these posts (market's log); empty: the university's last 100.
+  repeated string post_ids = 2;
+}
+message UniversityAnnouncementsResponse {
+  // [{id, body, category, created_at, expires_at, pinned_until, author_id, hidden, department_ids, batches}]
+  string json = 1;
+}
+message UniversityHideTargetRequest {
+  string university_id = 1;
+  // post | comment
+  string target_type = 2;
+  string target_id = 3;
+}
+message UniversityHideTargetResponse {
+  bool found = 1;
+  // In the university's own feed, not removed, not an announcement.
+  bool in_feed = 2;
+  bool already_hidden = 3;
+  string author_id = 4;
+  string post_id = 5;
+  // What a report case quotes (as ReportTargets).
+  string snapshot_json = 6;
 }

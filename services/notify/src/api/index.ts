@@ -14,6 +14,7 @@ import {
   NotifyService,
   PushPublicKeyResponseSchema,
   QueueOpsAlertRequestSchema,
+  LastActiveResponseSchema,
   QueueOpsAlertResponseSchema,
   SavePushSubscriptionRequestSchema,
   SavePushSubscriptionResponseSchema,
@@ -202,6 +203,12 @@ export function createApi(deps: ApiDeps): ServiceImpl<typeof NotifyService> {
         },
         { storeReply: false },
       );
+    },
+    /** LastActive (market, W11): when each account was last active, for the talent index and university stats. One trip. */
+    async lastActive(req) {
+      const ids = parse(z.array(z.uuid()).max(500), req.userIds);
+      const rows = await deps.sql<{ user_id: string; at: Date }[]>`select user_id::text, last_active_at as at from notify.activity where user_id = any(${ids}::uuid[])`;
+      return create(LastActiveResponseSchema, { users: rows.map((r) => ({ userId: r.user_id, lastActiveAt: r.at.toISOString() })) });
     },
     async queueOpsAlert(req, ctx) {
       const a = parse(

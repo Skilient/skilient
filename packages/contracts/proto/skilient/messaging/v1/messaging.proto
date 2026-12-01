@@ -351,6 +351,9 @@ message OpenContactThreadRequest {
   string student_id = 1;
   string recruiter_id = 2;
   string org_id = 3;
+  // The recruiter's message, posted first in the thread with its original time (W11); empty for none.
+  string opening_message = 4;
+  string opening_sent_at = 5;
 }
 
 message OpenContactThreadResponse {

@@ -1,6 +1,7 @@
 import { create, type DescMessage, type MessageShape } from "@bufbuild/protobuf";
 import type { HandlerContext, ServiceImpl } from "@connectrpc/connect";
 import {
+  UniversityFactsResponseSchema,
   ClaimLaunchRecipientsRequestSchema,
   ClaimLaunchRecipientsResponseSchema,
   ConfirmUniversityRequestRequestSchema,
@@ -49,6 +50,7 @@ import {
   saveDepartment,
   saveProgramme,
   unsubscribeUniversityRequest,
+  universityFacts,
 } from "../store/universities";
 import { iso, parse, Uuid, write } from "./util";
 
@@ -62,6 +64,8 @@ export function universitiesApi(deps: ApiDeps): Partial<ServiceImpl<typeof Peopl
   async function staff(ctx: HandlerContext): Promise<string> {
     const user = callOf(ctx).user;
     if (!user) throw refused("accounts_only");
+    // Market (W11, the only service caller of these) has already required accounts staff with two-factor.
+    if (callOf(ctx).caller === "market" && user.aal === "aal2") return user.id;
     return requireAccounts(user, await deps.identity.staffRoles(user.id, from(ctx)));
   }
   /** Anonymous writes (the email links): a repeat refuses rather than returning a stored reply. */
@@ -69,6 +73,25 @@ export function universitiesApi(deps: ApiDeps): Partial<ServiceImpl<typeof Peopl
     withWrite(ctx, sql, { input, output }, req, body, { storeReply: false });
 
   return {
+    /** UniversityFacts (market only, after its seat or staff check). One trip. */
+    async universityFacts(req) {
+      const ids = parse(z.array(Uuid).max(500), req.universityIds);
+      const rows = await universityFacts(sql, ids);
+      return create(UniversityFactsResponseSchema, {
+        universities: rows.map((u) => ({
+          id: u.id,
+          name: u.name,
+          slug: u.slug,
+          live: u.live,
+          city: u.city ?? "",
+          finalYearBatch: u.final_year_batch ?? 0,
+          domains: u.domains,
+          departments: u.departments,
+          unassigned: u.unassigned,
+          students: u.students,
+        })),
+      });
+    },
     async listUniversities(req) {
       const domain = parse(z.string().trim().toLowerCase().max(253), req.domain);
       return { universities: await listUniversities(sql, domain || null) };
@@ -148,7 +171,8 @@ export function universitiesApi(deps: ApiDeps): Partial<ServiceImpl<typeof Peopl
     async opsAddUniDomain(req, ctx) {
       const r = parse(z.object({ universityId: Uuid, domain: z.string().max(253), kind: z.string().max(20), reason: Reason }), req);
       const me = await staff(ctx);
-      const personal = deps.identity.personalDomains(from(ctx));
+      // Market (W11) refused public email domains when the university asked; its call stays at depth 2.
+      const personal = callOf(ctx).caller === "market" ? { personal: async () => new Set<string>() } : deps.identity.personalDomains(from(ctx));
       return write(deps, ctx, OpsAddUniDomainRequestSchema, OpsAddUniDomainResponseSchema, req, async (tx) => {
         await opsAddUniDomain(tx, me, r, personal);
         return create(OpsAddUniDomainResponseSchema);

@@ -26,7 +26,12 @@ async function subjects(deps: ApiDeps, ctx: HandlerContext, userId: string | nul
   const of = (owner: "work" | "credentials") => ids.filter((x) => A.OWNER_OF[x.type] === owner);
   const ask = (owner: "work" | "credentials") =>
     ids.length === 0 || of(owner).length > 0 ? deps.ports.appealSubjects(owner, { userId: userId ?? "", subjects: of(owner) }, call).catch(() => []) : Promise.resolve([]);
-  const own = ids.length === 0 || ids.some((x) => A.OWNER_OF[x.type] === null) ? A.ownSubjects(deps.sql, { userId, ids: ids.filter((x) => A.OWNER_OF[x.type] === null) }) : Promise.resolve([]);
+  const own =
+    ids.length === 0 || ids.some((x) => A.OWNER_OF[x.type] === null)
+      ? (userId ? deps.ports.adminOf(userId, call).catch(() => new Map<string, string>()) : Promise.resolve(new Map<string, string>())).then((orgs) =>
+          A.ownSubjects(deps.sql, { userId, ids: ids.filter((x) => A.OWNER_OF[x.type] === null), orgs }),
+        )
+      : Promise.resolve([]);
   const [a, b, c] = await Promise.all([own, ask("work"), ask("credentials")]);
   return [...a, ...b, ...c];
 }
@@ -49,6 +54,26 @@ export function createApi(deps: ApiDeps): ServiceImpl<typeof T.TrustService> {
       const snapshot = await fillDoc(fact.snapshot, deps.ports, call);
       return write(deps, ctx, T.SubmitReportRequestSchema, T.SubmitReportResponseSchema, req, async (tx) => ({
         caseId: await C.submitReport(tx, { me: user, type: req.targetType, targetId: target, reason: req.reason, detail: req.detail, messageIds, ownerId: fact.ownerId, snapshot, context: r.messages }),
+      }));
+    },
+    /**
+     * OpenUniversityCase (market, W11): a university hid a post or comment in its feed; moderators decide (a soft
+     * signal, no report row), as `open_case(..., false, true)` did. case.resolved tells market to restore or remove.
+     */
+    async openUniversityCase(req, ctx) {
+      const r = parse(
+        z.object({ targetType: z.enum(["post", "comment"]), targetId: z.uuid(), ownerId: z.union([z.literal(""), z.uuid()]), snapshotJson: z.string().max(20_000), universityId: z.uuid(), reason: z.string().trim().min(3).max(500) }),
+        req,
+      );
+      let snapshot: Doc;
+      try {
+        snapshot = JSON.parse(r.snapshotJson || "{}") as Doc;
+      } catch {
+        throw refused("invalid_input");
+      }
+      const filled = await fillDoc({ ...snapshot, university_reason: r.reason }, deps.ports, onward(ctx));
+      return write(deps, ctx, T.OpenUniversityCaseRequestSchema, T.OpenUniversityCaseResponseSchema, req, async (tx) => ({
+        caseId: await C.openCase(tx, { type: r.targetType, targetId: r.targetId, ownerId: r.ownerId || null, snapshot: filled, report: false, soft: true }),
       }));
     },
     async opsQueue(req, ctx) {
@@ -235,7 +260,7 @@ export function createApi(deps: ApiDeps): ServiceImpl<typeof T.TrustService> {
       const mod = isStaff(u, s.roles, "moderator");
       const reviewer = isStaff(u, s.roles, "trust_reviewer");
       const deciders = (["moderator", "trust_reviewer", "accounts", "super_admin"] as Role[]).filter((r) => isStaff(u, s.roles, r));
-      const others = await deps.ports.queues({ trustReviewer: reviewer }, onward(ctx)).catch(() => []);
+      const others = await deps.ports.queues({ trustReviewer: reviewer, accounts: isStaff(u, s.roles, "accounts") }, onward(ctx)).catch(() => []);
       return create(T.OpsInboxResponseSchema, { json: await doc(deps, ctx, await inbox(sql, { me: s.me, moderator: mod, deciders, others, queue: req.queue })) });
     },
 

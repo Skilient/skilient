@@ -371,3 +371,36 @@ export async function graduateRollover(tx: Tx, today?: { year: number; month: nu
   }
   return rows.length;
 }
+
+/**
+ * UniversityFacts (market, W11): what the university portal shows about universities (one trip). Students are
+ * profiles with the student role; `unassigned` counts those without a department while the university has some.
+ */
+export async function universityFacts(db: Db, ids: readonly string[]) {
+  return db<
+    {
+      id: string;
+      name: string;
+      slug: string;
+      live: boolean;
+      city: string | null;
+      final_year_batch: number | null;
+      domains: { domain: string; kind: string; source: string }[];
+      departments: { id: string; name: string; students: number; programmes: { id: string; name: string }[] }[];
+      unassigned: number;
+      students: number;
+    }[]
+  >`
+    select u.id::text, u.name, u.slug, (u.live_at is not null and u.live_at <= now()) as live, u.city, u.final_year_batch,
+           coalesce((select jsonb_agg(jsonb_build_object('domain', d.domain, 'kind', d.kind, 'source', d.source) order by d.domain)
+                       from people.university_domains d where d.university_id = u.id), '[]'::jsonb) as domains,
+           coalesce((select jsonb_agg(jsonb_build_object(
+                       'id', d.id, 'name', d.name,
+                       'students', (select count(*) from people.profiles p where p.department_id = d.id and p.role = 'student'),
+                       'programmes', coalesce((select jsonb_agg(jsonb_build_object('id', g.id, 'name', g.name) order by g.name) from people.programmes g where g.department_id = d.id), '[]'::jsonb))
+                       order by d.name)
+                       from people.departments d where d.university_id = u.id), '[]'::jsonb) as departments,
+           (select count(*)::int from people.profiles p where p.university_id = u.id and p.role = 'student' and p.department_id is null) as unassigned,
+           (select count(*)::int from people.profiles p where p.university_id = u.id and p.role = 'student') as students
+      from people.universities u where u.id = any(${[...ids]}::uuid[])`;
+}

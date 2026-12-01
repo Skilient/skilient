@@ -62,7 +62,7 @@ const STAFF_READS = [
   "opsMetrics",
 ];
 const USER_CALLS = ["submitReport", "myModerationNotice", "myRestriction", "myAppealable", "myAppeals", "submitAppeal", "submitFeedback", "myFeedback", "recordWebVitals", "recordEmailSignal"];
-const SERVICE_CALLS = ["configValues", "recordServiceSignal", "noticeFacts"];
+const SERVICE_CALLS = ["configValues", "recordServiceSignal", "noticeFacts", "openUniversityCase"];
 
 async function reason(p: Promise<unknown>): Promise<string | null> {
   try {
@@ -98,6 +98,8 @@ describeTransports(
         expect(await reason(t().myRestriction({}, env().call()))).toBe("not_signed_in");
         expect(await reason(t().noticeFacts({ caseIds: [], viewSessionIds: [] }, env().call()))).not.toBeNull();
         expect((await env().client(TrustService, "notify").noticeFacts({ caseIds: [], viewSessionIds: [] }, env().call())).cases).toEqual([]);
+        // OpenUniversityCase is market's (W11; its journey opens and resolves one).
+        expect(await reason(t().openUniversityCase({ targetType: "post", targetId: crypto.randomUUID(), ownerId: "", snapshotJson: "{}", universityId: crypto.randomUUID(), reason: "Off topic" }, env().call()))).not.toBeNull();
         const target = { viewerId: crypto.randomUUID(), targets: [] };
         for (const p of [
           () => env().client(ContentService).reportTargets(target, env().call()),

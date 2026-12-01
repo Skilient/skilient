@@ -1,0 +1,179 @@
+{
+  "orgs": {
+    "again": {
+      "code": "55000",
+      "message": "you already belong to an organisation",
+      "ok": false
+    },
+    "badSize": {
+      "code": "22023",
+      "message": "pick the company size",
+      "ok": false
+    },
+    "badWebsite": {
+      "code": "22023",
+      "message": "the website must match your work email domain (kestrelfin.test)",
+      "ok": false
+    },
+    "case": {
+      "ok": true,
+      "value": {
+        "city": "Karachi",
+        "created_at": "<time>",
+        "domain": "kestrelfin.test",
+        "history": [
+          {
+            "action": "org.verify",
+            "at": "<time>",
+            "reason": "verify organisation"
+          }
+        ],
+        "id": "<uuid:1>",
+        "industry": "Fintech",
+        "linkedin_url": null,
+        "members": [
+          {
+            "email": "riya@kestrelfin.test",
+            "name": "Riya Osprey",
+            "role": "admin",
+            "status": "active"
+          }
+        ],
+        "name": "Kestrel Fin",
+        "registration_number": null,
+        "signer_role": "Founder",
+        "size": "11-50",
+        "slug": "kestrel-fin",
+        "status": "verified",
+        "status_reason": null,
+        "verified_at": "<time>",
+        "website": "https://www.kestrelfin.test"
+      }
+    },
+    "created": {
+      "ok": true,
+      "value": [
+        {
+          "ok": true
+        }
+      ]
+    },
+    "mine": {
+      "ok": true,
+      "value": {
+        "about": null,
+        "city": "Karachi",
+        "domain": "kestrelfin.test",
+        "id": "<uuid:1>",
+        "industry": "Fintech",
+        "linkedin_url": null,
+        "locations": [
+          "Karachi"
+        ],
+        "member_status": "active",
+        "name": "Kestrel Fin",
+        "role": "admin",
+        "size": "11-50",
+        "slug": "kestrel-fin",
+        "status": "pending",
+        "status_reason": null,
+        "website": "https://www.kestrelfin.test"
+      }
+    },
+    "mineAfter": {
+      "ok": true,
+      "value": {
+        "about": null,
+        "city": "Karachi",
+        "domain": "kestrelfin.test",
+        "id": "<uuid:1>",
+        "industry": "Fintech",
+        "linkedin_url": null,
+        "locations": [
+          "Karachi"
+        ],
+        "member_status": "active",
+        "name": "Kestrel Fin",
+        "role": "admin",
+        "size": "11-50",
+        "slug": "kestrel-fin",
+        "status": "verified",
+        "status_reason": null,
+        "website": "https://www.kestrelfin.test"
+      }
+    },
+    "notices": {
+      "ok": true,
+      "value": [
+        {
+          "data": {
+            "org_name": "Kestrel Fin",
+            "reason": null,
+            "status": "verified"
+          },
+          "type": "org_decided"
+        }
+      ]
+    },
+    "noTwoFactor": {
+      "code": "42501",
+      "message": "turn on two-factor sign-in before you set up your organisation",
+      "ok": false
+    },
+    "queue": {
+      "ok": true,
+      "value": [
+        {
+          "admin_name": "Riya Osprey",
+          "city": "Karachi",
+          "created_at": "<time>",
+          "domain": "kestrelfin.test",
+          "id": "<uuid:1>",
+          "industry": "Fintech",
+          "name": "Kestrel Fin",
+          "size": "11-50",
+          "status": "pending",
+          "website": "https://www.kestrelfin.test"
+        }
+      ]
+    },
+    "queueBadStatus": {
+      "code": "22023",
+      "message": "unknown status",
+      "ok": false
+    },
+    "rejectNoReason": {
+      "code": "22023",
+      "message": "give a reason the organisation can read",
+      "ok": false
+    },
+    "signedOut": {
+      "code": "42501",
+      "message": "permission denied for function create_organization",
+      "ok": false
+    },
+    "student": {
+      "code": "42501",
+      "message": "only recruiter accounts set up organisations",
+      "ok": false
+    },
+    "suspendPending": {
+      "code": "55000",
+      "message": "this organisation is pending and can't do that",
+      "ok": false
+    },
+    "unknown": {
+      "code": "22023",
+      "message": "unknown action",
+      "ok": false
+    },
+    "verify": {
+      "ok": true,
+      "value": [
+        {
+          "decide_org": null
+        }
+      ]
+    }
+  }
+}

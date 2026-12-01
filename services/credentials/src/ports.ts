@@ -1,5 +1,6 @@
 import type { CallOptions } from "@connectrpc/connect";
 import { CommunityService } from "@skilient/contracts/community/v1/community_pb";
+import { MarketService } from "@skilient/contracts/market/v1/market_pb";
 import { IdentityService, StaffRole } from "@skilient/contracts/identity/v1/identity_pb";
 import { MediaService } from "@skilient/contracts/media/v1/media_pb";
 import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
@@ -63,6 +64,8 @@ export interface Ports {
   tiers(userIds: readonly string[], call: unknown): Promise<Map<string, Tier>>;
   /** A student's verified work as the CV shows it (work's CvFacts). */
   workFacts(userId: string, call: unknown): Promise<Record<string, unknown>>;
+  /** University awards (market's AwardsFor, W11), newest first. */
+  awards(userId: string, call: unknown): Promise<Record<string, unknown>[]>;
   /** Venture titles (work's VentureTitles). */
   ventureTitles(ventureIds: readonly string[], call: unknown): Promise<Map<string, string>>;
   /** Titles, labels, walk-ins' addresses and society names (community's RecordFacts). */
@@ -185,6 +188,11 @@ export function ports(clients: ClientFactory): Ports {
       if (userIds.length === 0) return new Map();
       const r = await clients.client(RankingService).tiersOf({ userIds: ids(userIds) }, opt(call));
       return new Map(r.tiers.map((t) => [t.userId, { tier: t.tier || null, ranked: t.ranked, percentile: t.percentile ?? null }]));
+    },
+    async awards(userId, call) {
+      const r = await clients.client(MarketService).awardsFor({ userIds: [userId] }, opt(call));
+      const v = (JSON.parse(r.json || "{}") as Record<string, unknown>)[userId];
+      return Array.isArray(v) ? (v as Record<string, unknown>[]) : [];
     },
     async workFacts(userId, call) {
       const r = await clients.client(WorkService).cvFacts({ userId }, opt(call));

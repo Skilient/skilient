@@ -188,6 +188,12 @@ service PeopleService {
 
   // ReportTargets: whether the viewer may report each target, its owner and its snapshot (trust's SubmitReport).
   rpc ReportTargets(ReportTargetsRequest) returns (ReportTargetsResponse);
+
+  // ---- Market (W11) ----
+
+  // UniversityFacts: what the university portal shows about universities people owns (names, slugs, cities,
+  // domains, the final-year batch, departments with programmes and student counts). Market only, after its seat check.
+  rpc UniversityFacts(UniversityFactsRequest) returns (UniversityFactsResponse);
 }
 
 // ---------------------------------------------------------------------------
@@ -985,4 +991,42 @@ message ReportTargetsResponse {
     string author_id = 6;
   }
   repeated Fact facts = 1;
+}
+
+message UniversityFactsRequest {
+  // At most 500.
+  repeated string university_ids = 1;
+}
+message UniversityFactsResponse {
+  message Domain {
+    string domain = 1;
+    // student | faculty | both
+    string kind = 2;
+    string source = 3;
+  }
+  message Programme {
+    string id = 1;
+    string name = 2;
+  }
+  message Department {
+    string id = 1;
+    string name = 2;
+    int32 students = 3;
+    repeated Programme programmes = 4;
+  }
+  message University {
+    string id = 1;
+    string name = 2;
+    string slug = 3;
+    bool live = 4;
+    string city = 5;
+    // 0 when none.
+    int32 final_year_batch = 6;
+    repeated Domain domains = 7;
+    repeated Department departments = 8;
+    // Students with no department while the university has some.
+    int32 unassigned = 9;
+    int32 students = 10;
+  }
+  repeated University universities = 1;
 }

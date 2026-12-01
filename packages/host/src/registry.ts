@@ -3,6 +3,7 @@ import community from "@skilient/community";
 import content from "@skilient/content";
 import credentials from "@skilient/credentials";
 import identity from "@skilient/identity";
+import market from "@skilient/market";
 import media from "@skilient/media";
 import messaging from "@skilient/messaging";
 import notify from "@skilient/notify";
@@ -20,6 +21,7 @@ export const registry: Readonly<Record<string, ServiceModule>> = {
   [content.name]: content as unknown as ServiceModule,
   [credentials.name]: credentials as unknown as ServiceModule,
   [identity.name]: identity as unknown as ServiceModule,
+  [market.name]: market as unknown as ServiceModule,
   [media.name]: media as unknown as ServiceModule,
   [messaging.name]: messaging as unknown as ServiceModule,
   [notify.name]: notify as unknown as ServiceModule,

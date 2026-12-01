@@ -321,6 +321,8 @@ message EmailsOfResponse {
     string email = 2;
     bool confirmed = 3;
     bool banned = 4;
+    // A verified authenticator (market's owner assignment, W11).
+    bool two_factor = 5;
   }
   repeated Entry users = 1;
 }

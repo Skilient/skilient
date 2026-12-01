@@ -1,0 +1,1434 @@
+syntax = "proto3";
+
+package skilient.market.v1;
+
+// market: recruiter organisations, talent, jobs and applications, competitions, the recruiter API, the university
+// portal (seats, claims, the ecosphere, announcements' checks, hides, events, fairs, hackathons, student records and
+// stats), Openings, sales leads and the portals flag's effect (docs/azure/prd.md, service catalogue;
+// docs/azure/market-function-bins.md maps every ported SQL function and the webhook and competition-freeze workers'
+// logic to a method, a consumer or a job here).
+//
+// Recruiter methods need a recruiter account with two-factor and an active seat; university methods a seat with
+// two-factor (the role per method in services/market/src/api). With a portal switched off (portals.enabled) every
+// one of its methods refuses as not found, so web returns 404. Staff methods need the role and two-factor and are
+// audited before and after in their transaction; university seat writes also write the university's audit log.
+// Refusals carry a short snake_case reason in the x-refusal metadata (services/market/src/refusals.ts lists each with
+// today's wording). Times are RFC 3339 strings; an empty string means none. Documents (`json`) have the shape the
+// stack's function returned, with names filled from people, so web reads them as it does today. Inputs named `json`
+// carry the stack's `p jsonb` form object.
+service MarketService {
+  // ---- Portals ----
+
+  rpc PortalsState(PortalsStateRequest) returns (PortalsStateResponse);
+
+  // ---- Recruiter organisations: setup, members, invites (web; recruiter accounts with two-factor) ----
+
+  rpc CreateOrganization(CreateOrganizationRequest) returns (CreateOrganizationResponse);
+  rpc MyOrg(MyOrgRequest) returns (MyOrgResponse);
+  rpc InviteOrgMember(InviteOrgMemberRequest) returns (InviteOrgMemberResponse);
+  rpc AcceptOrgInvite(AcceptOrgInviteRequest) returns (AcceptOrgInviteResponse);
+  rpc MyOrgInvites(MyOrgInvitesRequest) returns (MyOrgInvitesResponse);
+  rpc OrgInvitePreview(OrgInvitePreviewRequest) returns (OrgInvitePreviewResponse);
+  rpc OrgMembersList(OrgMembersListRequest) returns (OrgMembersListResponse);
+  rpc RemoveOrgMember(RemoveOrgMemberRequest) returns (RemoveOrgMemberResponse);
+  rpc RevokeOrgInvite(RevokeOrgInviteRequest) returns (RevokeOrgInviteResponse);
+  rpc SetOrgMemberRole(SetOrgMemberRoleRequest) returns (SetOrgMemberRoleResponse);
+  rpc OrgActivity(OrgActivityRequest) returns (OrgActivityResponse);
+  rpc SubmitOrgDocument(SubmitOrgDocumentRequest) returns (SubmitOrgDocumentResponse);
+  rpc MyOrgDocument(MyOrgDocumentRequest) returns (MyOrgDocumentResponse);
+
+  // ---- Staff: organisations (accounts or super admin with two-factor; writes audited before and after) ----
+
+  rpc OpsOrgs(OpsOrgsRequest) returns (OpsOrgsResponse);
+  rpc OpsOrgCase(OpsOrgCaseRequest) returns (OpsOrgCaseResponse);
+  rpc DecideOrg(DecideOrgRequest) returns (DecideOrgResponse);
+  rpc OpsOrgReputation(OpsOrgReputationRequest) returns (OpsOrgReputationResponse);
+  rpc OpsOrgDocument(OpsOrgDocumentRequest) returns (OpsOrgDocumentResponse);
+  rpc OpsSpamReviews(OpsSpamReviewsRequest) returns (OpsSpamReviewsResponse);
+  rpc ResolveSpamReview(ResolveSpamReviewRequest) returns (ResolveSpamReviewResponse);
+
+  // ---- Sales leads (anyone; accounts staff) ----
+
+  rpc SubmitSalesLead(SubmitSalesLeadRequest) returns (SubmitSalesLeadResponse);
+  rpc OpsSalesLeads(OpsSalesLeadsRequest) returns (OpsSalesLeadsResponse);
+  rpc UpdateSalesLead(UpdateSalesLeadRequest) returns (UpdateSalesLeadResponse);
+
+  // ---- Talent search, candidates, contact requests (recruiters) ----
+
+  rpc TalentExplore(TalentExploreRequest) returns (TalentExploreResponse);
+  rpc SearchTalent(SearchTalentRequest) returns (SearchTalentResponse);
+  rpc TalentFacets(TalentFacetsRequest) returns (TalentFacetsResponse);
+  rpc RecruitCandidate(RecruitCandidateRequest) returns (RecruitCandidateResponse);
+  rpc CandidateForCode(CandidateForCodeRequest) returns (CandidateForCodeResponse);
+  rpc SendContactRequest(SendContactRequestRequest) returns (SendContactRequestResponse);
+  rpc OrgContactRequests(OrgContactRequestsRequest) returns (OrgContactRequestsResponse);
+  rpc AddNote(AddNoteRequest) returns (AddNoteResponse);
+  rpc DeleteNote(DeleteNoteRequest) returns (DeleteNoteResponse);
+  rpc NotesFor(NotesForRequest) returns (NotesForResponse);
+  rpc CreateShortlist(CreateShortlistRequest) returns (CreateShortlistResponse);
+  rpc DeleteShortlist(DeleteShortlistRequest) returns (DeleteShortlistResponse);
+  rpc RenameShortlist(RenameShortlistRequest) returns (RenameShortlistResponse);
+  rpc ReorderShortlist(ReorderShortlistRequest) returns (ReorderShortlistResponse);
+  rpc AddToShortlist(AddToShortlistRequest) returns (AddToShortlistResponse);
+  rpc RemoveFromShortlist(RemoveFromShortlistRequest) returns (RemoveFromShortlistResponse);
+  rpc ShortlistGet(ShortlistGetRequest) returns (ShortlistGetResponse);
+  rpc ShortlistsList(ShortlistsListRequest) returns (ShortlistsListResponse);
+  rpc SaveSearch(SaveSearchRequest) returns (SaveSearchResponse);
+  rpc DeleteSavedSearch(DeleteSavedSearchRequest) returns (DeleteSavedSearchResponse);
+  rpc SavedSearchesList(SavedSearchesListRequest) returns (SavedSearchesListResponse);
+
+  // ---- Students: contact requests, preferences, blocks, viewers ----
+
+  rpc MyContactRequests(MyContactRequestsRequest) returns (MyContactRequestsResponse);
+  rpc RespondContactRequest(RespondContactRequestRequest) returns (RespondContactRequestResponse);
+  rpc CloseContactChat(CloseContactChatRequest) returns (CloseContactChatResponse);
+  rpc MyRecruiterPrefs(MyRecruiterPrefsRequest) returns (MyRecruiterPrefsResponse);
+  rpc SaveRecruiterPrefs(SaveRecruiterPrefsRequest) returns (SaveRecruiterPrefsResponse);
+  rpc BlockCompany(BlockCompanyRequest) returns (BlockCompanyResponse);
+  rpc UnblockCompany(UnblockCompanyRequest) returns (UnblockCompanyResponse);
+  rpc MyBlockedCompanies(MyBlockedCompaniesRequest) returns (MyBlockedCompaniesResponse);
+  rpc MyProfileViewers(MyProfileViewersRequest) returns (MyProfileViewersResponse);
+
+  // ---- Jobs and applications ----
+
+  rpc SaveJob(SaveJobRequest) returns (SaveJobResponse);
+  rpc PublishJob(PublishJobRequest) returns (PublishJobResponse);
+  rpc CloseJob(CloseJobRequest) returns (CloseJobResponse);
+  rpc JobsForOrg(JobsForOrgRequest) returns (JobsForOrgResponse);
+  rpc JobGet(JobGetRequest) returns (JobGetResponse);
+  rpc JobPublic(JobPublicRequest) returns (JobPublicResponse);
+  rpc ApplyToJob(ApplyToJobRequest) returns (ApplyToJobResponse);
+  rpc WithdrawJobApplication(WithdrawJobApplicationRequest) returns (WithdrawJobApplicationResponse);
+  rpc JobApplicants(JobApplicantsRequest) returns (JobApplicantsResponse);
+  rpc MoveApplication(MoveApplicationRequest) returns (MoveApplicationResponse);
+  rpc BulkMoveApplications(BulkMoveApplicationsRequest) returns (BulkMoveApplicationsResponse);
+  rpc ApplicationGet(ApplicationGetRequest) returns (ApplicationGetResponse);
+  rpc HiresList(HiresListRequest) returns (HiresListResponse);
+  rpc AnswerHireOutcome(AnswerHireOutcomeRequest) returns (AnswerHireOutcomeResponse);
+  rpc InviteToApply(InviteToApplyRequest) returns (InviteToApplyResponse);
+  rpc CompanyPage(CompanyPageRequest) returns (CompanyPageResponse);
+  rpc UpdateCompanyPage(UpdateCompanyPageRequest) returns (UpdateCompanyPageResponse);
+
+  // ---- Competitions ----
+
+  rpc SaveCompetition(SaveCompetitionRequest) returns (SaveCompetitionResponse);
+  rpc SubmitCompetition(SubmitCompetitionRequest) returns (SubmitCompetitionResponse);
+  rpc CompetitionManage(CompetitionManageRequest) returns (CompetitionManageResponse);
+  rpc CompetitionsForOrg(CompetitionsForOrgRequest) returns (CompetitionsForOrgResponse);
+  rpc CompetitionPublic(CompetitionPublicRequest) returns (CompetitionPublicResponse);
+  rpc CreateTeam(CreateTeamRequest) returns (CreateTeamResponse);
+  rpc InviteTeamMember(InviteTeamMemberRequest) returns (InviteTeamMemberResponse);
+  rpc RespondTeamInvite(RespondTeamInviteRequest) returns (RespondTeamInviteResponse);
+  rpc SubmitRepo(SubmitRepoRequest) returns (SubmitRepoResponse);
+  rpc ScoreTeam(ScoreTeamRequest) returns (ScoreTeamResponse);
+  rpc FinishCompetition(FinishCompetitionRequest) returns (FinishCompetitionResponse);
+  rpc OpsCompetitions(OpsCompetitionsRequest) returns (OpsCompetitionsResponse);
+  rpc ReviewCompetition(ReviewCompetitionRequest) returns (ReviewCompetitionResponse);
+
+  // ---- The recruiter API: settings (org admins), bearer-token reads (web's /api/v1 passes the token) ----
+
+  rpc ApiSettings(ApiSettingsRequest) returns (ApiSettingsResponse);
+  rpc CreateApiToken(CreateApiTokenRequest) returns (CreateApiTokenResponse);
+  rpc RevokeApiToken(RevokeApiTokenRequest) returns (RevokeApiTokenResponse);
+  rpc CreateWebhook(CreateWebhookRequest) returns (CreateWebhookResponse);
+  rpc DeleteWebhook(DeleteWebhookRequest) returns (DeleteWebhookResponse);
+  rpc OrgAnalytics(OrgAnalyticsRequest) returns (OrgAnalyticsResponse);
+  rpc ApiCandidate(ApiCandidateRequest) returns (ApiCandidateResponse);
+  rpc ApiJobApplications(ApiJobApplicationsRequest) returns (ApiJobApplicationsResponse);
+  rpc ApiShortlists(ApiShortlistsRequest) returns (ApiShortlistsResponse);
+  rpc ApiShortlistCandidates(ApiShortlistCandidatesRequest) returns (ApiShortlistCandidatesResponse);
+
+  // ---- University portal: seats, claims, invites, requests (official and faculty accounts with two-factor; seat writes in the university audit) ----
+
+  rpc MyUni(MyUniRequest) returns (MyUniResponse);
+  rpc SubmitUniClaim(SubmitUniClaimRequest) returns (SubmitUniClaimResponse);
+  rpc MyUniClaim(MyUniClaimRequest) returns (MyUniClaimResponse);
+  rpc InviteUniAdmin(InviteUniAdminRequest) returns (InviteUniAdminResponse);
+  rpc AcceptUniInvite(AcceptUniInviteRequest) returns (AcceptUniInviteResponse);
+  rpc UniInvitePreview(UniInvitePreviewRequest) returns (UniInvitePreviewResponse);
+  rpc MyUniInvites(MyUniInvitesRequest) returns (MyUniInvitesResponse);
+  rpc RevokeUniInvite(RevokeUniInviteRequest) returns (RevokeUniInviteResponse);
+  rpc RemoveUniAdmin(RemoveUniAdminRequest) returns (RemoveUniAdminResponse);
+  rpc SetUniAdminRole(SetUniAdminRoleRequest) returns (SetUniAdminRoleResponse);
+  rpc TransferUniOwnership(TransferUniOwnershipRequest) returns (TransferUniOwnershipResponse);
+  rpc UniAdminsList(UniAdminsListRequest) returns (UniAdminsListResponse);
+  rpc RequestUniDomain(RequestUniDomainRequest) returns (RequestUniDomainResponse);
+  rpc UniDomains(UniDomainsRequest) returns (UniDomainsResponse);
+  rpc RequestFinalYearBatch(RequestFinalYearBatchRequest) returns (RequestFinalYearBatchResponse);
+  rpc SaveDepartment(SaveDepartmentRequest) returns (SaveDepartmentResponse);
+  rpc DeleteDepartment(DeleteDepartmentRequest) returns (DeleteDepartmentResponse);
+  rpc SaveProgramme(SaveProgrammeRequest) returns (SaveProgrammeResponse);
+  rpc DeleteProgramme(DeleteProgrammeRequest) returns (DeleteProgrammeResponse);
+  rpc UniStructure(UniStructureRequest) returns (UniStructureResponse);
+  rpc UniAuditList(UniAuditListRequest) returns (UniAuditListResponse);
+
+  // ---- Staff: university claims, domains, final-year requests, the university list (accounts; audited) ----
+
+  rpc OpsUniQueue(OpsUniQueueRequest) returns (OpsUniQueueResponse);
+  rpc OpsUniClaim(OpsUniClaimRequest) returns (OpsUniClaimResponse);
+  rpc DecideUniClaim(DecideUniClaimRequest) returns (DecideUniClaimResponse);
+  rpc DecideUniDomain(DecideUniDomainRequest) returns (DecideUniDomainResponse);
+  rpc DecideFinalYearBatch(DecideFinalYearBatchRequest) returns (DecideFinalYearBatchResponse);
+  rpc OpsUniList(OpsUniListRequest) returns (OpsUniListResponse);
+  rpc OpsUniRecord(OpsUniRecordRequest) returns (OpsUniRecordResponse);
+  rpc OpsAssignUniOwner(OpsAssignUniOwnerRequest) returns (OpsAssignUniOwnerResponse);
+
+  // ---- Ecosphere ----
+
+  rpc UniEcosphere(UniEcosphereRequest) returns (UniEcosphereResponse);
+  rpc SaveEcosphereModules(SaveEcosphereModulesRequest) returns (SaveEcosphereModulesResponse);
+  rpc SaveBranding(SaveBrandingRequest) returns (SaveBrandingResponse);
+  rpc SetBrandingImage(SetBrandingImageRequest) returns (SetBrandingImageResponse);
+  rpc SaveEcosphereStructure(SaveEcosphereStructureRequest) returns (SaveEcosphereStructureResponse);
+  rpc SaveEcospherePage(SaveEcospherePageRequest) returns (SaveEcospherePageResponse);
+  rpc DeleteEcospherePage(DeleteEcospherePageRequest) returns (DeleteEcospherePageResponse);
+  rpc EcosphereHome(EcosphereHomeRequest) returns (EcosphereHomeResponse);
+  rpc EcospherePage(EcospherePageRequest) returns (EcospherePageResponse);
+  rpc MyEcosphere(MyEcosphereRequest) returns (MyEcosphereResponse);
+  rpc SaveBadge(SaveBadgeRequest) returns (SaveBadgeResponse);
+  rpc ArchiveBadge(ArchiveBadgeRequest) returns (ArchiveBadgeResponse);
+  rpc AwardBadge(AwardBadgeRequest) returns (AwardBadgeResponse);
+  rpc RevokeAward(RevokeAwardRequest) returns (RevokeAwardResponse);
+  rpc UniBadges(UniBadgesRequest) returns (UniBadgesResponse);
+  rpc AwardsFor(AwardsForRequest) returns (AwardsForResponse);
+  rpc UniSaveSemester(UniSaveSemesterRequest) returns (UniSaveSemesterResponse);
+  rpc UniDeleteSemester(UniDeleteSemesterRequest) returns (UniDeleteSemesterResponse);
+  rpc UniCalendar(UniCalendarRequest) returns (UniCalendarResponse);
+  rpc UniAddExamPeriod(UniAddExamPeriodRequest) returns (UniAddExamPeriodResponse);
+  rpc UniRemoveExamPeriod(UniRemoveExamPeriodRequest) returns (UniRemoveExamPeriodResponse);
+  rpc SaveUniQuestion(SaveUniQuestionRequest) returns (SaveUniQuestionResponse);
+  rpc RemoveUniQuestion(RemoveUniQuestionRequest) returns (RemoveUniQuestionResponse);
+  rpc UniQuestions(UniQuestionsRequest) returns (UniQuestionsResponse);
+  rpc MyUniQuestions(MyUniQuestionsRequest) returns (MyUniQuestionsResponse);
+  rpc AnswerUniQuestion(AnswerUniQuestionRequest) returns (AnswerUniQuestionResponse);
+  rpc OpsUniQuestions(OpsUniQuestionsRequest) returns (OpsUniQuestionsResponse);
+  rpc OpsRemoveUniQuestion(OpsRemoveUniQuestionRequest) returns (OpsRemoveUniQuestionResponse);
+
+  // ---- Announcements, hides, university events ----
+
+  rpc UniPostAnnouncement(UniPostAnnouncementRequest) returns (UniPostAnnouncementResponse);
+  rpc UniEndAnnouncement(UniEndAnnouncementRequest) returns (UniEndAnnouncementResponse);
+  rpc UniAnnouncements(UniAnnouncementsRequest) returns (UniAnnouncementsResponse);
+  rpc UniHide(UniHideRequest) returns (UniHideResponse);
+  rpc UniModeration(UniModerationRequest) returns (UniModerationResponse);
+  rpc OpsUniversityHides(OpsUniversityHidesRequest) returns (OpsUniversityHidesResponse);
+  rpc EventsList(EventsListRequest) returns (EventsListResponse);
+  rpc EventDetail(EventDetailRequest) returns (EventDetailResponse);
+  rpc SaveEvent(SaveEventRequest) returns (SaveEventResponse);
+  rpc CancelEvent(CancelEventRequest) returns (CancelEventResponse);
+  rpc RsvpEvent(RsvpEventRequest) returns (RsvpEventResponse);
+  rpc CancelRsvp(CancelRsvpRequest) returns (CancelRsvpResponse);
+  rpc EventCheckinCode(EventCheckinCodeRequest) returns (EventCheckinCodeResponse);
+  rpc CheckInEvent(CheckInEventRequest) returns (CheckInEventResponse);
+  rpc UniEvents(UniEventsRequest) returns (UniEventsResponse);
+
+  // ---- Fairs and hackathons ----
+
+  rpc SaveJobFair(SaveJobFairRequest) returns (SaveJobFairResponse);
+  rpc SetJobFairStatus(SetJobFairStatusRequest) returns (SetJobFairStatusResponse);
+  rpc InviteFairCompany(InviteFairCompanyRequest) returns (InviteFairCompanyResponse);
+  rpc AcceptFairInvite(AcceptFairInviteRequest) returns (AcceptFairInviteResponse);
+  rpc FairInvitePreview(FairInvitePreviewRequest) returns (FairInvitePreviewResponse);
+  rpc SaveBooth(SaveBoothRequest) returns (SaveBoothResponse);
+  rpc AddBoothSlots(AddBoothSlotsRequest) returns (AddBoothSlotsResponse);
+  rpc LeaveFairBooth(LeaveFairBoothRequest) returns (LeaveFairBoothResponse);
+  rpc MyFairBooths(MyFairBoothsRequest) returns (MyFairBoothsResponse);
+  rpc JoinFairQueue(JoinFairQueueRequest) returns (JoinFairQueueResponse);
+  rpc BoothQueue(BoothQueueRequest) returns (BoothQueueResponse);
+  rpc FairCallNext(FairCallNextRequest) returns (FairCallNextResponse);
+  rpc AnswerFairCall(AnswerFairCallRequest) returns (AnswerFairCallResponse);
+  rpc FairMark(FairMarkRequest) returns (FairMarkResponse);
+  rpc BookFairSlot(BookFairSlotRequest) returns (BookFairSlotResponse);
+  rpc FairView(FairViewRequest) returns (FairViewResponse);
+  rpc UniFair(UniFairRequest) returns (UniFairResponse);
+  rpc UniFairs(UniFairsRequest) returns (UniFairsResponse);
+  rpc SaveHackathon(SaveHackathonRequest) returns (SaveHackathonResponse);
+  rpc UniHackathons(UniHackathonsRequest) returns (UniHackathonsResponse);
+  rpc FinishHackathon(FinishHackathonRequest) returns (FinishHackathonResponse);
+  rpc JudgeScoreTeam(JudgeScoreTeamRequest) returns (JudgeScoreTeamResponse);
+  rpc MyJudging(MyJudgingRequest) returns (MyJudgingResponse);
+  rpc JudgeHackathon(JudgeHackathonRequest) returns (JudgeHackathonResponse);
+
+  // ---- Student records and the dashboard ----
+
+  rpc UniversityStudentRecord(UniversityStudentRecordRequest) returns (UniversityStudentRecordResponse);
+  rpc MyRecordViewers(MyRecordViewersRequest) returns (MyRecordViewersResponse);
+  rpc UniStudents(UniStudentsRequest) returns (UniStudentsResponse);
+  rpc UniDashboard(UniDashboardRequest) returns (UniDashboardResponse);
+  rpc UniHome(UniHomeRequest) returns (UniHomeResponse);
+
+  // ---- Openings (students) ----
+
+  rpc OpeningsOverview(OpeningsOverviewRequest) returns (OpeningsOverviewResponse);
+  rpc Openings(OpeningsRequest) returns (OpeningsResponse);
+  rpc MarkOpeningsSeen(MarkOpeningsSeenRequest) returns (MarkOpeningsSeenResponse);
+  rpc OpeningsThisWeek(OpeningsThisWeekRequest) returns (OpeningsThisWeekResponse);
+
+  // ---- Other services' batch reads (callers in authorize.ts) ----
+
+  rpc NoticeFacts(NoticeFactsRequest) returns (NoticeFactsResponse);
+  rpc OpsInboxQueues(OpsInboxQueuesRequest) returns (OpsInboxQueuesResponse);
+  rpc AppealSubjects(AppealSubjectsRequest) returns (AppealSubjectsResponse);
+}
+
+// ---- Portals ----
+
+message PortalsStateRequest {}
+message PortalsStateResponse {
+  bool recruiter = 1;
+  bool university = 2;
+  bool faculty = 3;
+}
+
+// ---- Recruiter organisations: setup, members, invites (web; recruiter accounts with two-factor) ----
+
+message CreateOrganizationRequest {
+  string json = 1;
+}
+message CreateOrganizationResponse {
+  string org_id = 1;
+}
+message MyOrgRequest {}
+message MyOrgResponse {
+  string json = 1;
+}
+message InviteOrgMemberRequest {
+  string email = 1;
+  string role = 2;
+  string token_hash = 3;
+}
+message InviteOrgMemberResponse {
+  string invite_id = 1;
+}
+message AcceptOrgInviteRequest {
+  string invite_id = 1;
+}
+message AcceptOrgInviteResponse {
+  string org_id = 1;
+}
+message MyOrgInvitesRequest {}
+message MyOrgInvitesResponse {
+  string json = 1;
+}
+message OrgInvitePreviewRequest {
+  string token_hash = 1;
+}
+message OrgInvitePreviewResponse {
+  string json = 1;
+}
+message OrgMembersListRequest {}
+message OrgMembersListResponse {
+  string json = 1;
+}
+message RemoveOrgMemberRequest {
+  string user_id = 1;
+}
+message RemoveOrgMemberResponse {}
+message RevokeOrgInviteRequest {
+  string invite_id = 1;
+}
+message RevokeOrgInviteResponse {}
+message SetOrgMemberRoleRequest {
+  string user_id = 1;
+  string role = 2;
+}
+message SetOrgMemberRoleResponse {}
+message OrgActivityRequest {
+  int32 limit = 1;
+}
+message OrgActivityResponse {
+  string json = 1;
+}
+message SubmitOrgDocumentRequest {
+  string path = 1;
+}
+message SubmitOrgDocumentResponse {}
+message MyOrgDocumentRequest {}
+message MyOrgDocumentResponse {
+  string json = 1;
+}
+
+// ---- Staff: organisations (accounts or super admin with two-factor; writes audited before and after) ----
+
+message OpsOrgsRequest {
+  string status = 1;
+}
+message OpsOrgsResponse {
+  string json = 1;
+}
+message OpsOrgCaseRequest {
+  string org_id = 1;
+}
+message OpsOrgCaseResponse {
+  string json = 1;
+}
+message DecideOrgRequest {
+  string org_id = 1;
+  string action = 2;
+  string reason = 3;
+}
+message DecideOrgResponse {}
+message OpsOrgReputationRequest {
+  string org_id = 1;
+}
+message OpsOrgReputationResponse {
+  string json = 1;
+}
+message OpsOrgDocumentRequest {
+  string org_id = 1;
+}
+message OpsOrgDocumentResponse {
+  string json = 1;
+  string url = 2;
+}
+message OpsSpamReviewsRequest {
+  string status = 1;
+}
+message OpsSpamReviewsResponse {
+  string json = 1;
+}
+message ResolveSpamReviewRequest {
+  string review_id = 1;
+  string action = 2;
+  string reason = 3;
+}
+message ResolveSpamReviewResponse {}
+
+// ---- Sales leads (anyone; accounts staff) ----
+
+message SubmitSalesLeadRequest {
+  string kind = 1;
+  string name = 2;
+  string role = 3;
+  string organisation = 4;
+  string email = 5;
+  string message = 6;
+}
+message SubmitSalesLeadResponse {
+  string lead_id = 1;
+}
+message OpsSalesLeadsRequest {}
+message OpsSalesLeadsResponse {
+  string json = 1;
+}
+message UpdateSalesLeadRequest {
+  string lead_id = 1;
+  string status = 2;
+  string note = 3;
+}
+message UpdateSalesLeadResponse {}
+
+// ---- Talent search, candidates, contact requests (recruiters) ----
+
+message TalentExploreRequest {
+  string filters_json = 1;
+  int32 offset = 2;
+}
+message TalentExploreResponse {
+  string json = 1;
+}
+message SearchTalentRequest {
+  string filters_json = 1;
+  int32 offset = 2;
+}
+message SearchTalentResponse {
+  string json = 1;
+}
+message TalentFacetsRequest {}
+message TalentFacetsResponse {
+  string json = 1;
+}
+message RecruitCandidateRequest {
+  string student_id = 1;
+}
+message RecruitCandidateResponse {
+  string json = 1;
+}
+message CandidateForCodeRequest {
+  string code = 1;
+}
+message CandidateForCodeResponse {
+  string student_id = 1;
+}
+message SendContactRequestRequest {
+  string student_id = 1;
+  string role_title = 2;
+  string message = 3;
+}
+message SendContactRequestResponse {
+  string contact_request_id = 1;
+}
+message OrgContactRequestsRequest {}
+message OrgContactRequestsResponse {
+  string json = 1;
+}
+message AddNoteRequest {
+  string student_id = 1;
+  string body = 2;
+}
+message AddNoteResponse {
+  string note_id = 1;
+}
+message DeleteNoteRequest {
+  string note_id = 1;
+}
+message DeleteNoteResponse {}
+message NotesForRequest {
+  string student_id = 1;
+}
+message NotesForResponse {
+  string json = 1;
+}
+message CreateShortlistRequest {
+  string name = 1;
+}
+message CreateShortlistResponse {
+  string shortlist_id = 1;
+}
+message DeleteShortlistRequest {
+  string shortlist_id = 1;
+}
+message DeleteShortlistResponse {}
+message RenameShortlistRequest {
+  string shortlist_id = 1;
+  string name = 2;
+}
+message RenameShortlistResponse {}
+message ReorderShortlistRequest {
+  string shortlist_id = 1;
+  repeated string item_ids = 2;
+}
+message ReorderShortlistResponse {}
+message AddToShortlistRequest {
+  string shortlist_id = 1;
+  string student_id = 2;
+}
+message AddToShortlistResponse {
+  string item_id = 1;
+}
+message RemoveFromShortlistRequest {
+  string item_id = 1;
+}
+message RemoveFromShortlistResponse {}
+message ShortlistGetRequest {
+  string shortlist_id = 1;
+}
+message ShortlistGetResponse {
+  string json = 1;
+}
+message ShortlistsListRequest {}
+message ShortlistsListResponse {
+  string json = 1;
+}
+message SaveSearchRequest {
+  string name = 1;
+  string filters_json = 2;
+  string frequency = 3;
+}
+message SaveSearchResponse {
+  string saved_search_id = 1;
+}
+message DeleteSavedSearchRequest {
+  string saved_search_id = 1;
+}
+message DeleteSavedSearchResponse {}
+message SavedSearchesListRequest {}
+message SavedSearchesListResponse {
+  string json = 1;
+}
+
+// ---- Students: contact requests, preferences, blocks, viewers ----
+
+message MyContactRequestsRequest {}
+message MyContactRequestsResponse {
+  string json = 1;
+}
+message RespondContactRequestRequest {
+  string contact_request_id = 1;
+  bool accept = 2;
+  string reason = 3;
+}
+message RespondContactRequestResponse {
+  string thread_id = 1;
+}
+message CloseContactChatRequest {
+  string contact_request_id = 1;
+}
+message CloseContactChatResponse {}
+message MyRecruiterPrefsRequest {}
+message MyRecruiterPrefsResponse {
+  string json = 1;
+}
+message SaveRecruiterPrefsRequest {
+  repeated string availability = 1;
+  string city = 2;
+  bool remote_ok = 3;
+}
+message SaveRecruiterPrefsResponse {}
+message BlockCompanyRequest {
+  string org_id = 1;
+}
+message BlockCompanyResponse {}
+message UnblockCompanyRequest {
+  string org_id = 1;
+}
+message UnblockCompanyResponse {}
+message MyBlockedCompaniesRequest {}
+message MyBlockedCompaniesResponse {
+  string json = 1;
+}
+message MyProfileViewersRequest {}
+message MyProfileViewersResponse {
+  string json = 1;
+}
+
+// ---- Jobs and applications ----
+
+message SaveJobRequest {
+  string job_id = 1;
+  string json = 2;
+}
+message SaveJobResponse {
+  string job_id = 1;
+}
+message PublishJobRequest {
+  string job_id = 1;
+}
+message PublishJobResponse {}
+message CloseJobRequest {
+  string job_id = 1;
+}
+message CloseJobResponse {}
+message JobsForOrgRequest {}
+message JobsForOrgResponse {
+  string json = 1;
+}
+message JobGetRequest {
+  string job_id = 1;
+}
+message JobGetResponse {
+  string json = 1;
+}
+message JobPublicRequest {
+  string job_id = 1;
+}
+message JobPublicResponse {
+  string json = 1;
+}
+message ApplyToJobRequest {
+  string job_id = 1;
+  string note = 2;
+}
+message ApplyToJobResponse {
+  string application_id = 1;
+}
+message WithdrawJobApplicationRequest {
+  string application_id = 1;
+}
+message WithdrawJobApplicationResponse {}
+message JobApplicantsRequest {
+  string job_id = 1;
+}
+message JobApplicantsResponse {
+  string json = 1;
+}
+message MoveApplicationRequest {
+  string application_id = 1;
+  string stage = 2;
+  string reason = 3;
+}
+message MoveApplicationResponse {}
+message BulkMoveApplicationsRequest {
+  repeated string application_ids = 1;
+  string stage = 2;
+  string reason = 3;
+}
+message BulkMoveApplicationsResponse {
+  int32 moved = 1;
+}
+message ApplicationGetRequest {
+  string application_id = 1;
+}
+message ApplicationGetResponse {
+  string json = 1;
+}
+message HiresListRequest {}
+message HiresListResponse {
+  string json = 1;
+}
+message AnswerHireOutcomeRequest {
+  string hire_id = 1;
+  string answer = 2;
+}
+message AnswerHireOutcomeResponse {}
+message InviteToApplyRequest {
+  string job_id = 1;
+  repeated string student_ids = 2;
+}
+message InviteToApplyResponse {
+  int32 invited = 1;
+}
+message CompanyPageRequest {
+  string slug = 1;
+}
+message CompanyPageResponse {
+  string json = 1;
+}
+message UpdateCompanyPageRequest {
+  string json = 1;
+}
+message UpdateCompanyPageResponse {}
+
+// ---- Competitions ----
+
+message SaveCompetitionRequest {
+  string competition_id = 1;
+  string json = 2;
+}
+message SaveCompetitionResponse {
+  string competition_id = 1;
+}
+message SubmitCompetitionRequest {
+  string competition_id = 1;
+}
+message SubmitCompetitionResponse {}
+message CompetitionManageRequest {
+  string competition_id = 1;
+}
+message CompetitionManageResponse {
+  string json = 1;
+}
+message CompetitionsForOrgRequest {}
+message CompetitionsForOrgResponse {
+  string json = 1;
+}
+message CompetitionPublicRequest {
+  string competition_id = 1;
+}
+message CompetitionPublicResponse {
+  string json = 1;
+}
+message CreateTeamRequest {
+  string competition_id = 1;
+  string name = 2;
+}
+message CreateTeamResponse {
+  string team_id = 1;
+}
+message InviteTeamMemberRequest {
+  string team_id = 1;
+  string username = 2;
+}
+message InviteTeamMemberResponse {}
+message RespondTeamInviteRequest {
+  string team_id = 1;
+  bool accept = 2;
+}
+message RespondTeamInviteResponse {}
+message SubmitRepoRequest {
+  string team_id = 1;
+  string url = 2;
+}
+message SubmitRepoResponse {}
+message ScoreTeamRequest {
+  string team_id = 1;
+  string scores_json = 2;
+  string feedback = 3;
+}
+message ScoreTeamResponse {}
+message FinishCompetitionRequest {
+  string competition_id = 1;
+}
+message FinishCompetitionResponse {}
+message OpsCompetitionsRequest {
+  string status = 1;
+}
+message OpsCompetitionsResponse {
+  string json = 1;
+}
+message ReviewCompetitionRequest {
+  string competition_id = 1;
+  bool approve = 2;
+  string reason = 3;
+}
+message ReviewCompetitionResponse {}
+
+// ---- The recruiter API: settings (org admins), bearer-token reads (web's /api/v1 passes the token) ----
+
+message ApiSettingsRequest {}
+message ApiSettingsResponse {
+  string json = 1;
+}
+message CreateApiTokenRequest {
+  string name = 1;
+  string token_hash = 2;
+}
+message CreateApiTokenResponse {
+  string token_id = 1;
+}
+message RevokeApiTokenRequest {
+  string token_id = 1;
+}
+message RevokeApiTokenResponse {}
+message CreateWebhookRequest {
+  string url = 1;
+  repeated string events = 2;
+}
+message CreateWebhookResponse {
+  string webhook_id = 1;
+  string secret = 2;
+}
+message DeleteWebhookRequest {
+  string webhook_id = 1;
+}
+message DeleteWebhookResponse {}
+message OrgAnalyticsRequest {
+  int32 days = 1;
+}
+message OrgAnalyticsResponse {
+  string json = 1;
+}
+message ApiCandidateRequest {
+  string token = 1;
+  string candidate_id = 2;
+}
+message ApiCandidateResponse {
+  string json = 1;
+}
+message ApiJobApplicationsRequest {
+  string token = 1;
+  string job_id = 2;
+}
+message ApiJobApplicationsResponse {
+  string json = 1;
+}
+message ApiShortlistsRequest {
+  string token = 1;
+}
+message ApiShortlistsResponse {
+  string json = 1;
+}
+message ApiShortlistCandidatesRequest {
+  string token = 1;
+  string shortlist_id = 2;
+}
+message ApiShortlistCandidatesResponse {
+  string json = 1;
+}
+
+// ---- University portal: seats, claims, invites, requests (official and faculty accounts with two-factor; seat writes in the university audit) ----
+
+message MyUniRequest {}
+message MyUniResponse {
+  string json = 1;
+}
+message SubmitUniClaimRequest {
+  string title = 1;
+  string note = 2;
+  string path = 3;
+}
+message SubmitUniClaimResponse {
+  string claim_id = 1;
+}
+message MyUniClaimRequest {}
+message MyUniClaimResponse {
+  string json = 1;
+}
+message InviteUniAdminRequest {
+  string email = 1;
+  string role = 2;
+  string department_id = 3;
+  string token_hash = 4;
+}
+message InviteUniAdminResponse {
+  string invite_id = 1;
+}
+message AcceptUniInviteRequest {
+  string invite_id = 1;
+}
+message AcceptUniInviteResponse {
+  string university_id = 1;
+}
+message UniInvitePreviewRequest {
+  string token_hash = 1;
+}
+message UniInvitePreviewResponse {
+  string json = 1;
+}
+message MyUniInvitesRequest {}
+message MyUniInvitesResponse {
+  string json = 1;
+}
+message RevokeUniInviteRequest {
+  string invite_id = 1;
+}
+message RevokeUniInviteResponse {}
+message RemoveUniAdminRequest {
+  string user_id = 1;
+}
+message RemoveUniAdminResponse {}
+message SetUniAdminRoleRequest {
+  string user_id = 1;
+  string role = 2;
+  string department_id = 3;
+}
+message SetUniAdminRoleResponse {}
+message TransferUniOwnershipRequest {
+  string user_id = 1;
+}
+message TransferUniOwnershipResponse {}
+message UniAdminsListRequest {}
+message UniAdminsListResponse {
+  string json = 1;
+}
+message RequestUniDomainRequest {
+  string domain = 1;
+  string kind = 2;
+  string reason = 3;
+}
+message RequestUniDomainResponse {
+  string request_id = 1;
+}
+message UniDomainsRequest {}
+message UniDomainsResponse {
+  string json = 1;
+}
+message RequestFinalYearBatchRequest {
+  int32 year = 1;
+  string reason = 2;
+}
+message RequestFinalYearBatchResponse {
+  string request_id = 1;
+}
+message SaveDepartmentRequest {
+  string department_id = 1;
+  string name = 2;
+}
+message SaveDepartmentResponse {
+  string department_id = 1;
+}
+message DeleteDepartmentRequest {
+  string department_id = 1;
+}
+message DeleteDepartmentResponse {}
+message SaveProgrammeRequest {
+  string programme_id = 1;
+  string department_id = 2;
+  string name = 3;
+}
+message SaveProgrammeResponse {
+  string programme_id = 1;
+}
+message DeleteProgrammeRequest {
+  string programme_id = 1;
+}
+message DeleteProgrammeResponse {}
+message UniStructureRequest {}
+message UniStructureResponse {
+  string json = 1;
+}
+message UniAuditListRequest {}
+message UniAuditListResponse {
+  string json = 1;
+}
+
+// ---- Staff: university claims, domains, final-year requests, the university list (accounts; audited) ----
+
+message OpsUniQueueRequest {
+  string query = 1;
+}
+message OpsUniQueueResponse {
+  string json = 1;
+}
+message OpsUniClaimRequest {
+  string claim_id = 1;
+}
+message OpsUniClaimResponse {
+  string json = 1;
+  string letter_url = 2;
+}
+message DecideUniClaimRequest {
+  string claim_id = 1;
+  bool approve = 2;
+  string reason = 3;
+}
+message DecideUniClaimResponse {}
+message DecideUniDomainRequest {
+  string request_id = 1;
+  bool approve = 2;
+  string reason = 3;
+}
+message DecideUniDomainResponse {}
+message DecideFinalYearBatchRequest {
+  string request_id = 1;
+  bool approve = 2;
+  string reason = 3;
+}
+message DecideFinalYearBatchResponse {}
+message OpsUniListRequest {
+  string query = 1;
+}
+message OpsUniListResponse {
+  string json = 1;
+}
+message OpsUniRecordRequest {
+  string university_id = 1;
+}
+message OpsUniRecordResponse {
+  string json = 1;
+}
+message OpsAssignUniOwnerRequest {
+  string university_id = 1;
+  string email = 2;
+  string reason = 3;
+}
+message OpsAssignUniOwnerResponse {
+  string user_id = 1;
+}
+
+// ---- Ecosphere ----
+
+message UniEcosphereRequest {}
+message UniEcosphereResponse {
+  string json = 1;
+}
+message SaveEcosphereModulesRequest {
+  string json = 1;
+}
+message SaveEcosphereModulesResponse {}
+message SaveBrandingRequest {
+  string json = 1;
+}
+message SaveBrandingResponse {}
+message SetBrandingImageRequest {
+  string kind = 1;
+  string path = 2;
+}
+message SetBrandingImageResponse {}
+message SaveEcosphereStructureRequest {
+  string labels_json = 1;
+  repeated string categories = 2;
+}
+message SaveEcosphereStructureResponse {}
+message SaveEcospherePageRequest {
+  string page_id = 1;
+  string json = 2;
+}
+message SaveEcospherePageResponse {
+  string page_id = 1;
+}
+message DeleteEcospherePageRequest {
+  string page_id = 1;
+}
+message DeleteEcospherePageResponse {}
+message EcosphereHomeRequest {
+  string slug = 1;
+}
+message EcosphereHomeResponse {
+  string json = 1;
+}
+message EcospherePageRequest {
+  string slug = 1;
+  string page = 2;
+}
+message EcospherePageResponse {
+  string json = 1;
+}
+message MyEcosphereRequest {}
+message MyEcosphereResponse {
+  string json = 1;
+}
+message SaveBadgeRequest {
+  string badge_id = 1;
+  string json = 2;
+}
+message SaveBadgeResponse {
+  string badge_id = 1;
+}
+message ArchiveBadgeRequest {
+  string badge_id = 1;
+}
+message ArchiveBadgeResponse {}
+message AwardBadgeRequest {
+  string badge_id = 1;
+  string student = 2;
+  string note = 3;
+}
+message AwardBadgeResponse {
+  string award_id = 1;
+}
+message RevokeAwardRequest {
+  string award_id = 1;
+}
+message RevokeAwardResponse {}
+message UniBadgesRequest {}
+message UniBadgesResponse {
+  string json = 1;
+}
+message AwardsForRequest {
+  repeated string user_ids = 1;
+}
+message AwardsForResponse {
+  string json = 1;
+}
+message UniSaveSemesterRequest {
+  string name = 1;
+  string starts_on = 2;
+  string ends_on = 3;
+}
+message UniSaveSemesterResponse {
+  string semester_id = 1;
+}
+message UniDeleteSemesterRequest {
+  string semester_id = 1;
+}
+message UniDeleteSemesterResponse {}
+message UniCalendarRequest {}
+message UniCalendarResponse {
+  string json = 1;
+}
+message UniAddExamPeriodRequest {
+  string starts_on = 1;
+  string ends_on = 2;
+  string reason = 3;
+}
+message UniAddExamPeriodResponse {
+  string exam_period_id = 1;
+}
+message UniRemoveExamPeriodRequest {
+  string exam_period_id = 1;
+  string reason = 2;
+}
+message UniRemoveExamPeriodResponse {}
+message SaveUniQuestionRequest {
+  string prompt = 1;
+  repeated string options = 2;
+}
+message SaveUniQuestionResponse {
+  string question_id = 1;
+}
+message RemoveUniQuestionRequest {
+  string question_id = 1;
+}
+message RemoveUniQuestionResponse {}
+message UniQuestionsRequest {}
+message UniQuestionsResponse {
+  string json = 1;
+}
+message MyUniQuestionsRequest {}
+message MyUniQuestionsResponse {
+  string json = 1;
+}
+message AnswerUniQuestionRequest {
+  string question_id = 1;
+  int32 option = 2;
+  bool clear = 3;
+}
+message AnswerUniQuestionResponse {}
+message OpsUniQuestionsRequest {}
+message OpsUniQuestionsResponse {
+  string json = 1;
+}
+message OpsRemoveUniQuestionRequest {
+  string question_id = 1;
+  string reason = 2;
+}
+message OpsRemoveUniQuestionResponse {}
+
+// ---- Announcements, hides, university events ----
+
+message UniPostAnnouncementRequest {
+  string json = 1;
+}
+message UniPostAnnouncementResponse {
+  string post_id = 1;
+}
+message UniEndAnnouncementRequest {
+  string post_id = 1;
+}
+message UniEndAnnouncementResponse {}
+message UniAnnouncementsRequest {}
+message UniAnnouncementsResponse {
+  string json = 1;
+}
+message UniHideRequest {
+  string target_type = 1;
+  string target_id = 2;
+  string reason = 3;
+}
+message UniHideResponse {
+  string hide_id = 1;
+}
+message UniModerationRequest {}
+message UniModerationResponse {
+  string json = 1;
+}
+message OpsUniversityHidesRequest {
+  string case_id = 1;
+}
+message OpsUniversityHidesResponse {
+  string json = 1;
+}
+message EventsListRequest {
+  string when = 1;
+}
+message EventsListResponse {
+  string json = 1;
+}
+message EventDetailRequest {
+  string event_id = 1;
+}
+message EventDetailResponse {
+  string json = 1;
+}
+message SaveEventRequest {
+  string event_id = 1;
+  string json = 2;
+}
+message SaveEventResponse {
+  string event_id = 1;
+}
+message CancelEventRequest {
+  string event_id = 1;
+}
+message CancelEventResponse {}
+message RsvpEventRequest {
+  string event_id = 1;
+}
+message RsvpEventResponse {}
+message CancelRsvpRequest {
+  string event_id = 1;
+}
+message CancelRsvpResponse {}
+message EventCheckinCodeRequest {
+  string event_id = 1;
+}
+message EventCheckinCodeResponse {
+  string json = 1;
+}
+message CheckInEventRequest {
+  string event_id = 1;
+  string token = 2;
+}
+message CheckInEventResponse {
+  string result = 1;
+}
+message UniEventsRequest {}
+message UniEventsResponse {
+  string json = 1;
+}
+
+// ---- Fairs and hackathons ----
+
+message SaveJobFairRequest {
+  string fair_id = 1;
+  string json = 2;
+}
+message SaveJobFairResponse {
+  string fair_id = 1;
+}
+message SetJobFairStatusRequest {
+  string fair_id = 1;
+  string action = 2;
+}
+message SetJobFairStatusResponse {}
+message InviteFairCompanyRequest {
+  string fair_id = 1;
+  string email = 2;
+  string token_hash = 3;
+}
+message InviteFairCompanyResponse {
+  string invite_id = 1;
+}
+message AcceptFairInviteRequest {
+  string token_hash = 1;
+}
+message AcceptFairInviteResponse {
+  string booth_id = 1;
+}
+message FairInvitePreviewRequest {
+  string token_hash = 1;
+}
+message FairInvitePreviewResponse {
+  string json = 1;
+}
+message SaveBoothRequest {
+  string booth_id = 1;
+  repeated string roles = 2;
+  string about = 3;
+}
+message SaveBoothResponse {}
+message AddBoothSlotsRequest {
+  string booth_id = 1;
+  string starts_at = 2;
+  int32 count = 3;
+  int32 minutes = 4;
+}
+message AddBoothSlotsResponse {
+  int32 added = 1;
+}
+message LeaveFairBoothRequest {
+  string booth_id = 1;
+}
+message LeaveFairBoothResponse {}
+message MyFairBoothsRequest {}
+message MyFairBoothsResponse {
+  string json = 1;
+}
+message JoinFairQueueRequest {
+  string booth_id = 1;
+}
+message JoinFairQueueResponse {
+  int32 position = 1;
+}
+message BoothQueueRequest {
+  string booth_id = 1;
+}
+message BoothQueueResponse {
+  string json = 1;
+}
+message FairCallNextRequest {
+  string booth_id = 1;
+}
+message FairCallNextResponse {
+  string thread_id = 1;
+}
+message AnswerFairCallRequest {
+  string queue_id = 1;
+}
+message AnswerFairCallResponse {
+  string thread_id = 1;
+}
+message FairMarkRequest {
+  string kind = 1;
+  string id = 2;
+}
+message FairMarkResponse {}
+message BookFairSlotRequest {
+  string slot_id = 1;
+}
+message BookFairSlotResponse {}
+message FairViewRequest {
+  string fair_id = 1;
+}
+message FairViewResponse {
+  string json = 1;
+}
+message UniFairRequest {
+  string fair_id = 1;
+}
+message UniFairResponse {
+  string json = 1;
+}
+message UniFairsRequest {}
+message UniFairsResponse {
+  string json = 1;
+}
+message SaveHackathonRequest {
+  string competition_id = 1;
+  string json = 2;
+}
+message SaveHackathonResponse {
+  string competition_id = 1;
+}
+message UniHackathonsRequest {}
+message UniHackathonsResponse {
+  string json = 1;
+}
+message FinishHackathonRequest {
+  string competition_id = 1;
+}
+message FinishHackathonResponse {}
+message JudgeScoreTeamRequest {
+  string team_id = 1;
+  string scores_json = 2;
+  string feedback = 3;
+}
+message JudgeScoreTeamResponse {}
+message MyJudgingRequest {}
+message MyJudgingResponse {
+  string json = 1;
+}
+message JudgeHackathonRequest {
+  string competition_id = 1;
+}
+message JudgeHackathonResponse {
+  string json = 1;
+}
+
+// ---- Student records and the dashboard ----
+
+message UniversityStudentRecordRequest {
+  string student_id = 1;
+}
+message UniversityStudentRecordResponse {
+  string json = 1;
+}
+message MyRecordViewersRequest {}
+message MyRecordViewersResponse {
+  string json = 1;
+}
+message UniStudentsRequest {
+  string query = 1;
+  string department_id = 2;
+  int32 batch = 3;
+  int32 offset = 4;
+}
+message UniStudentsResponse {
+  string json = 1;
+}
+message UniDashboardRequest {
+  string area = 1;
+}
+message UniDashboardResponse {
+  string json = 1;
+}
+message UniHomeRequest {}
+message UniHomeResponse {
+  string json = 1;
+}
+
+// ---- Openings (students) ----
+
+message OpeningsOverviewRequest {}
+message OpeningsOverviewResponse {
+  string json = 1;
+}
+message OpeningsRequest {
+  string category = 1;
+  string sort = 2;
+  bool matched_only = 3;
+  string query = 4;
+  int32 after = 5;
+}
+message OpeningsResponse {
+  string json = 1;
+}
+message MarkOpeningsSeenRequest {
+  string category = 1;
+}
+message MarkOpeningsSeenResponse {}
+message OpeningsThisWeekRequest {}
+message OpeningsThisWeekResponse {
+  string json = 1;
+}
+
+// ---- Other services' batch reads (callers in authorize.ts) ----
+
+message NoticeFactsRequest {
+  string notices_json = 1;
+}
+message NoticeFactsResponse {
+  string json = 1;
+}
+message OpsInboxQueuesRequest {}
+message OpsInboxQueuesResponse {
+  string json = 1;
+}
+message AppealSubjectsRequest {
+  string user_id = 1;
+  string subjects_json = 2;
+}
+message AppealSubjectsResponse {
+  string json = 1;
+}

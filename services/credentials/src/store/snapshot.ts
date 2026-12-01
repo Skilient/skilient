@@ -6,7 +6,7 @@ import type { Db, Row } from "./db";
 /**
  * CvSnapshotV1 (apps/web/lib/cv/types.ts), as `private.cv_snapshot` built it through its four layers: the base
  * (person, standing, sections, summary, education; and work's parts, now work's CvFacts), the faculty fields on
- * projects (work's CvFacts carries them), awards (market, W11: `[]` until market's batch read exists) and the
+ * projects (work's CvFacts carries them), awards (market's AwardsFor, W11) and the
  * Record's activities. What other services own arrives as `SnapshotInputs`, read by the handler in one batch call
  * each (or from the fixture in the golden replays).
  */
@@ -16,6 +16,8 @@ export interface SnapshotInputs {
   tier: Tier | undefined;
   /** work's CvFacts with endorsers' names filled. */
   work: Row;
+  /** University awards (market's AwardsFor, W11); the student's own university's. */
+  awards?: Row[];
 }
 
 export function isEligible(i: Pick<SnapshotInputs, "profile" | "account">): boolean {
@@ -82,7 +84,7 @@ export async function snapshot(db: Db, userId: string, i: SnapshotInputs): Promi
     endorsements: w["endorsements"] ?? [],
     credentials: w["credentials"] ?? [],
     education: { university: p.university, department: p.department, graduation_year: p.year },
-    awards: [],
+    awards: (i.awards ?? []).map((a) => ({ name: a["name"], description: a["description"] ?? null, icon: a["icon"], university: p.university, awarded_at: a["awarded_at"] })),
     activities: await activities(db, userId),
   };
 }

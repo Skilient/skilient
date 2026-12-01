@@ -123,6 +123,11 @@ service TrustService {
   rpc NoticeFacts(NoticeFactsRequest) returns (NoticeFactsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+
+  // ---- Market (W11) ----
+
+  // OpenUniversityCase: a university hid a post or comment; a case opens (or the open one is joined) for moderators.
+  rpc OpenUniversityCase(OpenUniversityCaseRequest) returns (OpenUniversityCaseResponse);
 }
 
 message NoticeFactsRequest {
@@ -518,3 +523,15 @@ message RecordEmailSignalRequest {
   string kind = 2;
 }
 message RecordEmailSignalResponse {}
+
+message OpenUniversityCaseRequest {
+  string target_type = 1;
+  string target_id = 2;
+  string owner_id = 3;
+  string snapshot_json = 4;
+  string university_id = 5;
+  string reason = 6;
+}
+message OpenUniversityCaseResponse {
+  string case_id = 1;
+}

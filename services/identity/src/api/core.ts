@@ -72,7 +72,7 @@ export function coreApi({ sql }: ApiDeps): Partial<ServiceImpl<typeof IdentitySe
     async emailsOf(req) {
       const ids = parse(z.array(z.uuid()).max(500), req.userIds);
       const rows = await emailsOf(sql, ids);
-      return { users: rows.map((r) => ({ userId: r.user_id, email: r.email, confirmed: r.confirmed, banned: r.banned })) };
+      return { users: rows.map((r) => ({ userId: r.user_id, email: r.email, confirmed: r.confirmed, banned: r.banned, twoFactor: r.two_factor })) };
     },
 
     async backupCodesRemaining(_req, ctx) {

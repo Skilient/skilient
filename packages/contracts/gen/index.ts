@@ -4,15 +4,16 @@ import { CommunityService as CommunityService_0 } from "./skilient/community/v1/
 import { ContentService as ContentService_1 } from "./skilient/content/v1/content_pb";
 import { CredentialsService as CredentialsService_2 } from "./skilient/credentials/v1/credentials_pb";
 import { IdentityService as IdentityService_3 } from "./skilient/identity/v1/identity_pb";
-import { MediaService as MediaService_4 } from "./skilient/media/v1/media_pb";
-import { MessagingService as MessagingService_5 } from "./skilient/messaging/v1/messaging_pb";
-import { NotifyService as NotifyService_6 } from "./skilient/notify/v1/notify_pb";
-import { PeopleService as PeopleService_7 } from "./skilient/people/v1/people_pb";
-import { RankingService as RankingService_8 } from "./skilient/ranking/v1/ranking_pb";
-import { RealtimeService as RealtimeService_9 } from "./skilient/realtime/v1/realtime_pb";
-import { SampleService as SampleService_10 } from "./skilient/sample/v1/sample_pb";
-import { SampleRelayService as SampleRelayService_11 } from "./skilient/sample_relay/v1/sample_relay_pb";
-import { TrustService as TrustService_12 } from "./skilient/trust/v1/trust_pb";
-import { WorkService as WorkService_13 } from "./skilient/work/v1/work_pb";
+import { MarketService as MarketService_4 } from "./skilient/market/v1/market_pb";
+import { MediaService as MediaService_5 } from "./skilient/media/v1/media_pb";
+import { MessagingService as MessagingService_6 } from "./skilient/messaging/v1/messaging_pb";
+import { NotifyService as NotifyService_7 } from "./skilient/notify/v1/notify_pb";
+import { PeopleService as PeopleService_8 } from "./skilient/people/v1/people_pb";
+import { RankingService as RankingService_9 } from "./skilient/ranking/v1/ranking_pb";
+import { RealtimeService as RealtimeService_10 } from "./skilient/realtime/v1/realtime_pb";
+import { SampleService as SampleService_11 } from "./skilient/sample/v1/sample_pb";
+import { SampleRelayService as SampleRelayService_12 } from "./skilient/sample_relay/v1/sample_relay_pb";
+import { TrustService as TrustService_13 } from "./skilient/trust/v1/trust_pb";
+import { WorkService as WorkService_14 } from "./skilient/work/v1/work_pb";
 
-export const allServices: readonly DescService[] = [CommunityService_0, ContentService_1, CredentialsService_2, IdentityService_3, MediaService_4, MessagingService_5, NotifyService_6, PeopleService_7, RankingService_8, RealtimeService_9, SampleService_10, SampleRelayService_11, TrustService_12, WorkService_13];
+export const allServices: readonly DescService[] = [CommunityService_0, ContentService_1, CredentialsService_2, IdentityService_3, MarketService_4, MediaService_5, MessagingService_6, NotifyService_7, PeopleService_8, RankingService_9, RealtimeService_10, SampleService_11, SampleRelayService_12, TrustService_13, WorkService_14];

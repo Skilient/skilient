@@ -120,7 +120,8 @@
         "work",
         "ranking",
         "community",
-        "credentials"
+        "credentials",
+        "market"
       ],
       "consumers": [
         "trust"
@@ -246,7 +247,8 @@
         "trust"
       ],
       "consumers": [
-        "identity"
+        "identity",
+        "market"
       ],
       "payload": "recruiter, university, faculty (W10)"
     },
@@ -438,7 +440,8 @@
       ],
       "consumers": [
         "content",
-        "credentials"
+        "credentials",
+        "market"
       ],
       "payload": "subject_id, key, value (null or false when it ends) (W12); every service that gates a paid action copies it"
     },
@@ -449,7 +452,8 @@
       "consumers": [
         "content",
         "ranking",
-        "notify"
+        "notify",
+        "market"
       ],
       "payload": "key, version, value (W10); content keeps feed.* and survey.*; ranking keeps ranking.formula, feed.score and teacher.limits (W6); notify sends the formula notice to every scored student when ranking.formula gains a version (W9; ranking's ScoredStudents)"
     },
@@ -711,7 +715,8 @@
       ],
       "consumers": [
         "ranking",
-        "notify"
+        "notify",
+        "market"
       ],
       "payload": "case_id, owner_id, severity (low | medium | high, or null when dismissed), staff_id, resolved_at, target_type, action (dismiss | remove | clear_profile | unlist | warn), warned (W10): ranking penalties for 12 months (W6); notify's content_removed and moderation_warning (excerpt from trust's NoticeFacts)"
     },
@@ -1019,6 +1024,70 @@
         "media"
       ],
       "payload": "bucket (feedback), path, owner_id (W10): a feedback screenshot no longer kept; media deletes it"
+    },
+    "market.notice": {
+      "producers": [
+        "market"
+      ],
+      "consumers": [
+        "notify"
+      ],
+      "payload": "user_id, actor_id, notice_type, entity_type, entity_id, data (ids, enums, numbers) (W11): one of market's 23 notices; notify reads what it quotes through market's NoticeFacts"
+    },
+    "market.notice_batch": {
+      "producers": [
+        "market"
+      ],
+      "consumers": [
+        "notify"
+      ],
+      "payload": "user_ids (at most 500), actor_id, notice_type, entity_type, entity_id, data (W11): the same notice to many (a university announcement's reach)"
+    },
+    "market_file.released": {
+      "producers": [
+        "market"
+      ],
+      "consumers": [
+        "media"
+      ],
+      "payload": "bucket (org-documents | university-claims | university-media), path, owner_id (W11): a replaced or expired file media deletes"
+    },
+    "application.moved": {
+      "producers": [
+        "market"
+      ],
+      "consumers": [
+        "trust"
+      ],
+      "payload": "application_id, job_id, org_id, student_id, stage, from (null when applying), actor_id (W11): trust's analytics (application_stage_changed)"
+    },
+    "hire.recorded": {
+      "producers": [
+        "market"
+      ],
+      "consumers": [
+        "trust",
+        "billing"
+      ],
+      "payload": "hire_id, org_id, student_id, job_id, job_type, kind, hired_by, hired_at (W11): trust's analytics (hire_confirmed); billing's hiring fees (W12)"
+    },
+    "contact.changed": {
+      "producers": [
+        "market"
+      ],
+      "consumers": [
+        "trust"
+      ],
+      "payload": "contact_request_id, org_id, student_id, recruiter_id (when sent), status (pending | accepted | declined | expired) (W11): trust's analytics (contact_request_sent and accepted)"
+    },
+    "competition.awarded": {
+      "producers": [
+        "market"
+      ],
+      "consumers": [
+        "work"
+      ],
+      "payload": "competition_id, student_id, kind (participant | winner), skill_ids (W11): work's competition awards and levels (L3/L4)"
     }
   }
 }

@@ -1,7 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
-import { createClient } from "@supabase/supabase-js";
+import { ConnectError } from "@connectrpc/connect";
+import { ContentService } from "@skilient/contracts/content/v1/content_pb";
 import { expect, test, type Page } from "@playwright/test";
-import { createStudent, hasBackend, signInWithPassword, watchConsole, type TestStudent } from "./support";
+import { client, createStudent, hasBackend, serviceSql, signInWithPassword, watchConsole } from "./support";
 
 /**
  * Phase 3 slice 5 (PRD 5.28 micro-survey): the strip renders under every surveyable post
@@ -10,7 +11,7 @@ import { createStudent, hasBackend, signInWithPassword, watchConsole, type TestS
  * view is refused over the API; a free author's Insights explains the upgrade.
  */
 test.describe("Micro-survey", () => {
-  test.skip(!hasBackend, "needs the local Supabase stack");
+  test.skip(!hasBackend, "needs the E2E stack");
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== "desktop", "account flows run once, on desktop");
   });
@@ -22,11 +23,11 @@ test.describe("Micro-survey", () => {
     expect(results.violations.map((v) => `${label} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
   }
 
-  function apiAs(student: TestStudent) {
-    const url = process.env.E2E_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!;
-    const api = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } });
-    return api.auth.signInWithPassword({ email: student.email, password: student.password }).then(() => api);
-  }
+  const reasonOf = (p: Promise<unknown>) =>
+    p.then(
+      () => null,
+      (e: unknown) => ConnectError.from(e).metadata.get("x-refusal"),
+    );
 
   test("strip, fixed question, answer, change, insights", async ({ page, browser }) => {
     test.setTimeout(150_000);
@@ -79,23 +80,17 @@ test.describe("Micro-survey", () => {
     await rPage.reload();
     await expect(rPage.getByTestId("post").filter({ hasText: text }).getByTestId("survey-answered")).toContainText("Answered");
 
-    // Over the API: an answer before any view is refused; a second answer can only change.
-    const api = await apiAs(late);
-    const { data: posts } = await api.from("posts").select("id").eq("body", text);
-    const postId = posts![0].id as string;
-    await api.rpc("survey_for_posts", { p_ids: [postId] });
-    const early = await api.rpc("answer_survey", { p_post: postId, p_answer: true, p_latency_ms: 5000 });
-    expect(early.error?.code).toBe("55000");
-    const fake = await api.from("micro_survey_responses").insert({ post_id: postId, user_id: late.id, question_id: 1, dimension: "informative", answer: true, latency_ms: 5000, weight: 1, locked_at: new Date().toISOString() });
-    expect(fake.error?.code).toBe("42501");
+    // Over the API: an answer before any view is refused.
+    const postId = (await serviceSql("content")<{ id: string }[]>`select id::text from content.posts where body = ${text}`)[0]!.id;
+    const lateApi = client(ContentService, late.token);
+    await lateApi.surveyForPosts({ postIds: [postId] });
+    expect(await reasonOf(lateApi.answerSurvey({ postId, answer: true, latencyMs: 5000 }))).toBe("read_first");
 
     // A free author's Insights explains the upgrade; the data is refused.
     await own.getByRole("button", { name: "Insights" }).click();
     await expect(page.getByTestId("insights-upgrade")).toContainText("Post insights come with Student Pro.");
     await axe(page, "insights dialog");
-    const authorApi = await apiAs(author);
-    const insights = await authorApi.rpc("post_insights", { p_post: postId });
-    expect(insights.error?.code).toBe("42501");
+    expect(await reasonOf(client(ContentService, author.token).postInsights({ postId }))).toBe("insights_paid");
 
     expect(problems).toEqual([]);
   });

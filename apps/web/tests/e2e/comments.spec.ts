@@ -8,7 +8,7 @@ import { createStudent, hasBackend, signInWithPassword, watchConsole } from "./s
  * and muted people listed under Friends → Blocked.
  */
 test.describe("Comments, hide and mute", () => {
-  test.skip(!hasBackend, "needs the local Supabase stack");
+  test.skip(!hasBackend, "needs the E2E stack");
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== "desktop", "account flows run once, on desktop");
   });

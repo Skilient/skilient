@@ -1,8 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
-import { createClient } from "@supabase/supabase-js";
+import { ConnectError } from "@connectrpc/connect";
+import { ContentService } from "@skilient/contracts/content/v1/content_pb";
+import { WorkService } from "@skilient/contracts/work/v1/work_pb";
 import sharp from "sharp";
 import { expect, test, type Page } from "@playwright/test";
-import { adminClient, createStudent, hasBackend, signInWithPassword, watchConsole, type TestStudent } from "./support";
+import { client, createStudent, hasBackend, serviceSql, signInWithPassword, watchConsole } from "./support";
 
 /**
  * Phase 3 slice 3 (PRD 5.6, 5.28): posts with images, University vs Global audiences
@@ -11,7 +13,7 @@ import { adminClient, createStudent, hasBackend, signInWithPassword, watchConsol
  * update images. No like, save or share control exists anywhere.
  */
 test.describe("Posts", () => {
-  test.skip(!hasBackend, "needs the local Supabase stack");
+  test.skip(!hasBackend, "needs the E2E stack");
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== "desktop", "account flows run once, on desktop");
   });
@@ -31,16 +33,9 @@ test.describe("Posts", () => {
     return { name: "campus.jpg", mimeType: "image/jpeg", buffer };
   }
 
-  function apiAs(student: TestStudent) {
-    const url = process.env.E2E_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!;
-    const api = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } });
-    return api.auth.signInWithPassword({ email: student.email, password: student.password }).then(() => api);
-  }
-
   /** New posts start in Seed (their author's circle only); past the triggers they reach everyone. */
   async function promote(body: string) {
-    const { error } = await adminClient().from("posts").update({ stage: "full" }).like("body", `${body}%`);
-    expect(error).toBeNull();
+    await serviceSql("content")`update content.posts set stage = 'full' where body like ${`${body}%`}`;
   }
 
   async function post(page: Page, body: string) {
@@ -110,11 +105,16 @@ test.describe("Posts", () => {
     await outsiderPage.goto(`/post/${postId}`);
     await expect(outsiderPage.getByText("This post isn't available")).toBeVisible();
     await axe(outsiderPage, "post (not visible)");
-    const api = await apiAs(outsider);
-    const direct = await api.from("posts").select("id").eq("id", postId!);
-    expect(direct.data).toEqual([]);
-    const forged = await api.rpc("create_post", { p: { type: "general", body: "x".repeat(2001) } });
-    expect(forged.error?.code).toBe("23514");
+    // Over the API: another university's reader gets no card for it, and an over-long post is refused.
+    const outsiderApi = client(ContentService, outsider.token);
+    expect((await outsiderApi.postCards({ postIds: [postId!] })).cards).toEqual([]);
+    const forged = await outsiderApi
+      .createPost({ type: "general", audience: "global", body: "x".repeat(2001), media: [], pinDays: 0 })
+      .then(
+        () => null,
+        (e: unknown) => ConnectError.from(e).metadata.get("x-refusal"),
+      );
+    expect(forged).toBe("post_length");
 
     // Delete.
     await page.reload();
@@ -165,14 +165,11 @@ test.describe("Posts", () => {
     await signInWithPassword(plannerPage, planner.email, planner.password);
     await plannerPage.goto("/feed?tab=global");
     await expect(plannerPage.getByTestId("composer").getByRole("radio", { name: "Event" })).toHaveCount(0);
-    const db = adminClient();
-    const { data: legacy, error: legacyError } = await db
-      .from("posts")
-      .insert({ author_id: planner.id, university_id: null, audience: "global", type: "event", body: `Hack night ${tag}` })
-      .select("id")
-      .single();
-    expect(legacyError).toBeNull();
-    expect((await db.from("post_events").insert({ post_id: legacy!.id, starts_at: new Date(Date.now() + 3 * 86400_000).toISOString(), place: "FAST Lab 2" })).error).toBeNull();
+    const content = serviceSql("content");
+    const [legacy] = await content<{ id: string }[]>`
+      insert into content.posts (id, author_id, university_id, audience, type, body)
+      values (gen_random_uuid(), ${planner.id}::uuid, null, 'global', 'event', ${`Hack night ${tag}`}) returning id::text`;
+    await content`insert into content.post_events (post_id, starts_at, place) values (${legacy!.id}::uuid, now() + interval '3 days', 'FAST Lab 2')`;
     await promote(`Hack night ${tag}`);
 
     await page.goto("/feed?tab=global&filter=events");
@@ -185,11 +182,12 @@ test.describe("Posts", () => {
     await axe(page, "feed (events filter)");
 
     // A venture invite: readers get Apply, which opens the venture.
-    const api = await apiAs(owner);
-    const { data: ventureId, error } = await api.rpc("create_venture", {
-      p: { type: "project", title: `Solar cart ${tag}`, description: "A solar golf cart for campus.", roles: [{ title: "Electrical engineer", slots: 1 }] },
+    const { ventureId } = await client(WorkService, owner.token).createVenture({
+      type: "project",
+      title: `Solar cart ${tag}`,
+      description: "A solar golf cart for campus.",
+      roles: [{ title: "Electrical engineer", skillIds: [], slots: 1 }],
     });
-    expect(error).toBeNull();
     await page.goto("/feed?tab=global");
     await page.waitForTimeout(30_500); // the 30 s cooldown after the poll
     const oc = page.getByTestId("composer");

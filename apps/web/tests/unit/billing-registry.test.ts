@@ -4,12 +4,13 @@ import { describe, expect, it } from "vitest";
 import { ENTITLEMENT_CHECKED_BUT_FREE, PAID_ACTIONS } from "@/lib/billing/registry";
 
 /**
- * PRD 4b.13: the build fails if a server action that reaches an entitlement-checked SQL write isn't declared in
- * lib/billing/registry.ts with its key (and doesn't call require_entitlement first). The dynamic half, which calls
- * every registered action as a user without the entitlement, is tests/worker/billing-registry.test.ts.
+ * PRD 4b.13: the build fails if a server action that reaches an entitlement-checked service write isn't declared in
+ * lib/billing/registry.ts with its key (W13: methods on the owning services replace the SQL function names).
  */
 const root = process.cwd();
 const migrations = readdirSync(join(root, "supabase", "migrations")).sort().map((f) => readFileSync(join(root, "supabase", "migrations", f), "utf8"));
+
+const toCamel = (snake: string) => snake.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
 
 /** The newest definition of every private function, with its volatility. */
 function privateFunctions(): Map<string, { body: string; volatile: boolean }> {
@@ -39,16 +40,17 @@ function patchedToCheck(): Set<string> {
 
 const CHECKS = /private\.(has_entitlement|org_entitled|uni_entitled|uni_limit|org_limit|consume_quota|require_org_entitled|require_entitlement)\(/;
 
-function paidSqlWrites(): Set<string> {
+function paidServiceWrites(): Set<string> {
   const fns = privateFunctions();
   const paid = new Set<string>();
-  // Guards such as require_api_admin() check the entitlement for the function that calls them.
   const guards = [...fns].filter(([n, f]) => n.startsWith("require_") && CHECKS.test(f.body)).map(([n]) => n);
   const callsGuard = (body: string) => guards.some((g) => body.includes(`private.${g}(`));
   for (const [name, f] of fns) {
-    if (f.volatile && (CHECKS.test(f.body) || callsGuard(f.body)) && !name.startsWith("ops_") && !["consume_quota", "require_org_entitled", "on_hire_recorded"].includes(name)) paid.add(name);
+    if (f.volatile && (CHECKS.test(f.body) || callsGuard(f.body)) && !name.startsWith("ops_") && !["consume_quota", "require_org_entitled", "on_hire_recorded"].includes(name)) {
+      paid.add(toCamel(name));
+    }
   }
-  for (const n of patchedToCheck()) paid.add(n);
+  for (const n of patchedToCheck()) paid.add(toCamel(n));
   return paid;
 }
 
@@ -59,17 +61,43 @@ function walk(dir: string): string[] {
   });
 }
 
-/** Every rpcAction call in the legacy action modules and feature modules. */
-function actionCalls(): { file: string; name: string; fn: string; entitlement: string | null }[] {
-  const out: { file: string; name: string; fn: string; entitlement: string | null }[] = [];
+/** Every rpcAction call in the action modules and feature modules. */
+function actionCalls(): { file: string; name: string; method: string; entitlement: string | null }[] {
+  const out: { file: string; name: string; method: string; entitlement: string | null }[] = [];
   for (const file of [...walk(join(root, "lib", "actions")), ...walk(join(root, "lib", "features"))]) {
     const src = readFileSync(file, "utf8");
-    for (const m of src.matchAll(/rpcAction(?:<[^(]*?>)?\(\{([\s\S]*?)\}\);/g)) {
-      const block = m[1]!;
-      const name = /name: "([^"]+)"/.exec(block)?.[1];
-      const fn = /fn: "([^"]+)"/.exec(block)?.[1];
-      if (!name || !fn) continue;
-      out.push({ file, name, fn, entitlement: /entitlement: "([^"]+)"/.exec(block)?.[1] ?? null });
+    for (const m of src.matchAll(/\brpcAction\b/g)) {
+      let i = m.index!;
+      // Skip optional generic `<...>` before `({`.
+      while (i < src.length && src[i] !== "(" && src[i] !== "<" && src[i] !== ";") i++;
+      if (src[i] === "<") {
+        let angle = 0;
+        for (; i < src.length; i++) {
+          if (src[i] === "<") angle++;
+          else if (src[i] === ">") {
+            angle--;
+            if (angle === 0) {
+              i++;
+              break;
+            }
+          }
+        }
+      }
+      if (src[i] !== "(") continue;
+      let depth = 0;
+      const start = i;
+      for (; i < src.length; i++) {
+        if (src[i] === "(") depth++;
+        else if (src[i] === ")") {
+          depth--;
+          if (depth === 0) break;
+        }
+      }
+      const block = src.slice(start, i + 1);
+      const name = /name:\s*"([^"]+)"/.exec(block)?.[1];
+      const method = /\(await (?:market|billing|credentials|trust|work|community|people|identity)\(\)\)\.([a-zA-Z0-9]+)\(/.exec(block)?.[1];
+      if (!name || !method) continue;
+      out.push({ file, name, method, entitlement: /entitlement:\s*"([^"]+)"/.exec(block)?.[1] ?? null });
     }
   }
   return out;
@@ -80,39 +108,39 @@ const KEYS = new Set(
 );
 
 describe("paid action registry", () => {
-  const paid = paidSqlWrites();
+  const paid = paidServiceWrites();
   const calls = actionCalls();
 
   it("finds the entitlement-checked writes", () => {
-    for (const fn of ["send_contact_request", "create_shortlist", "add_note", "save_search", "save_job_fair", "save_hackathon", "create_api_token"]) {
-      expect(paid.has(fn), fn).toBe(true);
+    for (const method of ["sendContactRequest", "createShortlist", "addNote", "saveSearch", "saveJobFair", "saveHackathon", "createApiToken"]) {
+      expect(paid.has(method), method).toBe(true);
     }
   });
 
-  it("every action that reaches a paid write is registered and asks for its entitlement first", () => {
+  it("every action that reaches a paid write is registered and marks its entitlement", () => {
     const missing = calls
-      .filter((c) => paid.has(c.fn) && !(c.fn in ENTITLEMENT_CHECKED_BUT_FREE))
+      .filter((c) => paid.has(c.method) && !(c.method in ENTITLEMENT_CHECKED_BUT_FREE))
       .filter((c) => !c.entitlement || !PAID_ACTIONS.some((a) => a.name === c.name && a.key === c.entitlement))
-      .map((c) => `${c.name} → ${c.fn}`);
+      .map((c) => `${c.name} → ${c.method}`);
     expect(missing).toEqual([]);
   });
 
-  it("every registered action exists, calls its SQL function and names a real key", () => {
+  it("every registered action exists, calls its service method and names a real key", () => {
     for (const a of PAID_ACTIONS) {
       expect(KEYS.has(a.key), a.key).toBe(true);
-      if (!a.sql) continue;
+      if (!a.method) continue;
       const call = calls.find((c) => c.name === a.name);
       expect(call, a.name).toBeDefined();
-      expect(call!.fn).toBe(a.sql);
+      expect(call!.method).toBe(a.method);
       expect(call!.entitlement).toBe(a.key);
     }
     const cv = readFileSync(join(root, "lib", "actions", "cv.ts"), "utf8");
     // The Pro refresh is refused by credentials itself (refresh_pro, the cv.refresh_on_demand entitlement); web only asks (W13).
-    expect(cv).toContain('issueCv({ action })');
+    expect(cv).toContain("issueCv({ action })");
   });
 
-  it("exemptions are real SQL functions", () => {
-    const fns = privateFunctions();
+  it("exemptions are real service writes", () => {
+    const fns = new Set([...privateFunctions().keys()].map(toCamel));
     for (const name of Object.keys(ENTITLEMENT_CHECKED_BUT_FREE)) expect(fns.has(name), name).toBe(true);
   });
 });

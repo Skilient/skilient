@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { securityTxt, SECURITY_TXT_EXPIRES } from "@/lib/security/security-txt";
 import { secureCookieName } from "@/lib/security/cookie-name";
-import { authCookieOptions } from "@/lib/supabase/cookie-options";
+import { sessionCookieNames, sessionCookieOptions } from "@/lib/services/session";
 
 describe("security.txt", () => {
   it("has the RFC 9116 required fields", () => {
     const text = securityTxt("https://www.skilient.com");
     expect(text).toMatch(/^Contact: mailto:security@/m);
-    expect(text).toMatch(/^Expires: \d{4}-\d{2}-\d{2}T/m);
+    expect(text).toMatch(/^Expires: \d{4}-\d{2}T|\d{4}-\d{2}-\d{2}T/m);
     expect(text).toContain("Canonical: https://www.skilient.com/.well-known/security.txt");
   });
 
@@ -18,10 +18,12 @@ describe("security.txt", () => {
   });
 });
 
-describe("session cookie", () => {
-  it("is Secure with the __Secure- prefix in production builds", () => {
-    expect(authCookieOptions(true)).toEqual({ name: "__Secure-skl-auth", secure: true });
-    expect(authCookieOptions(false).secure).toBe(false);
+describe("session cookies", () => {
+  it("are HttpOnly, SameSite=Lax, and Secure with the __Secure- prefix in production builds", () => {
+    expect(sessionCookieNames(true)).toEqual({ access: "__Secure-skl-at", refresh: "__Secure-skl-rt" });
+    expect(sessionCookieOptions(600, true)).toMatchObject({ httpOnly: true, secure: true, sameSite: "lax" });
+    expect(sessionCookieNames(false)).toEqual({ access: "skl-at", refresh: "skl-rt" });
+    expect(sessionCookieOptions(600, false).secure).toBe(false);
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HealthError, runHealthChecks, supabaseChecks } from "@/lib/health";
+import { HealthError, runHealthChecks, serviceChecks } from "@/lib/health";
 import { setLogSink } from "@/lib/log";
 
 setLogSink(() => {});
@@ -35,8 +35,8 @@ describe("health checks", () => {
     expect(JSON.stringify(report)).not.toContain("secret-thing");
   });
 
-  it("fails every check when Supabase env is missing", async () => {
-    const report = await runHealthChecks(supabaseChecks(null));
+  it("fails every check when service env is missing", async () => {
+    const report = await runHealthChecks(serviceChecks(null));
     expect(report.ok).toBe(false);
     expect(Object.values(report.checks).every((c) => !c.ok && c.error === "env_missing")).toBe(true);
   });

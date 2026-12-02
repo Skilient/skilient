@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Card, PageTitle } from "@/components/uni/page-parts";
 import { RpcForm, type FormAction } from "@/components/uni/rpc-form";
 import { judgeScore } from "@/lib/actions/uni";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/services/doc";
 import { getJudgeHackathon } from "@/lib/data/uni";
 
 export const metadata: Metadata = { title: "Judge" };

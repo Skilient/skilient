@@ -3,8 +3,8 @@ import { launchBrowser } from "@/lib/cv/browser";
 import { cvPrintHtml } from "@/lib/cv/pdf";
 import { FULL_SNAPSHOT } from "@/lib/cv/sample";
 import { siteUrl } from "@/lib/cv/site";
+import { staffRoles } from "@/lib/data/ops-trust";
 import { logger, requestIdFrom } from "@/lib/log";
-import { createClient } from "@/lib/supabase/server";
 
 /**
  * Staff-only PDF renderer check (decisions.md 2026-10-01 feasibility spike): prints the
@@ -49,12 +49,7 @@ function treeRssMb(root: number): number {
 }
 
 export async function GET(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  const { data: isStaff } = user ? await supabase.rpc("is_staff") : { data: false };
-  if (!user || !isStaff) return new Response(null, { status: 404 });
+  if ((await staffRoles()).size === 0) return new Response(null, { status: 404 });
 
   const cold = !warm;
   warm = true;

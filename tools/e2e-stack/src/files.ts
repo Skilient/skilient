@@ -1,5 +1,10 @@
+import { createHash } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import { BUCKETS, memoryStore, type MemoryStore } from "@skilient/media";
+
+const BREACHED = ["password", "password123", "password1234", "12345678", "123456789012", "qwerty123456"].map((p) =>
+  createHash("sha1").update(p, "utf8").digest("hex").toUpperCase(),
+);
 
 /**
  * Media's store for the E2E stack: media's in-memory store (decisions 2026-11-28, W9: no Azurite) served over
@@ -63,6 +68,12 @@ export async function startFileServer(port: number): Promise<FileServer> {
     }
     if (req.method === "GET" || req.method === "HEAD") {
       const u = new URL(url);
+      const hibp = /^\/_hibp\/range\/([0-9A-F]{5})$/.exec(u.pathname)?.[1];
+      if (hibp) {
+        const lines = BREACHED.filter((h) => h.startsWith(hibp)).map((h) => `${h.slice(5)}:42`);
+        lines.push("0000000000000000000000000000000000A:0", "0000000000000000000000000000000000B:0");
+        return void res.writeHead(200, { "content-type": "text/plain" }).end(lines.join("\r\n"));
+      }
       const bucket = u.pathname.split("/")[1] ?? "";
       const isPublic = (BUCKETS as Record<string, { public: boolean }>)[bucket]?.public === true;
       if (!u.search && !isPublic) return void res.writeHead(403, cors).end();

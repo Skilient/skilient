@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const rpc = vi.fn();
+const publicPlans = vi.fn();
+const publicPricingExtras = vi.fn();
+const landingStats = vi.fn();
 const cacheSpy = vi.hoisted(() => vi.fn((...args: unknown[]) => args[0]));
 
-vi.mock("@/lib/supabase/public", () => ({ createPublicClient: () => ({ rpc }) }));
-vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
+vi.mock("@/lib/services/billing-public", () => ({ billingPublic: () => ({ publicPlans, publicPricingExtras }) }));
+vi.mock("@/lib/services/market-public", () => ({ marketPublic: () => ({ landingStats }) }));
+vi.mock("@/lib/services/server", () => ({ viewerClaims: vi.fn() }));
 vi.mock("@/lib/log", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 // Pass-through: the loader is what the cache wraps, so checking it checks what gets cached.
 vi.mock("next/cache", () => ({ unstable_cache: cacheSpy }));
@@ -16,7 +19,9 @@ const cachedWith = cacheSpy.mock.calls.map(([fn, key]) => ({ fn, key }));
 
 describe("public marketing reads", () => {
   beforeEach(() => {
-    rpc.mockReset();
+    publicPlans.mockReset();
+    publicPricingExtras.mockReset();
+    landingStats.mockReset();
   });
 
   it("caches the loader that throws on error, so a failed read is never stored", () => {
@@ -29,24 +34,26 @@ describe("public marketing reads", () => {
     );
   });
 
-  it("the loaders throw when the database read fails", async () => {
-    rpc.mockResolvedValue({ data: null, error: { code: "42883", message: "function public_plans() does not exist" } });
-    await expect(loadPublicPlans()).rejects.toThrow("public_plans: 42883");
-    await expect(loadPricingExtras()).rejects.toThrow("public_pricing_extras: 42883");
-    await expect(loadLandingStats()).rejects.toThrow("landing_stats: 42883");
+  it("the loaders throw when the service read fails", async () => {
+    publicPlans.mockRejectedValue(new Error("unavailable"));
+    publicPricingExtras.mockRejectedValue(new Error("unavailable"));
+    landingStats.mockRejectedValue(new Error("unavailable"));
+    await expect(loadPublicPlans()).rejects.toThrow("unavailable");
+    await expect(loadPricingExtras()).rejects.toThrow("unavailable");
+    await expect(loadLandingStats()).rejects.toThrow("unavailable");
   });
 
   it("the page reads fall back to empty values on failure, and return the data on success", async () => {
-    rpc.mockResolvedValueOnce({ data: null, error: { code: "08006", message: "connection failure" } });
+    publicPlans.mockRejectedValueOnce(new Error("connection failure"));
     await expect(getPublicPlans()).resolves.toEqual([]);
 
-    rpc.mockResolvedValueOnce({ data: [{ id: "student_pro_monthly", price_pkr: 399 }], error: null });
+    publicPlans.mockResolvedValueOnce({ json: JSON.stringify([{ id: "student_pro_monthly", price_pkr: 399 }]) });
     await expect(getPublicPlans()).resolves.toEqual([{ id: "student_pro_monthly", price_pkr: 399 }]);
 
-    rpc.mockResolvedValueOnce({ data: null, error: { code: "08006", message: "connection failure" } });
+    publicPricingExtras.mockRejectedValueOnce(new Error("connection failure"));
     await expect(getPricingExtras()).resolves.toEqual({ add_ons: null, hire_fees: null, trial_days: null });
 
-    rpc.mockResolvedValueOnce({ data: null, error: { code: "08006", message: "connection failure" } });
+    landingStats.mockRejectedValueOnce(new Error("connection failure"));
     await expect(getLandingStats()).resolves.toMatchObject({ universities: [], verified_students: null });
   });
 });

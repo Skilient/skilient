@@ -153,6 +153,7 @@ async function main() {
 
     const files = await startFileServer(PORTS.files);
     mediaTesting.store = files.store;
+    env["IDENTITY_HIBP_URL"] = `${files.url}/_hibp/range/`;
 
     await seed(admin, root);
 

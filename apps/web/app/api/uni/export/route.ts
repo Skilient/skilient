@@ -1,8 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { launchBrowser } from "@/lib/cv/browser";
+import { getDashboard } from "@/lib/data/uni";
 import { escapeHtml } from "@/lib/email/templates";
 import { logger, requestIdFrom } from "@/lib/log";
-import { createClient } from "@/lib/supabase/server";
+import { reasonOf } from "@/lib/services/refusals";
+import { viewerId } from "@/lib/services/server";
 import { dashboardCsv, dashboardRows } from "@/lib/uni/export";
 import { DASHBOARD_AREAS } from "@/lib/uni/constants";
 
@@ -11,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * GET /api/uni/export?area=&format=csv|pdf (PRD 5.23, Growth and Campus): one dashboard area's
- * aggregates. The plan, role and two-factor are checked by uni_dashboard in SQL; aggregates only,
+ * aggregates. The plan, role and two-factor are checked by market's UniDashboard; aggregates only,
  * never individual records (no bulk export of students).
  */
 export async function GET(req: NextRequest) {
@@ -19,16 +21,20 @@ export async function GET(req: NextRequest) {
   const area = req.nextUrl.searchParams.get("area") ?? "";
   const format = req.nextUrl.searchParams.get("format") === "pdf" ? "pdf" : "csv";
   if (!DASHBOARD_AREAS.some((a) => a.key === area)) return NextResponse.json({ error: "unknown area" }, { status: 400 });
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "sign in" }, { status: 401 });
-  const { data, error } = await supabase.rpc("uni_dashboard" as never, { p_area: area } as never);
-  const d = data as Record<string, unknown> | null;
-  if (error || !d || d.locked || !d.exports) {
-    logger.info("uni.export", { request_id: requestId, user_id: user.id, outcome: "refused", error_code: error?.code ?? "not_entitled" });
+  const userId = await viewerId();
+  if (!userId) return NextResponse.json({ error: "sign in" }, { status: 401 });
+  let d: Record<string, unknown> | null = null;
+  let errorCode: string | null = null;
+  try {
+    d = await getDashboard(area);
+  } catch (err) {
+    errorCode = reasonOf(err, "market") ?? "unavailable";
+  }
+  if (errorCode || !d || d.locked || !d.exports) {
+    logger.info("uni.export", { request_id: requestId, user_id: userId, outcome: "refused", error_code: errorCode ?? "not_entitled" });
     return NextResponse.json({ error: "Exports are part of the Growth and Campus licences." }, { status: 403 });
   }
-  logger.info("uni.export", { request_id: requestId, user_id: user.id, outcome: "ok", format, area });
+  logger.info("uni.export", { request_id: requestId, user_id: userId, outcome: "ok", format, area });
   if (format === "csv") {
     return new NextResponse(dashboardCsv(area, d), {
       headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="skilient-${area}.csv"`, "cache-control": "no-store" },

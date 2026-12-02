@@ -1,4 +1,4 @@
-import { runHealthChecks, supabaseChecks } from "@/lib/health";
+import { runHealthChecks, serviceChecks } from "@/lib/health";
 import { logger, requestIdFrom } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 /** Uptime probe (PRD 10): database, Storage and Realtime → 200 or 503. */
 export async function GET(request: Request) {
   const started = performance.now();
-  const report = await runHealthChecks(supabaseChecks());
+  const report = await runHealthChecks(serviceChecks());
   const status = report.ok ? 200 : 503;
 
   logger[report.ok ? "info" : "error"]("health", {

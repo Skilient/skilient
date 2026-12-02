@@ -1,7 +1,8 @@
-import { createClient } from "@supabase/supabase-js";
-import type { Database } from "@/types/database";
-import { readPublicEnv, type PublicEnv } from "@/lib/env";
+import { IdentityService } from "@skilient/contracts/identity/v1/identity_pb";
+import { MarketService } from "@skilient/contracts/market/v1/market_pb";
+import { MediaService } from "@skilient/contracts/media/v1/media_pb";
 import { logger } from "@/lib/log";
+import { bind } from "@/lib/services/transport";
 
 export type CheckName = "database" | "storage" | "realtime";
 export interface CheckResult {
@@ -14,9 +15,9 @@ export type HealthReport = { ok: boolean; checks: Record<CheckName, CheckResult>
 type Check = () => Promise<void>;
 
 /**
- * A failure with a short, safe code for the response (e.g. `http_404`,
- * `realtime_channel_error`). The detail, which may be an upstream error
- * message, goes to the server log only.
+ * A failure with a short, safe code for the response (e.g. `http_503`,
+ * `env_missing`). The detail, which may be an upstream error message,
+ * goes to the server log only.
  */
 export class HealthError extends Error {
   constructor(
@@ -28,7 +29,6 @@ export class HealthError extends Error {
 }
 
 const TIMEOUT_MS = 3000;
-/** Realtime needs a WebSocket handshake plus a channel join, so it gets longer. */
 const REALTIME_TIMEOUT_MS = 5000;
 const timeouts: Partial<Record<CheckName, number>> = { realtime: REALTIME_TIMEOUT_MS + 500 };
 
@@ -65,57 +65,31 @@ export async function runHealthChecks(checks: Record<CheckName, Check>): Promise
   return { ok: results.every((r) => r.ok), checks: report };
 }
 
-/**
- * End-to-end Realtime probe: join a throwaway public channel over the WebSocket
- * (`/realtime/v1/websocket`, the path the app itself uses) and wait for SUBSCRIBED.
- * Hosted projects don't expose Realtime's internal HTTP ping.
- */
-export async function realtimeProbe(base: string, key: string, timeoutMs = REALTIME_TIMEOUT_MS): Promise<void> {
-  if (typeof globalThis.WebSocket === "undefined") throw new HealthError("realtime_no_websocket", `node ${process.version}`);
-  const supabase = createClient(base, key, { auth: { persistSession: false, autoRefreshToken: false } });
-  const channel = supabase.channel(`health-${crypto.randomUUID()}`);
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("timeout")), timeoutMs);
-      channel.subscribe((status, err) => {
-        if (status === "SUBSCRIBED") {
-          clearTimeout(timer);
-          resolve();
-        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-          clearTimeout(timer);
-          reject(new HealthError(`realtime_${status.toLowerCase()}`, err?.message));
-        }
-      });
-    });
-  } finally {
-    await supabase.removeAllChannels();
-    supabase.realtime.disconnect();
-  }
-}
+const PROBE_PATH = "00000000-0000-0000-0000-000000000000/00000000-0000-0000-0000-000000000000.webp";
 
-async function expectOk(url: string, key: string) {
-  const res = await fetch(url, { headers: { apikey: key }, cache: "no-store" });
-  if (!res.ok) throw new HealthError(`http_${res.status}`);
-}
-
-/** Live checks against Supabase with the publishable key: no service role needed. */
-export function supabaseChecks(env: PublicEnv | null = readPublicEnv()): Record<CheckName, Check> {
-  if (!env) {
+/** Live checks against core-a, core-b, media and realtime on the Azure backend (W13). */
+export function serviceChecks(env: Record<string, string | undefined> | null = process.env): Record<CheckName, Check> {
+  const realtimeUrl = env?.NEXT_PUBLIC_REALTIME_URL ?? env?.REALTIME_URL;
+  if (!env?.CORE_A_URL || !env?.CORE_B_URL || !env?.SERVICE_TOKEN_KEY || !realtimeUrl) {
     const missing: Check = async () => {
       throw new HealthError("env_missing");
     };
     return { database: missing, storage: missing, realtime: missing };
   }
-  const base = env.NEXT_PUBLIC_SUPABASE_URL.replace(/\/$/, "");
-  const key = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  const realtimeBase = realtimeUrl.replace(/\/$/, "");
   return {
     database: async () => {
-      const supabase = createClient<Database>(base, key, { auth: { persistSession: false } });
-      const { data, error } = await supabase.rpc("health_check");
-      if (error) throw new HealthError("db_rpc_error", error.code ?? error.message);
-      if (data !== true) throw new HealthError("db_unexpected_result");
+      await Promise.all([
+        bind(IdentityService, {}).currentAgreementVersion({}),
+        bind(MarketService, {}).portalsState({}),
+      ]);
     },
-    storage: () => expectOk(`${base}/storage/v1/status`, key),
-    realtime: () => realtimeProbe(base, key),
+    storage: async () => {
+      await bind(MediaService, {}).downloadLinks({ bucket: "avatars", paths: [PROBE_PATH] });
+    },
+    realtime: async () => {
+      const res = await fetch(`${realtimeBase}/readyz`, { cache: "no-store" });
+      if (!res.ok) throw new HealthError(`http_${res.status}`);
+    },
   };
 }

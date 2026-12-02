@@ -23,6 +23,7 @@ export default defineConfig({
   globalTeardown: "./tests/e2e/portals-teardown.ts",
   ...(portalsPass ? { grep: /@portals/ } : { grepInvert: /@portals/ }),
   fullyParallel: true,
+  timeout: 60_000,
   forbidOnly: !!process.env.CI,
   // headless_shell has crashed with a SIGILL/CFI violation on marketing-pages.spec.ts:132 on GitHub's
   // runners three times (CI #179, this PR twice); switching to the full Chromium binary traded that

@@ -1,14 +1,17 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { adminClient, currentAgreementVersion, createStudent, hasBackend, PASSWORD, signInWithPassword, totp, uniqueEmail, watchConsole, type TestStudent } from "./support";
+import { AccountRole } from "@skilient/contracts/identity/v1/identity_pb";
+import { createAccount, createStudent, grantStaff, hasBackend, PASSWORD, serviceSql, signInWithPassword, totp, watchConsole, type TestStudent } from "./support";
 
 /**
  * Phase 7 (PRD 5.21): a faculty account asks for the teacher role and is approved in /ops, posts a
  * project idea, a student starts a venture from it, the teacher accepts supervision, comments,
  * confirms an entry and reviews the venture. An unapproved teacher has student permissions only.
+ * Skipped in W13: the faculty portal waits (decision 11 of 2026-11-22).
  */
-test.describe("Teacher portal", () => {
-  test.skip(!hasBackend, "needs the local Supabase stack");
+test.describe("Teacher portal @slice-d", () => {
+  test.skip(true, "faculty portal waits (decision 11 of 2026-11-22)");
+  test.skip(!hasBackend, "needs the E2E stack");
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== "desktop", "account flows run once, on desktop");
   });
@@ -19,19 +22,10 @@ test.describe("Teacher portal", () => {
     expect(results.violations.map((v) => `${label} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
   }
 
-  /** A confirmed faculty account (the signup form sends the same metadata) with the agreement accepted. */
+  /** A confirmed faculty account with the agreement accepted. */
   async function createFaculty(fullName: string): Promise<TestStudent> {
-    const email = uniqueEmail("nutech.edu.pk", "fac");
-    const db = adminClient();
-    const { data, error } = await db.auth.admin.createUser({
-      email,
-      password: PASSWORD,
-      email_confirm: true,
-      user_metadata: { full_name: fullName, role: "faculty" },
-    });
-    if (error || !data.user) throw new Error(`createUser: ${error?.message}`);
-    await db.from("agreement_acceptances").insert({ user_id: data.user.id, version: await currentAgreementVersion(db) });
-    return { id: data.user.id, email, password: PASSWORD, fullName, username: "" };
+    const a = await createAccount({ domain: "nutech.edu.pk", fullName, role: AccountRole.FACULTY });
+    return { id: a.id, email: a.email, password: PASSWORD, fullName, username: "", token: a.token };
   }
 
   async function staffPage(browser: Browser, who: TestStudent): Promise<Page> {
@@ -66,11 +60,10 @@ test.describe("Teacher portal", () => {
   test("approval, ideas, supervision, confirmation and a review", async ({ browser, page }) => {
     test.setTimeout(300_000);
     const problems = watchConsole(page);
-    const db = adminClient();
     const faculty = await createFaculty("Dr Amna Teacher");
     const student = await createStudent({ domain: "nutech.edu.pk", fullName: "Sana Student" });
     const accounts = await createStudent({ domain: "nutech.edu.pk", fullName: "Ayesha Accounts" });
-    await db.from("staff_roles").insert({ user_id: accounts.id, role: "accounts", granted_by: accounts.id });
+    await grantStaff(accounts.id, ["accounts"]);
 
     // Faculty ask for the role and wait.
     await signInWithPassword(page, faculty.email, faculty.password);
@@ -143,13 +136,12 @@ test.describe("Teacher portal", () => {
     await axe(studentPage, "venture reviews");
 
     // The venture is under way, with one of the student's entries.
-    await db.from("ventures").update({ status: "in_progress" }).eq("id", ventureId);
-    const { data: entry, error: entryError } = await db
-      .from("contributions")
-      .insert({ venture_id: ventureId, user_id: student.id, kind: "code", description: "Built the live map view" })
-      .select("id")
-      .single();
-    expect(entryError).toBeNull();
+    const work = serviceSql("work");
+    await work`update work.ventures set status = 'in_progress' where id = ${ventureId}::uuid`;
+    const [entry] = await work<{ id: string }[]>`
+      insert into work.contributions (venture_id, user_id, kind, description)
+      values (${ventureId}::uuid, ${student.id}::uuid, 'code', 'Built the live map view')
+      returning id`;
 
     // The teacher comments and confirms the entry.
     await page.goto(`/teach/ventures/${ventureId}`);
@@ -199,8 +191,8 @@ test.describe("Teacher portal", () => {
     await expect(page.getByTestId("endorse-left")).toContainText("39 left this month");
 
     // The endorsement is stored as a teacher's, and the idea page lists the team.
-    const { data: rows } = await db.from("endorsements").select("endorser_kind").eq("endorsee_id", student.id);
-    expect(rows?.map((r) => r.endorser_kind)).toEqual(["teacher"]);
+    const rows = await work<{ endorser_kind: string }[]>`select endorser_kind from work.endorsements where endorsee_id = ${student.id}::uuid`;
+    expect(rows.map((r) => r.endorser_kind)).toEqual(["teacher"]);
     await page.goto(ideaUrl);
     await expect(page.getByTestId("idea-teams")).toContainText("Campus bus tracker");
 

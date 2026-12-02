@@ -109,13 +109,20 @@ export async function currentAgreementVersion(): Promise<number> {
 }
 
 /** Waits until identity's gate copy agrees (events from people arrive within a moment), then mints a fresh token. */
-async function settle(email: string, password: string, until: (gate: Record<string, unknown>) => boolean): Promise<string> {
+async function settle(
+  accountToken: string,
+  email: string,
+  password: string,
+  until: (gate: Awaited<ReturnType<ReturnType<typeof client<typeof IdentityService>>["getGateState"]>>) => boolean,
+): Promise<string> {
+  const idClient = client(IdentityService, accountToken);
   for (let i = 0; i < 60; i++) {
-    const s = await client(IdentityService).signInPassword({ email, password, deviceHash: FIXTURE_DEVICE, ipHash: "", userAgent: "e2e" });
-    const token = s.session!.accessToken;
-    const gate = JSON.parse(Buffer.from(token.split(".")[1]!, "base64url").toString("utf8"))["gate"] as Record<string, unknown>;
-    if (until(gate)) return token;
-    await new Promise((r) => setTimeout(r, 250));
+    const gate = await idClient.getGateState({});
+    if (until(gate)) {
+      const s = await client(IdentityService).signInPassword({ email, password, deviceHash: FIXTURE_DEVICE, ipHash: "", userAgent: "e2e" });
+      return s.session!.accessToken;
+    }
+    await new Promise((r) => setTimeout(r, 200));
   }
   throw new Error(`identity's gate copy never caught up for ${email}`);
 }
@@ -167,7 +174,7 @@ export async function createStudent(opts: {
     if (!done.completed) throw new Error("onboarding did not complete");
     if (!opts.tour) await people.saveTour({ tour: "student", step: 0, outcome: "skipped" });
   }
-  const token = await settle(account.email, PASSWORD, (g) => (opts.onboarded ?? true ? g["onboarding_complete"] === true : g["has_profile"] === true));
+  const token = await settle(account.token, account.email, PASSWORD, (g) => (opts.onboarded ?? true ? g.onboardingComplete : g.hasProfile));
   return { id: account.id, email: account.email, password: PASSWORD, fullName: opts.fullName, username: opts.onboarded ?? true ? username : "", token };
 }
 

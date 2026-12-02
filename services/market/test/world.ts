@@ -8,7 +8,7 @@ import { randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { appendEvents, createClientFactory, type Job } from "@skilient/platform";
+import { createClientFactory, type Job } from "@skilient/platform";
 import type { TransportOptions } from "@skilient/testing";
 import type postgres from "postgres";
 import type { Outside } from "../src/api/util";
@@ -76,9 +76,10 @@ export async function runMarketJob(p: MarketParts, host: Host, kind: string, out
   await p.market.begin((tx) => handlers[kind]!(tx, job));
 }
 
-/** billing's entitlement.changed (W12 publishes it; tests grant plans with it). */
+/** A grant made in billing (the real path: billing publishes entitlement.changed; ConsumeQuota reads it). */
 export async function grant(p: MarketParts, subjectId: string, key: string, value: unknown): Promise<void> {
-  await p.billing.begin((tx) => appendEvents(tx, [{ type: "entitlement.changed", subjects: [subjectId], payload: { subject_id: subjectId, key, value } as never }]));
+  const { grantInBilling } = await import("../../billing/test/world");
+  await grantInBilling(p, subjectId, key, value);
 }
 
 /** The recruiter plan's grants the stack's paid plans gave (seats, contacts, jobs, search, lists, the API). */
@@ -92,18 +93,18 @@ export async function recruiterPlan(p: MarketParts, orgId: string): Promise<void
     saved_searches: true,
     "api.access": true,
     analytics: true,
-    "competitions.create": true,
+    "competitions.create": 1,
   }))
     await grant(p, orgId, k, v);
 }
 export async function universityPlan(p: MarketParts, universityId: string): Promise<void> {
   for (const [k, v] of Object.entries({
+    "uni.plan": "campus",
     "uni.admin_seats": 10,
     "uni.job_fairs": 5,
     "uni.hackathons": 5,
     "uni.student_records": true,
-    "uni.dashboard": true,
-    "uni.dashboard_full": true,
+    "uni.dashboard": "full",
     "uni.outcomes": true,
   }))
     await grant(p, universityId, k, v);
@@ -128,3 +129,6 @@ export const marketEntitlementsOf = (p: MarketParts, subjectId: string) =>
 /** When market counts a subject's metered key from (billing's published period start). */
 export const marketPeriodOf = (p: MarketParts, subjectId: string, key: string) =>
   p.market<{ at: Date | null }[]>`select period_start as at from market.entitlements where subject_id = ${subjectId} and key = ${key}`.then((r) => r[0]?.at ?? null);
+/** A job post's status and sponsored end, as market holds them (other services' tests). */
+export const jobOf = (p: MarketParts, jobId: string) =>
+  p.market<{ status: string; sponsored_until: Date | null }[]>`select status::text, sponsored_until from market.job_posts where id = ${jobId}`.then((r) => r[0]);

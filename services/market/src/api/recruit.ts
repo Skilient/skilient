@@ -5,6 +5,7 @@ import { refused } from "../refusals";
 import * as A from "../store/api";
 import * as C from "../store/competitions";
 import { member } from "../store/db";
+import * as LIM from "../store/limits";
 import * as H from "../store/hiring";
 import * as L from "../store/leads";
 import * as O from "../store/orgs";
@@ -212,9 +213,20 @@ export function recruitApi(deps: ApiDeps): Impl {
       const orgId = await org(deps, ctx);
       unrestricted(ctx);
       const studentId = id(req.studentId);
-      return write(deps, ctx, M.SendContactRequestRequestSchema, M.SendContactRequestResponseSchema, req, async (tx) => ({
-        contactRequestId: await T.sendContact(tx, { me: me(ctx), orgId, studentId, role: req.roleTitle, message: req.message }),
-      }));
+      let spent = false;
+      const spend = async () => {
+        await deps.ports.spendCredits(orgId, 1, onward(ctx));
+        spent = true;
+      };
+      try {
+        return await write(deps, ctx, M.SendContactRequestRequestSchema, M.SendContactRequestResponseSchema, req, async (tx) => ({
+          contactRequestId: await T.sendContact(tx, { me: me(ctx), orgId, studentId, role: req.roleTitle, message: req.message, spend }),
+        }));
+      } catch (e) {
+        // The credit was spent but the request wasn't made: give it back (release_quota), never failing the refusal.
+        if (spent) await deps.ports.giveBackCredits(orgId, 1, onward(ctx)).catch(() => undefined);
+        throw e;
+      }
     },
     async orgContactRequests(_req, ctx) {
       const orgId = await org(deps, ctx);
@@ -362,6 +374,16 @@ export function recruitApi(deps: ApiDeps): Impl {
       const orgId = await org(deps, ctx);
       const jobId = id(req.jobId);
       return write(deps, ctx, M.CloseJobRequestSchema, M.CloseJobResponseSchema, req, async (tx) => (await H.closeJob(tx, orgId, jobId), {}));
+    },
+    async reopenPausedJob(req, ctx) {
+      const orgId = await org(deps, ctx);
+      const jobId = id(req.jobId);
+      return write(deps, ctx, M.ReopenPausedJobRequestSchema, M.ReopenPausedJobResponseSchema, req, async (tx) => (await LIM.reopenPausedJob(tx, orgId, jobId), {}));
+    },
+    async chooseSeats(req, ctx) {
+      const orgId = await org(deps, ctx, ["admin"], false);
+      const keep = req.keepUserIds.map(id);
+      return write(deps, ctx, M.ChooseSeatsRequestSchema, M.ChooseSeatsResponseSchema, req, async (tx) => (await LIM.chooseSeats(tx, orgId, keep), {}));
     },
     async jobsForOrg(_req, ctx) {
       const orgId = await org(deps, ctx);

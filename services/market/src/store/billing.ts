@@ -56,3 +56,14 @@ export async function billingSubjects(db: Db, q: { orgIds: string[]; universityI
     matches,
   };
 }
+
+/** Applications at "offer" for at least `days` (billing's unreported-hire follow-ups), oldest first. One trip. */
+export async function staleOffers(db: Db, days: number): Promise<Row[]> {
+  return [
+    ...(await db<Row[]>`
+      select a.id::text as application_id, j.org_id::text, j.title as job, a.stage_changed_at as since
+        from market.job_applications a join market.job_posts j on j.id = a.job_id
+       where a.stage = 'offer' and a.stage_changed_at <= now() - make_interval(days => ${days})
+       order by a.stage_changed_at limit 500`),
+  ];
+}

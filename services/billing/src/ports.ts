@@ -60,11 +60,13 @@ export interface SubjectFacts {
 export interface Ports {
   staffRoles(userIds: readonly string[], call: unknown): Promise<Map<string, Role[]>>;
   cards(userIds: readonly string[], call: unknown): Promise<Map<string, Card>>;
-  /** The ids among `userIds` whose name or username matches (people's FilterByName). */
-  filterByName(userIds: readonly string[], query: string, call: unknown): Promise<string[]>;
+  /** Students whose name or username matches, or whose id it is (people's StudentsByName, at most 40). */
+  studentsByName(query: string, call: unknown): Promise<string[]>;
   universityFacts(universityIds: readonly string[], call: unknown): Promise<Map<string, UniFacts>>;
   emails(userIds: readonly string[], call: unknown): Promise<Map<string, string>>;
   subjects(q: { orgIds?: readonly string[]; universityIds?: readonly string[]; userId?: string | null; query?: string }, call: unknown): Promise<SubjectFacts>;
+  /** Applications at "offer" for at least `days` (market's StaleOffers). */
+  staleOffers(days: number, call: unknown): Promise<{ application_id: string; org_id: string; job: string; since: string }[]>;
   /** A payment webhook refused or failed, for trust's "Payments" alert (RecordServiceSignal). */
   signal(kind: "billing_webhook_rejected" | "billing_webhook_error", call: unknown): Promise<void>;
 }
@@ -98,10 +100,8 @@ export function ports(clients: ClientFactory): Ports {
         ]),
       );
     },
-    async filterByName(userIds, query, call) {
-      if (userIds.length === 0) return [];
-      const r = await people().filterByName({ userIds: cap(userIds, 5000), query, limit: 0 }, opt(call));
-      return r.userIds;
+    async studentsByName(query, call) {
+      return (await people().studentsByName({ query: query.slice(0, 100), limit: 40 }, opt(call))).userIds;
     },
     async universityFacts(universityIds, call) {
       if (universityIds.length === 0) return new Map();
@@ -119,6 +119,10 @@ export function ports(clients: ClientFactory): Ports {
         .billingSubjects({ orgIds: cap(q.orgIds ?? []), universityIds: cap(q.universityIds ?? []), userId: q.userId ?? "", query: q.query ?? "" }, opt(call));
       const v = JSON.parse(r.json || "{}") as Partial<SubjectFacts>;
       return { ...emptySubjects(), ...v, seat: { ...emptySubjects().seat, ...(v.seat ?? {}) } };
+    },
+    async staleOffers(days, call) {
+      const r = await clients.client(MarketService).staleOffers({ days }, opt(call));
+      return JSON.parse(r.json || "[]") as { application_id: string; org_id: string; job: string; since: string }[];
     },
     async signal(kind, call) {
       await clients.client(TrustService).recordServiceSignal({ kind, value: 1 }, opt(call));

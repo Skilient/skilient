@@ -94,6 +94,10 @@ service MarketService {
   rpc SaveJob(SaveJobRequest) returns (SaveJobResponse);
   rpc PublishJob(PublishJobRequest) returns (PublishJobResponse);
   rpc CloseJob(CloseJobRequest) returns (CloseJobResponse);
+  // ReopenPausedJob: a post paused when the plan's live posts dropped comes back if a slot is free (reopen_paused_job).
+  rpc ReopenPausedJob(ReopenPausedJobRequest) returns (ReopenPausedJobResponse);
+  // ChooseSeats: before a seat downgrade the admin chooses who keeps a seat (choose_seats; admins only).
+  rpc ChooseSeats(ChooseSeatsRequest) returns (ChooseSeatsResponse);
   rpc JobsForOrg(JobsForOrgRequest) returns (JobsForOrgResponse);
   rpc JobGet(JobGetRequest) returns (JobGetResponse);
   rpc JobPublic(JobPublicRequest) returns (JobPublicResponse);
@@ -274,6 +278,11 @@ service MarketService {
   // university's owners and final-year requests), the caller's own organisation seat and university seat, and
   // organisations whose name or domain matches `query`. At most 500 ids each.
   rpc BillingSubjects(BillingSubjectsRequest) returns (BillingSubjectsResponse);
+  // StaleOffers (billing, W12): applications sitting at "offer" for at least `days` (the stack's billing tick's
+  // unreported-hire follow-up): application id, organisation id, job title and since when. At most 500.
+  rpc StaleOffers(StaleOffersRequest) returns (StaleOffersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 // ---- Portals ----
@@ -1444,5 +1453,19 @@ message BillingSubjectsRequest {
   string query = 4;
 }
 message BillingSubjectsResponse {
+  string json = 1;
+}
+message ReopenPausedJobRequest {
+  string job_id = 1;
+}
+message ReopenPausedJobResponse {}
+message ChooseSeatsRequest {
+  repeated string keep_user_ids = 1;
+}
+message ChooseSeatsResponse {}
+message StaleOffersRequest {
+  int32 days = 1;
+}
+message StaleOffersResponse {
   string json = 1;
 }

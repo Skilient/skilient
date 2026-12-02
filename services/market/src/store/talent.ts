@@ -1,6 +1,6 @@
 import type { NewEvent } from "@skilient/platform";
 import { refused, refusedWith } from "../refusals";
-import { consumeQuota, entitled, limit, orgLog, publish, recruitLimits, type Db, type Row, type Tx } from "./db";
+import { entitled, limit, orgLog, publish, recruitLimits, type Db, type Row, type Tx } from "./db";
 import { emitOrgEvent } from "./api";
 import { notice } from "./notices";
 import { sqlAccess, throttleCheck } from "./orgs";
@@ -220,7 +220,7 @@ export async function candidateForCode(db: Db, orgId: string, studentId: string 
 // ---------------------------------------------------------------------------
 
 /** `send_contact_request(student, role, message)`: one credit, the throttle, cool-offs and daily caps. */
-export async function sendContact(tx: Tx, p: { me: string; orgId: string; studentId: string; role: string; message: string }): Promise<string> {
+export async function sendContact(tx: Tx, p: { me: string; orgId: string; studentId: string; role: string; message: string; spend: () => Promise<void> }): Promise<string> {
   const l = await recruitLimits(tx);
   const role = p.role.trim();
   const msg = p.message.trim();
@@ -241,7 +241,9 @@ export async function sendContact(tx: Tx, p: { me: string; orgId: string; studen
   if (cool) throw refusedWith("this_student_declined_you_can_contact", l.decline_cooloff_days);
   const [n] = await tx<{ n: number }[]>`select count(*)::int as n from market.contact_requests where recruiter_id = ${p.me} and created_at > now() - interval '24 hours'`;
   if (n!.n >= l.daily_contacts) throw refusedWith("you_ve_reached_today_s_limit_of_contact", l.daily_contacts);
-  await consumeQuota(tx, p.orgId, "contact.credits", 1);
+  // One contact credit, spent in billing (consume_quota: the plan's allowance, then top-ups; refused while a hiring
+  // fee is overdue); the handler gives it back if this write fails after.
+  await p.spend();
   await throttleCheck(tx, p.orgId);
   const [c] = await tx<{ id: string }[]>`
     insert into market.contact_requests (org_id, recruiter_id, student_id, role_title, message, expires_at)

@@ -2867,5 +2867,21 @@
   "skilient.market.v1.MarketService/BillingSubjects": {
     "p95Ms": 60,
     "dbTrips": 5
+  },
+  "skilient.market.v1.MarketService/ReopenPausedJob": {
+    "p95Ms": 60,
+    "dbTrips": 8
+  },
+  "skilient.market.v1.MarketService/ChooseSeats": {
+    "p95Ms": 60,
+    "dbTrips": 8
+  },
+  "skilient.people.v1.PeopleService/StudentsByName": {
+    "p95Ms": 40,
+    "dbTrips": 1
+  },
+  "skilient.market.v1.MarketService/StaleOffers": {
+    "p95Ms": 40,
+    "dbTrips": 1
   }
 }

@@ -40,6 +40,8 @@ import { fillDoc } from "../../src/store/fill";
 import { inbox } from "../../src/store/inbox";
 import * as S from "../../src/store/sanctions";
 
+/** Config keys added after the stack was recorded (billing's beta switch, W12 2026-12-02): not in the recordings. */
+const ADDED_AFTER_RECORDING = ["billing.beta"];
 const MIGRATIONS = join(import.meta.dirname, "../../migrations");
 const DIR = join(import.meta.dirname, "../../../../packages/testing/test/golden/trust");
 const load = (file: string) => JSON.parse(readFileSync(join(DIR, file), "utf8")) as Record<string, unknown>;
@@ -487,9 +489,16 @@ describe("trust goldens replayed: config", () => {
       out["historyMissing"] = await step(tx, async (sp) => [{ ops_config_history: await CF.opsConfigHistory(sp, "no.such_key") }]);
       out["keysStudent"] = await step(tx, async () => (staffOf(F.BILAL, null), []));
       out["keys"] = await step(tx, async (sp) =>
-        (await CF.opsConfigKeys(sp)).map((k) => ({ key: k["key"], area: k["area"], description: k["description"], applies: k["applies"] })).sort((a, b) => String(a.key).localeCompare(String(b.key))),
+        (await CF.opsConfigKeys(sp))
+          .filter((k) => !ADDED_AFTER_RECORDING.includes(String(k["key"])))
+          .map((k) => ({ key: k["key"], area: k["area"], description: k["description"], applies: k["applies"] }))
+          .sort((a, b) => String(a.key).localeCompare(String(b.key))),
       );
-      out["schemas"] = ok(Object.fromEntries((await tx<{ key: string; schema: unknown }[]>`select key, schema from trust.config_keys order by key`).map((r) => [r.key, r.schema])));
+      out["schemas"] = ok(
+        Object.fromEntries(
+          (await tx<{ key: string; schema: unknown }[]>`select key, schema from trust.config_keys order by key`).filter((r) => !ADDED_AFTER_RECORDING.includes(r.key)).map((r) => [r.key, r.schema]),
+        ),
+      );
       return out;
     }));
 });

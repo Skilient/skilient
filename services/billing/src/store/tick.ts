@@ -9,10 +9,10 @@ import { notice } from "./notices";
  * `billing_tick()` (every five minutes): trials that ran out, periods that ended (cancelled, prepaid, a licence
  * renewing on its invoice, a card charge queued, or the end), failed renewals retried on days 1, 3 and 6 then ended
  * after the grace period, licences unpaid past their terms, reminders before a prepaid period ends, abandoned
- * checkouts, overdue hiring fees; then whatever grants ended or counter periods rolled is published. Offer follow-ups
- * (applications at "offer" for 45 days) are market's data: billing-status.md Q8.
+ * checkouts, overdue hiring fees, a follow-up task for each application at "offer" for 45 days (market's StaleOffers,
+ * read by the job before this transaction); then whatever grants ended or counter periods rolled is published.
  */
-export async function tick(tx: Tx): Promise<Record<string, number>> {
+export async function tick(tx: Tx, offers: readonly { application_id: string; org_id: string; job: string; since: string }[] = []): Promise<Record<string, number>> {
   const out: Record<string, number> = {};
   const l = await lifecycle(tx);
 
@@ -88,6 +88,12 @@ export async function tick(tx: Tx): Promise<Record<string, number>> {
     update billing.hire_fees set overdue_notified_at = now() where status = 'invoiced' and due_at < now() and overdue_notified_at is null
     returning org_id::text, invoice_id::text, amount::text`)
     await notice(tx, "org", r.org_id, "billing_hire_fee_overdue", r.invoice_id, { amount: Number(r.amount) });
+
+  for (const o of offers)
+    await tx`
+      insert into billing.tasks (kind, subject_type, subject_id, ref_id, detail)
+      values ('offer_follow_up', 'org', ${o.org_id}, ${o.application_id}, ${JSON.stringify({ job: o.job, since: o.since })}::text::jsonb)
+      on conflict do nothing`;
 
   // Grants that ended on their own (trials, add-ons, admin grants, sponsorships), counter periods that rolled, and
   // organisations whose hiring fee just became overdue.

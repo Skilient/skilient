@@ -31,6 +31,7 @@ export const CONFIG_KEYS = [
   // Trust holds every key (W10): these also start with a service's name.
   "credentials.limits",
   "billing.add_ons",
+  "billing.beta",
   "billing.company",
   "billing.hire_fees",
   "billing.lifecycle",

@@ -52,11 +52,11 @@ describe("trust tables refuse every other service", () => {
     await expect(content.unsafe(`update trust.${table} set ${FIRST[table]!} = null`)).rejects.toThrow(/permission denied/);
   });
 
-  it("trust's own role reads its tables, and the 43 config keys arrive with a value each", async () => {
+  it("trust's own role reads its tables, and the 44 config keys arrive with a value each", async () => {
     for (const table of TABLES) await expect(trust.unsafe(`select count(*) from trust.${table}`)).resolves.toBeDefined();
     const [r] = await trust<{ keys: number; values: number }[]>`
       select (select count(*)::int from trust.config_keys) as keys, (select count(distinct key)::int from trust.config) as values`;
-    expect(r).toEqual({ keys: 43, values: 43 });
+    expect(r).toEqual({ keys: 44, values: 44 });
   });
 
   it("the audit log and config versions are append-only; a sanction is only lifted; an appeal's decision never changes", async () => {

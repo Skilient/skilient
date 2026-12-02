@@ -2,6 +2,7 @@ import type { Subject } from "../domain/entitlements";
 import { checkGateway, planLine, planRank, upgradeCredit, type Quote } from "../domain/pricing";
 import { refused, refusedWith } from "../refusals";
 import { config, lifecycle, limit, money, plan, stamp, type Doc, type Tx, type Db } from "./db";
+import { betaFreePro } from "./entitlements";
 import { current, quoteFor } from "./lifecycle";
 import { detailsOf } from "./parties";
 
@@ -55,6 +56,7 @@ export async function createCheckout(tx: Tx, me: string, type: Subject, id: stri
   const pl = await plan(tx, p.plan);
   if (!pl || !pl.active || !pl.self_serve || pl.audience !== type) throw refused("that_plan_isn_t_available_here");
   if (type === "user" && state.role !== "student") throw refused("student_pro_is_for_students");
+  if (type === "user" && (await betaFreePro(tx))) throw refused("pro_is_free_during_beta");
   if (type === "org" && !state.verified) throw refused("your_organisation_needs_to_be_verified_before_it");
   if (type === "org" && p.currency === "PKR" && !(await detailsOf(tx, id)).province) throw refused("add_your_organisation_s_province_first_it_decide");
   if (!p.currency || !checkGateway(p.gateway, p.currency) || (type !== "org" && p.currency !== "PKR")) throw refused("that_payment_option_isn_t_available");

@@ -16,10 +16,12 @@
  */
 import { BillingService } from "@skilient/contracts/billing/v1/billing_pb";
 import { NotifyService } from "@skilient/contracts/notify/v1/notify_pb";
+import { TrustService } from "@skilient/contracts/trust/v1/trust_pb";
 import { ConnectError } from "@connectrpc/connect";
 import { appendEvents, refusalReason } from "@skilient/platform";
 import { describeTransports } from "@skilient/testing";
 import { afterAll, describe, expect, it } from "vitest";
+import { jobOf } from "../../../market/test/world";
 import { contentEntitlementsOf } from "../../../content/test/contract/world";
 import { credentialsEntitlementsOf } from "../../../credentials/test/contract/world";
 import { marketEntitlementsOf, marketPeriodOf } from "../../../market/test/world";
@@ -27,7 +29,7 @@ import { capturesOf, signalsOf } from "../../../trust/test/world";
 import { signSimulated, simulatedWebhook } from "../../src/domain/gateways/simulated";
 import { helpers } from "../contract/helpers";
 import { billingWorld, HOSTED, NU, stopWorlds, type BillingWorld } from "../contract/world";
-import { grantsOf, hireFeesOf, invoicesOf, publishedOf, runBillingJob, subscriptionsOf, takeQueued } from "../world";
+import { grantsOf, hireFeesOf, invoicesOf, publishedOf, runBillingJob, setBeta, subscriptionsOf, takeQueued } from "../world";
 
 const worlds: BillingWorld[] = [];
 let w: BillingWorld;
@@ -60,6 +62,7 @@ describeTransports(
 
     describe("students", () => {
       it("a student tries Pro, pays on the simulated checkout and gets a receipt; Student Pro reaches every copy", async () => {
+        await setBeta(w, false);
         const s = await h.student("Amna Payer");
         expect(await contentEntitlementsOf(w.content, s.id)).toEqual({});
         const { subscriptionId } = await b().startTrial({}, h.as(s.token));
@@ -99,6 +102,7 @@ describeTransports(
       });
 
       it("a failed simulated payment charges nothing", async () => {
+        await setBeta(w, false);
         const s = await h.student("Bilal Declined");
         const c = await h.checkout(s, "user", "student_pro_yearly");
         expect(await h.complete(s, c.session_id, "failed")).toBe("checkout_failed");
@@ -265,6 +269,7 @@ describeTransports(
       });
 
       it("a deleted account's grants go; its documents stay with the id cleared; billing confirms the deletion", async () => {
+        await setBeta(w, false);
         const s = await h.student("Dana Deleted");
         await h.buy(s, "user", "student_pro_monthly");
         expect((await invoicesOf(w, s.id)).length).toBe(1);
@@ -282,6 +287,7 @@ describeTransports(
 
     describe("gateway webhooks (web forwards the raw body and headers)", () => {
       it("a signed event is stored and applied once; a replay changes nothing; tampered, unsigned or stale ones are refused and signalled", async () => {
+        await setBeta(w, false);
         const s = await h.student("Webhook Payer");
         const c = await h.checkout(s, "user", "student_pro_monthly");
         const hook = await simulatedWebhook(w.simulatedSecret, "payment.succeeded", { session_id: c.session_id, payment_id: "pay_hook_1", amount: 399, currency: "PKR", method: "card", saved_method_ref: "pm_hook" });
@@ -306,7 +312,95 @@ describeTransports(
       });
     });
 
+    describe("market's half (billing-status.md Q1, Q4, Q5, Q8)", () => {
+      it("a sponsored post gets its label; a downgrade pauses posts over the limit, keeps chosen seats and tells the admins; overdue fees stop credits; staff find students", async () => {
+        const boss = await h.staff("Sara Limits", ["super_admin", "accounts"]);
+        await h.portalsOn(boss);
+        await setBeta(w, false);
+        const { orgId, admin } = await h.organisation("Kestrel Limits", "kestrel-limits.test", boss);
+        const { subscriptionId } = await b().opsCompPlan({ subjectType: "org", subjectId: orgId, planId: "recruiter_growth_yearly", months: 6, reason: "Launch partner", poNumber: "" }, h.as(boss.token));
+        await h.settle();
+        const deadline = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
+        const jobs: string[] = [];
+        for (const title of ["Backend intern", "Frontend intern", "Data intern"]) {
+          const { jobId } = await h.m().saveJob(
+            { jobId: "", json: JSON.stringify({ title, type: "internship", location: "Lahore", salary_min: 40000, salary_max: 60000, deadline, description: "Build and run our payment APIs with the team, in Python, for three months.", min_skill_levels: [] }) },
+            h.as(admin.token),
+          );
+          await h.m().publishJob({ jobId }, h.as(admin.token));
+          jobs.push(jobId);
+        }
+        // Q5: a sponsored post's end reaches market's post (the label), never its order.
+        const sp = await b().createAddOnCheckout({ kind: "sponsored_post", quantity: 1, jobId: jobs[0]!, currency: "USD", key: `sp-${crypto.randomUUID()}`, origin: "https://app.test" }, h.as(admin.token));
+        expect(await h.complete(admin, h.json<{ session_id: string }>(sp).session_id)).toBe("paid");
+        expect((await jobOf(w, jobs[0]!))!.sponsored_until).not.toBeNull();
+
+        // Q4: the plan ends: live posts over Explore's one pause, newest first; the admins are told.
+        expect(await reason(h.m().chooseSeats({ keepUserIds: [crypto.randomUUID()] }, h.as(admin.token)))).toBe("choose_people_on_your_team");
+        await h.m().chooseSeats({ keepUserIds: [admin.id] }, h.as(admin.token));
+        await b().opsEndSubscription({ subscriptionId, reason: "Contract ended" }, h.as(boss.token));
+        await h.settle();
+        expect((await Promise.all(jobs.map((j) => jobOf(w, j)))).map((j) => j!.status)).toEqual(["live", "paused", "paused"]);
+        expect((await notices(admin.token)).find((n) => n.type === "billing_limits_applied")?.data).toMatchObject({ paused_posts: 2, subject: "org" });
+        expect(await reason(h.m().reopenPausedJob({ jobId: jobs[1]! }, h.as(admin.token)))).toBe("your_plan_s_live_posts_are_all_in_use");
+        await h.m().closeJob({ jobId: jobs[0]! }, h.as(admin.token));
+        expect(await reason(h.m().reopenPausedJob({ jobId: jobs[1]! }, h.as(admin.token)))).toBeNull();
+        // The slot check comes first (as the stack's): with the one live slot taken, even a closed post is refused so.
+        expect(await reason(h.m().reopenPausedJob({ jobId: jobs[0]! }, h.as(admin.token)))).toBe("your_plan_s_live_posts_are_all_in_use");
+
+        // Q1: credits are spent in billing; an overdue hiring fee refuses with the stack's wording.
+        const asMarket = env().client(BillingService, "market");
+        await b().opsGrant({ subjectType: "org", subjectId: orgId, key: "contact.credits", valueJson: "2", endsAt: new Date(Date.now() + 30 * 86_400_000).toISOString(), reason: "Launch partner" }, h.as(boss.token));
+        expect((await asMarket.consumeQuota({ subjectId: orgId, key: "contact.credits", amount: 1 }, { ...env().call(), headers: { "idempotency-key": crypto.randomUUID() } })).remaining).toBe(1);
+        await asMarket.releaseQuota({ subjectId: orgId, key: "contact.credits", amount: 1 }, { ...env().call(), headers: { "idempotency-key": crypto.randomUUID() } });
+        await w.market.begin((tx) =>
+          appendEvents(tx, [{ type: "hire.recorded", subjects: [orgId], payload: { hire_id: crypto.randomUUID(), org_id: orgId, student_id: crypto.randomUUID(), job_id: jobs[2]!, job_type: "internship", kind: "intern", hired_by: admin.id, hired_at: new Date().toISOString() } }]),
+        );
+        await h.settle();
+        await w.billing`update billing.hire_fees set due_at = now() - interval '1 day' where org_id = ${orgId}`;
+        expect(await reason(asMarket.consumeQuota({ subjectId: orgId, key: "contact.credits", amount: 1 }, { ...env().call(), headers: { "idempotency-key": crypto.randomUUID() } }))).toBe("pay_the_overdue_hiring_fee_invoice_before_sendin");
+
+        // Q8: staff find a student by name (people's StudentsByName).
+        await h.student("Zebunnisa Findable");
+        const found = h.json<{ type: string; name: string }[]>(await b().opsBillingSearch({ q: "zebunnisa" }, h.read(boss.token)));
+        expect(found).toEqual([expect.objectContaining({ type: "user", name: "Zebunnisa Findable" })]);
+      });
+    });
+
+    describe("the beta (decision 2026-12-02: Pro plans free during beta)", () => {
+      it("every active student holds Student Pro free, every copy unlocks, the pages say so, and nothing sells it; staff switch it off", async () => {
+        await setBeta(w, true);
+        const s = await h.student("Beta Student");
+        expect(await contentEntitlementsOf(w.content, s.id)).toMatchObject({ "insights.post_survey": true });
+        expect(await credentialsEntitlementsOf(w.credentials, s.id)).toMatchObject({ "cv.pdf_export": true, "cv.templates": 5, "cv.refresh_on_demand": true });
+        expect(await marketEntitlementsOf(w, s.id)).toMatchObject({ "privacy.viewer_names": true, "privacy.record_viewers": true });
+        expect(await grantsOf(w, s.id)).toEqual([]);
+        const o = h.json<{ beta: { free_pro: boolean; message: string; features: { key: string; label: string }[] }; trial_available: boolean; plans: { id: string; free_during_beta?: boolean }[]; entitlements: { values: Record<string, unknown> } }>(
+          await b().billingOverview({ subject: "user" }, h.read(s.token)),
+        );
+        expect(o.beta).toMatchObject({ free_pro: true, message: "Pro plans available for free during beta phase" });
+        expect(o.beta.features.map((f) => f.key).sort()).toEqual(["cv.insights", "cv.pdf_export", "cv.refresh_on_demand", "cv.templates", "cv.viewer_names", "insights.post_survey", "privacy.record_viewers"]);
+        expect(o.trial_available).toBe(false);
+        expect(o.plans.every((p) => p.free_during_beta === true)).toBe(true);
+        expect(o.entitlements.values["student.plan"]).toBe("pro");
+        expect(await reason(b().startTrial({}, h.as(s.token)))).toBe("pro_is_free_during_beta");
+        expect(await reason(b().createCheckout({ subject: "user", planId: "student_pro_monthly", currency: "PKR", key: `beta-${crypto.randomUUID()}`, origin: "https://app.test" }, h.as(s.token)))).toBe("pro_is_free_during_beta");
+
+        // Staff end the beta on /ops/config: every student's free Pro goes.
+        const boss = await h.staff("Sara Beta", ["super_admin"]);
+        const t = env().client(TrustService);
+        const k = h.json<{ key: string; version: number }[]>(await t.opsConfigKeys({}, h.read(boss.token))).find((x) => x.key === "billing.beta")!;
+        await t.opsSetConfig({ key: "billing.beta", valueJson: JSON.stringify({ free_pro: false }), reason: "Beta over", expectedVersion: k.version }, h.as(boss.token));
+        await h.settle();
+        await job("entitlements-backfill");
+        expect(await contentEntitlementsOf(w.content, s.id)).toEqual({});
+        expect(await credentialsEntitlementsOf(w.credentials, s.id)).toEqual({});
+        expect(h.json<{ beta: { free_pro: boolean } }>(await b().billingOverview({ subject: "user" }, h.read(s.token))).beta.free_pro).toBe(false);
+      });
+    });
+
     describe("what only the web can check (W13)", () => {
+      it.todo("W13: the pricing page, the subscription panel and the billing menu show \"Pro plans available for free during beta phase\" and the features students get free, from BillingOverview's beta block, while billing.beta.free_pro is on");
       it.todo("W13: /billing/checkout/[session] (the simulated gateway's page) and /billing/return/[session] polling the session, never the redirect");
       it.todo("W13: the upgrade sheet on a payment_required refusal (PT402), and no checkout link anywhere while the portals and billing are off");
       it.todo("W13: /settings/billing, /org/billing and /uni/billing from BillingOverview (members, live and paused posts from market's pages)");

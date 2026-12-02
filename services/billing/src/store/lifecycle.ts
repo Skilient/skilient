@@ -248,7 +248,9 @@ export async function fulfilAddOn(tx: Tx, orderId: string): Promise<void> {
       returning id::text`;
     grant = g!.id;
   } else {
-    await tx`update billing.add_on_orders set sponsored_until = now() + make_interval(days => ${cfg.days}) where id = ${o.id}`;
+    const [u] = await tx<{ until: string }[]>`
+      update billing.add_on_orders set sponsored_until = now() + make_interval(days => ${cfg.days}) where id = ${o.id} returning sponsored_until::text as until`;
+    await publish(tx, [{ type: "job.sponsored", subjects: [o.job_id!], payload: { job_id: o.job_id, org_id: o.subject_id, until: u!.until } }]);
   }
   await tx`update billing.add_on_orders set status = 'fulfilled', fulfilled_at = now(), grant_id = ${grant} where id = ${o.id}`;
   await syncPublished(tx, [{ type: "org", id: o.subject_id }]);

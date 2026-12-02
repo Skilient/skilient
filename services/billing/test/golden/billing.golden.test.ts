@@ -18,9 +18,11 @@
  * 6. One deliberate difference: deleting an issued invoice is refused by billing's grants (no delete) before the
  *    trigger the stack relied on, with the same SQLSTATE (42501) and Postgres' own wording; that step compares the code.
  * 7. Replayed cases: entitlements (merge, effective with my_entitlements and require_entitlement), quotas (consume,
- *    periods), checkout (pricing, plan changes), invoices (numbering), events (the outcomes of paid, failed and
- *    refunded deliveries). The tick, staff, account, add-on and hiring-fee cases are held by the journeys
- *    (test/journeys/money.journey.test.ts, concurrency.journey.test.ts) and listed in docs/azure/billing-status.md.
+ *    periods), checkout (pricing, plan changes), invoices (numbering, hiring-fee disputes), events (the outcomes of
+ *    paid, failed and refunded deliveries), the tick's counts, account details, licence requests and sponsorship. The
+ *    staff tools, add-on checkouts and the documents' full rows are held by the contract test and journeys
+ *    (test/journeys/money.journey.test.ts, concurrency.journey.test.ts), listed in docs/azure/billing-status.md.
+ *    The tick's own count of what it published (billing's, the stack had none) is left out.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -37,7 +39,9 @@ import * as C from "../../src/store/checkout";
 import { keyOf } from "../../src/store/db";
 import * as E from "../../src/store/entitlements";
 import { issue } from "../../src/store/invoices";
-import { startTrial } from "../../src/store/account";
+import { disputeHireFee, hireFee, requestLicence, saveDetails, startTrial } from "../../src/store/account";
+import { sync as sponsorshipSync } from "../../src/store/sponsorship";
+import { day, sponsorshipEnd } from "../../src/domain/dates";
 import type { Parties } from "../../src/store/parties";
 import { applyIn, record } from "../../src/store/webhooks";
 import { tick } from "../../src/store/tick";
@@ -123,6 +127,8 @@ let sql: postgres.Sql;
 const ROLLBACK = new Error("rollback");
 
 async function seed(tx: Tx): Promise<void> {
+  // The stack had no beta switch: the recordings are with Student Pro sold, not given.
+  await tx`update billing.config set value = '{"free_pro": false}' where key = 'billing.beta'`;
   const year = F.finalYear(new Date());
   for (const u of F.USERS)
     await tx`insert into billing.members (user_id, role, status, university_id, graduation_year, onboarding_complete)
@@ -413,5 +419,126 @@ describe("billing goldens replayed on the port", () => {
       const up = await opened(F.RIYA, "org", "recruiter_growth_monthly", "failed-upgrade");
       const upgraded = await deliver("simulated", "evt_up", "payment.succeeded", { session_id: up.session_id, payment_id: "pay_golden_up", amount: up.amount, currency: "PKR", method: "card", saved_method_ref: "pm_up" });
       return { failedCheckout, cancelled, renewalFailed, secondFail, trial, converted, upgraded };
+    }));
+
+  const opened = async (tx: Tx, who: string, subject: string, plan: string, k: string) => {
+    const o = await checkout(tx, who, subject, plan, "PKR", "simulated", k);
+    if (!o.ok) throw new Error(o.message);
+    return o.value as C.Opened;
+  };
+  const deliverer = (tx: Tx) => async (gateway: string, eventId: string, type: string, event: Record<string, unknown>) => {
+    const r = await record(tx, gateway, { eventId, type, payload: {}, event, live: false });
+    return r.duplicate ? { recorded: { duplicate: true }, applied: null } : { recorded: { duplicate: false }, applied: await step(tx, (sp) => applyIn(sp, r.id!, parties())) };
+  };
+  const counts = (o: Record<string, number>) => {
+    const c = { ...o };
+    delete c["published"];
+    return c;
+  };
+
+  it("events: a renewal charged by the worker; refunds in part and in full; an add-on paid and refunded", () =>
+    run("events.json", "refunds", ["renewed", "partial", "full", "nothing", "addOnPaid", "addOnRefund", "unknown"], async (tx) => {
+      const deliver = deliverer(tx);
+      const org = await opened(tx, F.RIYA, "org", "recruiter_starter_monthly", "refund-org");
+      await deliver("simulated", "evt_pay_golden_r1", "payment.succeeded", { session_id: org.session_id, payment_id: "pay_golden_r1", amount: org.amount, currency: "PKR", method: "card", saved_method_ref: "pm_golden_card" });
+      const [sub] = await tx<{ id: string }[]>`select id::text from billing.subscriptions where subject_id = ${F.ORG} and status = 'active'`;
+      await tx`update billing.subscriptions set current_period_end = now() - interval '1 minute', current_period_start = now() - interval '30 days' where id = ${sub!.id}`;
+      await tick(tx);
+      const renewed = await deliver("worker", "charge:golden-renew-ok", "payment.succeeded", { subscription_id: sub!.id, gateway: "simulated", payment_id: "pay_golden_r2", amount: 16950, currency: "PKR", method: "card" });
+      const partial = await deliver("simulated", "re_golden_1", "payment.refunded", { payment_id: "pay_golden_r2", amount: 1000, currency: "PKR" });
+      const full = await deliver("simulated", "re_golden_2", "payment.refunded", { payment_id: "pay_golden_r2" });
+      const nothing = await deliver("simulated", "re_golden_3", "payment.refunded", { payment_id: "pay_golden_r2", amount: 5 });
+      const credits = (await val(tx, (sp) => C.createAddOnCheckout(sp, F.RIYA, F.ORG, true, [], { kind: "contact_credits", quantity: 10, job: null, currency: "PKR", gateway: "simulated", key: F.key("refund-credits") }))) as C.Opened;
+      const addOnPaid = await deliver("simulated", "evt_pay_golden_credits", "payment.succeeded", { session_id: credits.session_id, payment_id: "pay_golden_credits", amount: credits.amount, currency: "PKR", method: "card", saved_method_ref: "pm_golden_card" });
+      const addOnRefund = await deliver("simulated", "re_golden_4", "payment.refunded", { payment_id: "pay_golden_credits" });
+      const r = await record(tx, "simulated", { eventId: "re_golden_x", type: "payment.refunded", payload: {}, event: { payment_id: "nope" }, live: false });
+      const unknown = await step(tx, (sp) => applyIn(sp, r.id!, parties()));
+      return { renewed, partial, full, nothing, addOnPaid, addOnRefund, unknown };
+    }));
+
+  it("tick: trials, ended periods, grace, retries, licences, reminders", () =>
+    run("tick.json", "tick", ["first", "second", "retry", "grace"], async (tx) => {
+      const deliver = deliverer(tx);
+      await startTrial(tx, F.AMNA, { role: "student", status: "active" });
+      await tx`update billing.subscriptions set trial_ends_at = now() - interval '1 minute' where subject_id = ${F.AMNA}`;
+      await tx`
+        insert into billing.subscriptions (subject_type, subject_id, plan_id, status, gateway, live, payment_method, currency, period_amount, current_period_start, current_period_end) values
+          ('user', ${F.BILAL}, 'student_pro_monthly', 'active', 'simulated', false, 'wallet', 'PKR', 399, now() - interval '28 days', now() + interval '2 days'),
+          ('org', ${F.ORG}, 'recruiter_starter_monthly', 'active', 'simulated', false, 'card', 'PKR', 15000, now() - interval '31 days', now() - interval '1 hour'),
+          ('university', ${F.UNI}, 'uni_basic_yearly', 'active', 'manual', false, 'bank_transfer', 'PKR', 300000, now() - interval '60 days', now() + interval '300 days')`;
+      await tx`update billing.subscriptions set saved_method_ref = 'pm_golden' where subject_id = ${F.ORG}`;
+      const q = { lines: [{ description: "Basic licence", quantity: 1, unit_amount: 300000, amount: 300000 }], subtotal: 300000, tax_lines: [], tax_total: 0, total: 300000, currency: "PKR" as const, draft_reasons: [] };
+      await issue(tx, { type: "university", id: F.UNI, kind: "invoice", purpose: "licence", quote: q, live: false, status: "issued", dueAt: new Date(Date.now() - 20 * 86_400_000), billTo: {} });
+      const first = counts(await tick(tx));
+      const second = counts(await tick(tx));
+      const [sub] = await tx<{ id: string }[]>`select id::text from billing.subscriptions where subject_id = ${F.ORG}`;
+      await deliver("worker", "charge:golden-tick-1", "payment.failed", { subscription_id: sub!.id, gateway: "simulated", reason: "card_declined" });
+      await tx`update billing.subscriptions set next_retry_at = now() - interval '1 minute' where id = ${sub!.id}`;
+      const retry = counts(await tick(tx));
+      await deliver("worker", "charge:golden-tick-2", "payment.failed", { subscription_id: sub!.id, gateway: "simulated", reason: "card_declined" });
+      await tx`update billing.subscriptions set grace_ends_at = now() - interval '1 minute' where id = ${sub!.id}`;
+      const grace = counts(await tick(tx));
+      return { first, second, retry, grace };
+    }));
+
+  it("invoices: disputing a hiring fee", () =>
+    run("invoices.json", "hireFees", ["dispute"], async (tx) => {
+      await hireFee(tx, { hire_id: crypto.randomUUID(), org_id: F.ORG, kind: "intern", hired_at: new Date().toISOString() }, {});
+      const [f] = await tx<{ id: string }[]>`select id::text from billing.hire_fees where org_id = ${F.ORG}`;
+      const as = (who: string, kind: string, reason: string) =>
+        step(tx, async (sp) => {
+          const s = subjectOf(who, "org", "pay");
+          await disputeHireFee(sp, s.id, f!.id, kind, reason);
+          return "";
+        });
+      return {
+        dispute: {
+          short: await as(F.RIYA, "candidate_withdrew", "short"),
+          kind: await as(F.RIYA, "other", "The candidate never started."),
+          student: await as(F.AMNA, "candidate_withdrew", "The candidate never started."),
+          ok: await as(F.OMAR, "candidate_withdrew", "The candidate never started."),
+          again: await as(F.RIYA, "candidate_withdrew", "The candidate never started."),
+        },
+      };
+    }));
+
+  it("account: details, licence requests and sponsorship", () =>
+    run("account.json", "details", ["details", "licence", "growth", "again", "ending", "endsAt", "restored", "endDate"], async (tx) => {
+      const pay = (who: string, subject: string, body: (sp: Tx, s: { type: Subject; id: string }) => Promise<void>) =>
+        step(tx, async (sp) => {
+          const s = subjectOf(who, subject, "pay");
+          await body(sp, s);
+          return "";
+        });
+      await tx`update billing.details set ntn = null, address = null`;
+      const details = {
+        org: await pay(F.OMAR, "org", (sp, s) => saveDetails(sp, s.type, s.id, { province: "Punjab", ntn: "7654321-0", address: "2 Golden Street, Lahore" })),
+        badProvince: await pay(F.RIYA, "org", (sp, s) => saveDetails(sp, s.type, s.id, { province: "Mars" })),
+        uni: await pay(F.UMA, "university", (sp, s) => saveDetails(sp, s.type, s.id, { ntn: "1112223-4", address: "Golden Campus, Karachi" })),
+        student: await pay(F.AMNA, "user", (sp, s) => saveDetails(sp, s.type, s.id, {})),
+        saved: [
+          ...(await tx`select address as billing_address, ntn as billing_ntn, province from billing.details where subject_id = ${F.ORG}`),
+          ...(await tx`select address as billing_address, ntn as billing_ntn, province from billing.details where subject_id = ${F.UNI}`),
+        ],
+      };
+      const licence = {
+        badLevel: await pay(F.UMA, "university", (sp, s) => requestLicence(sp, F.UMA, s.id, "gold", "")),
+        long: await pay(F.UMA, "university", (sp, s) => requestLicence(sp, F.UMA, s.id, "basic", "x".repeat(1001))),
+        ok: await pay(F.UMA, "university", (sp, s) => requestLicence(sp, F.UMA, s.id, "campus", "  For all students  ")),
+        notOwner: await pay(F.RIYA, "university", (sp, s) => requestLicence(sp, F.RIYA, s.id, "campus", "")),
+        tasks: [...(await tx`select kind, subject_type::text, detail - 'by' as detail from billing.tasks where subject_id = ${F.UNI}`)],
+      };
+      const facts = { claimed: parties().subjects.universities, unis: parties().unis };
+      await grant(tx, "university", F.UNI, "uni.plan", "growth");
+      await grant(tx, "university", F.UNI, "uni.sponsored_pro", "final_year");
+      const growth = await sponsorshipSync(tx, facts);
+      const again = await sponsorshipSync(tx, facts);
+      await tx`update billing.entitlement_grants set revoked_at = now(), revoked_reason = 'golden downgrade' where subject_id = ${F.UNI} and key = 'uni.sponsored_pro'`;
+      const ending = await sponsorshipSync(tx, facts);
+      const end = sponsorshipEnd(new Date(), 30);
+      const [e] = await tx<{ ok: boolean }[]>`select bool_and(ends_at = ${end.toISOString()}::timestamptz) as ok from billing.entitlement_grants where source = 'sponsorship' and source_id = ${F.UNI}`;
+      await grant(tx, "university", F.UNI, "uni.sponsored_pro", "all");
+      const restored = await sponsorshipSync(tx, facts);
+      return { details, licence, growth, again, ending, endsAt: e!.ok, restored, endDate: `${day(end).slice(0, 2)}:${String(end.getTime() > Date.now() + 30 * 86_400_000)}` };
     }));
 });

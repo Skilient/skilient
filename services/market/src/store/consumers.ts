@@ -4,6 +4,7 @@ import { z } from "zod";
 import { caseDecided } from "./comms";
 import { publish, type Tx } from "./db";
 import { fileReleased, memberChanged } from "./orgs";
+import { applyOrgLimits, LIMIT_KEYS } from "./limits";
 import { dropFromIndex } from "./talent";
 import { seatChanged } from "./uni";
 
@@ -32,6 +33,7 @@ export const COPY_EVENTS = [
   "config.portals_changed",
   "case.resolved",
   "entitlement.changed",
+  "job.sponsored",
   "event.updated",
   "induction.changed",
 ] as const;
@@ -44,6 +46,7 @@ const OWNER: Record<(typeof COPY_EVENTS)[number], readonly string[]> = {
   "config.portals_changed": ["svc_trust"],
   "case.resolved": ["svc_trust"],
   "entitlement.changed": ["svc_billing"],
+  "job.sponsored": ["svc_billing"],
   "event.updated": ["svc_community"],
   "induction.changed": ["svc_community"],
 };
@@ -70,6 +73,7 @@ const S = {
   config: z.object({ key: z.string().max(80), version: z.number().int().optional(), value: z.unknown() }),
   portals: z.object({ recruiter: z.boolean(), university: z.boolean(), faculty: z.boolean() }),
   resolved: z.object({ case_id: id, staff_id: id.nullable().optional(), action: z.string().max(40).nullable().optional() }),
+  sponsored: z.object({ job_id: id, org_id: id, until: z.string().max(40).nullable() }),
   entitlement: z.object({ subject_id: id, key: z.string().max(80), value: z.unknown(), period_start: z.string().max(40).nullable().optional() }),
   event: z.object({ event_id: id, society_id: id.nullable().optional(), university_id: id.nullable().optional(), status: z.string().max(20), starts_at: ts, paid: z.boolean().optional() }),
   induction: z.object({ round_id: id, society_id: id.nullable().optional(), university_id: id.nullable().optional(), status: z.string().max(20), deadline: ts }),
@@ -160,6 +164,14 @@ export async function applyCopyEvent(tx: Tx, event: Pick<LoggedEvent, "type" | "
           insert into market.entitlements (subject_id, key, value, period_start)
           values (${p.subject_id}, ${p.key}, ${JSON.stringify(p.value)}::text::jsonb, ${p.period_start ?? null}::text::timestamptz)
           on conflict (subject_id, key) do update set value = excluded.value, period_start = excluded.period_start, updated_at = now()`;
+      if (LIMIT_KEYS.includes(p.key)) await applyOrgLimits(tx, p.subject_id);
+      return "applied";
+    }
+    case "job.sponsored": {
+      // The Sponsored label (job_posts.sponsored_until; billing's add-on). Never ranks a post above others.
+      const p = parse(S.sponsored);
+      if (!p) return "invalid_payload";
+      await tx`update market.job_posts set sponsored_until = ${p.until}::text::timestamptz where id = ${p.job_id} and org_id = ${p.org_id}`;
       return "applied";
     }
     case "event.updated": {

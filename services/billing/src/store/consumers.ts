@@ -1,4 +1,4 @@
-import { createConsumer, startCall, type Consumer, type LoggedEvent, type Logger } from "@skilient/platform";
+import { createConsumer, enqueue, startCall, type Consumer, type LoggedEvent, type Logger } from "@skilient/platform";
 import type postgres from "postgres";
 import { z } from "zod";
 import type { Ports } from "../ports";
@@ -29,7 +29,7 @@ const OWNER: Record<(typeof COPY_EVENTS)[number], string> = {
   "hire.recorded": "svc_market",
   "user.deleted": "svc_identity",
 };
-export const COPIED_KEYS = ["billing.add_ons", "billing.lifecycle", "billing.hire_fees", "billing.company", "billing.live_mode", "billing.simulated_testers"];
+export const COPIED_KEYS = ["billing.add_ons", "billing.beta", "billing.lifecycle", "billing.hire_fees", "billing.company", "billing.live_mode", "billing.simulated_testers"];
 
 const id = z.uuid();
 const S = {
@@ -67,6 +67,9 @@ export async function applyCopyEvent(tx: Tx, event: Event, parties: Parties = no
         values (${p.user_id}, ${p.role}, ${p.status}, ${p.university_id}, ${p.graduation_year ?? null}, ${p.onboarding_complete})
         on conflict (user_id) do update set role = excluded.role, status = excluded.status, university_id = excluded.university_id,
           graduation_year = excluded.graduation_year, onboarding_complete = excluded.onboarding_complete, updated_at = now()`;
+      // A student who joins, leaves or stops being active gains or loses the beta's free Pro.
+      const [known] = await tx`select 1 from billing.published where subject_id = ${p.user_id} limit 1`;
+      if (p.role === "student" || known) await syncPublished(tx, [{ type: "user", id: p.user_id }]);
       return "applied";
     }
     case "config.changed": {
@@ -75,6 +78,8 @@ export async function applyCopyEvent(tx: Tx, event: Event, parties: Parties = no
       await tx`
         insert into billing.config (key, value, version) values (${p.key}, ${JSON.stringify(p.value)}::text::jsonb, ${p.version ?? 1})
         on conflict (key) do update set value = excluded.value, version = excluded.version, updated_at = now() where billing.config.version <= excluded.version`;
+      // Switching the beta on or off republishes every subject (every student's Pro appears or goes).
+      if (p.key === "billing.beta") await enqueue(tx, { kind: "entitlements-backfill", dedupeKey: `entitlements-backfill-beta-${p.version ?? 1}` });
       return "applied";
     }
     case "hire.recorded": {

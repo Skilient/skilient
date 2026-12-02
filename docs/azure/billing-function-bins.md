@@ -140,12 +140,12 @@ The list was made by rule from the local stack's catalogue (`pg_proc`), not the 
 
 | Function | Owner |
 | --- | --- |
-| `apply_org_limits` | market (W11 follow-up, billing-status.md Q5: members over the seat limit, posts over the live-post limit, API tokens below api.access, on entitlement.changed; billing publishes the values) |
-| `choose_seats` | market (org_members.seat_keep; Q5) |
+| `apply_org_limits` | market (`src/store/limits.ts`, on entitlement.changed; billing-status.md Q4) |
+| `choose_seats` | market (`ChooseSeats`) |
 | `org_entitled` | market (W11, its copy; billing publishes) |
 | `org_limit` | market (W11, its copy; billing publishes) |
 | `org_seat_count` | market (W11, `seatCount`) |
-| `reopen_paused_job` | market (job posts; Q5) |
+| `reopen_paused_job` | market (`ReopenPausedJob`) |
 | `require_org_entitled` | market (W11, its copy of recruit.shortlists) |
 | `uni_entitled` | market (W11, its copy; billing publishes uni.dashboard_full derived) |
 | `uni_licence_start` | market (W11, fairs and hackathons; the start arrives as entitlement.changed `period_start`) |
@@ -171,8 +171,8 @@ Recorded by `packages/testing/test/billing.golden.test.ts` on the local stack (f
 | `entitlements.json` | `merge` (entitlement_value and entitled per subject type, aliases, unknown and wrong-subject keys, ended and revoked grants, check_grant's refusals), `effective` (effective_entitlements per subject type, my_entitlements and require_entitlement per caller) | both |
 | `quotas.json` | `consume` (consume_quota and release_quota with add-on top-ups, oldest-ending first, refusals), `periods` (billing period, month, quarter, licence year; a new period's counter) | both |
 | `checkout.json` | `pricing` (create_checkout's price and tax, every refusal), `changes` (upgrade credit, prepaid renewal, same plan, downgrade, past due), `addOns` (add-on and invoice checkouts, checkout_session, cancel_checkout) | `pricing`, `changes`; `addOns` by the journeys |
-| `events.json` | `paid`, `failed`, `refunds` (record_billing_event and billing_apply_event for each normalised event) | `paid`, `failed` (outcomes); `refunds` by the journeys |
-| `tick.json` | `tick`, `rolls` (billing_tick's every branch) | by the journeys |
-| `invoices.json` | `numbering` (SKL, TEST, -CN, gapless; immutability), `hireFees` (a hire's fee, waived by the plan, the document, disputes) | `numbering` (numbers and refusals); `hireFees` by the journeys |
+| `events.json` | `paid`, `failed`, `refunds` (record_billing_event and billing_apply_event for each normalised event) | `paid`, `failed`, `refunds` (outcomes) |
+| `tick.json` | `tick`, `rolls` (billing_tick's every branch) | `tick` (counts); `rolls` by the journeys |
+| `invoices.json` | `numbering` (SKL, TEST, -CN, gapless; immutability), `hireFees` (a hire's fee, waived by the plan, the document, disputes) | `numbering` (numbers and refusals), `hireFees` (disputes) |
 | `ops.json` | `grants`, `money`, `tools` (every ops_* function with its audit rows) | by the contract test and journeys |
-| `account.json` | `plans`, `details` (trials, plan changes, cancelling, overviews, details, licence requests, sponsorship_sync) | by the journeys |
+| `account.json` | `plans`, `details` (trials, plan changes, cancelling, overviews, details, licence requests, sponsorship_sync) | `details`; `plans` by the journeys |

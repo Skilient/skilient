@@ -333,9 +333,8 @@ export function createApi(deps: ApiDeps): ServiceImpl<typeof B.BillingService> {
       const q = req.q.trim().toLowerCase();
       if (q.length < 2) return { json: "[]" };
       const uuid = Uuid.safeParse(q).success ? q : null;
-      const members = (await sql<{ user_id: string }[]>`select user_id::text from billing.members where role = 'student' order by user_id limit 5000`).map((m) => m.user_id);
       const [matches, p] = await Promise.all([
-        deps.ports.filterByName(members, q, onward(ctx)).catch(() => [] as string[]),
+        deps.ports.studentsByName(q, onward(ctx)).catch(() => [] as string[]),
         partiesFor(deps, ctx, { query: q, ...(uuid ? { users: [uuid], orgs: [uuid], universities: [uuid] } : {}) }),
       ]);
       const users = [...new Set([...matches, ...(uuid && p.cards.has(uuid) ? [uuid] : [])])].slice(0, 40);

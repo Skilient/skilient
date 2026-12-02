@@ -67,6 +67,8 @@ export const callers: CallerPolicy<typeof MarketService> = {
   saveJob: WEB,
   publishJob: WEB,
   closeJob: WEB,
+  reopenPausedJob: WEB,
+  chooseSeats: WEB,
   jobsForOrg: WEB,
   jobGet: WEB,
   jobPublic: WEB,
@@ -213,6 +215,7 @@ export const callers: CallerPolicy<typeof MarketService> = {
   opsInboxQueues: ["trust"],
   appealSubjects: ["trust"],
   billingSubjects: ["billing"],
+  staleOffers: ["billing"],
 };
 
 /** Staff roles (identity's). */

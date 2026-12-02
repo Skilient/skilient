@@ -3,7 +3,7 @@ import type { HandlerContext, ServiceImpl } from "@connectrpc/connect";
 import * as M from "@skilient/contracts/market/v1/market_pb";
 import { z } from "zod";
 import { member, portals, type Row } from "../store/db";
-import { billingSubjects } from "../store/billing";
+import { billingSubjects, staleOffers } from "../store/billing";
 import * as OP from "../store/openings";
 import { doc, json, me, onward, opt, parse, staff, write, type ApiDeps } from "./util";
 
@@ -176,6 +176,10 @@ export function studentsApi(deps: ApiDeps): Impl {
       const ids = (xs: string[]) => xs.map((x) => parse(z.uuid(), x));
       const v = await billingSubjects(sql, { orgIds: ids(req.orgIds), universityIds: ids(req.universityIds), userId: req.userId === "" ? null : parse(z.uuid(), req.userId), query: req.query.slice(0, 100) });
       return create(M.BillingSubjectsResponseSchema, { json: JSON.stringify(v) });
+    },
+    async staleOffers(req) {
+      const days = parse(z.number().int().min(1).max(3650), req.days);
+      return create(M.StaleOffersResponseSchema, { json: JSON.stringify(await staleOffers(sql, days)) });
     },
   };
 }

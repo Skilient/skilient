@@ -13,7 +13,7 @@ import { describeTransports } from "@skilient/testing";
 import { afterAll, describe, expect, it } from "vitest";
 import { callers } from "../../src/authorize";
 import { auditRowsOf } from "../../../trust/test/world";
-import { billingAudit } from "../world";
+import { billingAudit, setBeta } from "../world";
 import { helpers } from "./helpers";
 import { billingWorld, HOSTED, NU, stopWorlds, type BillingWorld } from "./world";
 
@@ -153,6 +153,7 @@ describeTransports(
         await b().opsResolveHireFee({ feeId: org.hire_fees.find((f) => f.kind === "full_time")!.id, outcome: "waived", reason: "Agreed, waived" }, as());
         await b().opsSetTaxRate({ province: "Punjab", label: "Punjab sales tax on services", rate: 0.16, effectiveFrom: new Date().toISOString().slice(0, 10), reason: "Accountant advice" }, as());
 
+        await setBeta(w, false);
         const s = await h.student("Bilal Simulated");
         await h.buy(s, "user", "student_pro_monthly");
         const sub = h.json<{ subscriptions: { id: string }[] }>(await b().opsBillingSubject({ subjectType: "user", subjectId: s.id }, h.read(boss.token)));

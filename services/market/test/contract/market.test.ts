@@ -53,7 +53,7 @@ const STAFF_READS = [
   "opsUniQuestions",
   "opsUniversityHides",
 ];
-const SERVICE_CALLS = ["noticeFacts", "opsInboxQueues", "appealSubjects", "awardsFor", "billingSubjects"];
+const SERVICE_CALLS = ["noticeFacts", "opsInboxQueues", "appealSubjects", "awardsFor", "billingSubjects", "staleOffers"];
 const all = MarketService.methods.map((x) => x.localName);
 const PORTAL_METHODS = Object.keys(PORTAL);
 /** Open to signed-in users (or anyone) whatever the flag: Openings, leads, events, the /u pages, hackathon pages. */

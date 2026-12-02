@@ -5,7 +5,7 @@ import { adapterFor, simulatedAllowed, type BillingGateways } from "../domain/ga
 import { WebhookRejected, type VerifiedEvent } from "../domain/gateways/types";
 import type { Quote } from "../domain/pricing";
 import type { Ports } from "../ports";
-import { lifecycle, money, plan, type Doc, type Tx } from "./db";
+import { lifecycle, money, plan, publish, type Doc, type Tx } from "./db";
 import { syncPublished } from "./entitlements";
 import { documentForPayment, issue } from "./invoices";
 import { applySubscriptionPayment, expire, fulfilAddOn, roll, subscription, syncPlanGrants, type Session } from "./lifecycle";
@@ -207,7 +207,10 @@ export async function applyIn(tx: Tx, id: string, parties: Parties): Promise<str
             select o.id::text, o.grant_id::text, o.subject_id::text from billing.add_on_orders o join billing.checkout_sessions cs on cs.add_on_order_id = o.id where cs.id = ${pay.checkout_session_id}`;
           if (o) {
             if (o.grant_id) await tx`update billing.entitlement_grants set revoked_at = now(), revoked_reason = 'refunded' where id = ${o.grant_id} and revoked_at is null`;
-            await tx`update billing.add_on_orders set status = 'refunded', sponsored_until = case when kind = 'sponsored_post' then null else sponsored_until end where id = ${o.id}`;
+            const [j] = await tx<{ job_id: string | null }[]>`
+              update billing.add_on_orders set status = 'refunded', sponsored_until = case when kind = 'sponsored_post' then null else sponsored_until end
+               where id = ${o.id} returning case when kind = 'sponsored_post' then job_id::text end as job_id`;
+            if (j?.job_id) await publish(tx, [{ type: "job.sponsored", subjects: [j.job_id], payload: { job_id: j.job_id, org_id: o.subject_id, until: null } }]);
             await syncPublished(tx, [{ type: "org", id: o.subject_id }]);
           }
         }

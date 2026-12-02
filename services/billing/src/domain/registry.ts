@@ -34,3 +34,6 @@ export const ENTITLEMENT_CHECKED_BUT_FREE: Record<string, string> = {
   publishJob: "Explore includes one live post; the slot limit is a count, not a paid feature",
   inviteOrgMember: "seats are a count on every plan, Explore included",
 };
+
+/** What the billing pages say while the beta gives Student Pro free (decision 2026-12-02). */
+export const BETA_MESSAGE = "Pro plans available for free during beta phase";

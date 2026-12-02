@@ -108,3 +108,24 @@ export async function setDetails(p: BillingParts, subjectType: "org" | "universi
     insert into billing.details (subject_type, subject_id, province, ntn, address) values (${subjectType}, ${subjectId}, ${d.province ?? null}, ${d.ntn ?? null}, ${d.address ?? null})
     on conflict (subject_id) do update set province = excluded.province, ntn = excluded.ntn, address = excluded.address`;
 }
+/** The beta switch as billing holds it (tests that sell Student Pro turn it off; staff use trust's /ops/config). */
+export async function setBeta(p: { billing: postgres.Sql }, freePro: boolean): Promise<void> {
+  await p.billing`update billing.config set value = ${JSON.stringify({ free_pro: freePro })}::text::jsonb where key = 'billing.beta'`;
+}
+
+/**
+ * A staff-style grant made straight in billing for other services' tests (a year long), then published as billing
+ * publishes (entitlement.changed): the real path the copies and ConsumeQuota read. `key` may be an alias.
+ */
+export async function grantInBilling(p: { billing: postgres.Sql }, subjectId: string, key: string, value: unknown): Promise<void> {
+  const { keyOf } = await import("../src/store/db");
+  const { syncPublished } = await import("../src/store/entitlements");
+  await p.billing.begin(async (tx) => {
+    const k = await keyOf(tx, key);
+    if (!k) throw new Error(`no billing key ${key}`);
+    await tx`
+      insert into billing.entitlement_grants (subject_type, subject_id, key, value, source, ends_at, reason)
+      values (${k.subject}, ${subjectId}, ${k.key}, ${JSON.stringify(value)}::text::jsonb, 'admin', now() + interval '1 year', 'test grant')`;
+    await syncPublished(tx, [{ type: k.subject, id: subjectId }]);
+  });
+}

@@ -5,7 +5,8 @@ import { companyComplete } from "../domain/pricing";
 import type { OrgFacts, UniFacts } from "../ports";
 import { refused } from "../refusals";
 import { company, liveMode, now, stamp, type Db, type Doc } from "./db";
-import { effective, entitled, quotaStatus, value } from "./entitlements";
+import { betaFreePro, effective, entitled, quotaStatus, value } from "./entitlements";
+import { BETA_MESSAGE } from "../domain/registry";
 import { current, type Subscription } from "./lifecycle";
 import { detailsOf } from "./parties";
 
@@ -82,14 +83,28 @@ export async function overview(db: Db, type: Subject, id: string, p: { name: str
               from billing.hire_fees where org_id = ${id} order by created_at desc limit 50`
         ).map((f) => ({ ...f, due_at: stamp(f["due_at"] as Date | null), created_at: stamp(f["created_at"] as Date) }))
       : null;
+  // The beta: the message, and every Student Pro feature a student gets free, with what it gives.
+  const free = await betaFreePro(db);
+  const beta = free
+    ? {
+        free_pro: true,
+        message: BETA_MESSAGE,
+        features: (
+          await db<{ key: string; label: string; value: unknown }[]>`
+            select k.key, k.label, g.value from billing.plans p cross join lateral jsonb_each(p.grants) g join billing.entitlement_keys k on k.key = g.key
+             where p.id = 'student_pro_monthly' and g.key <> 'student.plan' order by k.label`
+        ).map((f) => ({ key: f.key, label: f.label, value: f.value })),
+      }
+    : { free_pro: false, message: null, features: [] };
   return {
     subject_type: type,
     subject_id: id,
     name: p.name,
+    beta,
     subscription: await subscriptionJson(db, s),
     entitlements: await effective(db, type, id),
-    plans: await plansFor(db, type),
-    trial_available: type === "user" && claim!.n === 0 && !s && !pro,
+    plans: (await plansFor(db, type)).map((pl) => (free && pl["id"] && String(pl["id"]).startsWith("student_pro") ? { ...pl, free_during_beta: true } : pl)),
+    trial_available: type === "user" && !free && claim!.n === 0 && !s && !pro,
     sponsored: sp ? { university: p.uniName?.(sp.source_id) ?? null, ends_at: stamp(sp.ends_at) } : null,
     details: details ? { province: details.province, ntn: details.ntn, address: details.address } : null,
     hire_fees: hireFees,

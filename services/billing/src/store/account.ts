@@ -3,7 +3,7 @@ import type { Subject } from "../domain/entitlements";
 import { planRank } from "../domain/pricing";
 import { refused, refusedWith } from "../refusals";
 import { config, lifecycle, limit, liveMode, plan, type Doc, type Tx } from "./db";
-import { entitled } from "./entitlements";
+import { betaFreePro, entitled } from "./entitlements";
 import { issue } from "./invoices";
 import { changed, current, expire, quoteFor, syncPlanGrants } from "./lifecycle";
 import { notice } from "./notices";
@@ -12,6 +12,7 @@ import { notice } from "./notices";
 export async function startTrial(tx: Tx, me: string, card: { role: string; status: string }): Promise<string> {
   const days = (await lifecycle(tx)).trial_days ?? 7;
   if (card.role !== "student" || card.status !== "active") throw refused("the_trial_is_for_students");
+  if (await betaFreePro(tx)) throw refused("pro_is_free_during_beta");
   if (await entitled(tx, "user", me, "student.plan")) throw refused("you_already_have_student_pro");
   if (await current(tx, "user", me)) throw refused("you_already_have_a_plan");
   const claimed = await tx`insert into billing.trial_claims (user_id) values (${me}) on conflict do nothing`;

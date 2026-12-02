@@ -9,6 +9,7 @@ import { describeTransports } from "@skilient/testing";
 import { afterAll, describe, expect, it } from "vitest";
 import { helpers } from "../../../billing/test/contract/helpers";
 import { billingWorld, HOSTED, stopWorlds, type BillingWorld } from "../../../billing/test/contract/world";
+import { setBeta } from "../../../billing/test/world";
 import { auditRowsOf } from "../world";
 
 const worlds: BillingWorld[] = [];
@@ -39,6 +40,7 @@ describeTransports(
         expect(history).toEqual([{ before: { price_pkr: 399, price_usd: null }, after: { price_pkr: 449, price_usd: null }, reason: "Annual review", staff_name: "Sami Prices", at: expect.any(String) }]);
         expect((await auditRowsOf(w, "billing")).filter((r) => r.action === "plan.price")).toEqual([expect.objectContaining({ target_type: "plan", target_id: "student_pro_monthly", staff_id: boss.id })]);
 
+        await setBeta(w, false);
         const s = await h.student("Pricey Student");
         expect(await h.checkout(s, "user", "student_pro_monthly")).toMatchObject({ amount: 449 });
       });

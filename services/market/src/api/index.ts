@@ -30,7 +30,7 @@ export const PORTAL: Partial<Record<Method, (keyof Portals)[]>> = {
   removeFromShortlist: R, shortlistGet: R, shortlistsList: R, saveSearch: R, deleteSavedSearch: R, savedSearchesList: R,
   myContactRequests: R, respondContactRequest: R, closeContactChat: R, myRecruiterPrefs: R, saveRecruiterPrefs: R, blockCompany: R,
   unblockCompany: R, myBlockedCompanies: R, myProfileViewers: R,
-  saveJob: R, publishJob: R, closeJob: R, jobsForOrg: R, jobGet: R, jobPublic: R, applyToJob: R, withdrawJobApplication: R, jobApplicants: R,
+  saveJob: R, publishJob: R, closeJob: R, reopenPausedJob: R, chooseSeats: R, jobsForOrg: R, jobGet: R, jobPublic: R, applyToJob: R, withdrawJobApplication: R, jobApplicants: R,
   moveApplication: R, bulkMoveApplications: R, applicationGet: R, hiresList: R, answerHireOutcome: R, inviteToApply: R, companyPage: R, updateCompanyPage: R,
   saveCompetition: R, submitCompetition: R, competitionManage: R, competitionsForOrg: R, scoreTeam: R, finishCompetition: R,
   apiSettings: R, createApiToken: R, revokeApiToken: R, createWebhook: R, deleteWebhook: R, orgAnalytics: R,

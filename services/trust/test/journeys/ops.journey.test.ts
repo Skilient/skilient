@@ -50,7 +50,8 @@ describeTransports(
         const boss = await h.onboarded("Sara Config", { staffRoles: ["super_admin"] });
         const mod = await h.onboarded("Mona Config", { staffRoles: ["moderator"] });
         const keys = json<{ key: string; version: number }[]>(await t().opsConfigKeys({}, read(mod.token)));
-        expect(keys).toHaveLength(43);
+        // The stack's 43 keys and billing's beta switch (W12, 2026-12-02).
+        expect(keys).toHaveLength(44);
         const v = keys.find((k) => k.key === "feed.diversity")!.version;
         const value = { seen: 0.25, page_size: 20, same_author_page: 0.5 };
         expect(await reason(t().opsSetConfig({ key: "feed.diversity", valueJson: JSON.stringify(value), reason: "Fewer repeats", expectedVersion: v }, as(mod.token)))).toBe("super_admins_only");

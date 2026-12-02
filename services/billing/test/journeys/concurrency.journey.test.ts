@@ -18,6 +18,7 @@ import { consume, quotaStatus } from "../../src/store/entitlements";
 import { issue } from "../../src/store/invoices";
 import { noParties } from "../../src/store/parties";
 import { applyIn, record } from "../../src/store/webhooks";
+import { tick } from "../../src/store/tick";
 
 const MIGRATIONS = join(import.meta.dirname, "../../migrations");
 let pg: TestDatabase;
@@ -107,5 +108,14 @@ describe("billing under concurrency", () => {
     expect(ns[ns.length - 1]! - ns[0]!).toBe(19);
     expect(new Set(ns).size).toBe(20);
     expect(rows.every((r) => /^TEST-\d{4}-\d{6}$/.test(r.number))).toBe(true);
+  });
+
+  it("the tick turns market's stale offers into one follow-up task each (billing-status.md Q7)", async () => {
+    const org = crypto.randomUUID();
+    const offer = { application_id: crypto.randomUUID(), org_id: org, job: "Backend intern", since: new Date(Date.now() - 50 * 86_400_000).toISOString() };
+    await pool.begin((tx) => tick(tx, [offer]));
+    await pool.begin((tx) => tick(tx, [offer]));
+    const rows = await pool<{ kind: string; detail: Record<string, unknown> }[]>`select kind, detail from billing.tasks where subject_id = ${org}`;
+    expect(rows).toEqual([{ kind: "offer_follow_up", detail: { job: "Backend intern", since: offer.since } }]);
   });
 });

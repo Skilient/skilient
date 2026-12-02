@@ -16,7 +16,28 @@ async function grantFacts(db: Db, type: Subject, id: string, key: string): Promi
       from billing.entitlement_grants g
      where g.subject_type = ${type} and g.subject_id = ${id} and g.key = ${key}
        and g.revoked_at is null and g.starts_at <= now() and (g.ends_at is null or g.ends_at > now())`;
-  return { values: r?.values ?? [], extras: r?.extras ?? 0, addOns: r?.add_ons ?? 0 };
+  const beta = type === "user" ? await betaValue(db, id, key) : undefined;
+  return { values: [...(r?.values ?? []), ...(beta === undefined ? [] : [beta])], extras: r?.extras ?? 0, addOns: r?.add_ons ?? 0 };
+}
+
+/**
+ * The beta phase (`billing.beta`, decision 2026-12-02): while `free_pro` is true every active student holds Student
+ * Pro's grants, derived like the stack's `derived_user_values` (never a stored grant, never bought). The value of one
+ * key for one user, or undefined when the beta gives nothing.
+ */
+async function betaValue(db: Db, userId: string, key: string): Promise<unknown> {
+  const [r] = await db<{ v: unknown }[]>`
+    select p.grants -> ${key} as v from billing.plans p
+     where p.id = 'student_pro_monthly'
+       and coalesce((select (c.value ->> 'free_pro')::boolean from billing.config c where c.key = 'billing.beta'), false)
+       and exists (select 1 from billing.members m where m.user_id = ${userId} and m.role = 'student' and m.status = 'active')`;
+  return r?.v ?? undefined;
+}
+
+/** Whether the beta gives students Pro free now. */
+export async function betaFreePro(db: Db): Promise<boolean> {
+  const [r] = await db<{ on: boolean | null }[]>`select (value ->> 'free_pro')::boolean as on from billing.config where key = 'billing.beta'`;
+  return r?.on === true;
 }
 
 /** `entitlement_value(type, id, key)`: null for an unknown key or another subject's key. */
@@ -158,6 +179,9 @@ export async function knownSubjects(db: Db): Promise<{ type: Subject; id: string
     ...(await db<{ type: Subject; id: string }[]>`
       select distinct subject_type::text as type, subject_id::text as id from billing.entitlement_grants
       union select k.subject::text, p.subject_id::text from billing.published p join billing.entitlement_keys k on k.key = p.name
+      union select 'user', m.user_id::text from billing.members m
+       where m.role = 'student' and m.status = 'active'
+         and coalesce((select (c.value ->> 'free_pro')::boolean from billing.config c where c.key = 'billing.beta'), false)
       order by 2`),
   ];
 }

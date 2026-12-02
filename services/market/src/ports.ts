@@ -10,7 +10,9 @@ import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
 import { RankingService } from "@skilient/contracts/ranking/v1/ranking_pb";
 import { TrustService } from "@skilient/contracts/trust/v1/trust_pb";
 import { WorkService } from "@skilient/contracts/work/v1/work_pb";
-import type { ClientFactory } from "@skilient/platform";
+import { refusalReason, type ClientFactory } from "@skilient/platform";
+import { BillingService } from "@skilient/contracts/billing/v1/billing_pb";
+import { refused } from "./refusals";
 import type { Role } from "./authorize";
 import type { Item } from "./store/openings";
 
@@ -78,6 +80,10 @@ export interface HideFacts {
  * audit row or a forwarded event: callers settle it to an empty answer.
  */
 export interface Ports {
+  /** Spends n contact credits in billing (ConsumeQuota); billing's refusal comes through as market's wording. */
+  spendCredits(orgId: string, n: number, call: unknown): Promise<void>;
+  /** Gives back what a failed write spent (ReleaseQuota). */
+  giveBackCredits(orgId: string, n: number, call: unknown): Promise<void>;
   staffRoles(userIds: readonly string[], call: unknown): Promise<Map<string, Role[]>>;
   cards(userIds: readonly string[], call: unknown): Promise<Map<string, Card>>;
   /** Username to id (people's ResolveUsernames). */
@@ -157,7 +163,22 @@ export function ports(clients: ClientFactory): Ports {
   const work = () => clients.client(WorkService);
   const content = () => clients.client(ContentService);
   const media = () => clients.client(MediaService);
+  const billing = () => clients.client(BillingService);
   return {
+    async spendCredits(orgId, n, call) {
+      try {
+        await billing().consumeQuota({ subjectId: orgId, key: "contact.credits", amount: n }, opt(call));
+      } catch (e) {
+        const reason = refusalReason(e);
+        if (reason === "pay_the_overdue_hiring_fee_invoice_before_sendin") throw refused("pay_the_overdue_hiring_fee_invoice_before_sendin");
+        if (reason === "you_ve_used_this_period_s_allowance") throw refused("quota_used_up");
+        if (reason === "this_isn_t_included_in_your_plan") throw refused("upgrade_required");
+        throw e;
+      }
+    },
+    async giveBackCredits(orgId, n, call) {
+      await billing().releaseQuota({ subjectId: orgId, key: "contact.credits", amount: n }, opt(call));
+    },
     async staffRoles(userIds, call) {
       if (userIds.length === 0) return new Map();
       const r = await identity().staffRolesOf({ userIds: cap(userIds) }, opt(call));

@@ -435,6 +435,15 @@
       ],
       "payload": "application_id, round_id, society_id, applicant_id, status (pending | shortlisted | accepted | declined), expired, actor_id (W7): induction_applied and induction_decided notices (W9)"
     },
+    "job.sponsored": {
+      "producers": [
+        "billing"
+      ],
+      "consumers": [
+        "market"
+      ],
+      "payload": "job_id, org_id, until (the sponsorship's end; null when refunded) (W12): market's Sponsored label on the post, never an ordering input"
+    },
     "market.notice": {
       "producers": [
         "market"

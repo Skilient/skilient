@@ -3,6 +3,7 @@ import type postgres from "postgres";
 import { adapterFor, type BillingGateways } from "./domain/gateways/config";
 import type { Currency } from "./domain/gateways/types";
 import type { Ports } from "./ports";
+import { lifecycle } from "./store/db";
 import { knownSubjects, syncPublished } from "./store/entitlements";
 import { gather } from "./store/parties";
 import { sponsoringUniversities, sync } from "./store/sponsorship";
@@ -57,7 +58,9 @@ async function outcome(d: JobDeps, eventId: string, type: string, payload: unkno
 export function billingJobs(d: JobDeps): Record<string, JobHandler> {
   return {
     "billing-tick": async (tx) => {
-      await tick(tx);
+      const days = (await lifecycle(tx)).offer_follow_up_days ?? 45;
+      const offers = await d.ports.staleOffers(days, startCall()).catch(() => []);
+      await tick(tx, offers);
     },
     "billing-events": async () => {
       await applyPending(d.sql, d.ports);
@@ -71,9 +74,11 @@ export function billingJobs(d: JobDeps): Record<string, JobHandler> {
       const p = await gather(d.ports, startCall(), { universities: unis });
       await sync(tx, { claimed: p.subjects.universities, unis: p.unis });
     },
+    // Republishes every subject's values from scratch; subjects no longer known (the beta switched off) are told none.
     "entitlements-backfill": async (tx) => {
-      await tx`delete from billing.published`;
-      await syncPublished(tx, await knownSubjects(tx));
+      const before = await tx<{ id: string; type: "user" | "org" | "university" }[]>`
+        select distinct p.subject_id::text as id, k.subject::text as type from billing.published p join billing.entitlement_keys k on k.key = coalesce((select a.key from billing.entitlement_key_aliases a where a.alias = p.name), p.name)`;
+      await syncPublished(tx, [...before, ...(await knownSubjects(tx))]);
     },
     // A charge the gateway can't even attempt goes back to the queue (the platform's back-off); after five tries the
     // renewal is treated as failed (billing_job_failed).

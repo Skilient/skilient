@@ -57,6 +57,11 @@ service PeopleService {
   rpc FilterByName(FilterByNameRequest) returns (FilterByNameResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // StudentsByName: students whose name contains the query or whose username starts with it, or whose id it is, by
+  // name (at most `limit`, up to 40), for billing's staff search (ops_billing_search). Billing only; one trip.
+  rpc StudentsByName(StudentsByNameRequest) returns (StudentsByNameResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // Relations says, for one user and many others, who are friends, blocked either way, or muted.
   rpc Relations(RelationsRequest) returns (RelationsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -1029,4 +1034,11 @@ message UniversityFactsResponse {
     int32 students = 10;
   }
   repeated University universities = 1;
+}
+message StudentsByNameRequest {
+  string query = 1;
+  int32 limit = 2;
+}
+message StudentsByNameResponse {
+  repeated string user_ids = 1;
 }

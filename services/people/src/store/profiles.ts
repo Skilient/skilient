@@ -303,6 +303,16 @@ export async function filterByName(db: Db, userIds: readonly string[], query: st
   return rows.map((r) => r.user_id);
 }
 
+/** `ops_billing_search`'s students: by name or username prefix, or the exact id, by name. */
+export async function studentsByName(db: Db, query: string, limit: number): Promise<string[]> {
+  const q = query.toLowerCase().replace(/[%_]/g, "");
+  const rows = await db<{ user_id: string }[]>`
+    select user_id::text from people.profiles
+     where role = 'student' and (lower(username) like ${q + "%"} or lower(full_name) like ${"%" + q + "%"} or user_id::text = ${q})
+     order by full_name limit ${limit}`;
+  return rows.map((r) => r.user_id);
+}
+
 /** Relations: for one user and many others, friends, a block either way, and whether the user muted them. */
 export async function relations(db: Db, userId: string, others: readonly string[]) {
   const rows = await db<{ other_id: string; friends: boolean; blocked: boolean; muted: boolean }[]>`

@@ -110,6 +110,7 @@ export const REFUSALS = {
   not_configured: { kind: "precondition", text: "payments aren't available yet", sqlstate: "55000" }, // billing (W12)
   simulated_refused: { kind: "not_allowed", text: "payments open soon", sqlstate: "42501" }, // billing (W12)
   gateway_error: { kind: "precondition", text: "the payment page didn't open", sqlstate: "55000" }, // billing (W12)
+  pro_is_free_during_beta: { kind: "precondition", text: "Pro plans available for free during beta phase", sqlstate: "55000" }, // billing (beta, 2026-12-02)
   invalid_input: { kind: "invalid_input", text: "invalid input", sqlstate: "22023" }, // billing (W12)
   unknown_gateway: { kind: "not_found", text: "unknown gateway", sqlstate: "P0002" }, // billing (W12)
 } as const satisfies Record<string, { kind: RefusalKind; text: string; sqlstate: string }>;

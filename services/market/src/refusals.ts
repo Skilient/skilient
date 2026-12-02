@@ -9,6 +9,11 @@ import { refuse, type Refusal, type RefusalKind } from "@skilient/platform";
  */
 export const REFUSALS = {
   invalid_input: { kind: "invalid_input", text: "invalid input", sqlstate: "22023" },
+  // choose_seats, reopen_paused_job (20261024000000_billing_lifecycle.sql; market's tables since W12)
+  choose_people_on_your_team: { kind: "invalid_input", text: "choose people on your team", sqlstate: "22023" },
+  keep_at_least_one_admin: { kind: "invalid_input", text: "keep at least one admin", sqlstate: "22023" },
+  your_plan_s_live_posts_are_all_in_use: { kind: "precondition", text: "your plan's live posts are all in use; close one or upgrade", sqlstate: "PT402" },
+  that_post_isn_t_paused: { kind: "not_found", text: "that post isn't paused", sqlstate: "P0002" },
   portal_closed: { kind: "not_found", text: "not found", sqlstate: "P0002" },
   // consume_quota (billing's function on the stack; market counts against the copied grant until W12)
   upgrade_required: { kind: "not_allowed", text: "this isn't included in your plan", sqlstate: "PT402" },
@@ -34,6 +39,7 @@ export const REFUSALS = {
   not_configured: { kind: "unavailable", text: "this isn't available right now", sqlstate: "55000" },
   // org_throttle_check (ops_wrapup's trigger on contact_requests)
   org_throttled: { kind: "too_many", text: "Skilient has limited your organisation to % contact requests a day for now", sqlstate: "54000" },
+  pay_the_overdue_hiring_fee_invoice_before_sendin: { kind: "precondition", text: "pay the overdue hiring-fee invoice before sending new contact requests", sqlstate: "PT402" }, // consume_quota (billing's)
   quota_used_up: { kind: "not_allowed", text: "you've used this period's allowance", sqlstate: "PT402" },
   invite_not_found: { kind: "not_found", text: "invite not found", sqlstate: "P0002" },
   this_invite_is_for_another_company: { kind: "not_allowed", text: "this invite is for another company", sqlstate: "42501" },

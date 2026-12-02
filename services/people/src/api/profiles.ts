@@ -33,6 +33,7 @@ import {
   usernameAvailable,
   type ProfilePatch,
   type ProfileRow,
+  studentsByName,
 } from "../store/profiles";
 import { iso, meOf, parse, text, UserIds, Username, Uuid, countedRead, write } from "./util";
 
@@ -156,6 +157,11 @@ export function profilesApi(deps: ApiDeps): Partial<ServiceImpl<typeof PeopleSer
     async filterByName(req) {
       const r = parse(z.object({ userIds: z.array(Uuid).max(20_000), query: z.string().min(1).max(100), limit: z.number().int().min(1).max(100) }), req);
       return { userIds: await filterByName(sql, r.userIds, r.query, r.limit) };
+    },
+
+    async studentsByName(req) {
+      const r = parse(z.object({ query: z.string().min(2).max(100), limit: z.number().int().min(1).max(40) }), req);
+      return { userIds: await studentsByName(sql, r.query, r.limit) };
     },
 
     async relations(req) {

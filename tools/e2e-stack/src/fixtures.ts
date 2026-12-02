@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import type { DescService } from "@bufbuild/protobuf";
 import type { CallOptions, Client } from "@connectrpc/connect";
 import { IdentityService, AccountRole } from "@skilient/contracts/identity/v1/identity_pb";
@@ -222,4 +222,49 @@ export async function setPortals(open: boolean): Promise<void> {
 export async function grantStaff(userId: string, roles: readonly string[]): Promise<void> {
   const identity = serviceSql("identity");
   for (const role of roles) await identity`insert into identity.staff_roles (user_id, role) values (${userId}, ${role}) on conflict do nothing`;
+}
+
+// --- Two-factor and owners' arrangements -------------------------------------------------------------------
+
+function base32Decode(input: string): Buffer {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const c of input.replace(/=+$/, "").toUpperCase()) {
+    const v = alphabet.indexOf(c);
+    if (v >= 0) bits += v.toString(2).padStart(5, "0");
+  }
+  const bytes: number[] = [];
+  for (let i = 0; i + 8 <= bits.length; i += 8) bytes.push(parseInt(bits.slice(i, i + 8), 2));
+  return Buffer.from(bytes);
+}
+
+/** RFC 6238 TOTP (SHA-1, 6 digits, 30 s) for an authenticator secret. */
+export function totpCode(secret: string, now = Date.now()): string {
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(now / 1000 / 30)));
+  const h = createHmac("sha1", base32Decode(secret)).update(counter).digest();
+  const o = h[h.length - 1]! & 0xf;
+  return ((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000).toString().padStart(6, "0");
+}
+
+/**
+ * Turns two-factor on for an account through identity (EnrollTotp, VerifyTotp) and returns the authenticator's
+ * secret and an aal2 access token. Sign in the browser afterwards with the secret (`/signin/mfa`). Identity
+ * refuses a code from a step it already accepted, so a later code uses the next step (`totpCode(secret, Date.now() + 30_000)`).
+ */
+export async function enrolTwoFactor(email: string, password = PASSWORD): Promise<{ secret: string; token: string }> {
+  const token = await tokenFor(email, password);
+  const id = client(IdentityService, token);
+  const e = await id.enrollTotp({});
+  const v = await id.verifyTotp({ factorId: e.factorId, code: totpCode(e.secret) });
+  return { secret: e.secret, token: v.session!.accessToken };
+}
+
+/** Runs one of src/arrange.ts's owner arrangements (a verified organisation, a university owner). */
+export async function arrange<T = Record<string, unknown>>(task: "org" | "uni-owner" | "graduate-rollover", input: Record<string, string>): Promise<T> {
+  const { execFileSync } = await import("node:child_process");
+  const { join } = await import("node:path");
+  const out = execFileSync("npx", ["tsx", "src/arrange.ts", task, JSON.stringify(input)], { cwd: join(stackRoot(), "tools", "e2e-stack"), encoding: "utf8" });
+  const last = out.trim().split("\n").pop() ?? "{}";
+  return JSON.parse(last) as T;
 }

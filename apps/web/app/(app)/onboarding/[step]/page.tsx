@@ -39,7 +39,15 @@ export default async function OnboardingStepPage({ params, searchParams }: PageP
   const user = await getCurrentUser();
   if (!user) notFound();
   // People's onboarding read: the profile so far, the universities that own the email domain, their departments.
-  const ob = await (await people()).getOnboarding({});
+  // A brand-new account's profile is made by people from identity's `user.created` event, a moment after the
+  // emailed code is confirmed: wait for it briefly rather than failing the first step (W13).
+  const p0 = await people();
+  let ob = await p0.getOnboarding({}).catch(() => null);
+  for (let i = 0; i < 20 && !(ob?.profile?.universityId || ob?.universities.length); i++) {
+    await new Promise((r) => setTimeout(r, 200));
+    ob = await p0.getOnboarding({}).catch(() => null);
+  }
+  if (!ob) ob = await p0.getOnboarding({});
   const p = ob.profile;
   const profile = p
     ? {

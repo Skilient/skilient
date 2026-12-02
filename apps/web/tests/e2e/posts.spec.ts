@@ -154,8 +154,11 @@ test.describe("Posts", () => {
     await voterPage.goto("/feed?tab=global");
     const poll = voterPage.getByTestId("post").filter({ hasText: `Best study spot ${tag}?` });
     await expect(poll.getByText("results after you vote")).toBeVisible();
-    await poll.getByRole("button", { name: "Cafe" }).click();
-    await expect(poll.getByText("Cafe (your vote)")).toBeVisible();
+    // The first click can land before the page has hydrated; repeat it until the vote shows.
+    await expect(async () => {
+      if (await poll.getByRole("button", { name: "Cafe" }).isVisible()) await poll.getByRole("button", { name: "Cafe" }).click();
+      await expect(poll.getByText("Cafe (your vote)")).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 20_000 });
     await expect(poll.getByText("1 vote")).toBeVisible();
     await expect(poll.getByRole("button", { name: "Library" })).toHaveCount(0);
 

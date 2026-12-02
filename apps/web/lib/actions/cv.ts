@@ -1,19 +1,17 @@
 "use server";
 
-import { randomBytes } from "node:crypto";
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { actionContext } from "@/lib/actions/context";
-import { fail, ok, type ActionResult } from "@/lib/actions/result";
-import { call, NO_SESSION, paymentRequired, signedIn } from "@/lib/actions/rpc";
+import { fail, type ActionResult } from "@/lib/actions/result";
+import { getCurrentUser } from "@/lib/auth/current-user";
 import { siteUrl } from "@/lib/cv/site";
 import { CV_SECTIONS } from "@/lib/cv/types";
-import { sha256Hex } from "@/lib/security/hash";
+import { serviceAction } from "@/lib/services/action";
+import { credentials } from "@/lib/services/credentials";
 
 /**
- * /me/cv actions (PRD 5.18; decisions.md 2026-10-01). Every SQL function acts on the
- * caller's own CV only; share links need Spark (checked in SQL); re-issue and Pro refresh go
- * through the cv-sign Edge Function, which signs with a key only it can read.
+ * /me/cv actions (PRD 5.18; decisions.md 2026-10-01). Credentials acts on the caller's own CV only; share
+ * links need Spark, re-issue and the Pro refresh are credentials' own rules, and only it signs.
  */
 
 const uuid = z.uuid();
@@ -32,15 +30,15 @@ export async function saveCvSettings(input: z.input<typeof settingsSchema>): Pro
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", parsed.success ? "Each section can appear once." : (parsed.error.issues[0]?.message ?? "Check your choices."));
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
   const d = parsed.data;
-  return call(ctx, session.supabase, session.userId, "save_cv_settings", {
-    p_sections: d.sections,
-    p_show_percentile: d.showPercentile,
-    p_show_email: d.showEmail,
-    p_visibility: d.visibility,
-  }, ["/me/cv"]);
+  return serviceAction(
+    ctx,
+    async () => {
+      await (await credentials()).saveCvSettings({ sections: d.sections, showPercentile: d.showPercentile, showEmail: d.showEmail, visibility: d.visibility });
+      return null;
+    },
+    { revalidate: ["/me/cv"] },
+  );
 }
 
 const linkSchema = z.object({
@@ -48,7 +46,7 @@ const linkSchema = z.object({
   days: z.union([z.literal(7), z.literal(30), z.literal(90), z.null()]),
 });
 
-/** The token is 32 random bytes made here; only its hash is stored, so the link is shown once. */
+/** The token is made and kept by credentials (only its hash is stored), so the link is shown once. */
 export async function createShareLink(input: z.input<typeof linkSchema>): Promise<ActionResult<{ url: string }>> {
   const ctx = await actionContext("cv.share_link_create");
   const parsed = linkSchema.safeParse(input);
@@ -56,17 +54,17 @@ export async function createShareLink(input: z.input<typeof linkSchema>): Promis
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", parsed.error.issues[0]?.message ?? "Choose how long the link lasts.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  const token = randomBytes(32).toString("base64url");
-  const created = await call<string>(ctx, session.supabase, session.userId, "create_share_link", {
-    p_token_hash: sha256Hex(token),
-    p_label: parsed.data.label ?? "",
-    p_days: parsed.data.days,
-  }, ["/me/cv"]);
-  if (!created.ok) return created;
-  const { data: profile } = await session.supabase.from("profiles").select("username").eq("user_id", session.userId).single();
-  return ok({ url: `${siteUrl()}/cv/${profile?.username ?? "me"}?t=${token}` });
+  return serviceAction(
+    ctx,
+    async () => {
+      const [r, me] = await Promise.all([
+        (await credentials()).createCvShareLink({ label: parsed.data.label ?? "", days: parsed.data.days ?? 0 }),
+        getCurrentUser(),
+      ]);
+      return { url: `${siteUrl()}/cv/${me?.username ?? "me"}?t=${r.token}` };
+    },
+    { revalidate: ["/me/cv"] },
+  );
 }
 
 export async function revokeShareLink(id: string): Promise<ActionResult> {
@@ -76,9 +74,14 @@ export async function revokeShareLink(id: string): Promise<ActionResult> {
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "That link doesn't exist.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call(ctx, session.supabase, session.userId, "revoke_share_link", { p_id: parsed.data }, ["/me/cv"]);
+  return serviceAction(
+    ctx,
+    async () => {
+      await (await credentials()).revokeCvShareLink({ linkId: parsed.data });
+      return null;
+    },
+    { revalidate: ["/me/cv"] },
+  );
 }
 
 export async function revokeCvVersion(id: string): Promise<ActionResult> {
@@ -88,39 +91,30 @@ export async function revokeCvVersion(id: string): Promise<ActionResult> {
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "That version doesn't exist.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call(ctx, session.supabase, session.userId, "revoke_cv", { p_record: parsed.data }, ["/me/cv"]);
+  return serviceAction(
+    ctx,
+    async () => {
+      await (await credentials()).revokeCv({ recordId: parsed.data });
+      return null;
+    },
+    { revalidate: ["/me/cv"] },
+  );
 }
 
-const SIGN_REFUSALS: Record<number, [string, string]> = {
-  403: ["forbidden", "Refreshing any time is a Student Pro feature. Your CV refreshes on the 1st of each month."],
-  409: ["not_now", "Only your newest version can be re-issued, after you revoke it."],
-  429: ["rate_limited", "You've done that too often today. Try again tomorrow."],
+const SIGN_WORDING = {
+  refresh_pro: "Refreshing any time is a Student Pro feature. Your CV refreshes on the 1st of each month.",
 };
 
 async function signAs(action: "reissue" | "refresh", name: string): Promise<ActionResult<{ code: string | null }>> {
   const ctx = await actionContext(name);
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  if (action === "refresh") {
-    const refused = await paymentRequired(ctx, session.supabase, session.userId, "cv.refresh_on_demand");
-    if (refused) return refused;
-  }
-  const { data, error } = await session.supabase.functions.invoke<{ code: string | null }>("cv-sign", { body: { action } });
-  if (error) {
-    const status = (error as { context?: { status?: number } }).context?.status ?? 0;
-    const refusal = SIGN_REFUSALS[status];
-    if (refusal) {
-      ctx.done("refused", { error_code: refusal[0], user_id: session.userId });
-      return fail(refusal[0], refusal[1]);
-    }
-    ctx.done("error", { error_code: String(status || "unknown"), user_id: session.userId });
-    return fail("unavailable", "We couldn't sign your CV just now. Try again in a minute.", { requestId: ctx.requestId });
-  }
-  ctx.done("ok", { user_id: session.userId });
-  revalidatePath("/me/cv");
-  return ok({ code: data?.code ?? null });
+  return serviceAction(
+    ctx,
+    async () => {
+      const r = await (await credentials()).issueCv({ action });
+      return { code: r.code || null };
+    },
+    { revalidate: ["/me/cv"], wording: SIGN_WORDING },
+  );
 }
 
 /** The revoked newest version's content, signed again under a new code (no data refresh). */

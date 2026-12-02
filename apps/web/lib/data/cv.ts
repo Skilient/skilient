@@ -4,18 +4,20 @@ import { headers } from "next/headers";
 import type { CvTemplate } from "@/lib/cv/document";
 import { verifyStatus, type VerifyStatus } from "@/lib/cv/status";
 import { CV_SECTIONS, type CvSection, type CvSnapshotV1, type CvTier } from "@/lib/cv/types";
+import { parseJson } from "@/lib/data/service-errors";
 import { dayLabel } from "@/lib/format/time";
 import { logger, requestIdFrom } from "@/lib/log";
-import { keyedHash, sha256Hex } from "@/lib/security/hash";
-import { rateLimit } from "@/lib/security/rate-limit";
+import { keyedHash } from "@/lib/security/hash";
+import { localLimit } from "@/lib/security/local-limit";
 import { clientIp, userAgent } from "@/lib/security/request-meta";
-import { createClient } from "@/lib/supabase/server";
+import { credentials } from "@/lib/services/credentials";
+import { reasonOf } from "@/lib/services/refusals";
+import { viewerId } from "@/lib/services/server";
 import { checkEnvelope, envelopeOf, normaliseCode } from "@/supabase/functions/_shared/cv/sign.ts";
 
 /**
- * Verified CV reads (PRD 5.18): the owner's CV page, a share link, and the public verify
- * lookup. Records are signed by the cv-sign Edge Function; the first one is issued here, with
- * the student's own session, the first time they open /me/cv.
+ * Verified CV reads (PRD 5.18): the owner's CV page, a share link, and the public verify lookup. Credentials
+ * signs and keeps the records; the first CV is issued by it the first time the student opens /me/cv.
  */
 
 export interface CvVersion {
@@ -77,16 +79,30 @@ export function nextRefreshLabel(now = new Date()): string {
   return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", timeZone: "UTC" }).format(next);
 }
 
-interface RecordRow {
+export interface RecordRow {
   id: string;
   code: string;
   version: number;
   issued_at: string;
+  expires_at: string | null;
   revoked_at: string | null;
   revoked_reason: string | null;
-  superseded_by: string | null;
+  superseded: boolean;
   source: string;
   snapshot: unknown;
+}
+
+export interface MyCvDoc {
+  settings: { sections: CvSection[]; show_percentile: boolean | null; show_email: boolean; visibility: "private" | "link" | "recruiters" } | null;
+  default_sections: CvSection[];
+  records: RecordRow[];
+  links: { id: string; label: string | null; expires_at: string | null; view_count: number; created_at: string }[];
+  views: { total: number; last_30_days: number };
+  exports: { id: string; record_id: string; template: string; paper: string; created_at: string; file_deleted: boolean }[];
+  tier: CvTier | null;
+  username: string | null;
+  leaderboard_opt_out: boolean;
+  rights: { pdf_export: boolean; templates: boolean; refresh_on_demand: boolean };
 }
 
 function version(r: RecordRow): CvVersion {
@@ -98,108 +114,71 @@ function version(r: RecordRow): CvVersion {
     issuedLabel: dayLabel(r.issued_at),
     revokedLabel: r.revoked_at ? dayLabel(r.revoked_at) : null,
     revokedReason: r.revoked_reason,
-    superseded: r.superseded_by !== null,
+    superseded: r.superseded,
     source: r.source,
   };
 }
 
+/** The raw CV page document (also what the PDF route reads the version's snapshot from). */
+export async function readMyCvDoc(): Promise<MyCvDoc | null> {
+  return parseJson<MyCvDoc>((await (await credentials()).myCv({})).json);
+}
+
 export async function getMyCv(): Promise<MyCv> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { state: "not_eligible" };
-
-  const readRecords = () =>
-    supabase
-      .from("cv_records")
-      .select("id, code, version, issued_at, revoked_at, revoked_reason, superseded_by, source, snapshot")
-      .eq("user_id", user.id)
-      .order("version", { ascending: false })
-      .limit(24);
-  let { data: records, error } = await readRecords();
-  if (error) throw new Error(`cv records: ${error.code}`);
-  if (!records?.length) {
-    // First visit: the Edge Function issues the student's first CV (decisions.md 2026-10-01).
-    const { error: invokeError } = await supabase.functions.invoke("cv-sign", { body: { action: "ensure" } });
-    if (invokeError) {
-      const status = (invokeError as { context?: { status?: number } }).context?.status;
+  if (!(await viewerId())) return { state: "not_eligible" };
+  let doc = await readMyCvDoc();
+  if (!doc?.records.length) {
+    // First visit: credentials signs the student's first CV (decisions.md 2026-10-01).
+    try {
+      await (await credentials()).issueCv({ action: "ensure" });
+    } catch (error) {
       const h = await headers();
-      logger.warn("cv.ensure", { request_id: requestIdFrom(h), action: "cv.ensure", outcome: "refused", error_code: String(status ?? "unknown") });
-      return status === 403 ? { state: "not_eligible" } : { state: "unavailable" };
+      const reason = reasonOf(error, "credentials");
+      logger.warn("cv.ensure", { request_id: requestIdFrom(h), action: "cv.ensure", outcome: "refused", error_code: reason ?? "unknown" });
+      return reason === "cv_not_eligible" || reason === "not_eligible" ? { state: "not_eligible" } : { state: "unavailable" };
     }
-    ({ data: records, error } = await readRecords());
-    if (error) throw new Error(`cv records: ${error.code}`);
-    if (!records?.length) return { state: "unavailable" };
+    doc = await readMyCvDoc();
+    if (!doc?.records.length) return { state: "unavailable" };
   }
 
-  const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
-  const [settings, links, total, last30, exports, score, rights, profile] = await Promise.all([
-    supabase.from("cv_settings").select("sections, show_percentile, show_email, visibility").eq("user_id", user.id).maybeSingle(),
-    supabase
-      .from("cv_share_links")
-      .select("id, label, expires_at, revoked_at, view_count, created_at")
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false })
-      .limit(30),
-    supabase.from("cv_views").select("id", { count: "exact", head: true }).eq("user_id", user.id),
-    supabase.from("cv_views").select("id", { count: "exact", head: true }).eq("user_id", user.id).gte("viewed_at", since),
-    supabase
-      .from("cv_pdf_exports")
-      .select("id, record_id, template, paper, created_at, file_deleted_at")
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false })
-      .limit(10),
-    supabase.from("ranking_scores").select("tier").eq("user_id", user.id).maybeSingle(),
-    supabase.rpc("cv_export_rights").maybeSingle(),
-    supabase.from("profiles").select("username, leaderboard_opt_out").eq("user_id", user.id).single(),
-  ]);
-  for (const r of [settings, links, total, last30, exports, score, rights, profile]) {
-    if (r.error) throw new Error(`cv page: ${r.error.code}`);
-  }
-
-  const rows = records as RecordRow[];
-  const newest = rows[0];
+  const rows = doc.records;
+  const newest = rows[0]!;
   const codeOf = new Map(rows.map((r) => [r.id, r.code]));
   const now = Date.now();
-  const tier = (score.data?.tier ?? null) as CvTier | null;
+  const tier = doc.tier;
   return {
     state: "ok",
     latest: { ...version(newest), snapshot: (newest.snapshot as CvSnapshotV1 | null) ?? null, revoked: newest.revoked_at !== null },
     versions: rows.map(version),
     settings: {
-      sections: (settings.data?.sections as CvSection[] | undefined) ?? ALL_SECTIONS,
-      showPercentile: settings.data?.show_percentile ?? !profile.data?.leaderboard_opt_out,
-      showEmail: settings.data?.show_email ?? false,
-      visibility: settings.data?.visibility ?? "link",
+      sections: doc.settings?.sections ?? doc.default_sections ?? ALL_SECTIONS,
+      showPercentile: doc.settings?.show_percentile ?? !doc.leaderboard_opt_out,
+      showEmail: doc.settings?.show_email ?? false,
+      visibility: doc.settings?.visibility ?? "link",
     },
-    links: (links.data ?? []).map((l) => ({
+    links: doc.links.map((l) => ({
       id: l.id,
       label: l.label,
       expiresLabel: l.expires_at ? dayLabel(l.expires_at) : null,
       expired: l.expires_at !== null && new Date(l.expires_at).getTime() <= now,
-      revoked: l.revoked_at !== null,
+      revoked: false,
       viewCount: l.view_count,
       createdLabel: dayLabel(l.created_at),
     })),
-    views: { last30: last30.count ?? 0, total: total.count ?? 0 },
-    exports: (exports.data ?? []).map((e) => ({
+    views: { last30: doc.views.last_30_days, total: doc.views.total },
+    exports: doc.exports.map((e) => ({
       id: e.id,
       code: codeOf.get(e.record_id) ?? "",
       template: e.template as CvTemplate,
       paper: e.paper as "a4" | "letter",
       createdLabel: dayLabel(e.created_at),
-      fileDeleted: e.file_deleted_at !== null,
+      fileDeleted: e.file_deleted,
     })),
     tier,
     canShare: tier !== null && SPARK_UP.includes(tier),
-    rights: {
-      pdfExport: rights.data?.pdf_export ?? false,
-      templates: rights.data?.templates ?? false,
-      refreshOnDemand: rights.data?.refresh_on_demand ?? false,
-    },
+    rights: { pdfExport: doc.rights.pdf_export, templates: doc.rights.templates, refreshOnDemand: doc.rights.refresh_on_demand },
     nextRefreshLabel: nextRefreshLabel(),
-    username: profile.data?.username ?? "",
+    username: doc.username ?? "",
   };
 }
 
@@ -215,14 +194,12 @@ export type SharedCv =
 export async function getSharedCv(token: string): Promise<SharedCv> {
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return { state: "invalid" };
   const h = await headers();
-  const supabase = await createClient();
   // One view per viewer per link per day, keyed without storing the IP.
   const viewerKey = keyedHash(`cv-view:${clientIp(h) ?? "unknown"}|${userAgent(h)}`);
-  const { data, error } = await supabase.rpc("open_shared_cv", { p_token_hash: sha256Hex(token), p_viewer_key: viewerKey }).maybeSingle();
-  if (error) throw new Error(`shared cv: ${error.code}`);
-  if (!data || data.state === "invalid") return { state: "invalid" };
-  if (data.state !== "ok" || !data.snapshot || !data.code || !data.issued_at) return { state: "unavailable" };
-  return { state: "ok", username: data.username ?? "", code: data.code, issuedAt: data.issued_at, snapshot: data.snapshot as unknown as CvSnapshotV1 };
+  const r = await (await credentials()).openSharedCv({ token, viewerKey });
+  if (!r.state || r.state === "invalid") return { state: "invalid" };
+  if (r.state !== "ok" || !r.snapshotJson || !r.code || !r.issuedAt) return { state: "unavailable" };
+  return { state: "ok", username: r.username, code: r.code, issuedAt: r.issuedAt, snapshot: JSON.parse(r.snapshotJson) as CvSnapshotV1 };
 }
 
 // ---------------------------------------------------------------------------------------
@@ -250,25 +227,23 @@ export type VerifyResult =
 export async function verifyCode(rawCode: string, pdfHash: string | null): Promise<VerifyResult> {
   const code = normaliseCode(rawCode);
   const h = await headers();
-  const supabase = await createClient();
-  // PRD 5.18: 30 lookups a minute per IP, counted in rate_limit_events.
-  if (!(await rateLimit(supabase, "cv_verify", clientIp(h) ?? "unknown", 30, 60))) return { status: "rate_limited" };
+  // PRD 5.18: 30 lookups a minute per IP.
+  if (!localLimit("cv_verify", clientIp(h) ?? "unknown", 30, 60)) return { status: "rate_limited" };
   if (!code) return { status: "not_found", code: null };
-  const hash = pdfHash && /^[0-9a-f]{64}$/.test(pdfHash) ? pdfHash : null;
-  const { data, error } = await supabase.rpc("verify_cv", { p_code: code, p_pdf_hash: hash ?? undefined }).maybeSingle();
-  if (error) throw new Error(`verify: ${error.code}`);
-  if (!data) return { status: "not_found", code };
-  if (data.revoked_at) {
-    return { status: "revoked", code: data.code, issuedLabel: dayLabel(data.issued_at), revokedLabel: dayLabel(data.revoked_at) };
+  const hash = pdfHash && /^[0-9a-f]{64}$/.test(pdfHash) ? pdfHash : "";
+  const data = await (await credentials()).verifyCv({ code, pdfHash: hash });
+  if (!data.found) return { status: "not_found", code };
+  if (data.revokedAt) {
+    return { status: "revoked", code: data.code, issuedLabel: dayLabel(data.issuedAt), revokedLabel: dayLabel(data.revokedAt) };
   }
-  const snapshot = data.snapshot as unknown as CvSnapshotV1;
+  const snapshot = (data.snapshotJson ? JSON.parse(data.snapshotJson) : null) as CvSnapshotV1;
   const signatureValid =
-    !!data.snapshot && !!data.key_id && !!data.public_key && !!data.snapshot_hash && !!data.signature && !!data.expires_at &&
+    !!data.snapshotJson && !!data.keyId && !!data.publicKey && !!data.snapshotHash && !!data.signature && !!data.expiresAt &&
     (await checkEnvelope(
-      envelopeOf({ code: data.code, key_id: data.key_id, issued_at: data.issued_at, expires_at: data.expires_at, snapshot: data.snapshot as Record<string, unknown> }),
-      data.snapshot_hash,
+      envelopeOf({ code: data.code, key_id: data.keyId, issued_at: data.issuedAt, expires_at: data.expiresAt, snapshot: snapshot as unknown as Record<string, unknown> }),
+      data.snapshotHash,
       data.signature,
-      data.public_key,
+      data.publicKey,
     )) === "valid";
   if (!signatureValid) {
     logger.error("cv.verify", { request_id: requestIdFrom(h), action: "cv.verify", outcome: "error", error_code: "signature_mismatch" });
@@ -277,20 +252,20 @@ export async function verifyCode(rawCode: string, pdfHash: string | null): Promi
     found: true,
     revoked: false,
     signatureValid,
-    pdfMismatch: data.pdf_checked === true && data.pdf_matches === false,
-    superseded: data.superseded_at !== null,
-    expired: !!data.expires_at && new Date(data.expires_at).getTime() < Date.now(),
+    pdfMismatch: data.pdfChecked && data.pdfMatches === false,
+    superseded: Boolean(data.supersededAt),
+    expired: !!data.expiresAt && new Date(data.expiresAt).getTime() < Date.now(),
   }) as Exclude<VerifyStatus, "not_found" | "revoked">;
   return {
     status,
     code: data.code,
-    issuedAt: data.issued_at,
-    issuedLabel: dayLabel(data.issued_at),
-    expiresLabel: data.expires_at ? dayLabel(data.expires_at) : "",
-    supersededLabel: data.superseded_at ? dayLabel(data.superseded_at) : null,
-    keyId: data.key_id ?? "",
-    pdfChecked: data.pdf_checked === true,
-    pdfMatches: data.pdf_matches,
+    issuedAt: data.issuedAt,
+    issuedLabel: dayLabel(data.issuedAt),
+    expiresLabel: data.expiresAt ? dayLabel(data.expiresAt) : "",
+    supersededLabel: data.supersededAt ? dayLabel(data.supersededAt) : null,
+    keyId: data.keyId,
+    pdfChecked: data.pdfChecked,
+    pdfMatches: data.pdfMatches ?? null,
     signatureValid,
     snapshot,
   };
@@ -314,10 +289,10 @@ export interface OpsCvRow {
 
 export async function getOpsCvRecords(query: string): Promise<OpsCvRow[]> {
   if (query.trim().length < 3) return [];
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("ops_cv_records", { p_query: query });
-  if (error) throw new Error(`ops cv: ${error.code}`);
-  return (data ?? []).map((r) => ({
+  const rows = parseJson<
+    { id: string; username: string | null; full_name: string | null; code: string; version: number; issued_at: string; revoked_at: string | null; revoked_reason: string | null; superseded: boolean }[]
+  >((await (await credentials()).opsCvRecords({ query })).json);
+  return (rows ?? []).map((r) => ({
     id: r.id,
     username: r.username,
     fullName: r.full_name,
@@ -331,9 +306,7 @@ export async function getOpsCvRecords(query: string): Promise<OpsCvRow[]> {
 }
 
 /** Views of the signed-in student's CV in the last 30 days (counts only; names are a Pro feature). */
-export async function getCvViewsLast30Days(userId: string): Promise<number> {
-  const supabase = await createClient();
-  const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
-  const { count } = await supabase.from("cv_views").select("id", { count: "exact", head: true }).eq("user_id", userId).gte("viewed_at", since);
-  return count ?? 0;
+export async function getCvViewsLast30Days(_userId?: string): Promise<number> {
+  const doc = await readMyCvDoc().catch(() => null);
+  return doc?.views.last_30_days ?? 0;
 }

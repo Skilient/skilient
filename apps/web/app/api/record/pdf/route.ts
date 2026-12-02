@@ -1,20 +1,22 @@
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { siteUrl } from "@/lib/cv/site";
+import { cardsFor } from "@/lib/data/person-cards";
 import { dayLabel } from "@/lib/format/time";
 import { logger, requestIdFrom } from "@/lib/log";
 import { certificateHtml, renderRecordPdf, transcriptHtml, type PdfEntry } from "@/lib/record/pdf";
 import type { RecordKind } from "@/lib/record/types";
 import { newRequestId } from "@/lib/request-id";
-import { rateLimit } from "@/lib/security/rate-limit";
-import { createClient } from "@/lib/supabase/server";
+import { localLimit } from "@/lib/security/local-limit";
+import { credentials } from "@/lib/services/credentials";
+import { translate } from "@/lib/services/refusals";
+import { viewerId } from "@/lib/services/server";
 
 /**
- * Certificate and transcript PDFs (PRD 5.30): the student downloads them from their own account
- * only. The route prints the PDF, records its SHA-256 and the codes on it with a MAC only it can
- * make (CV_EXPORT_SECRET, also in Vault as cv_export_secret), and returns the file. Nothing is
- * stored: the transcript's QR opens /verify/transcript/[id], which checks every entry on it today.
- * Acts for the signed-in student; no service-role key.
+ * Certificate and transcript PDFs (PRD 5.30): the student downloads them from their own account only. The
+ * route prints the PDF, records its SHA-256 and the codes on it with a MAC only it can make
+ * (CV_EXPORT_SECRET) through credentials' RecordPdfExport, and returns the file. Nothing is stored: the
+ * transcript's QR opens /verify/transcript/[id], which checks every entry on it today.
  */
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,14 +32,12 @@ interface Row {
   kind: RecordKind;
   title: string;
   issuer_name: string;
-  evidence: { line?: string } | null;
+  line: string | null;
   occurred_on: string;
-  code: string;
-}
-
-function academicYear(iso: string): number {
-  const [y, m] = iso.split("-").map(Number);
-  return m >= 9 ? y : y - 1;
+  code: string | null;
+  status: string;
+  hidden: boolean;
+  academic_year: number;
 }
 
 export async function POST(request: Request) {
@@ -58,94 +58,80 @@ export async function POST(request: Request) {
     log("refused", { error_code: "invalid_input" });
     return json(400, { error: "invalid_input", message: "Choose an entry or the transcript." });
   }
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
+  const userId = await viewerId();
+  if (!userId) {
     log("refused", { error_code: "no_session" });
     return json(401, { error: "no_session", message: "Your session expired. Sign in again to continue." });
   }
   const secret = process.env.CV_EXPORT_SECRET;
   if (!secret) {
-    log("error", { error_code: "not_configured", user_id: user.id });
+    log("error", { error_code: "not_configured", user_id: userId });
     return json(503, { error: "not_configured", message: "PDFs aren't set up yet." });
   }
-  if (!(await rateLimit(supabase, "record_pdf", user.id, 5, 60))) {
-    log("refused", { error_code: "rate_limited", user_id: user.id });
+  if (!localLimit("record_pdf", userId, 5, 60)) {
+    log("refused", { error_code: "rate_limited", user_id: userId });
     return json(429, { error: "rate_limited", message: "You're downloading too often. Try again in a minute." });
   }
 
-  // Ownership: RLS shows the student their own entries (and officers their society's; filtered to the student here).
-  let query = supabase
-    .from("record_entries")
-    .select("id, kind, title, issuer_name, evidence, occurred_on, code")
-    .eq("user_id", user.id)
-    .eq("status", "sealed")
-    .order("occurred_on", { ascending: false });
-  query = parsed.data.kind === "certificate" ? query.eq("id", parsed.data.entryId) : query.eq("hidden", false);
-  const [{ data: rows, error }, { data: me }] = await Promise.all([
-    query.limit(500),
-    supabase.from("profiles").select("full_name, department, universities(name)").eq("user_id", user.id).single(),
-  ]);
-  if (error || !rows?.length) {
-    log("refused", { error_code: "not_found", user_id: user.id });
-    return json(404, { error: "not_found", message: parsed.data.kind === "certificate" ? "That entry isn't sealed on your Record." : "Your Record has no sealed entries to print yet." });
-  }
-  const entries: PdfEntry[] = (rows as unknown as Row[]).map((r) => ({
-    kind: r.kind,
-    title: r.title,
-    issuerName: r.issuer_name,
-    line: r.evidence?.line ?? "",
-    dateLabel: dayLabel(r.occurred_on),
-    code: r.code,
-    academicYear: academicYear(r.occurred_on),
-  }));
-  const profile = me as unknown as { full_name: string; department: string | null; universities: { name: string } | null } | null;
-  const holder = profile?.full_name ?? "Student";
-  const university = profile?.universities?.name ?? "";
-  const exportId = randomUUID();
-
-  let pdf: Uint8Array;
   try {
-    const html =
-      parsed.data.kind === "certificate"
-        ? await certificateHtml({ holder, university, entry: entries[0], siteUrl: siteUrl() })
-        : await transcriptHtml({ holder, university, department: profile?.department ?? null, entries, exportId, issuedLabel: dayLabel(new Date().toISOString()), siteUrl: siteUrl() });
-    pdf = await renderRecordPdf(html);
-  } catch (err) {
-    log("error", { error_code: "render_failed", user_id: user.id, error: err instanceof Error ? err.message : "unknown" });
-    return json(502, { error: "unavailable", message: "We couldn't make the PDF. Try again.", requestId });
-  }
+    const c = await credentials();
+    // Ownership: the Record page holds only the student's own entries.
+    const [rec, cards] = await Promise.all([c.myRecord({}), cardsFor([userId])]);
+    const doc = JSON.parse(rec.json || "{}") as { entries?: Row[] };
+    const all = (doc.entries ?? []).filter((e) => e.status === "sealed" && e.code);
+    const rows = parsed.data.kind === "certificate" ? all.filter((e) => e.id === parsed.data.entryId) : all.filter((e) => !e.hidden);
+    if (!rows.length) {
+      log("refused", { error_code: "not_found", user_id: userId });
+      return json(404, { error: "not_found", message: parsed.data.kind === "certificate" ? "That entry isn't sealed on your Record." : "Your Record has no sealed entries to print yet." });
+    }
+    const entries: PdfEntry[] = rows.map((r) => ({
+      kind: r.kind,
+      title: r.title,
+      issuerName: r.issuer_name,
+      line: r.line ?? "",
+      dateLabel: dayLabel(r.occurred_on),
+      code: r.code!,
+      academicYear: r.academic_year,
+    }));
+    const me = cards.get(userId);
+    const holder = me?.name ?? "Student";
+    const university = me?.university ?? "";
+    const exportId = randomUUID();
 
-  const hash = createHash("sha256").update(pdf).digest("hex");
-  const codes = entries.map((e) => e.code);
-  const entryId = parsed.data.kind === "certificate" ? parsed.data.entryId : "";
-  const mac = createHmac("sha256", secret).update(`${exportId}|${parsed.data.kind}|${entryId}|${codes.join(",")}|${hash}|${pdf.byteLength}`).digest("hex");
-  const { error: recordError } = await supabase.rpc("record_pdf_export", {
-    p_export: exportId,
-    p_kind: parsed.data.kind,
-    p_entry: entryId || (null as unknown as string),
-    p_codes: codes,
-    p_pdf_hash: hash,
-    p_bytes: pdf.byteLength,
-    p_mac: mac,
-  });
-  if (recordError) {
-    const status = recordError.code === "54000" ? 429 : recordError.code === "P0002" ? 404 : 502;
-    log(status === 502 ? "error" : "refused", { error_code: recordError.code ?? "unknown", user_id: user.id });
-    return json(status, { error: "refused", message: status === 429 ? "Up to 30 PDFs a day. Try again tomorrow." : "Something went wrong on our side. Try again.", requestId });
+    let pdf: Uint8Array;
+    try {
+      const html =
+        parsed.data.kind === "certificate"
+          ? await certificateHtml({ holder, university, entry: entries[0]!, siteUrl: siteUrl() })
+          : await transcriptHtml({ holder, university, department: me?.department ?? null, entries, exportId, issuedLabel: dayLabel(new Date().toISOString()), siteUrl: siteUrl() });
+      pdf = await renderRecordPdf(html);
+    } catch (err) {
+      log("error", { error_code: "render_failed", user_id: userId, error: err instanceof Error ? err.message : "unknown" });
+      return json(502, { error: "unavailable", message: "We couldn't make the PDF. Try again.", requestId });
+    }
+
+    const hash = createHash("sha256").update(pdf).digest("hex");
+    const codes = entries.map((e) => e.code);
+    const entryId = parsed.data.kind === "certificate" ? parsed.data.entryId : "";
+    const mac = createHmac("sha256", secret).update(`${exportId}|${parsed.data.kind}|${entryId}|${codes.join(",")}|${hash}|${pdf.byteLength}`).digest("hex");
+    await c.recordPdfExport({ exportId, kind: parsed.data.kind, entryId, codes, pdfHash: hash, bytes: pdf.byteLength, mac });
+    log("ok", { user_id: userId, kind: parsed.data.kind, bytes: pdf.byteLength, entries: codes.length });
+    const name = parsed.data.kind === "certificate" ? `skilient-certificate-${codes[0]}.pdf` : `skilient-record-${exportId.slice(0, 8)}.pdf`;
+    return new Response(pdf as BodyInit, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="${name}"`,
+        "Cache-Control": "no-store",
+        "X-Record-Export": exportId,
+        "X-Record-Sha256": hash,
+      },
+    });
+  } catch (error) {
+    const t = translate(error, "credentials");
+    log(t.refused ? "refused" : "error", { error_code: t.code, user_id: userId });
+    if (t.code === "rate_limited") return json(429, { error: "refused", message: "Up to 30 PDFs a day. Try again tomorrow." });
+    if (t.code === "not_found") return json(404, { error: "refused", message: t.message });
+    return json(502, { error: "refused", message: "Something went wrong on our side. Try again.", requestId });
   }
-  log("ok", { user_id: user.id, kind: parsed.data.kind, bytes: pdf.byteLength, entries: codes.length });
-  const name = parsed.data.kind === "certificate" ? `skilient-certificate-${codes[0]}.pdf` : `skilient-record-${exportId.slice(0, 8)}.pdf`;
-  return new Response(pdf as BodyInit, {
-    status: 200,
-    headers: {
-      "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="${name}"`,
-      "Cache-Control": "no-store",
-      "X-Record-Export": exportId,
-      "X-Record-Sha256": hash,
-    },
-  });
 }

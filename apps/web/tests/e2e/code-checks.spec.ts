@@ -1,8 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
-import { createHash, randomInt } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
+import { createHash } from "node:crypto";
+import { WorkService } from "@skilient/contracts/work/v1/work_pb";
 import { expect, test, type Page } from "@playwright/test";
-import { adminClient, createStudent, hasBackend, signInWithPassword, totp, watchConsole, type TestStudent } from "./support";
+import { client, createStudent, hasBackend, serviceSql, signInWithPassword, watchConsole, type TestStudent } from "./support";
+import { seedCommits, seedConnection, staffPage } from "./proof-helpers";
+import { refusalOf } from "./social-helpers";
 
 /**
  * Phase 4 slice 4 (PRD 5.5 code checks, 5.21 rubric): a student with Python at L2 from their own
@@ -14,8 +16,8 @@ import { adminClient, createStudent, hasBackend, signInWithPassword, totp, watch
  * tested in tests/worker/code-check.test.ts). Here the worker's pick and the first view are
  * recorded directly, and the pages show their "couldn't load the code" state for the snippet.
  */
-test.describe("Code checks", () => {
-  test.skip(!hasBackend, "needs the local Supabase stack");
+test.describe("Code checks @slice-c", () => {
+  test.skip(!hasBackend, "needs the E2E stack (pnpm --filter @skilient/e2e-stack serve)");
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== "desktop", "account flows run once, on desktop");
   });
@@ -26,36 +28,15 @@ test.describe("Code checks", () => {
     expect(results.violations.map((v) => `${label} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
   }
 
-  function apiAs(student: TestStudent) {
-    const url = process.env.E2E_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!;
-    const api = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } });
-    return api.auth.signInWithPassword({ email: student.email, password: student.password }).then(() => api);
-  }
-
   const sha = (s: string) => createHash("sha1").update(s).digest("hex");
 
   /** Python at L2 from three counted commits, as the GitHub worker would leave it. */
   async function seedPython(student: TestStudent) {
-    const db = adminClient();
-    const ghId = randomInt(10_000_000, 99_000_000);
-    const repo = randomInt(10_000_000, 99_000_000);
-    await db.from("github_accounts").insert({ user_id: student.id, github_id: ghId, login: `cc${ghId}` });
-    await db.from("github_installations").insert({ installation_id: repo, account_id: ghId, account_login: `cc${ghId}`, account_type: "User" });
-    await db.from("github_repos").insert({ repo_id: repo, full_name: `cc${ghId}/robot`, owner_id: ghId, private: true, default_branch: "main", languages: ["Python"] });
-    await db.from("github_user_repos").insert({ user_id: student.id, repo_id: repo, installation_id: repo, kind: "owned" });
-    for (const day of [1, 2, 3]) {
-      const commit = sha(`${student.id}-${day}`);
-      const at = `2026-08-0${day}T10:00:00Z`;
-      const { error: e1 } = await db.from("github_commits").insert({
-        user_id: student.id, repo_id: repo, sha: commit, occurred_at: at, seen_via: "harvest", meaningful_lines: 60, status: "counted", extracted_at: at,
-      });
-      expect(e1).toBeNull();
-      const { error: e2 } = await db.from("skill_evidence").insert({
-        user_id: student.id, skill_id: "python", repo_id: repo, sha: commit, detectors: ["lines"], paths: ["app/main.py"], lines: 60, occurred_at: at,
-      });
-      expect(e2).toBeNull();
-    }
-    await db.from("user_skills").upsert({ user_id: student.id, skill_id: "python", level: 2, active_days: 3, lines: 180, repos: 1 });
+    const { repos } = await seedConnection(student);
+    const repo = repos[0]!;
+    await seedCommits(student, repo, "python", (n) => sha(`${student.id}-${n}`), [1, 2, 3].map((d) => `2026-08-0${d}T10:00:00Z`));
+    await serviceSql("work")`insert into work.user_skills (user_id, skill_id, level, active_days, lines, repos) values (${student.id}, 'python', 2, 3, 180, 1)
+      on conflict (user_id, skill_id) do update set level = 2, active_days = 3, lines = 180, repos = 1`;
     return { repo, commit: sha(`${student.id}-2`) };
   }
 
@@ -64,8 +45,7 @@ test.describe("Code checks", () => {
     const problems = watchConsole(page);
     const student = await createStudent({ domain: "nutech.edu.pk", fullName: "Nida Coder" });
     const reviewer = await createStudent({ domain: "nutech.edu.pk", fullName: "Rehan Reviewer" });
-    const db = adminClient();
-    await db.from("staff_roles").insert({ user_id: reviewer.id, role: "trust_reviewer", granted_by: reviewer.id });
+    const work = serviceSql("work");
     const seeded = await seedPython(student);
 
     // The drawer offers a check for an L2 skill; requesting opens the check.
@@ -79,25 +59,25 @@ test.describe("Code checks", () => {
     await expect(page.getByRole("heading", { name: "Picking a piece of your code" })).toBeVisible();
     await axe(page, "code check (preparing)");
 
-    // The raw API refuses a second open check and a student grading.
-    const api = await apiAs(student);
-    expect((await api.rpc("request_code_check", { p_skill: "python" })).error?.code).toBe("55000");
-    expect((await api.rpc("grade_code_check", { p_id: checkId, p_rubric: {}, p_feedback: "Great work" })).error?.code).toBe("42501");
+    // The service refuses a second open check and a student grading.
+    const studentWork = client(WorkService, student.token);
+    expect(await refusalOf(studentWork.requestCodeCheck({ skillId: "python" }))).not.toBeNull();
+    expect(await refusalOf(studentWork.opsGradeCodeCheck({ checkId, rubricJson: "{}", feedback: "Great work" }))).not.toBeNull();
 
     // The worker's pick (done here), then Start.
-    await db.from("code_checks").update({ status: "ready", ready_at: new Date().toISOString(), repo_id: seeded.repo, sha: seeded.commit, path: "app/main.py", start_line: 3, end_line: 30 }).eq("id", checkId);
+    await work`update work.code_checks set status = 'ready', ready_at = now(), repo_id = ${seeded.repo}, sha = ${seeded.commit}, path = 'app/main.py', start_line = 3, end_line = 30 where id = ${checkId}`;
     await page.reload();
     await expect(page.getByRole("heading", { name: "Before you start" })).toBeVisible();
     await axe(page, "code check (ready)");
     await page.getByRole("button", { name: "Start: show my code" }).click();
     // The function can't run locally: nothing is shown, and the clock hasn't started.
     await expect(page.getByRole("heading", { name: "We couldn't load your code" })).toBeVisible();
-    const { data: waiting } = await db.from("code_checks").select("deadline_at").eq("id", checkId).single();
+    const [waiting] = await work`select deadline_at from work.code_checks where id = ${checkId}`;
     expect(waiting!.deadline_at).toBeNull();
 
     // The first view, as the function records it, starts the 10 minutes and reveals the requirement.
     const now = Date.now();
-    await db.from("code_checks").update({ snippet_served_at: new Date(now).toISOString(), deadline_at: new Date(now + 10 * 60_000).toISOString() }).eq("id", checkId);
+    await work`update work.code_checks set snippet_served_at = ${new Date(now).toISOString()}, deadline_at = ${new Date(now + 10 * 60_000).toISOString()} where id = ${checkId}`;
     await page.reload();
     await expect(page.getByRole("timer")).toContainText(/\d:\d\d left/);
     await expect(page.getByRole("heading", { name: "The new requirement" })).toBeVisible();
@@ -110,15 +90,7 @@ test.describe("Code checks", () => {
     await expect(page.getByText(/Handed in/)).toBeVisible();
 
     // The reviewer grades it in /ops.
-    const tPage = await (await browser.newContext()).newPage();
-    await signInWithPassword(tPage, reviewer.email, reviewer.password);
-    await tPage.goto("/settings/security");
-    await tPage.getByRole("button", { name: "Set up two-factor" }).click();
-    const secret = (await tPage.locator("code").first().textContent())?.trim() ?? "";
-    await tPage.getByLabel("Code from the app").fill(totp(secret));
-    await tPage.getByRole("button", { name: "Confirm" }).click();
-    await tPage.getByRole("checkbox", { name: "I've saved these codes" }).check();
-    await tPage.getByRole("button", { name: "Done" }).click();
+    const tPage = await staffPage(browser, reviewer, ["trust_reviewer"]);
     await tPage.goto("/ops/evidence?tab=checks");
     const row = tPage.getByTestId("code-check-row").filter({ hasText: "Nida Coder" });
     await expect(row).toContainText("Nobody yet");
@@ -136,8 +108,8 @@ test.describe("Code checks", () => {
     await axe(tPage, "ops code check grading");
     await tPage.getByRole("button", { name: "Save grade" }).click();
     await expect(tPage.getByRole("heading", { level: 2, name: "Passed" })).toBeVisible();
-    const { data: audit } = await db.from("ops_audit_log").select("action").eq("staff_id", reviewer.id).order("action");
-    expect(audit!.map((a) => a.action)).toEqual(["code_check.claim", "code_check.pass"]);
+    const audit = await work`select action from work.audit_log where staff_id = ${reviewer.id} order by action`;
+    expect(audit.map((a) => a.action)).toEqual(["code_check.claim", "code_check.pass"]);
 
     // The student sees the result and Python at L4.
     await page.reload();

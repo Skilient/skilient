@@ -1,9 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import postgres from "postgres";
+import { CommunityService } from "@skilient/contracts/community/v1/community_pb";
+import { MediaService } from "@skilient/contracts/media/v1/media_pb";
 import sharp from "sharp";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { adminClient, createStudent, hasBackend, signInWithPassword, totp, watchConsole, type TestStudent } from "./support";
+import { client, createStudent, hasBackend, serviceSql, signInWithPassword, watchConsole, type TestStudent } from "./support";
+import { runJob, staffPage, verifiedSociety } from "./proof-helpers";
 
 /**
  * Phase 15 (PRD 5.31, screen spec 3.14) done-whens: a society goes from request to verified to its
@@ -14,23 +15,16 @@ import { adminClient, createStudent, hasBackend, signInWithPassword, totp, watch
  * hold frees after 24 hours; a payment-details change needs a second officer; receipts are private.
  * Axe in both themes on every new screen with real content.
  */
-const DB_URL = process.env.E2E_DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
 const RULES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
-test.describe("Societies and events", () => {
-  test.skip(!hasBackend, "needs the local Supabase stack");
+test.describe("Societies and events @slice-c", () => {
+  test.skip(!hasBackend, "needs the E2E stack (pnpm --filter @skilient/e2e-stack serve)");
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== "desktop", "account flows run once, on desktop");
   });
   test.use({ timezoneId: "Asia/Karachi" });
 
-  let sql: ReturnType<typeof postgres>;
-  test.beforeAll(() => {
-    sql = postgres(DB_URL, { max: 1, onnotice: () => undefined });
-  });
-  test.afterAll(async () => {
-    await sql?.end();
-  });
+  const community = () => serviceSql("community");
 
   async function axeBothThemes(page: Page, label: string) {
     for (const scheme of ["light", "dark"] as const) {
@@ -50,26 +44,6 @@ test.describe("Societies and events", () => {
     return page;
   }
 
-  /** Signed in with two-factor turned on, so the session is aal2 (/ops needs it). */
-  async function twoFactorPage(browser: Browser, who: TestStudent): Promise<Page> {
-    const page = await pageFor(browser, who);
-    await page.goto("/settings/security");
-    await page.getByRole("button", { name: "Set up two-factor" }).click();
-    const secret = (await page.locator("code").first().textContent())?.trim() ?? "";
-    await page.getByLabel("Code from the app").fill(totp(secret));
-    await page.getByRole("button", { name: "Confirm" }).click();
-    await page.getByRole("checkbox", { name: "I've saved these codes" }).check();
-    await page.getByRole("button", { name: "Done" }).click();
-    return page;
-  }
-
-  async function apiAs(student: TestStudent): Promise<SupabaseClient> {
-    const url = process.env.E2E_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!;
-    const api = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } });
-    await api.auth.signInWithPassword({ email: student.email, password: student.password });
-    return api;
-  }
-
   /** "2026-11-03T18:30" in Pakistan time, for datetime-local inputs. */
   function pkt(ms: number): string {
     const parts = Object.fromEntries(
@@ -80,29 +54,16 @@ test.describe("Societies and events", () => {
     return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
   }
 
-  /** A verified society straight in the database, for tests that start after verification. */
-  async function society(president: TestStudent, officers: TestStudent[], tag: string): Promise<{ id: string; slug: string; name: string }> {
-    const name = `Test Society ${tag}`;
-    const [u] = await sql<{ university_id: string }[]>`select university_id from public.profiles where user_id = ${president.id}`;
-    const [s] = await sql<{ id: string; slug: string }[]>`
-      insert into public.societies (university_id, slug, name, name_key, category, about, status, created_by, verified_at)
-      values (${u.university_id}, ${`test-society-${tag}`}, ${name}, ${`test ${tag}`}, 'technology',
-              'A society for end-to-end tests of events and tickets.', 'verified', ${president.id}, now())
-      returning id, slug`;
-    await sql`insert into public.society_members (society_id, user_id, role, title) values (${s.id}, ${president.id}, 'president', 'President')`;
-    for (const o of officers) await sql`insert into public.society_members (society_id, user_id, role, title) values (${s.id}, ${o.id}, 'officer', 'General Secretary')`;
-    return { ...s, name };
-  }
+  /** A verified society through community (request, trust approval), with its officers. */
+  const society = verifiedSociety;
 
   test("a society goes from request to verified to its first induction round, and posts as itself", async ({ browser }) => {
     test.setTimeout(300_000);
-    const db = adminClient();
     const tag = Math.random().toString(36).slice(2, 7);
     const name = `Robotics Circle ${tag}`;
     const president = await createStudent({ domain: "nutech.edu.pk", fullName: "Parveen President" });
     const member = await createStudent({ domain: "nutech.edu.pk", fullName: "Mehwish Member" });
     const reviewer = await createStudent({ domain: "nutech.edu.pk", fullName: "Tariq Trust" });
-    await db.from("staff_roles").insert({ user_id: reviewer.id, role: "trust_reviewer", granted_by: reviewer.id });
 
     // Request, with a proof PDF.
     const page = await pageFor(browser, president);
@@ -126,8 +87,8 @@ test.describe("Societies and events", () => {
     await expect(page.getByText(name)).toBeVisible();
     await page.getByTestId("submit-request").click();
     await expect(page.getByTestId("request-sent")).toBeVisible();
-    const [row] = await sql<{ id: string; slug: string; proof_path: string }[]>`
-      select s.id, s.slug, r.proof_path from public.societies s join public.society_requests r on r.society_id = s.id where s.name = ${name}`;
+    const [row] = await community()<{ id: string; slug: string; proof_path: string }[]>`
+      select s.id::text, s.slug, r.proof_path from community.societies s join community.society_requests r on r.society_id = s.id where s.name = ${name}`;
     expect(row.proof_path).toMatch(new RegExp(`^${president.id}/[0-9a-f-]{36}\\.pdf$`));
 
     // A duplicate name is caught while typing.
@@ -137,7 +98,7 @@ test.describe("Societies and events", () => {
     await expect(other.getByText(/is already on Skilient at/)).toBeVisible();
 
     // Trust review in /ops: claim, approve (audited).
-    const ops = await twoFactorPage(browser, reviewer);
+    const ops = await staffPage(browser, reviewer, ["trust_reviewer"]);
     await ops.goto("/ops/societies");
     await expect(ops.getByTestId("society-queue")).toContainText(name);
     await ops.getByRole("link", { name }).click();
@@ -146,8 +107,8 @@ test.describe("Societies and events", () => {
     await ops.getByTestId("decide-society").getByRole("button", { name: "Approve" }).click();
     await expect(ops.getByText("Approve: done.")).toBeVisible();
     await axeBothThemes(ops, "/ops/societies/[id]");
-    const { data: audit } = await db.from("ops_audit_log").select("action").eq("target_id", row.id);
-    expect(audit!.map((a) => a.action).sort()).toEqual(["society.approve", "society.claim"]);
+    const audit = await community()`select action from community.audit_log where target_id = ${row.id}`;
+    expect(audit.map((a) => a.action).sort()).toEqual(["society.approve", "society.claim"]);
 
     // The President sets it up: inductions only, a round with a question.
     await page.goto(`/societies/${row.slug}`);
@@ -181,7 +142,7 @@ test.describe("Societies and events", () => {
     await page.reload();
     await page.getByTestId("accept-application").click();
     await expect(page.getByTestId("application")).toContainText("Accepted");
-    const [m] = await sql<{ role: string }[]>`select role::text from public.society_members where society_id = ${row.id} and user_id = ${member.id}`;
+    const [m] = await community()<{ role: string }[]>`select role::text from community.society_members where society_id = ${row.id} and user_id = ${member.id}`;
     expect(m.role).toBe("member");
 
     // Posting as the society, and the Societies chip. Students have no Event type any more.
@@ -238,7 +199,7 @@ test.describe("Societies and events", () => {
     await page.getByTestId("publish-event").click();
     await expect(page.getByTestId("event-manage")).toBeVisible();
     const eventId = page.url().split("/events/")[1].split("/")[0];
-    const [ev] = await sql<{ status: string; post_id: string | null }[]>`select status, post_id from public.events where id = ${eventId}`;
+    const [ev] = await community()<{ status: string; post_id: string | null }[]>`select status, post_id::text from community.events where id = ${eventId}`;
     expect(ev.status).toBe("published");
     expect(ev.post_id).not.toBeNull();
 
@@ -261,7 +222,7 @@ test.describe("Societies and events", () => {
 
     // Check-in: the signed code checks in once; the second scan shows the first time. A second staff
     // screen sees the headcount move over Realtime.
-    const payload = ((await (await apiAs(first)).rpc("event_ticket", { p_event: eventId })).data as { payload: string }).payload;
+    const payload = (JSON.parse((await client(CommunityService, first.token).eventTicket({ eventId })).json) as { payload: string }).payload;
     expect(payload).toMatch(/^SKT1\./);
     await page.goto(`/events/${eventId}/check-in`);
     const watcher = await pageFor(browser, officer);
@@ -296,15 +257,15 @@ test.describe("Societies and events", () => {
     expect((await student.request.get(`/api/events/${eventId}/export`)).status()).toBe(404);
 
     // Close-out after the event: every checked-in attendee is listed, issuing stores the preview.
-    await sql`update public.event_sessions set starts_at = now() - interval '3 hours', ends_at = now() - interval '1 hour' where event_id = ${eventId}`;
-    await sql`update public.events set starts_at = now() - interval '3 hours', ends_at = now() - interval '1 hour' where id = ${eventId}`;
+    await community()`update community.event_sessions set starts_at = now() - interval '3 hours', ends_at = now() - interval '1 hour' where event_id = ${eventId}`;
+    await community()`update community.events set starts_at = now() - interval '3 hours', ends_at = now() - interval '1 hour' where id = ${eventId}`;
     await page.goto(`/events/${eventId}/manage?tab=closeout`);
     await expect(page.getByTestId("closeout-attendees")).toContainText(`Ayesha First ${tag}`);
     await expect(page.getByTestId("issue-preview")).toContainText("Attended1");
     await axeBothThemes(page, "/events/[id]/manage (close-out)");
     await page.getByTestId("issue-entries").click();
     await expect(page.getByText(/Issued /)).toBeVisible();
-    const [issued] = await sql<{ n: number }[]>`select count(*)::int as n from public.event_issuances where event_id = ${eventId}`;
+    const [issued] = await community()<{ n: number }[]>`select count(*)::int as n from community.event_issuances where event_id = ${eventId}`;
     expect(issued.n).toBe(1);
     await page.goto(`/events/${eventId}/manage`);
     await axeBothThemes(page, "/events/[id]/manage");
@@ -347,25 +308,22 @@ test.describe("Societies and events", () => {
     await expect(sec.getByTestId("active-methods")).toContainText("PK36MEZN0000001234567890");
 
     // A paid event (PKR 1,500, refunds until 3 days before).
-    const api = await apiAs(president);
     const start = new Date(Date.now() + 5 * 86400_000);
-    const { data: eventId, error } = await api.rpc("save_society_event", {
-      p_society: s.id,
-      p: {
-        type: "workshop",
-        title: `Paid workshop ${tag}`,
-        location: "Hall A",
-        sessions: [{ starts_at: start.toISOString(), ends_at: new Date(start.getTime() + 2 * 3600_000).toISOString() }],
-        ticket_types: [{ name: "Participant", capacity: 10, price_pkr: 1500 }],
-        eligibility: { scope: "university" },
-        approval_mode: "automatic",
-        record_kinds: ["attended"],
-        refund_policy: "until",
-        refund_days: 3,
-      },
+    const { eventId } = await client(CommunityService, president.token).saveSocietyEvent({
+      societyId: s.id,
+      eventId: "",
+      type: "workshop",
+      title: `Paid workshop ${tag}`,
+      location: "Hall A",
+      sessions: [{ title: "", startsAt: start.toISOString(), endsAt: new Date(start.getTime() + 2 * 3600_000).toISOString() }],
+      ticketTypes: [{ name: "Participant", capacity: 10, pricePkr: 1500 }],
+      eligibility: { scope: "university", departments: [], batches: [] },
+      approvalMode: "automatic",
+      recordKinds: ["attended"],
+      refundPolicy: "until",
+      refundDays: 3,
     });
-    expect(error).toBeNull();
-    expect((await api.rpc("publish_event", { p_event: eventId })).error).toBeNull();
+    await client(CommunityService, president.token).publishEvent({ eventId });
 
     const receipt = await sharp({ create: { width: 900, height: 1400, channels: 3, background: "#f4f4f4" } })
       .composite([{ input: Buffer.from('<svg width="900" height="1400"><rect x="80" y="120" width="740" height="90" fill="#111"/><rect x="80" y="400" width="500" height="40" fill="#555"/></svg>') }])
@@ -391,8 +349,8 @@ test.describe("Societies and events", () => {
     await b.getByTestId("receipt-file").setInputFiles({ name: "receipt.png", mimeType: "image/png", buffer: receipt });
     await b.getByTestId("upload-receipt").click();
     await expect(b.getByTestId("payment-panel")).toContainText("Receipt under review");
-    const [held] = await sql<{ status: string; receipt_path: string }[]>`
-      select r.status, p.receipt_path from public.event_registrations r join public.event_payments p on p.registration_id = r.id
+    const [held] = await community()<{ status: string; receipt_path: string }[]>`
+      select r.status, p.receipt_path from community.event_registrations r join community.event_payments p on p.registration_id = r.id
        where r.event_id = ${eventId} and r.user_id = ${buyer.id}`;
     expect(held.status).toBe("held");
     expect(held.receipt_path).toMatch(new RegExp(`^${eventId}/[0-9a-f-]{36}/[0-9a-f-]{36}\\.webp$`));
@@ -404,8 +362,13 @@ test.describe("Societies and events", () => {
     await expect(c.getByTestId("payment-panel")).toContainText("Receipt under review");
 
     // Receipts are private: the buyer reads theirs, another student can't.
-    expect((await (await apiAs(buyer)).storage.from("event-receipts").download(held.receipt_path)).error).toBeNull();
-    expect((await (await apiAs(late)).storage.from("event-receipts").download(held.receipt_path)).error).not.toBeNull();
+    const linksOf = (who: TestStudent) =>
+      client(MediaService, who.token).downloadLinks({ bucket: "event-receipts", paths: [held.receipt_path], ttlSeconds: 0 }).then(
+        (r) => r.links,
+        () => [],
+      );
+    expect(await linksOf(buyer)).toHaveLength(1);
+    expect(await linksOf(late)).toEqual([]);
 
     // The officer reviews: the duplicate is flagged; approving confirms the buyer's ticket.
     await head.goto(`/events/${eventId}/manage?tab=payments`);
@@ -422,10 +385,10 @@ test.describe("Societies and events", () => {
 
     // An unpaid hold frees after 24 hours (event-tick).
     await buy(late);
-    await sql`update public.event_registrations set hold_expires_at = now() - interval '1 minute' where event_id = ${eventId} and user_id = ${late.id}`;
-    await sql`select private.event_tick()`;
-    const [freed] = await sql<{ status: string; pay: string }[]>`
-      select r.status, p.status as pay from public.event_registrations r join public.event_payments p on p.registration_id = r.id
+    await community()`update community.event_registrations set hold_expires_at = now() - interval '1 minute' where event_id = ${eventId} and user_id = ${late.id}`;
+    await runJob("community", "event-tick");
+    const [freed] = await community()<{ status: string; pay: string }[]>`
+      select r.status, p.status as pay from community.event_registrations r join community.event_payments p on p.registration_id = r.id
        where r.event_id = ${eventId} and r.user_id = ${late.id}`;
     expect(freed).toEqual({ status: "cancelled", pay: "released" });
     expect(problems).toEqual([]);

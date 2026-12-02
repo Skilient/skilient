@@ -1,7 +1,9 @@
-import { createHmac, randomInt, randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { adminClient, createStudent, hasBackend, signInWithPassword, watchConsole, type TestStudent } from "./support";
+import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
+import { client, createStudent, hasBackend, serviceSql, signInWithPassword, watchConsole } from "./support";
+import { seedCommits, seedConnection } from "./proof-helpers";
 
 /**
  * Phase 2 slice 1 (PRD 5.5 P0): connecting GitHub never trusts the browser, Settings →
@@ -9,8 +11,8 @@ import { adminClient, createStudent, hasBackend, signInWithPassword, watchConsol
  * exchange runs in the github-link Edge Function (covered by tests/worker with a fake
  * GitHub); here it has no App secrets, so a correct callback ends in "couldn't connect".
  */
-test.describe("GitHub connection", () => {
-  test.skip(!hasBackend, "needs the local Supabase stack");
+test.describe("GitHub connection @slice-c", () => {
+  test.skip(!hasBackend, "needs the E2E stack (pnpm --filter @skilient/e2e-stack serve)");
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== "desktop", "account flows run once, on desktop");
   });
@@ -59,47 +61,10 @@ test.describe("GitHub connection", () => {
     // The state is single-use.
     await page.goto(`/api/github/callback?code=abc123&state=${state}`);
     await expect(page).toHaveURL(/\/settings\/github\?github=state$/);
-    const { data: accounts } = await adminClient().from("github_accounts").select("user_id").in("user_id", [student.id, other.id]);
+    const accounts = await serviceSql("work")`select user_id from work.github_accounts where user_id = any(${[student.id, other.id]}::uuid[])`;
     expect(accounts).toEqual([]);
     expect(problems).toEqual([]);
   });
-
-  async function seedConnection(student: TestStudent) {
-    const admin = adminClient();
-    const githubId = randomInt(10_000_000, 2_000_000_000);
-    const installation = randomInt(10_000_000, 2_000_000_000);
-    const repos = [randomInt(10_000_000, 2_000_000_000), randomInt(10_000_000, 2_000_000_000)];
-    const login = `e2e-${githubId}`;
-    const must = (r: { error: { message: string } | null }) => {
-      if (r.error) throw new Error(r.error.message);
-    };
-    must(await admin.from("github_installations").insert({ installation_id: installation, account_id: githubId, account_login: login, account_type: "User" }));
-    must(await admin.from("github_accounts").insert({ user_id: student.id, github_id: githubId, login }));
-    must(await admin.from("github_user_installations").insert({ user_id: student.id, installation_id: installation }));
-    must(
-      await admin.from("github_repos").insert([
-        { repo_id: repos[0], full_name: `${login}/secret-robot`, owner_id: githubId, private: true },
-        { repo_id: repos[1], full_name: "club/website", owner_id: 5, private: false },
-      ]),
-    );
-    must(
-      await admin.from("github_user_repos").insert([
-        { user_id: student.id, repo_id: repos[0], installation_id: installation, kind: "owned" },
-        { user_id: student.id, repo_id: repos[1], installation_id: installation, kind: "collaborator" },
-      ]),
-    );
-    must(
-      await admin.from("sync_jobs").insert({
-        user_id: student.id,
-        trigger: "connect",
-        status: "done",
-        repos_total: 2,
-        repos_done: 2,
-        finished_at: new Date().toISOString(),
-      }),
-    );
-    return { login, repos };
-  }
 
   test("a connected student sees their repositories, can exclude one and can disconnect", async ({ page, browser }) => {
     const student = await createStudent({ domain: "nutech.edu.pk", fullName: "Hina Connected" });
@@ -130,7 +95,7 @@ test.describe("GitHub connection", () => {
     await page.getByRole("button", { name: "Disconnect" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Disconnect" }).click();
     await expect(page.getByRole("button", { name: "Connect GitHub" })).toBeVisible();
-    const { data } = await adminClient().from("github_user_repos").select("repo_id").eq("user_id", student.id);
+    const data = await serviceSql("work")`select repo_id from work.github_user_repos where user_id = ${student.id}`;
     expect(data).toEqual([]);
   });
 
@@ -138,40 +103,14 @@ test.describe("GitHub connection", () => {
     const problems = watchConsole(page);
     const student = await createStudent({ domain: "nutech.edu.pk", fullName: "Sana Skills" });
     const { login, repos } = await seedConnection(student);
-    const admin = adminClient();
-    const must = (r: { error: { message: string } | null }) => {
-      if (r.error) throw new Error(r.error.message);
-    };
     const sha = (n: number) => n.toString(16).padStart(40, "a");
     const days = [3, 2, 1].map((d) => new Date(Date.now() - d * 86_400_000).toISOString());
-    must(
-      await admin.from("github_commits").insert([
-        ...days.map((at, i) => ({
-          user_id: student.id, repo_id: repos[0], sha: sha(i + 1), occurred_at: at, seen_via: "harvest",
-          meaningful_lines: 60, status: "counted", extracted_at: at,
-        })),
-        // Rows in one insert must share keys: PostgREST fills a missing key with null, not the default.
-        {
-          user_id: student.id, repo_id: repos[0], sha: sha(9), occurred_at: days[2], seen_via: "push",
-          meaningful_lines: 0, status: "held", extracted_at: days[2],
-        },
-      ]),
-    );
-    must(
-      await admin.from("skill_evidence").insert([
-        ...days.map((at, i) => ({
-          user_id: student.id, skill_id: "python", repo_id: repos[0], sha: sha(i + 1),
-          detectors: ["lines"], paths: [`app/m${i}.py`], lines: 60, occurred_at: at,
-        })),
-        { user_id: student.id, skill_id: "fastapi", repo_id: repos[0], sha: sha(1), detectors: ["import"], paths: ["app/m0.py"], lines: 0, occurred_at: days[0] },
-      ]),
-    );
-    must(
-      await admin.from("user_skills").insert([
-        { user_id: student.id, skill_id: "python", level: 2, active_days: 3, lines: 180, hits: 0, repos: 1, last_used_at: days[2] },
-        { user_id: student.id, skill_id: "fastapi", level: 1, active_days: 1, lines: 0, hits: 1, repos: 1, last_used_at: days[0] },
-      ]),
-    );
+    await seedCommits(student, repos[0]!, "python", sha, days, { held: days[2] });
+    await serviceSql("work")`insert into work.skill_evidence (user_id, skill_id, repo_id, sha, detectors, paths, lines, occurred_at)
+      values (${student.id}, 'fastapi', ${repos[0]!}, ${sha(1)}, ${["import"]}, ${["app/m0.py"]}, 0, ${days[0]!})`;
+    await serviceSql("work")`insert into work.user_skills (user_id, skill_id, level, active_days, lines, hits, repos, last_used_at) values
+      (${student.id}, 'python', 2, 3, 180, 0, 1, ${days[2]!}),
+      (${student.id}, 'fastapi', 1, 1, 0, 1, 1, ${days[0]!})`;
 
     // The owner: grouped chips, the drawer with counts, evidence and the next step.
     await signInWithPassword(page, student.email, student.password);
@@ -213,12 +152,11 @@ test.describe("GitHub connection", () => {
 
   test("onboarding offers Connect GitHub, and skipping still works", async ({ page }) => {
     const student = await createStudent({ domain: "nu.edu.pk", fullName: "Onboarding GitHub", onboarded: false });
-    const admin = adminClient();
-    await admin
-      .from("profiles")
-      .update({ username: `e2e_${randomUUID().slice(0, 8)}`, department: "Computer Science", graduation_year: 2027 })
-      .eq("user_id", student.id);
-    await admin.from("onboarding_state").update({ step: 3 }).eq("user_id", student.id);
+    // The first two steps through people, so the wizard resumes at GitHub.
+    const people = client(PeopleService, student.token);
+    const ob = await people.getOnboarding({});
+    await people.saveUniversityStep({ universityId: ob.profile?.universityId || ob.universities[0]?.id || "", department: "Computer Science", graduationYear: 2027, programme: "", campus: "" });
+    await people.saveProfileStep({ username: `e2e_${randomUUID().slice(0, 8)}`, bio: "" });
     await signInWithPassword(page, student.email, student.password);
     await expect(page).toHaveURL(/\/onboarding\/github$/);
     await expect(page.getByRole("button", { name: "Connect GitHub" })).toBeVisible();
@@ -228,7 +166,7 @@ test.describe("GitHub connection", () => {
   });
 });
 
-test.describe("GitHub webhook", () => {
+test.describe("GitHub webhook @slice-c", () => {
   const secret = process.env.GITHUB_WEBHOOK_SECRET;
   test.skip(!hasBackend || !secret, "needs the local stack and a webhook secret");
   test.beforeEach(({}, info) => {

@@ -1,7 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
-import { createClient } from "@supabase/supabase-js";
+import { ContentService } from "@skilient/contracts/content/v1/content_pb";
+import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
 import { expect, test, type Page } from "@playwright/test";
-import { adminClient, createStudent, hasBackend, signInWithPassword, watchConsole, type TestStudent } from "./support";
+import { client, createStudent, hasBackend, serviceSql, signInWithPassword, watchConsole, type TestStudent } from "./support";
+import { eventually } from "./proof-helpers";
 
 /**
  * Phase 4 slice 6 (PRD 5.17): the leaderboard (university with department and batch filters,
@@ -9,8 +11,8 @@ import { adminClient, createStudent, hasBackend, signInWithPassword, watchConsol
  * the leaderboard opt-out. Scores are recorded directly, as the nightly run leaves them (the
  * run itself is tested in pgTAP 34_ranking_nightly).
  */
-test.describe("Leaderboard and score", () => {
-  test.skip(!hasBackend, "needs the local Supabase stack");
+test.describe("Leaderboard and score @slice-c", () => {
+  test.skip(!hasBackend, "needs the E2E stack (pnpm --filter @skilient/e2e-stack serve)");
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== "desktop", "account flows run once, on desktop");
   });
@@ -21,29 +23,11 @@ test.describe("Leaderboard and score", () => {
     expect(results.violations.map((v) => `${label} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
   }
 
-  function apiAs(student: TestStudent) {
-    const url = process.env.E2E_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!;
-    const api = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } });
-    return api.auth.signInWithPassword({ email: student.email, password: student.password }).then(() => api);
-  }
-
-  /** A published score: `total` points and `tier`, with a skill and some Momentum behind it. */
+  /** A published score: `total` points and `tier`, with a skill and some Momentum behind it (ranking's own row). */
   function score(student: TestStudent, total: number, tier: string, facts: Record<string, number | boolean> = {}) {
     const now = new Date().toISOString();
-    return {
-      user_id: student.id,
-      formula_version: 1,
-      proof: 15,
-      momentum: total - 15,
-      adjustments: 0,
-      total,
-      ranked: true,
-      tier,
-      tier_met: tier,
-      percentile: 0.5,
-      computed_at: now,
-      published_at: now,
-      components: {
+    const ranking = serviceSql("ranking");
+    const components = {
         work: { points: 0, ventures: [], prs: { count: 0, points: 0, items: [] } },
         skills: { points: 15, categories: 1, bonus: false, items: [{ skill_id: "python", level: 2, points: 15 }] },
         endorsements: { points: 0, counting: 0, items: [] },
@@ -61,8 +45,9 @@ test.describe("Leaderboard and score", () => {
         facts: { peer_verified_entries: 1, active_ventures: 1, counting_endorsements: 0, completed_ventures: 0, max_level: 2, teacher_endorsement: false, hire: false, ...facts },
         proof: 15,
         total,
-      },
     };
+    return ranking`insert into ranking.ranking_scores (user_id, formula_version, proof, momentum, adjustments, total, ranked, tier, tier_met, percentile, computed_at, published_at, components)
+      values (${student.id}, 1, 15, ${total - 15}, 0, ${total}, true, ${tier}, ${tier}, 0.5, ${now}, ${now}, ${ranking.json(components)})`;
   }
 
   test("the board, your score, tier badges and opting out", async ({ page }) => {
@@ -70,21 +55,21 @@ test.describe("Leaderboard and score", () => {
     const problems = watchConsole(page);
     const tag = Date.now().toString(36);
     const department = `Ranking ${tag}`;
-    const me = await createStudent({ domain: "nutech.edu.pk", fullName: `Mahnoor Me ${tag}` });
-    const top = await createStudent({ domain: "nutech.edu.pk", fullName: `Talha Top ${tag}` });
-    const tied = await createStudent({ domain: "nutech.edu.pk", fullName: `Tania Tied ${tag}` });
-    const hidden = await createStudent({ domain: "nutech.edu.pk", fullName: `Hina Hidden ${tag}` });
-    const db = adminClient();
-    for (const s of [me, top, tied, hidden]) {
-      await db.from("profiles").update({ department, graduation_year: 2027, visibility: "university" }).eq("user_id", s.id);
-    }
-    await db.from("profiles").update({ leaderboard_opt_out: true }).eq("user_id", hidden.id);
-    const { error } = await db
-      .from("ranking_scores")
-      .insert([score(top, 640, "shine"), score(tied, 310, "flare"), score(me, 310, "flare"), score(hidden, 900, "shine")]);
-    expect(error).toBeNull();
+    const me = await createStudent({ domain: "nutech.edu.pk", fullName: `Mahnoor Me ${tag}`, department });
+    const top = await createStudent({ domain: "nutech.edu.pk", fullName: `Talha Top ${tag}`, department });
+    const tied = await createStudent({ domain: "nutech.edu.pk", fullName: `Tania Tied ${tag}`, department });
+    const hidden = await createStudent({ domain: "nutech.edu.pk", fullName: `Hina Hidden ${tag}`, department });
+    for (const s of [me, top, tied, hidden]) await client(PeopleService, s.token).updateProfile({ visibility: "university" });
+    await client(PeopleService, hidden.token).setLeaderboardOptOut({ out: true });
+    // Ranking's copy of each profile arrives by event; the score rows need nothing else.
+    await eventually("ranking's copies of the four profiles", async () => {
+      const rows = await serviceSql("ranking")`select user_id from ranking.members where user_id = any(${[me, top, tied, hidden].map((x) => x.id)}::uuid[]) and department_hash is not null and onboarding_complete`;
+      const out = await serviceSql("ranking")`select 1 from ranking.members where user_id = ${hidden.id} and leaderboard_opt_out`;
+      return rows.length === 4 && out.length === 1;
+    });
+    await Promise.all([score(top, 640, "shine"), score(tied, 310, "flare"), score(me, 310, "flare"), score(hidden, 900, "shine")]);
     // Talha posts, so his card shows a tier badge.
-    const { data: postId } = await (await apiAs(top)).rpc("create_post", { p: { audience: "university", type: "general", body: `Shipped the timetable ${tag}` } });
+    const { postId } = await client(ContentService, top.token).createPost({ audience: "university", type: "general", body: `Shipped the timetable ${tag}`, media: [], ventureId: "", societyId: "", pinDays: 0 });
     expect(postId).toBeTruthy();
 
     // The university board, filtered to this department: ties share a rank; the opted-out

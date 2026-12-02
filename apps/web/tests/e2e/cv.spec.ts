@@ -1,53 +1,34 @@
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import postgres from "postgres";
-import { issueCv, rotateKey } from "../../supabase/functions/_shared/cv/issue.ts";
-import { formatCode } from "../../supabase/functions/_shared/cv/sign.ts";
-import { dbFrom } from "../../supabase/functions/_shared/github/types.ts";
-import { adminClient, createStudent, hasBackend, signInWithPassword, watchConsole, type TestStudent } from "./support";
+import { CredentialsService } from "@skilient/contracts/credentials/v1/credentials_pb";
+import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
+import { client, createStudent, hasBackend, signInWithPassword, watchConsole, type TestStudent } from "./support";
+import { grantEntitlement, publishScore } from "./proof-helpers";
+
+/** The formatted code ("ABCDE-12345"), as the pages show it. */
+const formatCode = (code: string) => `${code.slice(0, 5)}-${code.slice(5)}`;
 
 /**
- * Phase 5 (PRD 5.18; decisions.md 2026-10-01): the verified CV end to end. CVs are signed with
- * the cv-sign Edge Function's own code over a direct database connection (the local Edge
- * runtime can't reach the database, like the other functions), then the pages are driven:
+ * Phase 5 (PRD 5.18; decisions.md 2026-10-01): the verified CV end to end. CVs are issued and signed by
+ * credentials (IssueCv, W13), then the pages are driven:
  * /me/cv, a share link opened signed-out, /verify with every status, revocation, and a PDF
  * export whose one changed byte shows Altered.
  */
-const DB_URL = process.env.E2E_DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
-
-test.describe("Verified CV", () => {
-  test.skip(!hasBackend, "needs the local Supabase stack");
+test.describe("Verified CV @slice-c", () => {
+  test.skip(!hasBackend, "needs the E2E stack (pnpm --filter @skilient/e2e-stack serve)");
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== "desktop", "account flows run once, on desktop");
   });
 
-  let sql: ReturnType<typeof postgres>;
-  const log = () => undefined;
-  test.beforeAll(() => {
-    sql = postgres(DB_URL, { max: 1, onnotice: () => undefined });
-  });
-  test.afterAll(async () => {
-    await sql?.end();
-  });
-
+  /** The first CV (ensure) or a newer version after the profile changed (the Pro on-demand refresh). */
   async function issue(student: TestStudent, source: "first" | "monthly") {
-    const db = dbFrom(sql);
-    const [active] = await sql`select key_id from public.signing_keys where retired_at is null`;
-    if (!active) await rotateKey({ db, log });
-    const result = await issueCv({ db, log }, student.id, source);
-    if (result.status !== "issued") throw new Error(`issue: ${result.status}`);
-    return result.code;
+    const r = await client(CredentialsService, student.token).issueCv({ action: source === "first" ? "ensure" : "refresh" });
+    if (r.status !== "issued") throw new Error(`issue: ${r.status}`);
+    return r.code;
   }
 
-  async function spark(student: TestStudent) {
-    const now = new Date().toISOString();
-    const { error } = await adminClient().from("ranking_scores").insert({
-      user_id: student.id, formula_version: 1, components: {}, proof: 150, momentum: 0, adjustments: 0, total: 150, ranked: true,
-      tier: "spark", tier_met: "spark", percentile: 0.8, computed_at: now, published_at: now,
-    });
-    if (error) throw new Error(`ranking_scores: ${error.message}`);
-  }
+  const spark = (student: TestStudent) => publishScore(student, 150, "spark");
 
   /** axe on the current page in the light theme and again in the dark theme. */
   async function axe(page: Page, label: string) {
@@ -103,7 +84,8 @@ test.describe("Verified CV", () => {
     await expect(outsider.getByTestId("cv-evidence")).toContainText("Evidence behind this CV");
     await expect(outsider.getByTestId("cv-evidence")).toContainText("Spark is the second of six Skilient tiers.");
     await axe(outsider, "/verify/[code]");
-    await adminClient().from("profiles").update({ graduation_year: 2028 }).eq("user_id", student.id);
+    await client(PeopleService, student.token).updateProfile({ graduationYear: 2028 });
+    await grantEntitlement(student, "cv.refresh_on_demand");
     const second = await issue(student, "monthly");
     await outsider.goto(`/verify/${first}`);
     await expect(outsider.getByTestId("verify-status")).toHaveAttribute("data-status", "superseded");
@@ -143,9 +125,7 @@ test.describe("Verified CV", () => {
     await expect(page.getByRole("button", { name: "Refresh now" })).toHaveCount(0);
 
     // A staff grant of the Pro on-demand refresh shows the button instead.
-    await sql`
-      insert into public.entitlement_grants (subject_type, subject_id, key, value, source, ends_at, reason)
-      values ('user', ${student.id}, 'cv.refresh_on_demand', 'true', 'admin', now() + interval '1 day', 'E2E cv.spec')`;
+    await grantEntitlement(student, "cv.refresh_on_demand");
     await page.reload();
     await expect(page.getByRole("button", { name: "Refresh now" })).toBeVisible();
     await expect(page.getByTestId("refresh-locked")).toHaveCount(0);
@@ -155,9 +135,7 @@ test.describe("Verified CV", () => {
     const student = await createStudent({ domain: "nutech.edu.pk", fullName: "Sara Exported" });
     const code = await issue(student, "first");
     // A staff grant of the Pro PDF export (phase 10 registry).
-    await sql`
-      insert into public.entitlement_grants (subject_type, subject_id, key, value, source, ends_at, reason)
-      values ('user', ${student.id}, 'cv.pdf_export', 'true', 'admin', now() + interval '1 day', 'E2E cv.spec')`;
+    await grantEntitlement(student, "cv.pdf_export");
 
     await signInWithPassword(page, student.email, student.password);
     await page.goto("/me/cv");

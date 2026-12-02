@@ -1,15 +1,16 @@
 import AxeBuilder from "@axe-core/playwright";
-import { createClient } from "@supabase/supabase-js";
+import { WorkService } from "@skilient/contracts/work/v1/work_pb";
 import { expect, test, type Page } from "@playwright/test";
-import { createStudent, hasBackend, signInWithPassword, watchConsole, type TestStudent } from "./support";
+import { client, createStudent, hasBackend, signInWithPassword, watchConsole } from "./support";
+import { refusalOf } from "./social-helpers";
 
 /**
  * Phase 4 slice 1 (PRD 5.16): a teammate endorses another from the venture's Team tab, tied
  * to one of their entries, with a note; the endorsee is notified, sees it on their profile and
  * hides it, after which others no longer see it. Limits are refused through the raw API too.
  */
-test.describe("Endorsements", () => {
-  test.skip(!hasBackend, "needs the local Supabase stack");
+test.describe("Endorsements @slice-c", () => {
+  test.skip(!hasBackend, "needs the E2E stack (pnpm --filter @skilient/e2e-stack serve)");
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== "desktop", "account flows run once, on desktop");
   });
@@ -21,12 +22,6 @@ test.describe("Endorsements", () => {
     expect(results.violations.map((v) => `${label} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
   }
 
-  function apiAs(student: TestStudent) {
-    const url = process.env.E2E_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!;
-    const api = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } });
-    return api.auth.signInWithPassword({ email: student.email, password: student.password }).then(() => api);
-  }
-
   test("endorse a teammate, the endorsee sees and hides it, limits hold through the API", async ({ page, browser }) => {
     test.setTimeout(180_000);
     const problems = watchConsole(page);
@@ -36,22 +31,24 @@ test.describe("Endorsements", () => {
     const tag = Date.now().toString(36);
 
     // A team of two, building, with one entry by B to cite.
-    const aApi = await apiAs(a);
-    const bApi = await apiAs(b);
-    const { data: ventureId, error: createError } = await aApi.rpc("create_venture", {
-      p: { type: "project", title: `Fee tracker ${tag}`, description: "Track semester fees.", skill_ids: ["react", "typescript"] },
+    const aWork = client(WorkService, a.token);
+    const bWork = client(WorkService, b.token);
+    const { ventureId } = await aWork.createVenture({
+      type: "project",
+      title: `Fee tracker ${tag}`,
+      description: "Track semester fees.",
+      skillIds: ["react", "typescript"],
     });
-    expect(createError).toBeNull();
-    const { data: app } = await bApi.rpc("apply_to_venture", { p_venture: ventureId, p_message: "I can build the UI" });
-    expect((await aApi.rpc("decide_application", { p_thread: app, p_accept: true })).error).toBeNull();
-    expect((await bApi.rpc("log_contribution", { p_venture: ventureId, p_kind: "code", p_description: `Built the fee table ${tag}`, p_skill_ids: ["react"] })).error).toBeNull();
+    const { applicationId } = await bWork.applyToVenture({ ventureId, roleId: "", message: "I can build the UI", answers: [] });
+    await aWork.decideApplication({ applicationId, accept: true });
+    await bWork.logContribution({ ventureId, kind: "code", description: `Built the fee table ${tag}`, evidenceUrl: "", hours: 0, skillIds: ["react"] });
 
     // Recruiting: nothing to endorse yet, so no button.
     await signInWithPassword(page, a.email, a.password);
     await page.goto(`/ventures/${ventureId}/team`);
     await expect(page.getByText("2 of 4 members. A venture has at most 6.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Endorse teammates" })).toHaveCount(0);
-    expect((await aApi.rpc("transition_venture", { p_venture: ventureId, p_to: "in_progress" })).error).toBeNull();
+    await aWork.transitionVenture({ ventureId, to: "in_progress" });
 
     // In progress: A endorses B for React, tied to B's entry, with a note.
     await page.reload();
@@ -70,28 +67,29 @@ test.describe("Endorsements", () => {
     await expect(sheet.getByRole("checkbox", { name: /React/ })).toBeDisabled();
     await sheet.getByRole("button", { name: "Close" }).click();
 
-    // The raw API refuses the limits the sheet enforces.
-    const again = await aApi.rpc("endorse", { p_endorsee: b.id, p_venture: ventureId, p_items: [{ skill: "react" }] });
-    expect(again.error?.code).toBe("23505");
-    const tooMany = await aApi.rpc("endorse", {
-      p_endorsee: b.id,
-      p_venture: ventureId,
-      p_items: ["typescript", "javascript", "html", "css", "nodejs"].map((skill) => ({ skill })),
-    });
-    expect(tooMany.error).not.toBeNull();
-    const outsiderApi = await apiAs(outsider);
-    const forged = await outsiderApi.rpc("endorse", { p_endorsee: b.id, p_venture: ventureId, p_items: [{ skill: "react" }] });
-    expect(forged.error?.code).toBe("P0002");
-    const self = await bApi.rpc("endorse", { p_endorsee: b.id, p_venture: ventureId, p_items: [{ skill: "react" }] });
-    expect(self.error?.code).toBe("42501");
-    expect((await outsiderApi.from("endorsements").select("id")).data).toEqual([]);
+    // The service refuses the limits the sheet enforces (the old raw-API check, now on work's own method).
+    expect(await refusalOf(aWork.endorse({ endorseeId: b.id, ventureId, items: [{ skillId: "react", evidenceId: "" }], note: "" }))).toBe("already_endorsed");
+    expect(
+      await refusalOf(
+        aWork.endorse({ endorseeId: b.id, ventureId, items: ["typescript", "javascript", "html", "css", "nodejs"].map((skillId) => ({ skillId, evidenceId: "" })), note: "" }),
+      ),
+    ).not.toBeNull();
+    const outsiderWork = client(WorkService, outsider.token);
+    expect(await refusalOf(outsiderWork.endorse({ endorseeId: b.id, ventureId, items: [{ skillId: "react", evidenceId: "" }], note: "" }))).toBe("venture_not_found");
+    expect(await refusalOf(bWork.endorse({ endorseeId: b.id, ventureId, items: [{ skillId: "react", evidenceId: "" }], note: "" }))).toBe("endorse_self");
+    expect((await outsiderWork.endorsementsFor({ userId: b.id })).endorsements).toEqual([]);
 
     // B is notified and sees it on their profile; hides it.
     const bContext = await browser.newContext();
     const bPage = await bContext.newPage();
     await signInWithPassword(bPage, b.email, b.password);
-    await bPage.goto("/notifications");
-    await bPage.getByRole("link", { name: /Asad Endorser endorsed you for React/ }).click();
+    // Notify writes the notice from the event, a moment after the endorsement.
+    const notice = bPage.getByRole("link", { name: /Asad Endorser endorsed you for React/ });
+    await expect(async () => {
+      await bPage.goto("/notifications");
+      await expect(notice).toBeVisible({ timeout: 1500 });
+    }).toPass({ timeout: 30_000 });
+    await notice.click();
     await expect(bPage).toHaveURL(new RegExp(`/profile/${b.username}#endorsements$`));
     const section = bPage.locator("#endorsements-section");
     await expect(section.getByRole("heading", { name: "React" })).toBeVisible();

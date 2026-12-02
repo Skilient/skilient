@@ -8,8 +8,8 @@ import { createStudent, hasBackend, signInWithPassword, watchConsole } from "./s
  * the team; members log, correct and confirm contributions; completing needs a deliverable
  * and peer-verified work from 2 members, then locks the log.
  */
-test.describe("Ventures", () => {
-  test.skip(!hasBackend, "needs the local Supabase stack");
+test.describe("Ventures @slice-c", () => {
+  test.skip(!hasBackend, "needs the E2E stack (pnpm --filter @skilient/e2e-stack serve)");
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== "desktop", "account flows run once, on desktop");
   });

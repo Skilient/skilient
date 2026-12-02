@@ -1,15 +1,16 @@
 import AxeBuilder from "@axe-core/playwright";
-import { createClient } from "@supabase/supabase-js";
+import { WorkService } from "@skilient/contracts/work/v1/work_pb";
 import { expect, test, type Page } from "@playwright/test";
-import { createStudent, hasBackend, signInWithPassword, watchConsole, type TestStudent } from "./support";
+import { client, createStudent, hasBackend, signInWithPassword, watchConsole } from "./support";
+import { refusalOf } from "./social-helpers";
 
 /**
  * Phase 4 slice 2 (PRD 5.5 L3/L4): a member tags a contribution with a skill, a teammate
  * confirms it and the skill shows L3 with the confirmation behind it; two teammates from two
  * ventures vouch for it tied to entries that show it, and it becomes L4.
  */
-test.describe("L3 and L4 levels", () => {
-  test.skip(!hasBackend, "needs the local Supabase stack");
+test.describe("L3 and L4 levels @slice-c", () => {
+  test.skip(!hasBackend, "needs the E2E stack (pnpm --filter @skilient/e2e-stack serve)");
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== "desktop", "account flows run once, on desktop");
   });
@@ -20,12 +21,6 @@ test.describe("L3 and L4 levels", () => {
     expect(results.violations.map((v) => `${label} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
   }
 
-  function apiAs(student: TestStudent) {
-    const url = process.env.E2E_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!;
-    const api = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } });
-    return api.auth.signInWithPassword({ email: student.email, password: student.password }).then(() => api);
-  }
-
   test("a confirmed tagged entry makes L3; two evidence-tied endorsements from two ventures make L4", async ({ page, browser }) => {
     test.setTimeout(180_000);
     const problems = watchConsole(page);
@@ -33,17 +28,17 @@ test.describe("L3 and L4 levels", () => {
     const b = await createStudent({ domain: "nutech.edu.pk", fullName: "Bano Builder" });
     const c = await createStudent({ domain: "nutech.edu.pk", fullName: "Chand Second" });
     const tag = Date.now().toString(36);
-    const [aApi, bApi, cApi] = await Promise.all([apiAs(a), apiAs(b), apiAs(c)]);
+    const [aWork, bWork, cWork] = [a, b, c].map((x) => client(WorkService, x.token));
 
-    async function team(owner: typeof aApi, title: string) {
-      const { data: id } = await owner.rpc("create_venture", { p: { type: "project", title, description: "d", skill_ids: ["react", "typescript"] } });
-      const { data: app } = await bApi.rpc("apply_to_venture", { p_venture: id, p_message: "In" });
-      expect((await owner.rpc("decide_application", { p_thread: app, p_accept: true })).error).toBeNull();
-      expect((await owner.rpc("transition_venture", { p_venture: id, p_to: "in_progress" })).error).toBeNull();
-      return id as string;
+    async function team(owner: typeof aWork, title: string) {
+      const { ventureId } = await owner.createVenture({ type: "project", title, description: "d", skillIds: ["react", "typescript"] });
+      const { applicationId } = await bWork.applyToVenture({ ventureId, roleId: "", message: "In", answers: [] });
+      await owner.decideApplication({ applicationId, accept: true });
+      await owner.transitionVenture({ ventureId, to: "in_progress" });
+      return ventureId;
     }
-    const v1 = await team(aApi, `Hostel app ${tag}`);
-    const v2 = await team(cApi, `Library app ${tag}`);
+    const v1 = await team(aWork, `Hostel app ${tag}`);
+    const v2 = await team(cWork, `Library app ${tag}`);
 
     // B logs work on v1 and tags it React.
     await signInWithPassword(page, b.email, b.password);
@@ -79,13 +74,12 @@ test.describe("L3 and L4 levels", () => {
     await drawer.getByRole("button", { name: "Close" }).click();
 
     // Two teammates from two ventures vouch, tied to entries that show React: L4.
-    const { data: entries } = await bApi.from("contributions").select("id").eq("venture_id", v1).eq("user_id", b.id);
-    const { data: e2 } = await bApi.rpc("log_contribution", { p_venture: v2, p_kind: "code", p_description: "Built the catalogue", p_skill_ids: ["react"] });
+    const entries = (await bWork.contributions({ ventureId: v1 })).contributions.filter((x) => x.userId === b.id);
+    const { contributionId: e2 } = await bWork.logContribution({ ventureId: v2, kind: "code", description: "Built the catalogue", evidenceUrl: "", hours: 0, skillIds: ["react"] });
     // Evidence that doesn't show the skill is refused.
-    const wrong = await aApi.rpc("endorse", { p_endorsee: b.id, p_venture: v1, p_items: [{ skill: "typescript", evidence: entries![0].id }] });
-    expect(wrong.error?.code).toBe("22023");
-    expect((await aApi.rpc("endorse", { p_endorsee: b.id, p_venture: v1, p_items: [{ skill: "react", evidence: entries![0].id }] })).error).toBeNull();
-    expect((await cApi.rpc("endorse", { p_endorsee: b.id, p_venture: v2, p_items: [{ skill: "react", evidence: e2 }] })).error).toBeNull();
+    expect(await refusalOf(aWork.endorse({ endorseeId: b.id, ventureId: v1, items: [{ skillId: "typescript", evidenceId: entries[0]!.id }], note: "" }))).toBe("evidence_skill");
+    await aWork.endorse({ endorseeId: b.id, ventureId: v1, items: [{ skillId: "react", evidenceId: entries[0]!.id }], note: "" });
+    await cWork.endorse({ endorseeId: b.id, ventureId: v2, items: [{ skillId: "react", evidenceId: e2 }], note: "" });
     await page.reload();
     await expect(page.getByRole("button", { name: /^React\b.*, level 4: .*peer-verified/ })).toBeVisible();
 

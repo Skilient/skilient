@@ -1,8 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
-import { createClient } from "@supabase/supabase-js";
+import { MediaService } from "@skilient/contracts/media/v1/media_pb";
+import { WorkService } from "@skilient/contracts/work/v1/work_pb";
 import sharp from "sharp";
 import { expect, test, type Page } from "@playwright/test";
-import { adminClient, createStudent, hasBackend, signInWithPassword, totp, watchConsole, type TestStudent } from "./support";
+import { client, createStudent, hasBackend, serviceSql, signInWithPassword, watchConsole } from "./support";
+import { staffPage } from "./proof-helpers";
+import { refusalOf } from "./social-helpers";
 
 /**
  * Phase 4 slice 3 (PRD 5.19, 5.26): a student adds a PDF and a photo of a certificate (the
@@ -10,8 +13,8 @@ import { adminClient, createStudent, hasBackend, signInWithPassword, totp, watch
  * approves one as a recognised issuer and rejects the other with a reason; the student and
  * a classmate see the outcome. Files stay private to the student and the reviewer.
  */
-test.describe("Credentials", () => {
-  test.skip(!hasBackend, "needs the local Supabase stack");
+test.describe("Credentials @slice-c", () => {
+  test.skip(!hasBackend, "needs the E2E stack (pnpm --filter @skilient/e2e-stack serve)");
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== "desktop", "account flows run once, on desktop");
   });
@@ -20,12 +23,6 @@ test.describe("Credentials", () => {
     await expect(page).toHaveTitle(/\S/);
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
     expect(results.violations.map((v) => `${label} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
-  }
-
-  function apiAs(student: TestStudent) {
-    const url = process.env.E2E_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!;
-    const api = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } });
-    return api.auth.signInWithPassword({ email: student.email, password: student.password }).then(() => api);
   }
 
   const PDF = Buffer.from(
@@ -46,8 +43,6 @@ test.describe("Credentials", () => {
     const student = await createStudent({ domain: "nutech.edu.pk", fullName: "Sana Certified" });
     const classmate = await createStudent({ domain: "nutech.edu.pk", fullName: "Kamran Classmate" });
     const reviewer = await createStudent({ domain: "nutech.edu.pk", fullName: "Tahir Trust" });
-    const db = adminClient();
-    await db.from("staff_roles").insert({ user_id: reviewer.id, role: "trust_reviewer", granted_by: reviewer.id });
 
     // The student adds a PDF and a photo with EXIF, and a fake "PDF" that is refused.
     await signInWithPassword(page, student.email, student.password);
@@ -78,30 +73,30 @@ test.describe("Credentials", () => {
     await expect(page.getByRole("listitem", { name: `Oracle Java ${tag}` }).getByText("Waiting for review")).toBeVisible();
     await axe(page, "credentials (pending)");
 
-    // Stored privately; the photo was re-encoded without its EXIF; nothing reaches the profile yet.
-    const { data: rows } = await db.from("credentials").select("id, title, file_path, file_type").eq("user_id", student.id);
+    // Stored privately (work's row, media's private bucket); the photo was re-encoded without its EXIF; nothing
+    // reaches the profile yet.
+    const rows = await serviceSql("work")<{ id: string; title: string; file_path: string; file_type: string }[]>`select id::text, title, file_path, file_type from work.credentials where user_id = ${student.id}`;
     expect(rows).toHaveLength(2);
-    const imageRow = rows!.find((r) => r.file_type === "image")!;
-    const pdfRow = rows!.find((r) => r.file_type === "pdf")!;
-    const stored = await db.storage.from("credentials").download(imageRow.file_path);
-    const meta = await sharp(Buffer.from(await stored.data!.arrayBuffer())).metadata();
+    const imageRow = rows.find((r) => r.file_type === "image")!;
+    const pdfRow = rows.find((r) => r.file_type === "pdf")!;
+    const mine = await client(MediaService, student.token).downloadLinks({ bucket: "credentials", paths: [imageRow.file_path], ttlSeconds: 0 });
+    expect(mine.links).toHaveLength(1);
+    const stored = await fetch(mine.links[0]!.url);
+    expect(stored.ok).toBe(true);
+    const meta = await sharp(Buffer.from(await stored.arrayBuffer())).metadata();
     expect(meta.format).toBe("webp");
     expect(meta.exif).toBeUndefined();
-    const classmateApi = await apiAs(classmate);
-    expect((await classmateApi.storage.from("credentials").download(pdfRow.file_path)).error).not.toBeNull();
-    expect((await classmateApi.rpc("review_credential", { p_id: pdfRow.id, p_approve: true, p_reason: "mine now" })).error?.code).toBe("42501");
-    expect((await classmateApi.rpc("credentials_for", { p_user: student.id })).data).toEqual([]);
+    const classmateMedia = await client(MediaService, classmate.token).downloadLinks({ bucket: "credentials", paths: [pdfRow.file_path], ttlSeconds: 0 }).then(
+      (r) => r.links,
+      () => [],
+    );
+    expect(classmateMedia).toEqual([]);
+    const classmateWork = client(WorkService, classmate.token);
+    expect(await refusalOf(classmateWork.opsReviewCredential({ credentialId: pdfRow.id, approve: true, reason: "mine now", issuerId: "" }))).not.toBeNull();
+    expect((await classmateWork.credentialsFor({ userId: student.id })).credentials).toEqual([]);
 
-    // The reviewer turns on two-factor and works the evidence queue.
-    const tPage = await (await browser.newContext()).newPage();
-    await signInWithPassword(tPage, reviewer.email, reviewer.password);
-    await tPage.goto("/settings/security");
-    await tPage.getByRole("button", { name: "Set up two-factor" }).click();
-    const secret = (await tPage.locator("code").first().textContent())?.trim() ?? "";
-    await tPage.getByLabel("Code from the app").fill(totp(secret));
-    await tPage.getByRole("button", { name: "Confirm" }).click();
-    await tPage.getByRole("checkbox", { name: "I've saved these codes" }).check();
-    await tPage.getByRole("button", { name: "Done" }).click();
+    // The reviewer works on a two-factor session.
+    const tPage = await staffPage(browser, reviewer, ["trust_reviewer"]);
     // The inbox lists the pending credential; the Evidence area has the full queue.
     await tPage.goto("/ops");
     await expect(tPage.getByTestId("inbox-item").filter({ hasText: `AWS Cloud Practitioner ${tag}` })).toBeVisible();
@@ -113,7 +108,7 @@ test.describe("Credentials", () => {
 
     await queue.getByRole("link", { name: `AWS Cloud Practitioner ${tag}` }).click();
     await expect(tPage.getByRole("heading", { level: 1, name: `AWS Cloud Practitioner ${tag}` })).toBeVisible();
-    await expect(tPage.getByRole("link", { name: /Open the file/ })).toHaveAttribute("href", /\/storage\/v1\/object\/sign\/credentials\//);
+    await expect(tPage.getByRole("link", { name: /Open the file/ })).toHaveAttribute("href", /\/credentials\/.*sig=/);
     await tPage.getByRole("button", { name: "Claim" }).click();
     await tPage.getByRole("radio", { name: /Approve/ }).check();
     await expect(tPage.getByLabel("Recognised issuer", { exact: true })).toHaveValue("aws");
@@ -129,8 +124,8 @@ test.describe("Credentials", () => {
     await tPage.getByRole("textbox", { name: "Reason" }).fill("The name on the certificate doesn't match your profile");
     await tPage.getByRole("button", { name: "Save decision" }).click();
     await expect(tPage.getByRole("heading", { level: 2, name: "Not approved" })).toBeVisible();
-    const { data: audit } = await db.from("ops_audit_log").select("action, reason").eq("staff_id", reviewer.id).order("action");
-    expect(audit!.map((a) => a.action)).toEqual(["credential.approve", "credential.claim", "credential.claim", "credential.reject"]);
+    const audit = await serviceSql("work")<{ action: string }[]>`select action from work.audit_log where staff_id = ${reviewer.id} order by action`;
+    expect(audit.map((a) => a.action)).toEqual(["credential.approve", "credential.claim", "credential.claim", "credential.reject"]);
 
     // The student sees both outcomes; a classmate sees the approved one on the profile.
     await page.reload();

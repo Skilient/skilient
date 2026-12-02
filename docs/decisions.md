@@ -2612,3 +2612,7 @@ One PR: the chat crash, Openings cards, the sidebar's second tier, Your progress
 ### W13 slice C (proof and record)
 
 ### W13 slice D (portals, staff and money)
+
+- **2026-12-02 (W13 D): payments are open to a caller only where billing's `MayUseSimulated` says so (anyone outside production, staff and invited testers in production); no page links to a checkout otherwise, and students see the beta message instead of checkout while `billing.beta.free_pro` is on.** Why: web no longer knows the gateways; Q11 asked for no checkout link while payments are closed. `MayUseSimulated` now answers for non-production too.
+- **2026-12-02 (W13 D): added `billing.PublicPlans`/`PublicPricingExtras` and `market.MyUniAnnouncements`/`LandingStats`, and `ip_hash` on `SubmitSalesLead` (5 an hour per network, 200 overall).** Why: web read these through SQL functions with no method; `LandingStats` returns hidden numbers until market keeps a read model.
+- **2026-12-02 (W13 D): view-as pages and the user record show trust's half only; the faculty teacher lists, `uni_change_slug`, feature options and recent feed are empty or refused.** Why: no owner method exists yet (trust-status Q3, market-status Q2).

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { cache } from "react";
+import type { VentureSummary } from "@skilient/contracts/work/v1/work_pb";
 import { cardsFor } from "@/lib/data/person-cards";
 import { isRefusal, parseJson } from "@/lib/data/service-errors";
 import { people } from "@/lib/services/people";
@@ -63,9 +64,17 @@ export async function browseVentures(f: BrowseFilters): Promise<VentureRow[]> {
     before: f.before ?? "",
     limit: PAGE_SIZE,
   });
-  const [names, cards] = await Promise.all([skillNames(r.ventures.flatMap((v) => v.skillIds)), cardsFor(r.ventures.map((v) => v.ownerId))]);
-  const universities = await universityNames(r.ventures.map((v) => v.universityId));
-  return r.ventures.map((v) => ({
+  return ventureRows(r.ventures);
+}
+
+/** Work's venture summaries as the cards the lists show: skill names, the owner's card and the university's name. */
+export async function ventureRows(summaries: VentureSummary[]): Promise<VentureRow[]> {
+  const [names, cards, universities] = await Promise.all([
+    skillNames(summaries.flatMap((v) => v.skillIds)),
+    cardsFor(summaries.map((v) => v.ownerId)),
+    universityNames(summaries.map((v) => v.universityId)),
+  ]);
+  return summaries.map((v) => ({
     id: v.id,
     type: v.type as VentureType,
     title: v.title,

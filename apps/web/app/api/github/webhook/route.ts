@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { HANDLED_EVENTS, summariseWebhook, verifySignature } from "@/lib/github/webhook";
 import { logger, requestIdFrom } from "@/lib/log";
 import { newRequestId } from "@/lib/request-id";
-import { createServiceClient } from "@/lib/supabase/service";
+import { WorkService } from "@skilient/contracts/work/v1/work_pb";
+import { bind } from "@/lib/services/transport";
 
 export const dynamic = "force-dynamic";
 
@@ -10,9 +11,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * GitHub App webhooks (PRD 5.5). The signature is checked against the raw body before
- * anything else; the delivery is trimmed, stored once per delivery id (a replay is a
- * no-op) and queued for the github-worker. A webhook acts for no user, so it uses the
- * service role (CLAUDE.md allows it for webhooks).
+ * anything else; the delivery is trimmed and handed to work's RecordGithubWebhook, which stores it once per
+ * delivery id (a replay is a no-op) and queues it for the harvest job. A webhook acts for no user, so the call
+ * carries no user token.
  */
 export async function POST(request: NextRequest) {
   const started = performance.now();
@@ -52,13 +53,16 @@ export async function POST(request: NextRequest) {
   const action = typeof summary.action === "string" && /^[a-z_]{1,60}$/.test(summary.action) ? summary.action : null;
   const installation = (summary.installation as { id?: unknown } | null)?.id;
 
-  const { data: recorded, error } = await createServiceClient().rpc("record_github_webhook", {
-    p_delivery_id: delivery,
-    p_event: event,
-    p_payload: summary as never,
-    p_action: action ?? undefined,
-    p_installation_id: typeof installation === "number" ? installation : undefined,
-  });
-  if (error) return reply(500, "error", { error_code: error.code });
-  return reply(202, "ok", { replay: recorded === false });
+  try {
+    const r = await bind(WorkService, { requestId }).recordGithubWebhook({
+      deliveryId: delivery,
+      event,
+      action: action ?? "",
+      installationId: BigInt(typeof installation === "number" ? installation : 0),
+      payloadJson: JSON.stringify(summary),
+    });
+    return reply(202, "ok", { replay: r.recorded === false });
+  } catch (error) {
+    return reply(500, "error", { error_code: error instanceof Error ? error.message : "unknown" });
+  }
 }

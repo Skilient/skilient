@@ -2,11 +2,11 @@ import "server-only";
 
 import type { CredentialStatus } from "@/lib/credentials/constants";
 import { dayLabel } from "@/lib/format/time";
-import { createClient } from "@/lib/supabase/server";
+import { work } from "@/lib/services/work";
 
 /**
- * Credential reads (PRD 5.19). The owner reads their own rows (RLS); everyone else reads a
- * profile's approved, unexpired credentials through credentials_for().
+ * Credential reads (PRD 5.19). The owner reads their own through MyCredentials; everyone else reads a
+ * profile's approved, unexpired credentials through CredentialsFor.
  */
 
 export interface MyCredential {
@@ -23,30 +23,20 @@ export interface MyCredential {
   submittedLabel: string;
 }
 
-export async function getMyCredentials(userId: string): Promise<MyCredential[]> {
-  const supabase = await createClient();
-  const [{ data, error }, { data: issuers }] = await Promise.all([
-    supabase
-      .from("credentials")
-      .select("id, title, issuer, issued_on, expires_on, verify_url, file_type, status, recognised_issuer_id, review_reason, created_at")
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false }),
-    supabase.from("recognised_issuers").select("id, name"),
-  ]);
-  if (error) throw new Error(`credentials: ${error.code}`);
-  const names = new Map((issuers ?? []).map((i) => [i.id, i.name]));
-  return (data ?? []).map((c) => ({
+export async function getMyCredentials(_userId?: string): Promise<MyCredential[]> {
+  const r = await (await work()).myCredentials({});
+  return r.credentials.map((c) => ({
     id: c.id,
     title: c.title,
-    issuer: (c.recognised_issuer_id && names.get(c.recognised_issuer_id)) || c.issuer,
-    issuedLabel: dayLabel(c.issued_on),
-    expiresLabel: c.expires_on ? dayLabel(c.expires_on) : null,
-    verifyUrl: c.verify_url,
-    fileType: c.file_type === "pdf" ? "pdf" : "image",
-    status: c.status,
-    recognised: Boolean(c.recognised_issuer_id),
-    reviewReason: c.review_reason,
-    submittedLabel: dayLabel(c.created_at),
+    issuer: c.issuer,
+    issuedLabel: dayLabel(c.issuedOn),
+    expiresLabel: c.expiresOn ? dayLabel(c.expiresOn) : null,
+    verifyUrl: c.verifyUrl || null,
+    fileType: c.fileType === "pdf" ? "pdf" : "image",
+    status: c.status as CredentialStatus,
+    recognised: c.recognised,
+    reviewReason: c.reviewReason || null,
+    submittedLabel: dayLabel(c.createdAt),
   }));
 }
 
@@ -61,16 +51,14 @@ export interface ProfileCredential {
 }
 
 export async function getProfileCredentials(userId: string): Promise<ProfileCredential[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("credentials_for", { p_user: userId });
-  if (error) throw new Error(`profile credentials: ${error.code}`);
-  return (data ?? []).map((c) => ({
+  const r = await (await work()).credentialsFor({ userId });
+  return r.credentials.map((c) => ({
     id: c.id,
     title: c.title,
     issuer: c.issuer,
-    issuedLabel: dayLabel(c.issued_on),
-    expiresLabel: c.expires_on ? dayLabel(c.expires_on) : null,
+    issuedLabel: dayLabel(c.issuedOn),
+    expiresLabel: c.expiresOn ? dayLabel(c.expiresOn) : null,
     recognised: c.recognised,
-    verifyUrl: c.verify_url,
+    verifyUrl: c.verifyUrl || null,
   }));
 }

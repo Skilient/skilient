@@ -6,19 +6,15 @@ import { FormAlert } from "@/components/auth/form-alert";
 import { Button, Field, Input } from "@/components/ui";
 import { submitCredentialImage, submitCredentialPdf } from "@/lib/actions/credentials";
 import type { ActionError } from "@/lib/actions/result";
-import { useCurrentUser } from "@/components/providers/current-user-provider";
-import { CREDENTIAL_ACCEPT, CREDENTIAL_BUCKET, CREDENTIAL_PDF_MAX_BYTES } from "@/lib/credentials/constants";
+import { CREDENTIAL_ACCEPT, CREDENTIAL_PDF_MAX_BYTES } from "@/lib/credentials/constants";
 import { downscaleForUpload } from "@/lib/images/downscale";
-import { createClient } from "@/lib/supabase/client";
 
 /**
- * Add a credential (PRD 5.19): a PDF up to 5 MB goes straight from the browser to the
- * student's private folder (Vercel refuses larger request bodies) and the server checks it;
- * an image is shrunk here and re-encoded on the server, which strips EXIF and GPS.
+ * Add a credential (PRD 5.19): a PDF up to 5 MB is checked on the server and stored as it is; an image is
+ * shrunk here and re-encoded on the server, which strips EXIF and GPS. Both go to the student's private folder.
  */
 export function CredentialForm() {
   const router = useRouter();
-  const user = useCurrentUser();
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
   const [error, setError] = useState<ActionError | null>(null);
@@ -50,17 +46,10 @@ export function CredentialForm() {
           setError({ ok: false, code: "invalid_file", message: "PDFs can be up to 5 MB.", fields: { file: "PDFs can be up to 5 MB." } });
           return;
         }
-        if (!user) {
-          setError({ ok: false, code: "no_session", message: "Your session expired. Sign in again." });
-          return;
-        }
-        const path = `${user.id}/${crypto.randomUUID()}.pdf`;
-        const upload = await createClient().storage.from(CREDENTIAL_BUCKET).upload(path, file, { contentType: "application/pdf", upsert: false });
-        if (upload.error) {
-          setError({ ok: false, code: "upload_failed", message: "Couldn't upload the file. Try again." });
-          return;
-        }
-        result = await submitCredentialPdf({ ...text, path });
+        const body = new FormData();
+        for (const [k, v] of Object.entries(text)) body.set(k, v);
+        body.set("file", file);
+        result = await submitCredentialPdf(body);
       } else {
         let image: File;
         try {

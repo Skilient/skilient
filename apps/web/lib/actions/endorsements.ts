@@ -3,12 +3,13 @@
 import { z } from "zod";
 import { actionContext } from "@/lib/actions/context";
 import { fail, type ActionResult } from "@/lib/actions/result";
-import { call, NO_SESSION, signedIn } from "@/lib/actions/rpc";
+import { serviceAction } from "@/lib/services/action";
+import { viewerId } from "@/lib/services/server";
+import { work } from "@/lib/services/work";
 
 /**
- * Peer endorsements (PRD 5.16). Each action validates its input, checks the session and
- * calls one SQL function that re-checks membership, blocks and every limit itself
- * (supabase/migrations/*_endorsements.sql). The endorser is always the signed-in user.
+ * Peer endorsements (PRD 5.16). Each action validates its input and calls one work method that re-checks
+ * membership, blocks and every limit itself. The endorser is always the signed-in user.
  */
 
 const uuid = z.uuid();
@@ -32,32 +33,27 @@ export async function endorse(input: EndorseInput): Promise<ActionResult<{ count
     const message = parsed.error.issues[0]?.message ?? "Check your choices.";
     return fail("invalid_input", message.startsWith("Invalid") ? "Check your choices." : message);
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
   const v = parsed.data;
-  if (v.endorseeId === session.userId) {
-    ctx.done("refused", { error_code: "forbidden", user_id: session.userId });
+  if (v.endorseeId === (await viewerId())) {
+    ctx.done("refused", { error_code: "forbidden" });
     return fail("forbidden", "You can't endorse yourself.");
   }
-  const result = await call<number>(
+  const result = await serviceAction(
     ctx,
-    session.supabase,
-    session.userId,
-    "endorse",
-    {
-      p_endorsee: v.endorseeId,
-      p_venture: v.ventureId,
-      p_items: v.items.map((i) => ({ skill: i.skillId, evidence: i.evidenceId })),
-      p_note: v.note || null,
+    async () => {
+      const r = await (await work()).endorse({
+        endorseeId: v.endorseeId,
+        ventureId: v.ventureId,
+        items: v.items.map((i) => ({ skillId: i.skillId, evidenceId: i.evidenceId ?? "" })),
+        note: v.note ?? "",
+      });
+      // Write check: work returns how many endorsements it stored.
+      if (r.given !== v.items.length) throw new Error("endorsement_count_mismatch");
+      return { count: r.given };
     },
-    [`/ventures/${v.ventureId}/team`],
+    { revalidate: [`/ventures/${v.ventureId}/team`] },
   );
-  if (!result.ok) return result;
-  // Write check: the function returns how many endorsements it stored.
-  if (result.data !== v.items.length) {
-    return fail("unavailable", "Something went wrong on our side. Try again.", { requestId: ctx.requestId });
-  }
-  return { ok: true, data: { count: result.data } };
+  return result;
 }
 
 /** The endorsee hides an endorsement they received (or shows it again). */
@@ -68,11 +64,12 @@ export async function hideEndorsement(id: string, hidden: boolean, username: str
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "That endorsement doesn't exist.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  const result = await call<boolean>(ctx, session.supabase, session.userId, "hide_endorsement", { p_id: id, p_hidden: hidden }, [
-    `/profile/${parsed.data.username}`,
-    `/profile/${parsed.data.username}/skills`,
-  ]);
-  return result.ok ? { ok: true, data: null } : result;
+  return serviceAction(
+    ctx,
+    async () => {
+      await (await work()).hideEndorsement({ endorsementId: id, hidden });
+      return null;
+    },
+    { revalidate: [`/profile/${parsed.data.username}`, `/profile/${parsed.data.username}/skills`] },
+  );
 }

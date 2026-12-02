@@ -1,8 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
-import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
 import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
-import { client, createStudent, hasBackend, signInWithPassword, watchConsole } from "./support";
+import { client, createStudent, hasBackend, signInWithPassword, tokenFor, watchConsole } from "./support";
 
 /**
  * Phase 3 slice 1 (PRD 5.8, 5.4): send a request by username, the receiver's badge updates
@@ -110,18 +109,12 @@ test.describe("Friends and blocks", () => {
     await expect(page.getByRole("heading", { name: "We couldn't find that page" })).toBeVisible();
 
     // The blocked person can't find a way round it through the API either.
-    const url = process.env.E2E_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!;
-    const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
-    const api = createClient(url, key, { auth: { persistSession: false } });
-    await api.auth.signInWithPassword({ email: blocked.email, password: blocked.password });
-    const send = await api.rpc("send_friend_request", { p_username: blocker.username });
-    expect(send.error?.code).toBe("P0002");
-    const blocks = await api.from("blocks").select("*");
-    expect(blocks.data).toEqual([]);
-    const insert = await api.from("friendships").insert({ user_id_a: blocked.id, user_id_b: blocker.id });
-    expect(insert.error?.code).toBe("42501");
-    const removeBlock = await api.from("blocks").delete().eq("blocker_id", blocker.id).select();
-    expect(removeBlock.data ?? []).toEqual([]);
+    // (W13: the database is out of reach; people's own methods are the only way in.)
+    const asBlocked = client(PeopleService, await tokenFor(blocked.email));
+    const send = await asBlocked.sendFriendRequest({ username: blocker.username }).then(() => "sent", (e: { reason?: string }) => e.reason ?? String(e));
+    expect(send).toContain("no_such_user");
+    expect((await asBlocked.listBlocks({})).blocked).toEqual([]);
+    await expect(asBlocked.unblockUser({ username: blocker.username })).rejects.toThrow();
 
     // Unblock: both see each other again.
     await page.goto("/friends?tab=blocked");

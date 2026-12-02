@@ -77,6 +77,9 @@ async function connect() {
       for (const topic of handlers.keys()) send({ type: "subscribe", topic });
     } else if (frame.type === "message" && frame.topic) {
       for (const h of handlers.get(frame.topic) ?? []) h(frame as RealtimeMessage);
+    } else if (frame.type === "subscribed" && frame.topic) {
+      // Live from here on: a page may catch up on what happened while it was subscribing.
+      for (const h of handlers.get(frame.topic) ?? []) h({ topic: frame.topic, event: "subscribed", payload: {}, id: "" });
     }
   };
   socket.onclose = () => {

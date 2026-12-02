@@ -59,6 +59,8 @@ async function step(ctx: ActionContext, userId: string, completed: number, save:
   } catch (error) {
     return stepError(ctx, userId, error);
   }
+  // The gate reads the saved step from the session token: refresh it now (identity's copy follows people's event).
+  await refreshGate((g) => (g.onboarding_step ?? 1) >= completed + 1);
   ctx.done("ok", { user_id: userId, step: completed });
   redirect(onboardingPath(completed + 1) as Route);
 }

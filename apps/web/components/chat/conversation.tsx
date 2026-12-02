@@ -22,6 +22,7 @@ import { Avatar, Button, FieldError, Input, Textarea } from "@/components/ui";
 import {
   deleteMessage,
   editMessage,
+  loadLatestMessages,
   loadPins,
   loadReactions,
   loadReceipt,
@@ -157,6 +158,18 @@ export function Conversation({
     pingRef.current = () => signal(topic, "typing");
     const stop = subscribe(topic, async (m) => {
       const p = m.payload;
+      if (m.event === "subscribed") {
+        // Messages sent while this tab was subscribing: read the newest and add what's missing.
+        const latest = await loadLatestMessages(thread.id).catch(() => null);
+        if (latest?.ok) {
+          setItems((prev) => {
+            const known = new Set(prev.map((x) => x.id));
+            const missing = latest.data.filter((x) => !known.has(x.id)).map((x) => ({ ...x, status: "sent" as const }));
+            return missing.length ? [...prev, ...missing].sort((x, y) => x.createdAt.localeCompare(y.createdAt)) : prev;
+          });
+        }
+        return;
+      }
       if (m.event === "message.sent") {
         const row = p as unknown as Row;
         if (!row?.id) return;
@@ -196,6 +209,9 @@ export function Conversation({
             pinned: false,
             link: null,
           };
+          // My own message arriving before the send action answers: it replaces my pending copy (one bubble).
+          const pending = row.sender_id === meId ? prev.findIndex((x) => x.status === "sending" && x.clientId && x.body === row.body) : -1;
+          if (pending >= 0) return prev.map((x, i) => (i === pending ? { ...next, imageUrl: next.imageUrl ?? x.imageUrl, replyTo: x.replyTo ?? next.replyTo } : x));
           return [...prev, next];
         });
         setTyping((t) => Object.fromEntries(Object.entries(t).filter(([k]) => k !== row.sender_id)));

@@ -3,7 +3,7 @@ import { ContentService } from "@skilient/contracts/content/v1/content_pb";
 import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
 import { arrange } from "@skilient/e2e-stack/fixtures";
 import { expect, test, type Page } from "@playwright/test";
-import { client, createStudent, serviceSql, sql, tokenFor, hasBackend, signInWithPassword, watchConsole, type TestStudent } from "./support";
+import { client, createStudent, serviceSql, sql, tokenFor, hasBackend, signInWithPassword, watchConsole } from "./support";
 
 /**
  * Phase 6 (PRD 5.25, 5.27): the five-area shell, the guided tour by keyboard, the progress
@@ -256,10 +256,12 @@ test.describe("Student portal", () => {
     // A batch that has passed, graduated by people's own daily rule (it tells content and identity).
     const grad = await createStudent({ domain: "nutech.edu.pk", fullName: "Gul Graduate", graduationYear: 2020 });
     await arrange("graduate-rollover", {});
-    const posts = client(ContentService, await tokenFor(grad.email));
+    // Content refuses a graduate's university post once its copy of the profile says graduate (event-fed).
     await expect
-      .poll(() => posts.createPost({ audience: "university", type: "general", body: "hello campus" }).then(() => "allowed", () => "refused"), { timeout: 15_000 })
-      .toBe("refused");
+      .poll(async () => (await sql()<{ status: string }[]>`select status from content.members where user_id = ${grad.id}`)[0]?.status, { timeout: 20_000 })
+      .toBe("graduate");
+    const posts = client(ContentService, await tokenFor(grad.email));
+    expect(await posts.createPost({ audience: "university", type: "general", body: "hello campus" }).then(() => "allowed", (e: unknown) => String(e))).toContain("permission_denied");
     await posts.createPost({ audience: "global", type: "general", body: "hello world" });
     await signInWithPassword(page, grad.email, grad.password);
     await page.goto("/feed");

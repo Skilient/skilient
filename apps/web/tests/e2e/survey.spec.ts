@@ -86,11 +86,12 @@ test.describe("Micro-survey", () => {
     await lateApi.surveyForPosts({ postIds: [postId] });
     expect(await reasonOf(lateApi.answerSurvey({ postId, answer: true, latencyMs: 5000 }))).toBe("read_first");
 
-    // A free author's Insights explains the upgrade; the data is refused.
+    // Beta (decisions 2026-12-02, W12): every active student holds Student Pro, so the author's Insights shows the
+    // breakdown and the read is allowed. (Outside the beta a free author gets the upgrade explanation.)
     await own.getByRole("button", { name: "Insights" }).click();
-    await expect(page.getByTestId("insights-upgrade")).toContainText("Post insights come with Student Pro.");
+    await expect(page.getByRole("dialog").getByRole("columnheader", { name: "Question" })).toBeVisible();
     await axe(page, "insights dialog");
-    expect(await reasonOf(client(ContentService, author.token).postInsights({ postId }))).toBe("insights_paid");
+    await client(ContentService, author.token).postInsights({ postId });
 
     expect(problems).toEqual([]);
   });

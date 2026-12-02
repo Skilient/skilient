@@ -50,7 +50,7 @@ async function makeStudentFixtures(): Promise<{ student: TestStudent; fixtures: 
   ]);
   const unis = await client(PeopleService, student.token).listUniversities({ domain: "nutech.edu.pk" });
   const uniSlug = unis.universities.find((u) => u.id === profile.universityId)?.slug ?? "";
-  return { student, fixtures: { username: student.username, studentId: student.id, venture: venture.ventureId, post: post.postId, uniSlug } };
+  return { student, fixtures: { username: student.username, studentId: student.id, venture: venture.ventureId, post: post.postId, uniSlug, uniId: profile.universityId } };
 }
 
 /** A staff account (super admin) with two-factor, signed in again to carry the role. */
@@ -104,11 +104,10 @@ export async function roleSession(
     return { page: await signedIn(browser, who, secret, contextOptions), fixtures: {} };
   }
   // staff
-  const { student, fixtures } = await studentFixtures();
+  const { fixtures } = await studentFixtures();
   const staff = await staffAccount("Sana Sweep");
   const [org] = await sql()<{ id: string }[]>`select id::text from market.organizations limit 1`;
-  const profile = await client(PeopleService, student.token).getMyProfile({});
-  return { page: await signedIn(browser, staff.who, staff.secret, contextOptions), fixtures: { ...fixtures, orgId: org?.id, uniId: profile.universityId } };
+  return { page: await signedIn(browser, staff.who, staff.secret, contextOptions), fixtures: { ...fixtures, orgId: org?.id } };
 }
 
 export { uniqueEmail };

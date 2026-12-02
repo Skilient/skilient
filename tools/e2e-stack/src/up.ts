@@ -145,6 +145,8 @@ async function main() {
       SECRET_MARKET_WEBHOOK_KEY: b64(32),
       SECRET_BILLING_SIMULATED_SECRET: env["SIMULATED_GATEWAY_SECRET"] ?? b64(32),
       BILLING_ALLOW_SIMULATED: "1",
+      // The feed pool is held 60 s per audience in production; specs read their own new posts at once.
+      CONTENT_FEED_POOL_MS: "1000",
       USER_TOKEN_JWKS_URL: `http://127.0.0.1:${PORTS.coreA + 1}/.well-known/jwks.json`,
       CORE_A_URL: `http://127.0.0.1:${PORTS.coreA}`,
       CORE_B_URL: `http://127.0.0.1:${PORTS.coreB}`,

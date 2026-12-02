@@ -6,7 +6,7 @@ import { z } from "zod";
 import { actionContext } from "@/lib/actions/context";
 import { fail, type ActionResult } from "@/lib/actions/result";
 import { REACTIONS } from "@/lib/chat/constants";
-import { getPins, signChatImages, toReactions, type ChatPin, type Reaction } from "@/lib/data/chat";
+import { getPins, getThread, signChatImages, toReactions, type ChatMessage, type ChatPin, type Reaction } from "@/lib/data/chat";
 import { clockTime, shortTime } from "@/lib/format/time";
 import { storeImages } from "@/lib/images/store-images";
 import { NO_SESSION, serviceAction } from "@/lib/services/action";
@@ -260,4 +260,14 @@ export async function searchChats(query: string, threadId?: string): Promise<Act
       timeLabel: shortTime(h.createdAt),
     }));
   });
+}
+
+/** The thread's newest messages, for a tab catching up after its live subscription starts (W13). */
+export async function loadLatestMessages(threadId: string): Promise<ActionResult<ChatMessage[]>> {
+  const ctx = await actionContext("chat.latest");
+  if (!/^[0-9a-f-]{36}$/.test(threadId)) {
+    ctx.done("refused", { error_code: "invalid_input" });
+    return fail("invalid_input", "That chat doesn't exist.");
+  }
+  return serviceAction(ctx, async () => (await getThread(threadId))?.messages ?? []);
 }

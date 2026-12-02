@@ -16,7 +16,7 @@ export async function rpcAction<S extends z.ZodType, T = null>(opts: {
   schema: S;
   input: unknown;
   /** The service call. Return nothing for a command that answers with no data. */
-  run: (v: z.output<S>) => Promise<T | void>;
+  run: (v: z.output<S>) => Promise<NoInfer<T> | void>;
   revalidate?: string[];
   invalidMessage?: string;
   /** The input wraps the form values under this key (`{ id, v }`): inline errors name the form's own fields. */

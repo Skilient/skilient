@@ -188,6 +188,14 @@ service WorkService {
   rpc OpsProofTasks(OpsProofTasksRequest) returns (OpsProofTasksResponse);
   // OpsSaveProofTask adds (empty id) or edits one task; a reason of 3 to 500 characters; audited before and after.
   rpc OpsSaveProofTask(OpsSaveProofTaskRequest) returns (OpsSaveProofTaskResponse);
+  // OpsSkills lists the skill taxonomy with each skill's holders (/ops/config/skills; staff).
+  rpc OpsSkills(OpsSkillsRequest) returns (OpsSkillsResponse);
+  // OpsEditSkill adds, renames, retires or restores a skill (trust reviewers, audited).
+  rpc OpsEditSkill(OpsEditSkillRequest) returns (OpsEditSkillResponse);
+  // OpsRecomputeSkills recomputes one account's skill levels (trust reviewers, audited).
+  rpc OpsRecomputeSkills(OpsRecomputeSkillsRequest) returns (OpsRecomputeSkillsResponse);
+  // OpsGithubResync starts a GitHub sync for one account (trust reviewers, audited); the job id.
+  rpc OpsGithubResync(OpsGithubResyncRequest) returns (OpsGithubResyncResponse);
 
   rpc OpsCredentialQueue(OpsCredentialQueueRequest) returns (OpsCredentialQueueResponse);
   rpc OpsCredentialCase(OpsCredentialCaseRequest) returns (OpsCredentialCaseResponse);
@@ -1694,6 +1702,34 @@ message EndorsementsGivenResponse {
     string created_at = 5;
   }
   repeated Entry endorsements = 1;
+}
+message OpsSkillsRequest {}
+message OpsSkillsResponse {
+  string json = 1;
+}
+message OpsEditSkillRequest {
+  // add, rename, retire or restore.
+  string action = 1;
+  string id = 2;
+  string name = 3;
+  string category = 4;
+  string parent = 5;
+  string reason = 6;
+}
+message OpsEditSkillResponse {}
+
+message OpsRecomputeSkillsRequest {
+  string user_id = 1;
+  string reason = 2;
+}
+message OpsRecomputeSkillsResponse {}
+
+message OpsGithubResyncRequest {
+  string user_id = 1;
+  string reason = 2;
+}
+message OpsGithubResyncResponse {
+  int64 queued = 1;
 }
 message OpsProofTasksRequest {}
 message OpsProofTasksResponse {

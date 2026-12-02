@@ -5,7 +5,6 @@ import { useId, useState, useTransition } from "react";
 import { useCurrentUser } from "@/components/providers/current-user-provider";
 import { Button, FieldError, HelperText, Input, Label, Textarea } from "@/components/ui";
 import { submitClaim } from "@/lib/actions/uni";
-import { createClient } from "@/lib/supabase/client";
 
 const MAX = 5 * 1024 * 1024;
 
@@ -30,10 +29,8 @@ export function ClaimForm() {
         if (file.size > MAX) return setError("Letters can be up to 5 MB.");
         if (!user) return setError("Your session expired. Sign in again.");
         startTransition(async () => {
-          const path = `${user.id}/${crypto.randomUUID()}.pdf`;
-          const upload = await createClient().storage.from("university-claims").upload(path, file, { contentType: "application/pdf", upsert: false });
-          if (upload.error) return setError("Couldn't upload the letter. Try again.");
-          const result = await submitClaim({ title: String(data.get("title") ?? ""), note: String(data.get("note") ?? ""), path });
+          // The letter goes to the server action, which checks it and stores it through media (W13).
+          const result = await submitClaim(data);
           if (!result.ok) return setError(result.message);
           router.refresh();
         });

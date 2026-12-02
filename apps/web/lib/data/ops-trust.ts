@@ -4,13 +4,16 @@ import { cache } from "react";
 import { CREDENTIAL_BUCKET, type CredentialStatus } from "@/lib/credentials/constants";
 import { ageLabel, dayLabel } from "@/lib/format/time";
 import type { StaffRole } from "@/lib/ops/nav";
+import { cardsFor } from "@/lib/data/person-cards";
 import { identity } from "@/lib/services/identity";
+import { media } from "@/lib/services/media";
+import { work } from "@/lib/services/work";
 import { viewerClaims } from "@/lib/services/server";
 import { StaffRole as WireStaffRole } from "@skilient/contracts/identity/v1/identity_pb";
 
 /**
- * /ops trust reads (PRD 5.19, 5.26): credentials and GitHub review flags. Every read goes
- * through a SQL function that refuses anyone but a trust reviewer on a two-factor session.
+ * /ops trust reads (PRD 5.19, 5.26): credentials and GitHub review flags from work's staff methods, which refuse
+ * anyone but a trust reviewer on a two-factor session (W13); names from people's cards in one call.
  */
 
 export type { StaffRole };
@@ -53,27 +56,6 @@ export interface CredentialQueueRow {
   reviewedLabel: string | null;
 }
 
-export async function getCredentialQueue(status: "pending" | "reviewed"): Promise<CredentialQueueRow[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("credential_queue", { p_status: status });
-  if (error) throw new Error(`credential_queue: ${error.code}`);
-  return (data ?? []).map((r) => ({
-    id: r.id,
-    student: r.student_name,
-    username: r.student_username,
-    university: r.university_name,
-    title: r.title,
-    issuer: r.issuer,
-    suggestedIssuer: r.suggested_issuer,
-    fileType: r.file_type === "pdf" ? "pdf" : "image",
-    status: r.status,
-    claimedBy: r.claimed_by_name,
-    claimedByMe: r.claimed_by_me ?? false,
-    age: ageLabel(r.created_at),
-    reviewedLabel: r.reviewed_at ? dayLabel(r.reviewed_at) : null,
-  }));
-}
-
 export interface CredentialCase {
   id: string;
   student: string;
@@ -99,42 +81,6 @@ export interface CredentialCase {
   issuers: { id: string; name: string }[];
 }
 
-export async function getCredentialCase(id: string): Promise<CredentialCase | null> {
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("credential_case", { p_id: id });
-  if (error) throw new Error(`credential_case: ${error.code}`);
-  const c = data?.[0];
-  if (!c) return null;
-  const [signed, issuers] = await Promise.all([
-    c.file_deleted ? Promise.resolve({ data: null }) : supabase.storage.from(CREDENTIAL_BUCKET).createSignedUrl(c.file_path, 60),
-    supabase.from("recognised_issuers").select("id, name").is("retired_at", null).order("name"),
-  ]);
-  return {
-    id: c.id,
-    student: c.student_name,
-    username: c.student_username,
-    university: c.university_name,
-    title: c.title,
-    issuer: c.issuer,
-    issuedLabel: dayLabel(c.issued_on),
-    expiresLabel: c.expires_on ? dayLabel(c.expires_on) : null,
-    verifyUrl: c.verify_url,
-    fileType: c.file_type === "pdf" ? "pdf" : "image",
-    fileKb: Math.max(1, Math.round(c.file_bytes / 1024)),
-    fileUrl: signed.data?.signedUrl ?? null,
-    status: c.status,
-    suggestedIssuer: c.suggested_issuer,
-    recognisedIssuer: c.recognised_issuer_id,
-    claimedBy: c.claimed_by_name,
-    claimedByMe: c.claimed_by_me ?? false,
-    reviewer: c.reviewer_name,
-    reviewReason: c.review_reason,
-    age: ageLabel(c.created_at),
-    issuers: issuers.data ?? [],
-  };
-}
-
 export interface FlagQueueRow {
   id: number;
   student: string;
@@ -144,22 +90,6 @@ export interface FlagQueueRow {
   claimedBy: string | null;
   claimedByMe: boolean;
   age: string;
-}
-
-export async function getFlagQueue(): Promise<FlagQueueRow[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("review_flag_queue");
-  if (error) throw new Error(`review_flag_queue: ${error.code}`);
-  return (data ?? []).map((r) => ({
-    id: r.id,
-    student: r.student_name,
-    username: r.student_username,
-    kind: r.kind,
-    commits: r.commits,
-    claimedBy: r.claimed_by_name,
-    claimedByMe: r.claimed_by_me ?? false,
-    age: ageLabel(r.created_at),
-  }));
 }
 
 export interface FlagCase {
@@ -174,43 +104,114 @@ export interface FlagCase {
   commits: { repo: string; sha: string; lines: number; dateLabel: string; status: string }[];
 }
 
-export async function getFlagCase(id: number): Promise<FlagCase | null> {
-  if (!Number.isSafeInteger(id) || id < 1) return null;
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("review_flag_case", { p_flag: id });
-  if (error) throw new Error(`review_flag_case: ${error.code}`);
-  const f = data?.[0];
-  if (!f) return null;
-  return {
-    id: f.id,
-    student: f.student_name,
-    kind: f.kind,
-    key: f.key,
-    status: f.status,
-    claimedBy: f.claimed_by_name,
-    claimedByMe: f.claimed_by_me ?? false,
-    age: ageLabel(f.created_at),
-    commits: ((f.commits ?? []) as { repo: string; sha: string; lines: number; occurred_at: string; status: string }[]).map((c) => ({
-      repo: c.repo,
-      sha: c.sha,
-      lines: c.lines,
-      dateLabel: dayLabel(c.occurred_at),
-      status: c.status,
-    })),
-  };
-}
-
 export interface StorageUse {
   bucket: string;
   objects: number;
   bytes: number;
 }
 
-/** Storage used per bucket against the Free plan's quota (decisions.md 2026-09-30). */
+const doc = <T,>(r: { json: string }): T => JSON.parse(r.json || "null") as T;
+
+export async function getCredentialQueue(status: "pending" | "reviewed"): Promise<CredentialQueueRow[]> {
+  const rows = doc<{ id: string; user_id: string; title: string; issuer: string; suggested_issuer: string | null; file_type: string; status: CredentialStatus; claimed_by: string | null; claimed_by_me: boolean; created_at: string; reviewed_at: string | null }[]>(
+    await (await work()).opsCredentialQueue({ status }),
+  ) ?? [];
+  const cards = await cardsFor(rows.flatMap((r) => [r.user_id, r.claimed_by]));
+  return rows.map((r) => ({
+    id: r.id,
+    student: cards.get(r.user_id)?.name ?? "A student",
+    username: cards.get(r.user_id)?.username ?? null,
+    university: cards.get(r.user_id)?.university ?? null,
+    title: r.title,
+    issuer: r.issuer,
+    suggestedIssuer: r.suggested_issuer,
+    fileType: r.file_type === "pdf" ? "pdf" : "image",
+    status: r.status,
+    claimedBy: r.claimed_by ? (cards.get(r.claimed_by)?.name ?? "A reviewer") : null,
+    claimedByMe: r.claimed_by_me ?? false,
+    age: ageLabel(r.created_at),
+    reviewedLabel: r.reviewed_at ? dayLabel(r.reviewed_at) : null,
+  }));
+}
+
+export async function getCredentialCase(id: string): Promise<CredentialCase | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const c = doc<{
+    id: string; user_id: string; title: string; issuer: string; issued_on: string; expires_on: string | null; verify_url: string | null; file_path: string; file_type: string;
+    file_bytes: number; status: CredentialStatus; suggested_issuer: string | null; recognised_issuer_id: string | null; claimed_by: string | null; claimed_by_me: boolean;
+    reviewer_id: string | null; review_reason: string | null; created_at: string; file_deleted: boolean;
+  } | null>(await (await work()).opsCredentialCase({ id }));
+  if (!c) return null;
+  const [cards, link] = await Promise.all([
+    cardsFor([c.user_id, c.claimed_by, c.reviewer_id]),
+    // A 60-second link, issued by media to the reviewer's own session.
+    c.file_deleted ? null : (await media()).downloadLinks({ bucket: CREDENTIAL_BUCKET, paths: [c.file_path], ttlSeconds: 60 }).catch(() => null),
+  ]);
+  return {
+    id: c.id,
+    student: cards.get(c.user_id)?.name ?? "A student",
+    username: cards.get(c.user_id)?.username ?? null,
+    university: cards.get(c.user_id)?.university ?? null,
+    title: c.title,
+    issuer: c.issuer,
+    issuedLabel: dayLabel(c.issued_on),
+    expiresLabel: c.expires_on ? dayLabel(c.expires_on) : null,
+    verifyUrl: c.verify_url,
+    fileType: c.file_type === "pdf" ? "pdf" : "image",
+    fileKb: Math.max(1, Math.round(c.file_bytes / 1024)),
+    fileUrl: link?.links[0]?.url ?? null,
+    status: c.status,
+    suggestedIssuer: c.suggested_issuer,
+    recognisedIssuer: c.recognised_issuer_id,
+    claimedBy: c.claimed_by ? (cards.get(c.claimed_by)?.name ?? "A reviewer") : null,
+    claimedByMe: c.claimed_by_me ?? false,
+    reviewer: c.reviewer_id ? (cards.get(c.reviewer_id)?.name ?? "A reviewer") : null,
+    reviewReason: c.review_reason,
+    age: ageLabel(c.created_at),
+    // web-status Q: work serves no list of recognised issuers yet; the suggested issuer still shows.
+    issuers: c.suggested_issuer ? [{ id: c.suggested_issuer, name: c.suggested_issuer }] : [],
+  };
+}
+
+export async function getFlagQueue(): Promise<FlagQueueRow[]> {
+  const rows = doc<{ id: string; user_id: string; kind: string; commits: number; claimed_by: string | null; claimed_by_me: boolean; created_at: string }[]>(await (await work()).opsReviewFlagQueue({})) ?? [];
+  const cards = await cardsFor(rows.flatMap((r) => [r.user_id, r.claimed_by]));
+  return rows.map((r) => ({
+    id: Number(r.id),
+    student: cards.get(r.user_id)?.name ?? "A student",
+    username: cards.get(r.user_id)?.username ?? null,
+    kind: r.kind,
+    commits: r.commits,
+    claimedBy: r.claimed_by ? (cards.get(r.claimed_by)?.name ?? "A reviewer") : null,
+    claimedByMe: r.claimed_by_me ?? false,
+    age: ageLabel(r.created_at),
+  }));
+}
+
+export async function getFlagCase(id: number): Promise<FlagCase | null> {
+  if (!Number.isSafeInteger(id) || id < 1) return null;
+  const f = doc<{ id: string; user_id: string; kind: string; key: string; status: string; claimed_by: string | null; claimed_by_me: boolean; created_at: string; commits: { repo: string; sha: string; lines: number; occurred_at: string; status: string }[] } | null>(
+    await (await work()).opsReviewFlagCase({ id: String(id) }),
+  );
+  if (!f) return null;
+  const cards = await cardsFor([f.user_id, f.claimed_by]);
+  return {
+    id: Number(f.id),
+    student: cards.get(f.user_id)?.name ?? "A student",
+    kind: f.kind,
+    key: f.key,
+    status: f.status,
+    claimedBy: f.claimed_by ? (cards.get(f.claimed_by)?.name ?? "A reviewer") : null,
+    claimedByMe: f.claimed_by_me ?? false,
+    age: ageLabel(f.created_at),
+    commits: (f.commits ?? []).map((c) => ({ repo: c.repo, sha: c.sha, lines: c.lines, dateLabel: dayLabel(c.occurred_at), status: c.status })),
+  };
+}
+
+/** Storage used per bucket against the quota (media's StorageUsage; staff with two-factor). */
 export async function getStorageUsage(): Promise<{ buckets: StorageUse[]; total: number; quota: number } | null> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("storage_usage");
-  if (error || !data) return null;
-  const buckets = data.map((b) => ({ bucket: b.bucket, objects: Number(b.objects), bytes: Number(b.bytes) }));
-  return { buckets, total: buckets.reduce((s, b) => s + b.bytes, 0), quota: Number(data[0]?.quota_bytes ?? 1_073_741_824) };
+  const r = await (await media()).storageUsage({}).catch(() => null);
+  if (!r) return null;
+  const buckets = r.buckets.map((b) => ({ bucket: b.bucket, objects: Number(b.objects), bytes: Number(b.bytes) }));
+  return { buckets, total: buckets.reduce((s, b) => s + b.bytes, 0), quota: Number(r.quotaBytes || 1_073_741_824) };
 }

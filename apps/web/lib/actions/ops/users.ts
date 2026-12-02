@@ -23,7 +23,7 @@ export async function forceGithubResync(userId: string, why: string): Promise<Ac
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", parsed.error.issues[0]?.message ?? "Check the form.");
   }
-  return serviceAction(ctx, async () => (await (await work()).opsGithubResync({ userId, reason: parsed.data.why })).queued, { revalidate: [`/ops/users/${userId}`] });
+  return serviceAction(ctx, async () => Number((await (await work()).opsGithubResync({ userId, reason: parsed.data.why })).queued), { revalidate: [`/ops/users/${userId}`] });
 }
 
 export async function recomputeSkills(userId: string, why: string): Promise<ActionResult> {

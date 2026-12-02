@@ -132,7 +132,8 @@ export async function getCase(id: string): Promise<CaseDetail | null> {
 export interface ModerationNotice {
   targetType: ReportTarget;
   excerpt: string;
-  status: CaseStatus;
+  /** open, resolved, or the action's outcome (removed). */
+  status: string;
   reason: string | null;
   /** dismiss/remove/clear_profile/unlist/warn */
   action: string | null;
@@ -143,5 +144,5 @@ export async function getMyModerationNotice(id: string): Promise<ModerationNotic
   if (!/^[0-9a-f-]{36}$/.test(id)) return null;
   const r = await (await trust()).myModerationNotice({ caseId: id });
   if (!r.found) return null;
-  return { targetType: r.targetType as ReportTarget, excerpt: r.excerpt, status: r.status as CaseStatus, reason: r.reason || null, action: r.action || null };
+  return { targetType: r.targetType as ReportTarget, excerpt: r.excerpt, status: r.status, reason: r.reason || null, action: r.action || null };
 }

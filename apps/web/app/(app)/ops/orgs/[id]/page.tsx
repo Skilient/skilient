@@ -26,7 +26,6 @@ export default async function OpsOrgPage({ params }: PageProps<"/ops/orgs/[id]">
   const rep = await getOpsReputation(id);
   // The optional registration document (private bucket; a 60-second link for accounts staff).
   const orgDoc = await (await market()).opsOrgDocument({ orgId: id });
-  const doc = JSON.parse(orgDoc.json || "null") as { path: string | null; at: string | null } | null;
   const docUrl = orgDoc.url || null;
   const host = (() => {
     try {

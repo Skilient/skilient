@@ -73,7 +73,8 @@ export interface UniTeacher {
   on_csv: boolean;
 }
 /** The faculty portal is not open yet (decision 2026-11-22): no teacher seats to list. */
-export const getUniTeachers = async (_status: "pending" | "approved" | "revoked"): Promise<UniTeacher[]> => [];
+/** Faculty portal (deferred, decision 11 of 2026-11-22): no teacher seats yet. */
+export const getUniTeachers = async (status: "pending" | "approved" | "revoked"): Promise<UniTeacher[]> => (void status, []);
 
 export interface Ecosphere {
   modules: Record<ModuleKey, boolean>;
@@ -162,7 +163,7 @@ export const getDashboard = (area: string) => marketDoc<Dashboard>((m) => m.uniD
 
 export interface StudentRow { id: string; name: string; username: string | null; department: string | null; batch: number | null; status: string; tier: string | null }
 export const getStudents = (q: string | null, department: string | null, batch: number | null, offset: number) =>
-  marketDoc<{ items: StudentRow[] }>((m) => m.uniStudents({ query: p_q ?? "", departmentId: p_department ?? "", batch: p_batch ?? 0, offset: offset }));
+  marketDoc<{ items: StudentRow[] }>((m) => m.uniStudents({ query: q ?? "", departmentId: department ?? "", batch: batch ?? 0, offset: offset }));
 /** Logged by the database on every call (one row per opening). */
 export const getStudentRecord = (id: string) => marketDoc<StudentRecord>((m) => m.universityStudentRecord({ studentId: id }));
 export interface StudentRecord {

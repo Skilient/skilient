@@ -2911,6 +2911,22 @@
     "dbTrips": 1
   },
   "$w13-c": "W13 slice C (work, ranking, community, credentials): add this slice's lines below this marker",
+  "skilient.work.v1.WorkService/OpsSkills": {
+    "p95Ms": 60,
+    "dbTrips": 1
+  },
+  "skilient.work.v1.WorkService/OpsEditSkill": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.work.v1.WorkService/OpsRecomputeSkills": {
+    "p95Ms": 200,
+    "dbTrips": 8
+  },
+  "skilient.work.v1.WorkService/OpsGithubResync": {
+    "p95Ms": 60,
+    "dbTrips": 5
+  },
   "skilient.work.v1.WorkService/GithubLoginOf": {
     "p95Ms": 40,
     "dbTrips": 1

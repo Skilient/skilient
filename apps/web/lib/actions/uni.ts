@@ -1,6 +1,6 @@
 "use server";
 
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { actionContext } from "@/lib/actions/context";
 import { rpcAction } from "@/lib/actions/recruit-run";

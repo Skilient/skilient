@@ -241,6 +241,38 @@ export function evidenceApi(deps: ApiDeps): Partial<ServiceImpl<typeof W.WorkSer
       );
     },
 
+    // ---- Staff: skills and accounts (W13) ----
+    async opsSkills(_req, ctx) {
+      await staff(ctx);
+      return json(W.OpsSkillsResponseSchema, await X.opsSkills(sql));
+    },
+    async opsEditSkill(req, ctx) {
+      const me = await staff(ctx);
+      const p = parse(
+        z.object({ action: z.enum(["add", "rename", "retire", "restore"]), id: z.string().min(1).max(40), name: z.string().max(80), category: z.string().max(20), parent: z.string().max(40), reason: z.string().max(600) }),
+        { action: req.action, id: req.id, name: req.name, category: req.category, parent: req.parent, reason: req.reason },
+      );
+      return write(deps, ctx, W.OpsEditSkillRequestSchema, W.OpsEditSkillResponseSchema, req, async (tx) => {
+        await X.editSkill(tx, me, { ...p, parent: p.parent || null });
+        return create(W.OpsEditSkillResponseSchema, {});
+      });
+    },
+    async opsRecomputeSkills(req, ctx) {
+      const me = await staff(ctx);
+      const userId = parse(Uuid, req.userId);
+      return write(deps, ctx, W.OpsRecomputeSkillsRequestSchema, W.OpsRecomputeSkillsResponseSchema, req, async (tx) => {
+        await X.opsRecomputeSkills(tx, me, userId, req.reason);
+        return create(W.OpsRecomputeSkillsResponseSchema, {});
+      });
+    },
+    async opsGithubResync(req, ctx) {
+      const me = await staff(ctx);
+      const userId = parse(Uuid, req.userId);
+      return write(deps, ctx, W.OpsGithubResyncRequestSchema, W.OpsGithubResyncResponseSchema, req, async (tx) =>
+        create(W.OpsGithubResyncResponseSchema, { queued: BigInt(await X.opsGithubResync(tx, me, userId, req.reason)) }),
+      );
+    },
+
     // ---- Staff ----
     async opsCredentialQueue(req, ctx) {
       const me = await staff(ctx);

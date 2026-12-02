@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { actionContext } from "@/lib/actions/context";
 import { fail, type ActionResult } from "@/lib/actions/result";
+import { work } from "@/lib/services/work";
 import { serviceAction } from "@/lib/services/action";
 import { trust } from "@/lib/services/trust";
 import { billing } from "@/lib/services/billing";
@@ -77,14 +78,12 @@ export async function editSkill(input: { action: string; id: string; name: strin
     return fail("invalid_input", parsed.error.issues[0]?.message ?? "Check the form.");
   }
   const d = parsed.data;
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call(
+  return serviceAction(
     ctx,
-    session.supabase,
-    session.userId,
-    "ops_edit_skill",
-    { p_action: d.action, p_id: d.id, p_name: d.name || null, p_category: d.category || null, p_parent: d.parent || null, p_reason: d.reason },
-    ["/ops/config/skills", "/ops/audit"],
+    async () => {
+      await (await work()).opsEditSkill({ action: d.action, id: d.id, name: d.name, category: d.category, parent: d.parent, reason: d.reason });
+      return null;
+    },
+    { revalidate: ["/ops/config/skills", "/ops/audit"] },
   );
 }

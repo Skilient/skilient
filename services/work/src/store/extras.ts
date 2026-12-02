@@ -1,4 +1,6 @@
-import { refused } from "../refusals";
+import { refused, refusedWith } from "../refusals";
+import { startSync } from "./github";
+import { recomputeUserSkills } from "./skills";
 import { audit } from "./audit";
 import type { ContributionRow } from "./contributions";
 import { canViewProfile, type Db, type Tx } from "./db";
@@ -93,4 +95,76 @@ export async function saveProofTask(tx: Tx, staff: string, p: ProofTaskInput): P
            checklist = ${JSON.stringify(items)}::text::jsonb, active = ${p.active}, updated_at = now() where id = ${p.id}`;
   await audit(tx, { staffId: staff, action: "proof_task.update", targetType: "proof_task", targetId: p.id, reason, before: old, after: { ...p, checklist: items } });
   return p.id;
+}
+
+// ---------------------------------------------------------------------------
+// Staff: the skill taxonomy, a student's skill levels, a GitHub resync (W13; `private.ops_skills`,
+// `ops_edit_skill`, `ops_recompute_skills`, `ops_github_resync`), audited before and after.
+// ---------------------------------------------------------------------------
+
+export async function opsSkills(db: Db) {
+  return db`
+    select s.id, s.name, s.category, s.parent_id, s.detectors <> '{}'::jsonb as detectors, s.retired_at,
+           (select count(*)::int from work.user_skills us where us.skill_id = s.id and us.level > 0) as holders
+      from work.skills s
+     order by s.retired_at is not null, s.category, s.name`;
+}
+
+const CATEGORIES = ["language", "framework", "library", "tool", "platform", "practice"];
+
+export async function editSkill(
+  tx: Tx,
+  me: string,
+  p: { action: string; id: string; name: string; category: string; parent: string | null; reason: string },
+): Promise<void> {
+  const reason = p.reason.trim();
+  const name = p.name.trim();
+  if ([...reason].length < 3 || [...reason].length > 500) throw refused("skill_reason");
+  const [s] = await tx<{ id: string; name: string; retired_at: Date | null }[]>`select id, name, retired_at from work.skills where id = ${p.id} for update`;
+  if (p.action === "add") {
+    if (s) throw refused("skill_exists");
+    if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(p.id)) throw refused("skill_id_invalid");
+    if ([...name].length < 1 || [...name].length > 60) throw refused("skill_name_invalid");
+    if (!CATEGORIES.includes(p.category)) throw refused("skill_category_invalid");
+    if (p.parent) {
+      const [parent] = await tx`select 1 from work.skills where id = ${p.parent} and retired_at is null`;
+      if (!parent) throw refused("skill_parent_missing");
+    }
+    await tx`insert into work.skills (id, name, category, parent_id, taxonomy_version)
+             values (${p.id}, ${name}, ${p.category}, ${p.parent}, coalesce((select max(taxonomy_version) from work.skills), 1))`;
+    await audit(tx, { staffId: me, action: "skill.add", targetType: "skill", targetId: p.id, reason, before: null, after: { name, category: p.category, parent_id: p.parent } });
+    return;
+  }
+  if (!s) throw refused("skill_unknown");
+  if (p.action === "rename") {
+    if ([...name].length < 1 || [...name].length > 60 || name === s.name) throw refused("skill_rename_invalid");
+    await tx`update work.skills set name = ${name}, updated_at = now() where id = ${p.id}`;
+    await audit(tx, { staffId: me, action: "skill.rename", targetType: "skill", targetId: p.id, reason, before: { name: s.name }, after: { name } });
+  } else if (p.action === "retire" || p.action === "restore") {
+    if ((p.action === "retire") === (s.retired_at != null)) throw refusedWith("skill_already", p.action === "retire" ? "retired" : "in use");
+    const [after] = await tx<{ retired_at: Date | null }[]>`
+      update work.skills set retired_at = ${p.action === "retire" ? tx`now()` : null}, updated_at = now() where id = ${p.id} returning retired_at`;
+    await audit(tx, { staffId: me, action: `skill.${p.action}`, targetType: "skill", targetId: p.id, reason, before: { retired_at: s.retired_at }, after: { retired_at: after?.retired_at ?? null } });
+  } else throw refused("skill_action_invalid");
+}
+
+const levels = async (tx: Tx, userId: string) =>
+  Object.fromEntries((await tx<{ skill_id: string; level: number }[]>`select skill_id, level from work.user_skills where user_id = ${userId}`).map((r) => [r.skill_id, r.level]));
+
+export async function opsRecomputeSkills(tx: Tx, me: string, userId: string, reason: string): Promise<void> {
+  if ([...reason.trim()].length < 3) throw refused("ops_reason");
+  const before = await levels(tx, userId);
+  await recomputeUserSkills(tx, [userId]);
+  await audit(tx, { staffId: me, action: "user.recompute_skills", targetType: "user", targetId: userId, reason: reason.trim(), before: { levels: before }, after: { levels: await levels(tx, userId) } });
+}
+
+export async function opsGithubResync(tx: Tx, me: string, userId: string, reason: string): Promise<number> {
+  if ([...reason.trim()].length < 3) throw refused("ops_reason");
+  const [acct] = await tx`select 1 from work.github_accounts where user_id = ${userId} and revoked_at is null`;
+  if (!acct) throw refused("github_not_connected_staff");
+  const [before] = await tx<{ id: number; status: string }[]>`select id::int, status from work.sync_jobs where user_id = ${userId} order by created_at desc limit 1`;
+  const job = await startSync(tx, userId, "resync");
+  const [after] = await tx<{ status: string }[]>`select status from work.sync_jobs where id = ${job}`;
+  await audit(tx, { staffId: me, action: "user.github_resync", targetType: "user", targetId: userId, reason: reason.trim(), before: before ? { job: before.id, status: before.status } : {}, after: { job, status: after?.status ?? null } });
+  return job;
 }

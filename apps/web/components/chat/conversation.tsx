@@ -128,7 +128,7 @@ export function Conversation({
     requestAnimationFrame(() => listRef.current?.lastElementChild?.scrollIntoView({ block: "end" }));
   }, []);
 
-  const ping = useCallback((_event: "typing") => pingRef.current?.(), []);
+  const ping = useCallback((event: "typing") => { void event; pingRef.current?.(); }, []);
 
   // Read marks: on open, on focus, and when a message arrives while the tab is visible.
   // With receipts on, the other side is pinged to re-read our mark (never the mark itself).

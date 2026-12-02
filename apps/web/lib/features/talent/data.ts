@@ -35,9 +35,9 @@ export interface TalentPage {
 }
 
 export const exploreTalent = async (filters: TalentFilters, offset = 0): Promise<TalentPage> =>
-  marketDoc<TalentPage>((m) => m.talentExplore({ filtersJson: JSON.stringify(p_filters), offset: offset }));
+  marketDoc<TalentPage>((m) => m.talentExplore({ filtersJson: JSON.stringify(filters), offset: offset }));
 export const searchTalent = async (filters: TalentFilters, offset = 0): Promise<TalentPage> =>
-  marketDoc<TalentPage>((m) => m.searchTalent({ filtersJson: JSON.stringify(p_filters), offset: offset }));
+  marketDoc<TalentPage>((m) => m.searchTalent({ filtersJson: JSON.stringify(filters), offset: offset }));
 
 export interface TalentFacets {
   universities: { id: string; name: string }[];

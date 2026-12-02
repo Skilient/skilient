@@ -7,6 +7,7 @@ import { fail, fieldErrors, type ActionResult } from "@/lib/actions/result";
 import { getSharedPreviews, type SharedPreview } from "@/lib/data/share";
 import { OPENING_CATEGORIES } from "@/lib/openings/constants";
 import { serviceAction } from "@/lib/services/action";
+import { market } from "@/lib/services/market";
 import { messaging } from "@/lib/services/messaging";
 import { notify } from "@/lib/services/notify";
 import { people } from "@/lib/services/people";
@@ -30,8 +31,9 @@ export async function markOpeningsSeen(input: unknown) {
     name: "openings.seen",
     schema: z.object({ category: z.enum(["overview", ...OPENING_CATEGORIES]) }),
     input,
-    fn: "mark_openings_seen",
-    args: (v) => ({ p_category: v.category }),
+    run: async (v) => {
+      await (await market()).markOpeningsSeen({ category: v.category });
+    },
   });
 }
 

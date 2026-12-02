@@ -90,9 +90,17 @@ export async function readGateState(db: Db, userId: string): Promise<GateState> 
   return r.account_status === "deleting" ? { ...state, status: "deleting" } : state;
 }
 
-/** The gate flags carried in access tokens (decision 2026-11-25, Q1): the gate state at the time of minting. */
+/**
+ * The gate flags carried in access tokens (decision 2026-11-25, Q1): the gate state at the time of minting, and
+ * `has_factor` (a verified authenticator), so web sends an aal1 session with two-factor to the code step without
+ * a call (W13; Supabase's `user.factors` did this before).
+ */
 export async function gateFlags(tx: postgres.TransactionSql, userId: string): Promise<Record<string, unknown>> {
-  return tokenGateFlags(await readGateState(tx, userId));
+  const [state, [factor]] = await Promise.all([
+    readGateState(tx, userId),
+    tx<{ has_factor: boolean }[]>`select exists (select 1 from identity.totp_factors where user_id = ${userId} and status = 'verified') as has_factor`,
+  ]);
+  return { ...tokenGateFlags(state), has_factor: factor?.has_factor ?? false };
 }
 
 /** People's facts for one account from the copy, or null when there is no profile. */

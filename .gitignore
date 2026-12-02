@@ -58,3 +58,7 @@ size-limit.txt
 .ua/diff-overlay.json
 apps/web/tests/load/fixtures.json
 deploy/main.json
+
+# W13 E2E stack (tools/e2e-stack): run state with throwaway keys, and its log
+.e2e-stack.json
+.e2e-stack.log

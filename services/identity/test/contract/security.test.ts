@@ -4,6 +4,7 @@
  * aal1 where aal2 is needed, wrong codes, a replayed TOTP step, and repeats under one idempotency key.
  */
 import { Code, ConnectError, type CallOptions } from "@connectrpc/connect";
+import { decodeJwt } from "jose";
 import { IdentityService } from "@skilient/contracts/identity/v1/identity_pb";
 import { refusalReason } from "@skilient/platform";
 import { describeTransports } from "@skilient/testing";
@@ -72,6 +73,8 @@ describeTransports(
       const email = `totp-${t()}@golden-uni.test`;
       await createUser(world.sql, email, PASSWORD);
       const s = await signIn(email);
+      // The token's gate flags say whether a verified authenticator exists (web's two-factor step, W13).
+      expect((decodeJwt(s.accessToken)["gate"] as Record<string, unknown>)["has_factor"]).toBe(false);
       const first = await id().enrollTotp({}, withKey(s.accessToken, "enrol-1"));
       expect(first.secret).toMatch(/^[A-Z2-7]{32}$/);
       expect(first.otpauthUri).toBe(
@@ -95,6 +98,7 @@ describeTransports(
       const v = await id().verifyTotp({ factorId: e.factorId, code: totp(secret, Date.now() / 1000) }, as(s.accessToken));
       expect(v.session?.aal).toBe("aal2");
       expect(v.session?.sessionId).toBe(s.sessionId);
+      expect((decodeJwt(v.session!.accessToken)["gate"] as Record<string, unknown>)["has_factor"]).toBe(true);
       const uid = await userId(email);
       expect(await events(uid, "mfa_enrolled")).toBe(1);
       const [ev] = await world.sql`select payload from platform.events where type = 'user.two_factor_changed' and ${uid} = any(subjects)`;

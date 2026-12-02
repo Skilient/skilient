@@ -1,0 +1,17 @@
+import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
+import { client, createAccount } from "../src/fixtures";
+const a = await createAccount({ fullName: "Probe Two" });
+console.log("account ok");
+const p = client(PeopleService, a.token);
+const step = async (n: string, f: () => Promise<unknown>) => { try { const r = await f(); console.log(n, "ok", JSON.stringify(r).slice(0, 200)); } catch (e) { console.log(n, "FAIL", String(e), (e as any).metadata?.get?.("x-refusal")); } };
+await new Promise((r) => setTimeout(r, 1500));
+let ob: any;
+await step("getOnboarding", async () => (ob = await p.getOnboarding({})));
+await step("uni", () => p.saveUniversityStep({ universityId: ob?.profile?.universityId || ob?.universities?.[0]?.id || "", department: "Computer Science", graduationYear: 2027, programme: "", campus: "" }));
+await step("profile", () => p.saveProfileStep({ username: "e2e_probe" + Date.now().toString(36).slice(-5), bio: "" }));
+await step("github", () => p.saveGithubStep({ choice: "later" }));
+await step("skills", () => p.saveSkillsStep({}));
+await step("looking", () => p.saveLookingForStep({ lookingFor: [], recruiterVisible: false }));
+await step("complete", () => p.completeOnboarding({}));
+await step("tour", () => p.saveTour({ tour: "student", step: 0, outcome: "skipped" }));
+process.exit(0);

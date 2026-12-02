@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./store/import": "./src/store/import.ts",
-    "./refusals": "./src/refusals.ts"
+    "./refusals": "./src/refusals.ts",
+    "./store/universities": "./src/store/universities.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",

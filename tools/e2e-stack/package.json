@@ -1,0 +1,28 @@
+{
+  "name": "@skilient/e2e-stack",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./fixtures": "./src/fixtures.ts",
+    "./state": "./src/state.ts"
+  },
+  "scripts": {
+    "up": "tsx src/up.ts",
+    "typecheck": "tsc --noEmit -p .",
+    "lint": "eslint --max-warnings=0 .",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "2.17.0",
+    "@connectrpc/connect": "2.3.0",
+    "@skilient/contracts": "workspace:*",
+    "@skilient/host": "workspace:*",
+    "@skilient/identity": "workspace:*",
+    "@skilient/media": "workspace:*",
+    "@skilient/people": "workspace:*",
+    "@skilient/platform": "workspace:*",
+    "jose": "6.2.18",
+    "postgres": "3.4.9"
+  }
+}

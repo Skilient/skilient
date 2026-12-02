@@ -5,7 +5,10 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./db": "./src/db.ts"
+    "./db": "./src/db.ts",
+    "./client": "./src/client.ts",
+    "./errors": "./src/errors.ts",
+    "./service-token": "./src/auth/service-token.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",

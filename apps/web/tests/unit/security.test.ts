@@ -12,7 +12,8 @@ setLogSink(() => {});
 describe("CSP", () => {
   const csp = buildCsp({
     nonce: "abc123",
-    supabaseUrl: "https://proj.supabase.co",
+    realtimeUrl: "https://realtime.skilient.com",
+    mediaUrl: "https://files.skilient.com",
     sentryDsn: "https://key@o1.ingest.de.sentry.io/2",
   });
   it("uses the nonce with strict-dynamic and no unsafe-inline scripts", () => {
@@ -20,15 +21,16 @@ describe("CSP", () => {
     expect(csp).not.toMatch(/script-src[^;]*'unsafe-inline'/);
     expect(csp).not.toContain("unsafe-eval");
   });
-  it("allows Supabase over https and wss, Sentry and Turnstile, and nothing frames us", () => {
-    expect(csp).toContain("connect-src 'self' https://proj.supabase.co wss://proj.supabase.co https://o1.ingest.de.sentry.io");
+  it("allows the realtime socket over wss, public files, Sentry and Turnstile, and nothing frames us", () => {
+    expect(csp).toContain("connect-src 'self' wss://realtime.skilient.com https://files.skilient.com https://o1.ingest.de.sentry.io");
+    expect(csp).toContain("img-src 'self' data: blob: https://files.skilient.com");
     expect(csp).toContain("frame-src https://challenges.cloudflare.com");
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("upgrade-insecure-requests");
   });
   it("doesn't upgrade requests to a plain-http local stack; dev allows eval for React", () => {
-    const local = buildCsp({ nonce: "n", supabaseUrl: "http://127.0.0.1:54321", dev: true });
+    const local = buildCsp({ nonce: "n", realtimeUrl: "http://127.0.0.1:54321", dev: true });
     expect(local).not.toContain("upgrade-insecure-requests");
     expect(local).toContain("'unsafe-eval'");
     expect(local).toContain("ws://127.0.0.1:54321");

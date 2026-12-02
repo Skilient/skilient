@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
   skipTrailingSlashRedirect: true,
   // CV PDFs (PRD 5.18): Chromium ships as compressed files the package unpacks at run time.
   serverExternalPackages: ["@sparticuz/chromium", "puppeteer-core"],
+  // W13: the generated contracts and platform's call rules are TypeScript sources in the workspace.
+  transpilePackages: ["@skilient/contracts", "@skilient/platform"],
   outputFileTracingIncludes: {
     "/api/cv/**": ["./node_modules/@sparticuz/chromium/bin/**", "./lib/cv/fonts/*.woff2"],
     "/api/ops/pdf-check": ["./node_modules/@sparticuz/chromium/bin/**", "./lib/cv/fonts/*.woff2"],

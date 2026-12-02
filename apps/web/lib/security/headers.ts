@@ -38,7 +38,10 @@ const GITHUB_ORIGIN = "https://github.com";
 
 export interface CspOptions {
   nonce: string;
-  supabaseUrl?: string;
+  /** The realtime service's public address (NEXT_PUBLIC_REALTIME_URL): the tab's one WebSocket. */
+  realtimeUrl?: string;
+  /** Public files (NEXT_PUBLIC_MEDIA_URL): Blob Storage's public containers behind Cloudflare. */
+  mediaUrl?: string;
   sentryDsn?: string;
   dev?: boolean;
   /** Same-origin path for violation reports (report-uri, and report-to via the Reporting-Endpoints header). */
@@ -61,22 +64,24 @@ function originOf(url: string | undefined): string | null {
 
 /**
  * Nonce-based CSP: scripts only from this origin with the per-request nonce (plus what
- * they load, via 'strict-dynamic'), Turnstile's frame, Supabase (REST, Realtime, Storage
- * images) and Sentry. Styles allow inline attributes, which Radix and motion set.
+ * they load, via 'strict-dynamic'), Turnstile's frame, the realtime socket, public files and
+ * Sentry. Styles allow inline attributes, which Radix and motion set.
  */
-export function buildCsp({ nonce, supabaseUrl, sentryDsn, dev = false, reportPath }: CspOptions): string {
-  const supabase = originOf(supabaseUrl);
-  const supabaseWs = supabase ? supabase.replace(/^http/, "ws") : null;
+export function buildCsp({ nonce, realtimeUrl, mediaUrl, sentryDsn, dev = false, reportPath }: CspOptions): string {
+  const realtime = originOf(realtimeUrl);
+  const realtimeWs = realtime ? realtime.replace(/^http/, "ws") : null;
+  const media = originOf(mediaUrl);
   const sentry = originOf(sentryDsn);
-  const https = supabase?.startsWith("https://") ?? false;
+  const https = (realtime ?? media)?.startsWith("https://") ?? false;
 
   const directives: Record<string, (string | null | false)[]> = {
     "default-src": ["'self'"],
     "script-src": ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", TURNSTILE_ORIGIN, dev && "'unsafe-eval'"],
     "style-src": ["'self'", "'unsafe-inline'"],
-    "img-src": ["'self'", "data:", "blob:", supabase],
+    "img-src": ["'self'", "data:", "blob:", media],
     "font-src": ["'self'"],
-    "connect-src": ["'self'", supabase, supabaseWs, sentry, TURNSTILE_ORIGIN, dev && "ws:"],
+    // Uploads go straight to Blob Storage by a short-lived signed link (media's CreateUpload).
+    "connect-src": ["'self'", realtimeWs, media, sentry, TURNSTILE_ORIGIN, dev && "ws:"],
     "frame-src": [TURNSTILE_ORIGIN],
     // The PWA service worker (/sw.js) and the web app manifest (PRD 5.34). Push messages arrive
     // through the browser's push service; the page never connects to it, so connect-src is unchanged
@@ -85,9 +90,9 @@ export function buildCsp({ nonce, supabaseUrl, sentryDsn, dev = false, reportPat
     "manifest-src": ["'self'"],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],
-    // Google sign-in without JavaScript posts the form, then redirects through Supabase to Google;
+    // Google sign-in without JavaScript posts the form, then redirects to Google;
     // "Connect GitHub" redirects to the GitHub App's install or authorise page.
-    "form-action": ["'self'", supabase, GOOGLE_ACCOUNTS_ORIGIN, GITHUB_ORIGIN],
+    "form-action": ["'self'", GOOGLE_ACCOUNTS_ORIGIN, GITHUB_ORIGIN],
     "frame-ancestors": ["'none'"],
   };
 

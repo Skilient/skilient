@@ -2,7 +2,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { decideRoute, isPortalPath, isPublicPath, type GateState, type Portals } from "@/lib/auth/gate";
 import { CSP_REPORT_PATH } from "@/lib/security/csp-report";
 import { buildCsp, newNonce, NONCE_HEADER, reportingEndpoints } from "@/lib/security/headers";
-import { busyWithCookies, hasVerifiedFactor, isTransientError, redirectWithCookies, refreshSession, rewriteWithCookies } from "@/lib/supabase/proxy";
+import { MarketService } from "@skilient/contracts/market/v1/market_pb";
+import { IdentityService } from "@skilient/contracts/identity/v1/identity_pb";
+import { busyWithCookies, clearSessionCookies, loadSession, redirectWithCookies, rewriteWithCookies } from "@/lib/services/proxy-session";
+import { sessionCookieNames } from "@/lib/services/session";
+import { bind } from "@/lib/services/transport";
 import { log } from "@/lib/log";
 import { newRequestId, REQUEST_ID_HEADER } from "@/lib/request-id";
 
@@ -21,7 +25,8 @@ export async function proxy(request: NextRequest) {
   const nonce = newNonce();
   const csp = buildCsp({
     nonce,
-    supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    realtimeUrl: process.env.NEXT_PUBLIC_REALTIME_URL,
+    mediaUrl: process.env.NEXT_PUBLIC_MEDIA_URL,
     sentryDsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
     dev: process.env.NODE_ENV === "development",
     reportPath: CSP_REPORT_PATH,
@@ -44,42 +49,39 @@ export async function proxy(request: NextRequest) {
     return res;
   };
 
-  const session = await refreshSession(request, makeResponse);
-  const busy = (step: string, error: { code?: string; status?: number }) => {
-    log("warn", "proxy.gate_unavailable", { request_id: requestId, action: step, outcome: "error", error_code: error.code ?? String(error.status ?? "") });
+  // Web checks the access token itself (prd.md "How one page load travels"); identity refreshes it when due.
+  const session = await loadSession(request, makeResponse, requestId);
+  const busy = (step: string, code: string) => {
+    log("warn", "proxy.gate_unavailable", { request_id: requestId, action: step, outcome: "error", error_code: code });
     return busyWithCookies(session.response);
   };
   const { pathname, search } = request.nextUrl;
-  if (isPublicPath(pathname) || !session.supabase) return session.response;
+  if (isPublicPath(pathname)) return session.response;
+  // A failed refresh is not a signed-out account: answer 503 and keep the session.
+  if (session.unavailable) return busy("identity.refresh", "unavailable");
 
-  // Route decisions use getUser() (verified with the Auth server), never the cookie alone.
-  let user = null;
-  let state: GateState | null = null;
-  if (session.claims) {
-    const { data, error } = await session.supabase.auth.getUser();
-    user = data.user;
-    // A failed check is not a signed-out or profile-less account: answer 503 and keep the session.
-    if (!user && error && isTransientError(error)) return busy("auth.get_user", error);
-    if (user) {
-      const { data: gate, error: gateError } = await session.supabase.rpc("my_gate_state");
-      if (gateError) return busy("rpc.my_gate_state", gateError);
-      state = (gate as GateState | null) ?? null;
-    }
-  }
+  // The gate flags travel in the token (decision 2026-11-25, Q1); identity mints them fresh on every refresh,
+  // and actions that change them refresh at once (lib/services/session-actions.ts).
+  const claims = session.claims;
+  const state: GateState | null = claims?.gate ? { ...claims.gate, username: null } : null;
 
   // A signed-out visitor on a portal path: the gate still needs to know whether the portal is open.
   let portals: Portals | null = null;
   if (!state && isPortalPath(pathname)) {
-    const { data } = await session.supabase.rpc("portals_state");
-    portals = (data as Portals | null) ?? null;
+    try {
+      const reply = await bind(MarketService, { requestId }).portalsState({});
+      portals = { recruiter: reply.recruiter, university: reply.university, faculty: reply.faculty };
+    } catch {
+      portals = null;
+    }
   }
 
   const decision = decideRoute({
     pathname,
     path: `${pathname}${search}`,
-    signedIn: !!user,
-    aal: session.claims?.aal ?? null,
-    hasVerifiedFactor: hasVerifiedFactor(user),
+    signedIn: !!claims,
+    aal: claims?.aal ?? null,
+    hasVerifiedFactor: claims?.gate?.has_factor === true,
     state,
     portals,
   });
@@ -92,7 +94,17 @@ export async function proxy(request: NextRequest) {
     return session.response;
   }
   if (decision.type === "not-found") return rewriteWithCookies(request, session.response, "/_closed", requestHeaders());
-  if (decision.type === "sign-out") await session.supabase.auth.signOut({ scope: "local" });
+  if (decision.type === "sign-out") {
+    // Ends this device's session only (decision Q11); the cookies go either way.
+    try {
+      if (claims) await bind(IdentityService, { requestId, userToken: request.cookies.get(sessionCookieNames().access)?.value }).signOut({});
+    } catch {
+      // the session ends with its cookies
+    }
+    const res = redirectWithCookies(request, session.response, decision.to);
+    clearSessionCookies(res);
+    return res;
+  }
   return redirectWithCookies(request, session.response, decision.to);
 }
 

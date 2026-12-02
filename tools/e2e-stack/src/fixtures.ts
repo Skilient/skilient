@@ -1,0 +1,178 @@
+import { createHash, randomBytes } from "node:crypto";
+import type { DescService } from "@bufbuild/protobuf";
+import type { CallOptions, Client } from "@connectrpc/connect";
+import { IdentityService, AccountRole } from "@skilient/contracts/identity/v1/identity_pb";
+import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
+import { createClientFactory, startCall, type ClientFactory } from "@skilient/platform/client";
+import { serviceKeysFrom } from "@skilient/platform/service-token";
+import postgres from "postgres";
+import { readState, type StackState } from "./state";
+
+/**
+ * Test fixtures for the E2E specs (W13), against the running stack (src/up.ts): accounts are made through
+ * identity and people (sign-up, the emailed code, the onboarding steps), never Supabase. `sql` is the admin
+ * connection, for what a spec arranges that no method offers (a test helper, as the services' own test worlds
+ * write their rows); prefer a service call wherever one exists.
+ */
+let state: StackState | null = null;
+export function stack(): StackState {
+  state ??= readState();
+  if (!state) throw new Error("No E2E stack: run `pnpm --filter @skilient/e2e-stack up` first");
+  return state;
+}
+
+export const hasStack = (): boolean => readState() != null;
+
+let admin: postgres.Sql | null = null;
+/** The admin connection to the stack's database (test helpers only). */
+export function sql(): postgres.Sql {
+  admin ??= postgres(stack().adminDbUrl, { max: 3, onnotice: () => {} });
+  return admin;
+}
+
+let factory: ClientFactory | null = null;
+const serviceNameOf = (typeName: string) => typeName.split(".")[1]!.replace(/_/g, "-");
+const CORE_A = new Set(["identity", "people", "content", "notify", "trust", "media"]);
+
+/** A client for one service, calling as web with `token` as the user (or none). */
+export function client<S extends DescService>(service: S, token?: string | null): Client<S> {
+  const s = stack();
+  factory ??= createClientFactory({
+    caller: "web",
+    keys: serviceKeysFrom(s.serviceTokenKey),
+    serviceName: serviceNameOf,
+    resolveUrl: (name) => (CORE_A.has(name) ? s.coreAUrl : name === "realtime" ? s.realtimeHttpUrl : s.coreBUrl),
+  });
+  const c = factory.client(service) as unknown as Record<string, (req: unknown, o?: CallOptions) => Promise<unknown>>;
+  return new Proxy(c, {
+    get: (t, k: string) => (typeof t[k] === "function" ? (req: unknown, o: CallOptions = {}) => t[k]!(req, startCall({ userToken: token ?? null }, o)) : t[k]),
+  }) as unknown as Client<S>;
+}
+
+// --- Email (Mailpit) -------------------------------------------------------------------------------------
+
+interface MailpitMessage {
+  ID: string;
+  Subject: string;
+  Created: string;
+}
+
+/** Newest email to `address` (after `since`), polling Mailpit for up to 20 s. */
+export async function latestEmail(address: string, since = 0): Promise<{ subject: string; html: string; text: string }> {
+  const base = stack().mailpitUrl;
+  const deadline = Date.now() + 20_000;
+  while (Date.now() < deadline) {
+    const res = await fetch(`${base}/api/v1/search?query=${encodeURIComponent(`to:"${address}"`)}`);
+    if (res.ok) {
+      const { messages } = (await res.json()) as { messages: MailpitMessage[] };
+      const fresh = messages.filter((m) => new Date(m.Created).getTime() >= since - 1000);
+      if (fresh.length) {
+        const newest = fresh.sort((a, b) => b.Created.localeCompare(a.Created))[0]!;
+        const detail = (await (await fetch(`${base}/api/v1/message/${newest.ID}`)).json()) as { Subject: string; HTML: string; Text: string };
+        return { subject: detail.Subject, html: detail.HTML ?? "", text: detail.Text ?? "" };
+      }
+    }
+    await new Promise((r) => setTimeout(r, 400));
+  }
+  throw new Error(`No email for ${address}`);
+}
+
+export function codeFrom(text: string): string {
+  const code = /(\d{6})/.exec(text)?.[1];
+  if (!code) throw new Error(`No code in "${text}"`);
+  return code;
+}
+
+// --- Accounts ---------------------------------------------------------------------------------------------
+
+export const PASSWORD = "Skilient-e2e-Passw0rd!";
+/** The fixtures' own device (sha256 of "e2e-fixture"), so their sign-ins never look like a new device to a spec. */
+const FIXTURE_DEVICE = createHash("sha256").update("e2e-fixture").digest("hex");
+
+export function uniqueEmail(domain: string, tag = "e2e"): string {
+  return `${tag}-${Date.now().toString(36)}-${randomBytes(3).toString("hex")}@${domain}`;
+}
+
+export interface TestAccount {
+  id: string;
+  email: string;
+  password: string;
+  fullName: string;
+  username: string;
+  /** A fresh access token (10 minutes) for arranging state through service calls. */
+  token: string;
+}
+
+export async function currentAgreementVersion(): Promise<number> {
+  const reply = await client(IdentityService).currentAgreementVersion({});
+  return reply.version;
+}
+
+/** Waits until identity's gate copy agrees (events from people arrive within a moment), then mints a fresh token. */
+async function settle(email: string, password: string, until: (gate: Record<string, unknown>) => boolean): Promise<string> {
+  for (let i = 0; i < 60; i++) {
+    const s = await client(IdentityService).signInPassword({ email, password, deviceHash: FIXTURE_DEVICE, ipHash: "", userAgent: "e2e" });
+    const token = s.session!.accessToken;
+    const gate = JSON.parse(Buffer.from(token.split(".")[1]!, "base64url").toString("utf8"))["gate"] as Record<string, unknown>;
+    if (until(gate)) return token;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`identity's gate copy never caught up for ${email}`);
+}
+
+/** A confirmed account with a password: sign-up, then the emailed code. */
+export async function createAccount(opts: { email?: string; domain?: string; fullName: string; role?: AccountRole; agreement?: boolean }): Promise<{ id: string; email: string; token: string }> {
+  const email = opts.email ?? uniqueEmail(opts.domain ?? "nutech.edu.pk");
+  const since = Date.now();
+  const version = opts.agreement === false ? 0 : await currentAgreementVersion();
+  const up = await client(IdentityService).signUp({ email, password: PASSWORD, role: opts.role ?? AccountRole.STUDENT, fullName: opts.fullName, agreementVersion: version });
+  const mail = await latestEmail(email, since);
+  const verified = await client(IdentityService).verifyEmail({ email, code: codeFrom(mail.subject) });
+  return { id: up.userId, email, token: verified.session!.accessToken };
+}
+
+/** A confirmed student, optionally onboarded and with the agreement accepted (the old createStudent). */
+export async function createStudent(opts: {
+  domain: "nutech.edu.pk" | "nu.edu.pk" | string;
+  fullName: string;
+  onboarded?: boolean;
+  agreement?: boolean;
+  /** Leave the guided tour to start by itself (skipped by default so it doesn't cover other tests). */
+  tour?: boolean;
+  department?: string;
+  graduationYear?: number;
+}): Promise<TestAccount> {
+  const account = await createAccount({ domain: opts.domain, fullName: opts.fullName, agreement: opts.agreement ?? true });
+  const username = `e2e_${randomBytes(5).toString("hex")}`;
+  // People makes the profile from identity's user.created; wait for it before the steps.
+  const people = client(PeopleService, account.token);
+  let ob: Awaited<ReturnType<typeof people.getOnboarding>> | null = null;
+  for (let i = 0; i < 80 && !(ob?.profile?.universityId || ob?.universities.length); i++) {
+    try {
+      ob = await people.getOnboarding({});
+    } catch {
+      // the profile is not there yet
+    }
+    if (!(ob?.profile?.universityId || ob?.universities.length)) await new Promise((r) => setTimeout(r, 250));
+  }
+  if (!ob) throw new Error("people never made the profile");
+  if (opts.onboarded ?? true) {
+    const universityId = ob.profile?.universityId || ob.universities[0]?.id || "";
+    await people.saveUniversityStep({ universityId, department: opts.department ?? "Computer Science", graduationYear: opts.graduationYear ?? 2027, programme: "", campus: "" });
+    await people.saveProfileStep({ username, bio: "" });
+    await people.saveGithubStep({ choice: "later" });
+    await people.saveSkillsStep({});
+    await people.saveLookingForStep({ lookingFor: [], recruiterVisible: false });
+    const done = await people.completeOnboarding({});
+    if (!done.completed) throw new Error("onboarding did not complete");
+    if (!opts.tour) await people.saveTour({ tour: "student", step: 0, outcome: "skipped" });
+  }
+  const token = await settle(account.email, PASSWORD, (g) => (opts.onboarded ?? true ? g["onboarding_complete"] === true : g["has_profile"] === true));
+  return { id: account.id, email: account.email, password: PASSWORD, fullName: opts.fullName, username: opts.onboarded ?? true ? username : "", token };
+}
+
+/** A fresh access token for an account (signs in through identity). */
+export async function tokenFor(email: string, password = PASSWORD): Promise<string> {
+  const s = await client(IdentityService).signInPassword({ email, password, deviceHash: FIXTURE_DEVICE, ipHash: "", userAgent: "e2e" });
+  return s.session!.accessToken;
+}

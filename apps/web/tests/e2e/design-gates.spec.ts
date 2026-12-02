@@ -94,6 +94,7 @@ test.describe("Design gates", () => {
     for (let i = 0; i < entries.length; i += CHUNK) {
       const chunk = entries.slice(i, i + CHUNK);
       test(`${role} ${i / CHUNK + 1}: ${chunk[0].route} …`, portals ? { tag: "@portals" } : {}, async ({ browser }, info) => {
+        test.skip(role === "faculty", "the faculty portal waits (decision 11 of 2026-11-22)");
         test.setTimeout(420_000);
         const width = info.project.name === "phone" ? 390 : 1280;
         const viewport = info.project.name === "phone" ? { width: 390, height: 844 } : { width: 1280, height: 800 };

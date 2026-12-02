@@ -1,7 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
-import { adminClient, createStudent, hasBackend, signInWithPassword, watchConsole } from "./support";
+import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
+import { client, createStudent, hasBackend, signInWithPassword, watchConsole } from "./support";
 
 /**
  * Phase 3 slice 1 (PRD 5.8, 5.4): send a request by username, the receiver's badge updates
@@ -28,7 +29,7 @@ test.describe("Friends and blocks", () => {
     const asker = await createStudent({ domain: "nutech.edu.pk", fullName: "Fatima Friend" });
     const other = await createStudent({ domain: "nu.edu.pk", fullName: "Farhan Faraway" });
     const classmate = await createStudent({ domain: "nu.edu.pk", fullName: "Kiran Classmate" });
-    await adminClient().from("profiles").update({ visibility: "friends" }).eq("user_id", other.id);
+    await client(PeopleService, other.token).updateProfile({ visibility: "friends" });
 
     // The receiver is already on a page when the request arrives.
     const otherPage = await (await browser.newContext()).newPage();

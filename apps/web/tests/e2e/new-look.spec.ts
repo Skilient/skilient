@@ -1,7 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { SWEEP, sweepPath, type SweepFixtures, type SweepRole } from "./sweep-routes";
-import { adminClient, createStudent, hasBackend, PASSWORD, currentAgreementVersion, signInWithPassword, uniqueEmail, watchConsole, type TestStudent } from "./support";
+import { ContentService } from "@skilient/contracts/content/v1/content_pb";
+import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
+import { WorkService } from "@skilient/contracts/work/v1/work_pb";
+import { client, createStudent, hasBackend, signInWithPassword, watchConsole, type TestStudent } from "./support";
 
 /**
  * Phase 14 "New look" (decisions 2026-11-02, "How the app looks"): the shell (two-tier sidebar,
@@ -12,39 +15,15 @@ import { adminClient, createStudent, hasBackend, PASSWORD, currentAgreementVersi
 const RULES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 async function studentWithContent(): Promise<{ student: TestStudent; fixtures: Partial<SweepFixtures> }> {
-  const db = adminClient();
   const student = await createStudent({ domain: "nutech.edu.pk", fullName: "Neha Look" });
-  const { data: profile } = await db.from("profiles").select("university_id, universities(slug)").eq("user_id", student.id).single();
-  const universityId = profile!.university_id as string;
-  const { data: venture, error: ve } = await db
-    .from("ventures")
-    .insert({ type: "project", owner_id: student.id, university_id: universityId, title: "Look timetable", description: "A timetable planner for the new look." })
-    .select("id")
-    .single();
-  if (ve) throw new Error(ve.message);
-  await db.from("venture_members").insert({ venture_id: venture!.id, user_id: student.id, team_role: "lead" });
-  const { data: post, error: pe } = await db
-    .from("posts")
-    .insert({ author_id: student.id, university_id: universityId, audience: "university", type: "general", body: "Look post" })
-    .select("id")
-    .single();
-  if (pe) throw new Error(pe.message);
-  const uniSlug = (profile!.universities as unknown as { slug: string }).slug;
-  return { student, fixtures: { username: student.username, studentId: student.id, venture: venture!.id, post: post!.id, uniSlug } };
-}
-
-async function faculty(): Promise<TestStudent> {
-  const db = adminClient();
-  const email = uniqueEmail("nutech.edu.pk", "fac");
-  const { data, error } = await db.auth.admin.createUser({ email, password: PASSWORD, email_confirm: true, user_metadata: { full_name: "Dr Look", role: "faculty" } });
-  if (error || !data.user) throw new Error(`createUser: ${error?.message}`);
-  await db.from("agreement_acceptances").insert({ user_id: data.user.id, version: await currentAgreementVersion(db) });
-  const { data: profile } = await db.from("profiles").select("university_id").eq("user_id", data.user.id).single();
-  await db.from("teacher_profiles").upsert({
-    user_id: data.user.id, university_id: profile!.university_id, department: "Computer Science", title: "Lecturer",
-    status: "approved", approved_at: new Date().toISOString(), approval_source: "staff",
-  });
-  return { id: data.user.id, email, password: PASSWORD, fullName: "Dr Look", username: "" };
+  const [venture, post, profile] = await Promise.all([
+    client(WorkService, student.token).createVenture({ type: "project", title: "Look timetable", description: "A timetable planner for the new look." }),
+    client(ContentService, student.token).createPost({ type: "general", audience: "university", body: "Look post" }),
+    client(PeopleService, student.token).getMyProfile({}),
+  ]);
+  const unis = await client(PeopleService, student.token).listUniversities({ domain: "nutech.edu.pk" });
+  const uniSlug = unis.universities.find((u) => u.id === profile.universityId)?.slug ?? "";
+  return { student, fixtures: { username: student.username, studentId: student.id, venture: venture.ventureId, post: post.postId, uniSlug } };
 }
 
 async function axeSweep(browser: Browser, who: TestStudent | null, role: SweepRole, fixtures: Partial<SweepFixtures>, colorScheme: "light" | "dark") {
@@ -88,7 +67,9 @@ test.describe("New look: axe on every screen, light and dark", () => {
 
     test(`faculty pages (${scheme})`, async ({ browser }) => {
       test.setTimeout(400_000);
-      await axeSweep(browser, await faculty(), "faculty", {}, scheme);
+      // The faculty portal waits (decision 11 of 2026-11-22).
+      test.skip(true, "the faculty portal waits");
+      void browser;
     });
   }
 });

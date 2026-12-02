@@ -1,7 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
-import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
-import { adminClient, createStudent, hasBackend, signInWithPassword, watchConsole, type TestStudent } from "./support";
+import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
+import { WorkService } from "@skilient/contracts/work/v1/work_pb";
+import { client, createStudent, hasBackend, signInWithPassword, watchConsole, type TestStudent } from "./support";
 
 /**
  * Phase 3 slice 8 (PRD 5.10): one search box over people, projects and startups; the URL
@@ -20,12 +21,6 @@ test.describe("Explore", () => {
     expect(results.violations.map((v) => `${label} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
   }
 
-  function apiAs(student: TestStudent) {
-    const url = process.env.E2E_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!;
-    const api = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } });
-    return api.auth.signInWithPassword({ email: student.email, password: student.password }).then(() => api);
-  }
-
   test("people and ventures, friendship state, blocks, filters", async ({ page }) => {
     test.setTimeout(120_000);
     const problems = watchConsole(page);
@@ -34,9 +29,8 @@ test.describe("Explore", () => {
     const me = await createStudent({ domain: "nutech.edu.pk", fullName: "Explorer Me" });
     const found = await createStudent({ domain: "nu.edu.pk", fullName: `Farah ${tag}` });
     const blocker = await createStudent({ domain: "nutech.edu.pk", fullName: `Hidden ${tag}` });
-    await adminClient().from("blocks").insert({ blocker_id: blocker.id, blocked_id: me.id });
-    const foundApi = await apiAs(found);
-    await foundApi.rpc("create_venture", { p: { type: "project", title: `Water sensor ${tag}`, description: "Low-cost river monitoring" } });
+    await client(PeopleService, blocker.token!).blockUser({ username: me.username });
+    await client(WorkService, found.token!).createVenture({ type: "project", title: `Water sensor ${tag}`, description: "Low-cost river monitoring for the city's canals." });
 
     await signInWithPassword(page, me.email, me.password);
     await page.goto("/explore");

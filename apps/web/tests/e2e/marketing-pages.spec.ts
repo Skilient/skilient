@@ -1,9 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { randomBytes } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import postgres from "postgres";
 import { createClient } from "@supabase/supabase-js";
 import { createStudent, hasBackend, signInWithPassword, watchConsole } from "./support";
+import { sql as stackSql } from "@skilient/e2e-stack/fixtures";
 
 /**
  * Phase 12 slice 3 (PRD 5.1, 4a; docs/marketing-design-plan.md B7), updated in phase 14: /recruiters,
@@ -11,7 +11,6 @@ import { createStudent, hasBackend, signInWithPassword, watchConsole } from "./s
  * pricing equal to `plans` with the monthly/yearly toggle working without JavaScript; and the
  * "Talk to us" form, sent once and limited to 5 an hour per network.
  */
-const DB_URL = process.env.E2E_DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
 const RULES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 async function axeBothThemes(page: Page, label: string) {
@@ -186,15 +185,8 @@ test.describe("Marketing: Talk to us", () => {
   test.skip(!hasBackend, "needs the local Supabase stack");
   // Every message from the test runner shares one network's limit: one test at a time, from a clean count.
   test.describe.configure({ mode: "serial" });
-  async function sql<T>(fn: (db: postgres.Sql) => Promise<T>): Promise<T> {
-    const db = postgres(DB_URL, { max: 1, onnotice: () => undefined });
-    try {
-      return await fn(db);
-    } finally {
-      await db.end();
-    }
-  }
-  const resetLimit = () => sql((db) => db`delete from private.rate_limit_events where key like 'sales_lead:%'`);
+  // The services' rate limits are token buckets in platform.rate_limit_events (W13), cleared as the admin.
+  const resetLimit = () => stackSql()`delete from platform.rate_limit_events where key like 'sales_lead%'`;
 
   async function send(page: Page, email: string) {
     // A full load each time (a hash-only change would keep the sent state).
@@ -218,8 +210,9 @@ test.describe("Marketing: Talk to us", () => {
     await expect(page.getByTestId("talk-done")).toBeVisible();
     await send(page, email);
     await expect(page.getByTestId("talk-done")).toBeVisible();
-    const rows = await sql((db) => db<{ status: string; university: string | null }[]>`
-      select l.status::text, u.name as university from public.sales_leads l left join public.universities u on u.id = l.university_id where l.email = ${email}`);
+    // Market keeps the lead and people's university id; the name comes from people (read as the admin in a test).
+    const rows = await stackSql()<{ status: string; university: string | null }[]>`
+      select l.status::text, u.name as university from market.sales_leads l left join people.universities u on u.id = l.university_id where l.email = ${email}`;
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ status: "new" });
     expect(rows[0]!.university).toMatch(/National University of Technology/);
@@ -267,7 +260,7 @@ test.describe("Marketing: Talk to us", () => {
     await page.getByLabel("Which roles do you hire students for?").fill("Frontend and data interns, about ten a year.");
     await page.getByRole("button", { name: "Send" }).click();
     await expect(page.getByTestId("talk-done")).toBeVisible();
-    const rows = await sql((db) => db<{ kind: string }[]>`select kind from public.sales_leads where email = ${email}`);
+    const rows = await stackSql()<{ kind: string }[]>`select kind::text from market.sales_leads where email = ${email}`;
     expect(rows).toEqual([{ kind: "recruiter" }]);
   });
 });

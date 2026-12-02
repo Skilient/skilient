@@ -53,6 +53,7 @@ test.describe("CSP sweep", () => {
   ];
   for (const r of roles) {
     test(r.title, r.portals ? { tag: "@portals" } : {}, async ({ browser }) => {
+      test.skip(r.role === "faculty", "the faculty portal waits (decision 11 of 2026-11-22)");
       test.setTimeout(r.timeout);
       const { page, fixtures } = await roleSession(browser, r.role);
       await sweep(page, r.role, fixtures);

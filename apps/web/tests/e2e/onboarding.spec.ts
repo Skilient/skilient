@@ -3,16 +3,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { createClient } from "@supabase/supabase-js";
+import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
+import { readState } from "@skilient/e2e-stack/state";
 import sharp from "sharp";
 import {
-  adminClient,
+  client,
   codeFrom,
   createStudent,
   hasBackend,
   latestEmail,
   PASSWORD,
+  serviceSql,
   signInWithPassword,
+  tokenFor,
   uniqueEmail,
   watchConsole,
 } from "./support";
@@ -157,26 +160,18 @@ test.describe("onboarding and profiles", () => {
     await expect(aPage.getByTestId("restricted-card")).toBeVisible();
     await expect(aPage.getByText("B's private note on compilers")).toHaveCount(0);
 
-    // Direct API as B: no row for A in any identity table.
-    const admin = adminClient();
-    const { data: aRow } = await admin.from("profiles").select("user_id, avatar_path").eq("username", a.username).single();
-    const asB = createClient(process.env.E2E_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
-      auth: { persistSession: false },
-    });
-    const { error: signInError } = await asB.auth.signInWithPassword({ email: b.email, password: PASSWORD });
-    expect(signInError).toBeNull();
-    for (const table of ["profiles", "onboarding_state", "security_events", "agreement_acceptances", "user_devices"] as const) {
-      const { data, error } = await asB.from(table).select("*").eq("user_id", aRow!.user_id);
-      expect(error, table).toBeNull();
-      expect(data, table).toEqual([]);
-    }
-    const { error: cardListError } = await asB.from("profiles_public_card").select("*");
-    expect(cardListError?.code).toBe("42501");
+    // Through the services as B (W13: the database is no longer reachable from the browser): people answers B
+    // with A's restricted card only, never A's intro, university or photo.
+    const [aToken, bToken] = await Promise.all([tokenFor(a.email, PASSWORD), tokenFor(b.email, PASSWORD)]);
+    const asB = await client(PeopleService, bToken).getProfile({ username: a.username });
+    expect(asB.result.case).toBe("card");
+    expect(JSON.stringify(asB.result.value, (_k, v) => (typeof v === "bigint" ? String(v) : v))).not.toContain("secret intro");
+    const aRow = await client(PeopleService, aToken).getMyProfile({});
 
-    // The stored photo was re-encoded server-side: WebP, 512×512, no EXIF/GPS.
-    expect(aRow!.avatar_path).toMatch(new RegExp(`^${aRow!.user_id}/[0-9a-f-]{36}\\.webp$`));
-    const { data: file } = await admin.storage.from("avatars").download(aRow!.avatar_path!);
-    const meta = await sharp(Buffer.from(await file!.arrayBuffer())).metadata();
+    // The stored photo was re-encoded server-side: WebP, 512×512, no EXIF/GPS (read from the public files' address).
+    expect(aRow.avatarPath).toMatch(new RegExp(`^${aRow.userId}/[0-9a-f-]{36}\\.webp$`));
+    const res = await fetch(`${readState()!.mediaUrl}/avatars/${aRow.avatarPath}`);
+    const meta = await sharp(Buffer.from(await res.arrayBuffer())).metadata();
     expect([meta.format, meta.width, meta.height, meta.exif]).toEqual(["webp", 512, 512, undefined]);
 
     expect(problems).toEqual([]);
@@ -213,7 +208,7 @@ test.describe("onboarding and profiles", () => {
   test("visibility decides who reads the full profile", async ({ browser }) => {
     const a = await createStudent({ domain: "nutech.edu.pk", fullName: "Vis Owner" });
     const b = await createStudent({ domain: "nu.edu.pk", fullName: "Vis Viewer" });
-    await adminClient().from("profiles").update({ bio: "Only for the right people" }).eq("user_id", a.id);
+    await client(PeopleService, a.token).updateProfile({ bio: "Only for the right people" });
 
     const aPage = await (await browser.newContext()).newPage();
     const bPage = await (await browser.newContext()).newPage();
@@ -237,8 +232,10 @@ test.describe("onboarding and profiles", () => {
 
   test("replacing or removing a photo leaves no orphan files; /profile/edit redirects", async ({ page }) => {
     const student = await createStudent({ domain: "nutech.edu.pk", fullName: "Photo Swapper" });
-    const bucket = adminClient().storage.from("avatars");
-    const stored = async () => ((await bucket.list(student.id)).data ?? []).map((f) => f.name).filter((n) => n.endsWith(".webp"));
+    // Media's records of the student's avatars that are still kept (a replaced or removed photo is released, then deleted).
+    const stored = async () =>
+      (await serviceSql("media")<{ path: string }[]>`
+        select path from media.files where bucket = 'avatars' and owner_id = ${student.id} and status in ('pending', 'stored') order by created_at`).map((f) => f.path);
     const upload = async () => {
       await page.getByTestId("avatar-file").setInputFiles(await photoWithGps());
       await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
@@ -259,7 +256,7 @@ test.describe("onboarding and profiles", () => {
 
     await page.getByRole("button", { name: "Remove" }).click();
     await expect(page.getByRole("button", { name: "Add a photo" })).toBeVisible();
-    expect(await stored()).toEqual([]);
+    await expect.poll(stored).toEqual([]);
   });
 
   test("profile edit refuses a taken username with a named fix", async ({ page }) => {

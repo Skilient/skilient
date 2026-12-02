@@ -1,15 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import postgres from "postgres";
-import { adminClient, createStudent, hasBackend, signInWithPassword, watchConsole } from "./support";
+import { createStudent, hasBackend, serviceSql, signInWithPassword, sql, watchConsole } from "./support";
 
 /**
  * Phase 12 slice 1 (PRD 5.1, docs/marketing-design-plan.md): the marketing frame, the hero and
  * its university email field, the request flow, /join without JavaScript, the hero's fit on
  * desktop and phone, and axe in both themes.
  */
-const DB_URL = process.env.E2E_DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
 const RULES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 async function axeBothThemes(page: Page, label: string) {
@@ -211,9 +209,8 @@ test.describe("Marketing: university email detection and requests", () => {
   // Every request from the test runner shares one network's limit: run these one at a time, each from a clean count.
   test.describe.configure({ mode: "serial" });
   async function resetRequestLimit() {
-    const sql = postgres(DB_URL, { max: 1, onnotice: () => undefined });
-    await sql`delete from private.rate_limit_events where key like 'uni_request:%'`;
-    await sql.end();
+    // People's request limits are token buckets in platform.rate_limit_events (W13), cleared as the admin.
+    await sql()`delete from platform.rate_limit_events where key like 'uni_request%'`;
   }
 
   test("live, personal, unknown and not-live domains; a request is sent once", async ({ page }, info) => {
@@ -222,14 +219,11 @@ test.describe("Marketing: university email detection and requests", () => {
     await resetRequestLimit();
     // A university that isn't live yet.
     const tag = randomBytes(4).toString("hex");
-    const db = adminClient();
-    const { data: uni, error } = await db
-      .from("universities")
-      .insert({ name: `Closed Test University ${tag}`, slug: `closed-test-${tag}`, city: "Quetta", live_at: null })
-      .select("id")
-      .single();
-    expect(error).toBeNull();
-    await db.from("university_domains").insert({ university_id: uni!.id, domain: `closed-${tag}.edu.pk`, kind: "both" });
+    // Made in people's own schema, as people's test world makes universities (no staff method creates one).
+    const people = serviceSql("people");
+    const uniId = randomUUID();
+    await people`insert into people.universities (id, name, slug, city, live_at) values (${uniId}, ${`Closed Test University ${tag}`}, ${`closed-test-${tag}`}, 'Quetta', null)`;
+    await people`insert into people.university_domains (university_id, domain, kind, source) values (${uniId}, ${`closed-${tag}.edu.pk`}, 'both', 'ops')`;
 
     await page.goto("/");
     const field = page.getByTestId("hero-email");
@@ -263,8 +257,8 @@ test.describe("Marketing: university email detection and requests", () => {
     await page.getByRole("button", { name: "Send request" }).click();
     await expect(page.getByTestId("request-done")).toContainText(`You've already asked for Closed Test University ${tag}.`);
 
-    const { count } = await db.from("university_requests").select("id", { count: "exact", head: true }).eq("domain", `closed-${tag}.edu.pk`);
-    expect(count).toBe(1);
+    const [{ n }] = await people<{ n: number }[]>`select count(*)::int as n from people.university_requests where domain = ${`closed-${tag}.edu.pk`}`;
+    expect(n).toBe(1);
     await axeBothThemes(page, "request-university");
 
     // Live domains go straight to signup with the email filled in.

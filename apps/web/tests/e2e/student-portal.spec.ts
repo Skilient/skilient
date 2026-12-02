@@ -1,7 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
-import { createClient } from "@supabase/supabase-js";
+import { ContentService } from "@skilient/contracts/content/v1/content_pb";
+import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
+import { arrange } from "@skilient/e2e-stack/fixtures";
 import { expect, test, type Page } from "@playwright/test";
-import { adminClient, createStudent, hasBackend, signInWithPassword, watchConsole, type TestStudent } from "./support";
+import { client, createStudent, serviceSql, sql, tokenFor, hasBackend, signInWithPassword, watchConsole, type TestStudent } from "./support";
 
 /**
  * Phase 6 (PRD 5.25, 5.27): the five-area shell, the guided tour by keyboard, the progress
@@ -15,12 +17,6 @@ test.describe("Student portal", () => {
     await expect(page).toHaveTitle(/\S/);
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
     expect(results.violations.map((v) => `${label} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
-  }
-
-  function apiAs(student: TestStudent) {
-    const url = process.env.E2E_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!;
-    const api = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } });
-    return api.auth.signInWithPassword({ email: student.email, password: student.password }).then(() => api);
   }
 
   test("the shell, the tour by keyboard, the progress card and the tips", async ({ page }, info) => {
@@ -85,13 +81,13 @@ test.describe("Student portal", () => {
     await page.getByTestId("tour-cta").click();
     await expect(popover).toHaveCount(0);
     await expect(page.getByTestId("composer").locator("textarea").first()).toBeFocused();
-    const db = adminClient();
-    await expect.poll(async () => (await db.from("tour_progress").select("completed_at").eq("user_id", me.id).single()).data?.completed_at ?? null, { timeout: 30_000 }).not.toBeNull();
+    const tour = async () => (await client(PeopleService, await tokenFor(me.email)).learnState({ tour: "student" })).tour;
+    await expect.poll(async () => (await tour())?.completed ?? false, { timeout: 30_000 }).toBe(true);
     // With the tour out of the way the page can be used again: a nav tooltip on hover.
     await page.getByTestId("nav-openings").hover();
     await expect(page.getByRole("tooltip")).toContainText("each card with its newest opening");
     // Walking through Openings on the tour is not the student reading it: nothing was marked as seen.
-    expect((await db.from("openings_seen").select("category").eq("user_id", me.id)).data).toEqual([]);
+    expect(await sql()`select category from market.openings_seen where user_id = ${me.id}`).toHaveLength(0);
     // Finished: it doesn't start again.
     await page.reload();
     await expect(page.getByTestId("progress-card")).toBeVisible();
@@ -104,7 +100,7 @@ test.describe("Student portal", () => {
     await expect(page.getByTestId("tour-progress")).toHaveText("Step 1 of 15");
     await page.keyboard.press("Escape");
     await expect(popover).toHaveCount(0);
-    await expect.poll(async () => (await db.from("tour_progress").select("skipped_at").eq("user_id", me.id).single()).data?.skipped_at ?? null, { timeout: 30_000 }).not.toBeNull();
+    await expect.poll(async () => (await tour())?.skipped ?? false, { timeout: 30_000 }).toBe(true);
 
     // The progress card: a new student is asked to join a venture; it hides for the day.
     const card = page.getByTestId("progress-card");
@@ -247,8 +243,8 @@ test.describe("Student portal", () => {
     await expect(list).toContainText("What does Momentum mean");
     await expect(list).toContainText("Received");
     await axe(page, "feedback");
-    const db = adminClient();
-    await db.from("feedback").update({ status: "planned", staff_reply: "We'll explain Momentum on the score page." }).eq("user_id", me.id);
+    // Staff's reply, written in trust's own table (the /ops reply is ops specs' business).
+    await serviceSql("trust")`update trust.feedback set status = 'planned', staff_reply = ${"We'll explain Momentum on the score page."} where user_id = ${me.id}`;
     await page.reload();
     await expect(list).toContainText("Planned");
     await expect(list).toContainText("We'll explain Momentum on the score page.");
@@ -257,14 +253,14 @@ test.describe("Student portal", () => {
   test("a graduate posts to the Global Feed only", async ({ page }, info) => {
     test.skip(info.project.name !== "desktop", "runs once, on desktop");
     test.setTimeout(90_000);
-    const grad = await createStudent({ domain: "nutech.edu.pk", fullName: "Gul Graduate" });
-    const db = adminClient();
-    await db.from("profiles").update({ status: "graduate", graduated_at: new Date().toISOString() }).eq("user_id", grad.id);
-    const api = await apiAs(grad);
-    const refused = await api.rpc("create_post", { p: { audience: "university", type: "general", body: "hello campus" } });
-    expect(refused.error?.code).toBe("42501");
-    const allowed = await api.rpc("create_post", { p: { audience: "global", type: "general", body: "hello world" } });
-    expect(allowed.error).toBeNull();
+    // A batch that has passed, graduated by people's own daily rule (it tells content and identity).
+    const grad = await createStudent({ domain: "nutech.edu.pk", fullName: "Gul Graduate", graduationYear: 2020 });
+    await arrange("graduate-rollover", {});
+    const posts = client(ContentService, await tokenFor(grad.email));
+    await expect
+      .poll(() => posts.createPost({ audience: "university", type: "general", body: "hello campus" }).then(() => "allowed", () => "refused"), { timeout: 15_000 })
+      .toBe("refused");
+    await posts.createPost({ audience: "global", type: "general", body: "hello world" });
     await signInWithPassword(page, grad.email, grad.password);
     await page.goto("/feed");
     await expect(page.getByRole("radio", { name: "University" })).toBeDisabled();
@@ -285,12 +281,11 @@ test.describe("Student portal", () => {
     await expect(page.getByTestId("deletion-pending")).toBeVisible();
     await page.goto("/feed");
     await expect(page).toHaveURL(/\/settings\/account\/delete$/);
-    const db = adminClient();
-    expect((await db.from("profiles").select("status").eq("user_id", me.id).single()).data?.status).toBe("deleting");
+    const status = async () => (await serviceSql("people")<{ status: string; delete_after: Date | null }[]>`select status, delete_after from people.profiles where user_id = ${me.id}`)[0];
+    await expect.poll(async () => (await status())?.status).toBe("deleting");
     await page.getByTestId("delete-cancel").click();
     await expect(page).toHaveURL(/\/feed/);
-    const { data } = await db.from("profiles").select("status, delete_after").eq("user_id", me.id).single();
-    expect(data).toEqual({ status: "active", delete_after: null });
+    await expect.poll(status).toEqual({ status: "active", delete_after: null });
     await expect(page.getByTestId("nav-home")).toBeVisible();
   });
 });

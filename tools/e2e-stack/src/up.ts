@@ -1,6 +1,6 @@
 // The E2E stack (W13): what Playwright runs the web app against, instead of the local Supabase stack.
 //
-//   pnpm --filter @skilient/e2e-stack up      start, write .e2e-stack.json, run until SIGINT/SIGTERM
+//   pnpm --filter @skilient/e2e-stack serve      start, write .e2e-stack.json, run until SIGINT/SIGTERM
 //
 // One Postgres 17 container (every service in its own schema and login role, as in Azure) and one Mailpit
 // container (identity's emails), then three hosts in this process, each on its own ports, calling each other

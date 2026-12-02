@@ -28,7 +28,7 @@ function linkTo(text: string, path: string): string {
 }
 
 test.describe("auth @slice-a", () => {
-  test.skip(!hasBackend, "needs the E2E stack (pnpm --filter @skilient/e2e-stack up)");
+  test.skip(!hasBackend, "needs the E2E stack (pnpm --filter @skilient/e2e-stack serve)");
 
   async function axe(page: import("@playwright/test").Page, label: string) {
     // Next streams page metadata: wait for the <title> before checking the document.

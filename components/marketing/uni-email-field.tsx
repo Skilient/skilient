@@ -16,7 +16,7 @@ const DEBOUNCE_MS = 300;
 
 /**
  * The university email field (PRD 5.1, hero and final CTA). The domain list loads on first
- * focus (one CDN-cached request) and the domain is matched locally 300 ms after typing stops.
+ * focus and the domain is matched locally 300 ms after typing stops.
  * Live: Join goes to /signup with the email. Personal: "Use your university email". Known but
  * not live, or unknown: "Request it" opens the request sheet. Without JavaScript the form posts
  * to /join, which makes the same decision on the server.
@@ -50,7 +50,7 @@ export function UniEmailField({
   const reported = useRef(new Set<string>());
 
   const load = () => {
-    if (!directory) fetchDomainDirectory().then((d) => d && setDirectory(d));
+    fetchDomainDirectory().then((d) => d && setDirectory(d));
   };
 
   // Detect after typing pauses; the directory is local, so there's no request per keystroke.

@@ -4,9 +4,9 @@ import { logger, requestIdFrom } from "@/lib/log";
 export const dynamic = "force-dynamic";
 
 /**
- * Cached public domain list (PRD 5.27): the signup form detects the university as the
- * student types. Public data only; the server actions and the Auth hook re-check.
- * Cached at the CDN for an hour so it costs one query per region per hour.
+ * Public domain list (PRD 5.27): the signup form detects the university as the
+ * student types. Keep this response fresh because live_at changes control signup.
+ * The client deduplicates and refreshes requests, so CDN caching is unnecessary here.
  */
 export async function GET(request: Request) {
   const started = performance.now();
@@ -20,7 +20,7 @@ export async function GET(request: Request) {
       domains: Object.keys(directory.domains).length,
     });
     return Response.json(directory, {
-      headers: { "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400" },
+      headers: { "Cache-Control": "no-store" },
     });
   } catch (err) {
     logger.error("universities.domains", {

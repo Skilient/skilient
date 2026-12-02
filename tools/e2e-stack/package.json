@@ -8,7 +8,7 @@
     "./state": "./src/state.ts"
   },
   "scripts": {
-    "up": "tsx src/up.ts",
+    "serve": "tsx src/up.ts",
     "typecheck": "tsc --noEmit -p .",
     "lint": "eslint --max-warnings=0 .",
     "test": "vitest run --passWithNoTests"

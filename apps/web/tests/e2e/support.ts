@@ -7,7 +7,7 @@ import { currentAgreementVersion as agreementVersion, hasStack, type TestAccount
  * E2E fixtures against the W13 stack (tools/e2e-stack: every service on Postgres, Mailpit, three hosts over
  * HTTP/2), never Supabase. Accounts are made through identity and people; arrange anything else with a service
  * call (`client`) or, where no method exists, the owner's connection (`serviceSql`), as the services' own test
- * worlds do. Start the stack with `pnpm --filter @skilient/e2e-stack up`.
+ * worlds do. Start the stack with `pnpm --filter @skilient/e2e-stack serve`.
  *
  * Slices (W13): each spec file names its slice in a `@slice-<a|b|c|d>` tag on its describe blocks.
  */

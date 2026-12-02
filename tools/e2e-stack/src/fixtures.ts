@@ -17,7 +17,7 @@ import { readState, stackRoot, type StackState } from "./state";
 let state: StackState | null = null;
 export function stack(): StackState {
   state ??= readState();
-  if (!state) throw new Error("No E2E stack: run `pnpm --filter @skilient/e2e-stack up` first");
+  if (!state) throw new Error("No E2E stack: run `pnpm --filter @skilient/e2e-stack serve` first");
   return state;
 }
 

@@ -214,7 +214,7 @@ jobs:
       - name: Start the E2E stack (every service)
         working-directory: tools/e2e-stack
         run: |
-          nohup pnpm up > "$RUNNER_TEMP/e2e-stack.out" 2>&1 &
+          nohup pnpm run serve > "$RUNNER_TEMP/e2e-stack.out" 2>&1 &
           for i in $(seq 1 120); do
             if grep -q "e2e stack ready" "$RUNNER_TEMP/e2e-stack.out"; then exit 0; fi
             sleep 2

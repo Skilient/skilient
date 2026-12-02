@@ -14,10 +14,10 @@ Status values: **ticked** (evidence exists), **partial** (part ticked, the rest 
 | 4 | E2E harness | `tools/e2e-stack` (`up.ts`, `seed.ts`, `files.ts`, `fixtures.ts`, `portals.ts`): Postgres and Mailpit containers, every service's schema and role, the HEC universities open, the agreement versions, core-a / core-b / realtime as three hosts over HTTP/2, media's store over HTTP; `tests/e2e/support.ts` on the fixtures; `tests/e2e/slices.ts` names each spec's slice and whether it is ported (`E2E_SLICE`, `E2E_PORTED`); CI's E2E job runs on the stack; faculty portal specs skipped | 2026-12-02 | ticked |
 | 5 | Identity and people pages | auth, agreement, onboarding wizard, welcome, profile and settings (profile, privacy's profile half, security, account deletion), friends and blocks, nav badges and the friends badge over the realtime socket (`lib/realtime/client.ts`), Explore's people tab, the shell (current user, tour, restriction from the token, last-active through notify), the domain directory, university requests | 2026-12-02 | partial: auth.spec passes on the stack; onboarding, friends, student-portal and explore specs wait for slices B to D (their pages land on the feed, profile tabs, feedback) and are finished in phase D |
 | 6 | Sections per slice | `perf/budgets.json` (`$w13-a` … `$w13-d` markers), `docs/decisions.md` (W13 slice headings) | 2026-12-02 | ticked |
-| 7 | Slice B (social and real-time) | branch `w13b` | | pending |
-| 8 | Slice C (proof and record) | branch `w13c` | | pending |
-| 9 | Slice D (portals, staff and money) | branch `w13d` | | pending |
-| 10 | No Supabase import in `apps/web` | `grep -rE "@supabase|lib/supabase" apps/web/{app,lib,components,proxy.ts,tests}` | | pending |
+| 7 | Slice B (social and real-time) | branch `w13b` merged into `w13` (a76b55d): content, messaging and realtime (chat on `thread:`, badges on `user:`, the new-posts pill on `feed:`, typing signal), media uploads, notify; messaging `GetThread`, `ImageLinks`, `ReactionSummary` | 2026-12-03 | ticked (E2E: see Results) |
+| 8 | Slice C (proof and record) | branch `w13c` merged (daf610f): work, ranking, community, credentials; work `GithubLoginOf`, `ClaimedSkills`, `MyContributions`, `EndorsementsGiven`, `OpsProofTasks`, `OpsSaveProofTask`, and (lead) `OpsSkills`, `OpsEditSkill`, `OpsRecomputeSkills`, `OpsGithubResync` | 2026-12-03 | ticked (E2E: see Results) |
+| 9 | Slice D (portals, staff and money) | branch `w13d` merged (bdf2ab8): market, trust, billing; billing `PublicPlans`, `PublicPricingExtras`; market `MyUniAnnouncements`, `LandingStats`, a per-network limit on `SubmitSalesLead` | 2026-12-03 | ticked (E2E: see Results) |
+| 10 | No Supabase import in `apps/web` | app code: none (`lib/supabase` deleted 9a37359; the CV signing helpers copied to `lib/cv/signing/`, Brevo to `lib/email/brevo.ts`); specs ported (the `adminClient` stub goes in phase D) | 2026-12-03 | partial |
 | 11 | Every spec passes on the new backend, both themes, the portal pass | | | pending |
 
 ## Questions
@@ -35,5 +35,7 @@ Each is decided by the reading closest to today's behaviour, logged in `docs/dec
 - W14 cutover: web's env (`CORE_A_URL`, `CORE_B_URL`, `USER_TOKEN_JWKS_URL`, `SERVICE_TOKEN_KEY` from Key Vault, `NEXT_PUBLIC_REALTIME_URL`, `NEXT_PUBLIC_MEDIA_URL`, `GOOGLE_CLIENT_ID`) in deploy; identity's JWKS reachable from web and the services (`USER_TOKEN_JWKS_URL` is not set in `deploy/modules/apps.bicep` for the services yet).
 
 ## Results
+
+Resume notes (2026-12-03): all slices are merged on `w13`; every spec is ported to the stack (A by the lead, C and D by porting agents, B by slice B). E2E passes run one at a time with `$CLAUDE_JOB_DIR/tmp/e2e-run.sh` under the shared lock. A and B: 103 passed, 11 failed before the fixes in "W13: chat keeps one bubble ..." (re-run pending); C and D: not yet run; the portal pass: not yet run.
 
 Phase A (2026-12-02, local): `auth.spec.ts` 13 of 17 on the stack before the spec fixes (the composer test waits for slice B); identity contract tests (signup, security) 38 of 38; people's domain directory on both transports.

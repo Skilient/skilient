@@ -207,31 +207,33 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
-      # Mailpit stays on: the auth E2E tests read signup codes and reset links from it.
-      - name: Start local Supabase
-        run: pnpm exec supabase start -x studio,imgproxy,logflare,vector,supavisor
-      - name: Rebuild the database from migrations + seed
-        run: pnpm exec supabase db reset
-      - name: Point the app at local Supabase
+      # W13: the app runs against the new backend, not Supabase. tools/e2e-stack starts Postgres and Mailpit
+      # containers, migrates every service into its own schema and role, seeds the universities and the
+      # agreement, and runs core-a, core-b and realtime as three hosts calling each other over HTTP/2. It
+      # writes .e2e-stack.json (this run's addresses and throwaway keys), which the Playwright config reads.
+      - name: Start the E2E stack (every service)
+        working-directory: tools/e2e-stack
         run: |
-          eval "$(pnpm exec supabase status -o env)"
-          echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
-          echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY" >> "$GITHUB_ENV"
-          # Test fixtures only (Auth admin API on the throwaway local stack; its well-known dev key).
-          echo "E2E_SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
-          echo "E2E_SUPABASE_SECRET_KEY=$SECRET_KEY" >> "$GITHUB_ENV"
-          echo "E2E_MAILPIT_URL=http://127.0.0.1:54324" >> "$GITHUB_ENV"
-          # The webhook route acts for no user; locally it uses the stack's dev secret key.
-          echo "SUPABASE_SERVICE_ROLE_KEY=$SECRET_KEY" >> "$GITHUB_ENV"
+          nohup pnpm up > "$RUNNER_TEMP/e2e-stack.out" 2>&1 &
+          for i in $(seq 1 120); do
+            if grep -q "e2e stack ready" "$RUNNER_TEMP/e2e-stack.out"; then exit 0; fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/e2e-stack.out"
+          exit 1
+        env:
+          # Billing (decisions.md 2026-10-05): the simulated gateway signs its webhooks with this test-only value.
+          SIMULATED_GATEWAY_SECRET: e2e-simulated-gateway-signing-value-0001
+      - name: Point the app at the stack
+        run: |
+          echo "NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3100" >> "$GITHUB_ENV"
+          # Baked into the browser bundle at build time; the stack's fixed local ports.
+          echo "NEXT_PUBLIC_REALTIME_URL=http://127.0.0.1:18111" >> "$GITHUB_ENV"
+          echo "NEXT_PUBLIC_MEDIA_URL=http://127.0.0.1:58100" >> "$GITHUB_ENV"
           # Test-only GitHub App identity: links point at github.com, which the E2E test stubs.
           echo "GITHUB_APP_SLUG=skilient-e2e" >> "$GITHUB_ENV"
           echo "GITHUB_APP_CLIENT_ID=Iv1.e2e" >> "$GITHUB_ENV"
           echo "GITHUB_WEBHOOK_SECRET=e2e-webhook-signing-value" >> "$GITHUB_ENV"
-          # CV PDF exports: the MAC key the migration generated into the local Vault, and the
-          # address printed in verify links (decisions.md 2026-10-01).
-          echo "CV_EXPORT_SECRET=$(docker exec supabase_db_skilient psql -U postgres -tAc "select decrypted_secret from vault.decrypted_secrets where name = 'cv_export_secret'")" >> "$GITHUB_ENV"
-          echo "NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3100" >> "$GITHUB_ENV"
-          # Billing (decisions.md 2026-10-05): the simulated gateway signs its webhooks with this test-only value.
           echo "SIMULATED_GATEWAY_SECRET=e2e-simulated-gateway-signing-value-0001" >> "$GITHUB_ENV"
       # Aggressive caching (decisions.md 2026-10-08): every shard was rebuilding from cold and
       # re-downloading Chromium from scratch. Both caches are shared across shards by key, so a
@@ -271,6 +273,8 @@ jobs:
         run: pnpm test:e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}
         env:
           E2E_EXPECT_HEALTHY: "1"
+          # W13: only the specs already ported to the new backend (tests/e2e/slices.ts) until phase D.
+          E2E_PORTED: "1"
       - name: E2E with the recruiter and university portals switched on (@portals)
         # Phase 14: those portals are off by flag; their specs run after the main pass, with the flag
         # switched on by the global setup and off again by the teardown (tests/e2e/portals-setup.ts).
@@ -278,6 +282,7 @@ jobs:
         run: pnpm test:e2e:portals --shard=${{ matrix.shard }}/${{ strategy.job-total }}
         env:
           E2E_EXPECT_HEALTHY: "1"
+          E2E_PORTED: "1"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

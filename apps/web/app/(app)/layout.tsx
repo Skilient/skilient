@@ -8,8 +8,9 @@ import { AppShell } from "@/components/shell/app-shell";
 import { RestrictionBanner } from "@/components/shell/restriction-banner";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { getTourState } from "@/lib/data/portal";
-import { getMyRestriction } from "@/lib/data/sanctions";
-import { createClient } from "@/lib/supabase/server";
+import { eventTime } from "@/lib/format/time";
+import { notify } from "@/lib/services/notify";
+import { viewerClaims } from "@/lib/services/server";
 
 // PRD 10: signed-in pages are never indexed.
 const NO_TOUR = { started: false, step: 0, completed: false, skipped: false };
@@ -26,15 +27,16 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const user = await getCurrentUser();
   if (user) {
     // Last-active time (at most one write an hour) decides who gets the daily digest.
-    const supabase = await createClient();
+    // notify keeps the time (one write an hour); the client is bound now, before the response ends.
+    const n = await notify();
     after(async () => {
-      await supabase.rpc("touch_activity");
+      await n.touchActivity({}).catch(() => undefined);
     });
   }
-  const [tour, restriction] = await Promise.all([
-    user && user.role === "student" && user.onboardingComplete ? getTourState("student") : NO_TOUR,
-    user ? getMyRestriction() : null,
-  ]);
+  // A suspension or ban travels in the access token (`rst`, identity): no call per page (W13).
+  const rst = user ? (await viewerClaims())?.rst : null;
+  const restriction = rst ? { id: "", kind: rst.kind, untilLabel: rst.until ? eventTime(rst.until) : null } : null;
+  const tour = user && user.role === "student" && user.onboardingComplete ? await getTourState("student") : NO_TOUR;
   return (
     <CurrentUserProvider key={user?.id ?? "signed-out"} initialUser={user}>
       <AppShell tour={tour}>

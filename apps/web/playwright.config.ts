@@ -1,5 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 import { readState } from "@skilient/e2e-stack/state";
+import { selectedSpecs } from "./tests/e2e/slices";
 
 // W13: the web server runs against the E2E stack (tools/e2e-stack), whose run state gives the services'
 // addresses and this run's throwaway keys.
@@ -16,6 +17,8 @@ const portalsPass = process.env.E2E_PORTALS === "1";
 
 export default defineConfig({
   testDir: "tests/e2e",
+  // W13: E2E_SLICE picks one slice's specs, E2E_PORTED=1 only the specs ported to the new backend (tests/e2e/slices.ts).
+  testMatch: selectedSpecs(),
   globalSetup: "./tests/e2e/portals-setup.ts",
   globalTeardown: "./tests/e2e/portals-teardown.ts",
   ...(portalsPass ? { grep: /@portals/ } : { grepInvert: /@portals/ }),

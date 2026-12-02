@@ -36,7 +36,11 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL(to, origin), 303);
   };
 
-  if (url.searchParams.get("error")) return done("refused", "/signin?error=google", { error_code: url.searchParams.get("error") ?? "provider_error" });
+  // Provider refusals come back as ?error=…&error_description=…
+  if (url.searchParams.get("error")) {
+    const domain = url.searchParams.get("error_description")?.includes("Use your university Google account.");
+    return done("refused", `/signin?error=${domain ? "google_domain" : "google"}`, { error_code: url.searchParams.get("error") ?? "provider_error" });
+  }
   const pending = await takeGooglePending(url.searchParams.get("state"));
   const code = url.searchParams.get("code");
   if (!code || !pending) return done("refused", "/signin?error=google", { error_code: code ? "state_mismatch" : "no_code" });

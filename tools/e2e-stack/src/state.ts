@@ -1,6 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 
 /**
  * What a running E2E stack (src/up.ts) tells Playwright and the web server: addresses, the throwaway keys of this
@@ -25,7 +24,17 @@ export interface StackState {
   webEnv: Record<string, string>;
 }
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+/** The repo root: the nearest folder with pnpm-workspace.yaml (no import.meta: Playwright loads this as CommonJS). */
+function repoRoot(): string {
+  let dir = process.cwd();
+  while (!existsSync(join(dir, "pnpm-workspace.yaml"))) {
+    const up = dirname(dir);
+    if (up === dir) return process.cwd();
+    dir = up;
+  }
+  return dir;
+}
+const root = repoRoot();
 export const STATE_PATH = process.env["E2E_STACK_STATE"] ?? join(root, ".e2e-stack.json");
 
 export function readState(): StackState | null {
@@ -35,4 +44,9 @@ export function readState(): StackState | null {
 
 export function writeState(state: StackState): void {
   writeFileSync(STATE_PATH, JSON.stringify(state, null, 2) + "\n", { mode: 0o600 });
+}
+
+/** The repo root this stack belongs to. */
+export function stackRoot(): string {
+  return root;
 }

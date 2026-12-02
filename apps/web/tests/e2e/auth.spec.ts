@@ -6,7 +6,6 @@ import {
   expectNoResidue,
   hasBackend,
   latestEmail,
-  linkFrom,
   PASSWORD,
   signInWithPassword,
   totp,
@@ -21,8 +20,15 @@ import {
  * sign-in code, two-factor with backup codes, and the route gates.
  * Flows that create accounts run on the desktop project only.
  */
-test.describe("auth", () => {
-  test.skip(!hasBackend, "needs the local Supabase stack (E2E_SUPABASE_URL / E2E_SUPABASE_SECRET_KEY)");
+/** A link to `path` in identity's email (plain text). */
+function linkTo(text: string, path: string): string {
+  const match = new RegExp(`(https?://[^\\s]*${path.replace(/[/?]/g, (c) => `\\${c}`)}[^\\s]*)`).exec(text);
+  if (!match) throw new Error(`No ${path} link in email`);
+  return match[1];
+}
+
+test.describe("auth @slice-a", () => {
+  test.skip(!hasBackend, "needs the E2E stack (pnpm --filter @skilient/e2e-stack up)");
 
   async function axe(page: import("@playwright/test").Page, label: string) {
     // Next streams page metadata: wait for the <title> before checking the document.
@@ -93,7 +99,7 @@ test.describe("auth", () => {
 
     const mail = await latestEmail(email, started - 1000);
     const second = await context.newPage();
-    await second.goto(linkFrom(mail.html, "email"));
+    await second.goto(linkTo(mail.text, "/auth/confirm?"));
     await second.getByRole("button", { name: "Confirm my email" }).click();
     await expect(second.getByRole("heading", { name: "You're confirmed" })).toBeVisible();
 
@@ -111,14 +117,13 @@ test.describe("auth", () => {
     await expect(page.getByRole("status")).toContainText("we've sent a reset link");
 
     const mail = await latestEmail(student.email, started - 1000);
-    const link = linkFrom(mail.html, "recovery");
-    // A mail scanner opening the link first (following redirects, as Safe Links does) spends nothing.
+    const link = linkTo(mail.text, "/reset-password?token=");
+    // A mail scanner opening the link first (following redirects, as Safe Links does) spends nothing:
+    // identity spends the token only when the new password is saved.
     const scanned = await page.request.get(link);
     expect(scanned.ok()).toBe(true);
     await page.goto(link);
-    await expect(page.getByRole("heading", { name: "Reset your password" })).toBeVisible();
-    await page.getByRole("button", { name: "Continue" }).click();
-    await expect(page).toHaveURL(/\/reset-password$/);
+    await expect(page).toHaveURL(/\/reset-password\?token=/);
     await expect(page.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
     const fresh = "Brand-new-Passw0rd-2026";
     await page.getByLabel("New password", { exact: true }).fill(fresh);
@@ -137,9 +142,12 @@ test.describe("auth", () => {
     const student = await createStudent({ domain: "nutech.edu.pk", fullName: "Change Person" });
     await signInWithPassword(page, student.email, student.password);
     const cookies = await page.context().cookies();
-    const session = cookies.find((c) => c.name.startsWith("__Secure-skl-auth"));
-    expect(session?.secure, "the session cookie is Secure and __Secure- prefixed").toBe(true);
-    expect(session?.sameSite).toBe("Lax");
+    for (const name of ["__Secure-skl-rt", "__Secure-skl-at"]) {
+      const session = cookies.find((c) => c.name === name);
+      expect(session?.secure, `${name} is Secure and __Secure- prefixed`).toBe(true);
+      expect(session?.httpOnly, `${name} is HttpOnly`).toBe(true);
+      expect(session?.sameSite).toBe("Lax");
+    }
 
     const other = await (await browser.newContext()).newPage();
     await signInWithPassword(other, student.email, student.password);
@@ -158,6 +166,9 @@ test.describe("auth", () => {
     await expect(page.getByTestId("password-changed")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText("Password changed").first()).toBeVisible();
 
+    // The other device's refresh is refused now; web learns at its next refresh (decisions 2026-11-25, Q3 and
+    // Q11), which an expired access token forces.
+    await other.context().clearCookies({ name: "__Secure-skl-at" });
     await other.goto("/feed");
     await expect(other).toHaveURL(/\/signin/);
     await page.getByRole("button", { name: "Sign out", exact: true }).click();
@@ -298,7 +309,9 @@ test.describe("auth", () => {
     // Nothing else opens until the code is entered.
     await page.goto("/feed");
     await expect(page).toHaveURL(/\/signin\/mfa\?next=%2Ffeed$/);
-    await page.getByLabel("Authenticator code").fill(totp(secondSecret));
+    // Identity refuses a code from a step it has already accepted (replay protection), so sign in with the
+    // next step's code, which it accepts within its one-step window.
+    await page.getByLabel("Authenticator code").fill(totp(secondSecret, Date.now() + 30_000));
     await page.getByRole("button", { name: "Continue" }).click();
     await expect(page).toHaveURL(/\/feed$/);
 
@@ -330,7 +343,8 @@ test.describe("auth", () => {
       await expect(page).toHaveURL(/\/feed$/);
       if (_ === 2) {
         await page.goto("/settings/security");
-        await expect(page.getByText("Signed in from a new device")).toBeVisible();
+        // The fixtures' own first sign-in is a new device too.
+        await expect(page.getByText("Signed in from a new device").first()).toBeVisible();
       }
       await context.close();
     }

@@ -6,7 +6,7 @@ import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
 import { createClientFactory, startCall, type ClientFactory } from "@skilient/platform/client";
 import { serviceKeysFrom } from "@skilient/platform/service-token";
 import postgres from "postgres";
-import { readState, type StackState } from "./state";
+import { readState, stackRoot, type StackState } from "./state";
 
 /**
  * Test fixtures for the E2E specs (W13), against the running stack (src/up.ts): accounts are made through
@@ -193,22 +193,16 @@ export function serviceSql(service: string): postgres.Sql {
 }
 
 /**
- * Switches the recruiter and university portals (the `portals.enabled` flag) through trust's own config write,
- * so identity and market receive `config.portals_changed`/`config.changed` as from trust. Waits until market's
- * PortalsState agrees.
+ * Switches the recruiter and university portals (the `portals.enabled` flag) through trust's own config write
+ * (src/portals.ts, run with tsx: trust's code is ESM and Playwright loads fixtures as CommonJS), then waits until
+ * market's PortalsState agrees.
  */
 export async function setPortals(open: boolean): Promise<void> {
-  const { setConfig } = await import("@skilient/trust/store/config");
+  const { execFileSync } = await import("node:child_process");
+  const { join } = await import("node:path");
   const { MarketService } = await import("@skilient/contracts/market/v1/market_pb");
-  const trust = serviceSql("trust");
-  const [cur] = await trust<{ version: number; value: { recruiter?: boolean; university?: boolean } }[]>`
-    select version, value from trust.config where key = 'portals.enabled' order by version desc limit 1`;
-  const value = { recruiter: open, university: open, faculty: true };
-  if (!(cur && cur.value.recruiter === open && cur.value.university === open)) {
-    await trust.begin((tx) =>
-      setConfig(tx, { me: "00000000-0000-4000-8000-00000000e2e0", key: "portals.enabled", value, reason: open ? "E2E: @portals pass" : "E2E: @portals pass finished", expected: cur?.version ?? (null as unknown as number) }),
-    );
-  }
+  const dir = join(stackRoot(), "tools", "e2e-stack");
+  execFileSync("npx", ["tsx", "src/portals.ts", open ? "on" : "off"], { cwd: dir, stdio: "inherit" });
   for (let i = 0; i < 80; i++) {
     const p = await client(MarketService).portalsState({});
     if (p.recruiter === open && p.university === open) return;

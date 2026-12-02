@@ -107,7 +107,8 @@ describe("paid action registry", () => {
       expect(call!.entitlement).toBe(a.key);
     }
     const cv = readFileSync(join(root, "lib", "actions", "cv.ts"), "utf8");
-    expect(cv).toContain('paymentRequired(ctx, session.supabase, session.userId, "cv.refresh_on_demand")');
+    // The Pro refresh is refused by credentials itself (refresh_pro, the cv.refresh_on_demand entitlement); web only asks (W13).
+    expect(cv).toContain('issueCv({ action })');
   });
 
   it("exemptions are real SQL functions", () => {

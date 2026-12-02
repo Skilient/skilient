@@ -2609,6 +2609,13 @@ One PR: the chat crash, Openings cards, the sidebar's second tier, Your progress
 
 ### W13 slice B (social and real-time)
 
+- **2026-12-02 (W13 B): the typing indicator is a `signal` frame on the realtime socket (thread topics the socket listens to, once a second, `{user_id}` to the others), not a service method.** Why: the Supabase broadcast channel it replaces carried no data and no rule; realtime owns no data, so the hub forwards it and checks only that the sender is subscribed (membership was checked at subscribe).
+- **2026-12-02 (W13 B): messaging publishes `pins.changed`, `read` (DMs with receipts on at both ends) and `message.removed` (an undone share) on `thread:{id}`, and web re-reads through messaging on each.** Why: the old pings were sent by browsers on a members-only channel; with one socket and server-side checks the owner must send them. The pings carry no names or times.
+- **2026-12-02 (W13 B): messaging gains `GetThread` (the thread row and `can_pin`), `ImageLinks` (signed chat-image links for members, through media) and `ReactionSummary`.** Why: chat-media links are signed only for services, and a new DM has no message yet, so `MyThreads` cannot open it.
+- **2026-12-02 (W13 B): post and chat images are stored through `uploadFile` (media) and web removes nothing after a refused post or a delete.** Why: media's bins say a file goes only when its owner lets it go (`post.removed`, `message.deleted`); an upload left by a refused post is media's to sweep.
+- **2026-12-02 (W13 B): the composer's venture list comes from work's `ProfileVentures` (owned, recruiting or in progress) and carries no visibility, so a Global choice for an unlisted venture is refused by content with its own message.** Why: work's list has no visibility field; asking work for one is a small addition for slice C (recommendation: add `visibility` to `ProfileVentures.Entry`).
+- **2026-12-02 (W13 B): the Openings test of `community.spec.ts` is removed from slice B's file.** Why: Openings belongs to market and community (slices C and D); they port it with their pages.
+
 ### W13 slice C (proof and record)
 
 ### W13 slice D (portals, staff and money)

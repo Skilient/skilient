@@ -24,6 +24,21 @@ service MessagingService {
   rpc UnreadChatCount(UnreadChatCountRequest) returns (UnreadChatCountResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // GetThread is one thread the viewer is in, even before its first message (a new DM), with whether the viewer
+  // may pin in it (the venture owner, in the team chat). Refuses with not_in_chat for anyone else.
+  rpc GetThread(GetThreadRequest) returns (GetThreadResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // ImageLinks signs short-lived links for the images of a thread's messages, for the thread's members only
+  // (chat-media is private; media signs for messaging, which checks membership and that each path is a
+  // message image of that thread).
+  rpc ImageLinks(ImageLinksRequest) returns (ImageLinksResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // ReactionSummary is each message's reactions for the viewer (members only; blocked people's left out).
+  rpc ReactionSummary(ReactionSummaryRequest) returns (ReactionSummaryResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // VentureChat is a venture's team chat, if the viewer is in it.
   rpc VentureChat(VentureChatRequest) returns (VentureChatResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -130,6 +145,42 @@ message Thread {
 
 message MyThreadsResponse {
   repeated Thread threads = 1;
+}
+
+message GetThreadRequest {
+  string thread_id = 1;
+}
+
+message GetThreadResponse {
+  Thread thread = 1;
+  bool can_pin = 2;
+}
+
+message ImageLinksRequest {
+  string thread_id = 1;
+  // At most 50 paths.
+  repeated string paths = 2;
+}
+
+message ImageLinksResponse {
+  message Link {
+    string path = 1;
+    string url = 2;
+  }
+  repeated Link links = 1;
+}
+
+message ReactionSummaryRequest {
+  // At most 100 messages.
+  repeated string message_ids = 1;
+}
+
+message ReactionSummaryResponse {
+  message Entry {
+    string message_id = 1;
+    repeated Reaction reactions = 2;
+  }
+  repeated Entry messages = 1;
 }
 
 message UnreadChatCountRequest {}

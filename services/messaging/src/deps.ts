@@ -18,6 +18,8 @@ export interface ApiDeps {
 /** Chat images in media's chat-media bucket: stored, and uploaded by whom. */
 export interface MediaPort {
   uploader(path: string, call: unknown): Promise<string | null>;
+  /** Short-lived read links for chat images (media's DownloadLinks; chat-media is signed only for services). */
+  links(paths: readonly string[], call: unknown): Promise<Map<string, string>>;
 }
 
 export interface PersonCard {

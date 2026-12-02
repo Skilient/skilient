@@ -15,7 +15,9 @@ import { z } from "zod";
  *
  * Protocol (JSON text frames): {"type":"auth","token"} → {"type":"ready"} | close 4401;
  * {"type":"subscribe","topic"} → {"type":"subscribed","topic"} | {"type":"refused","topic","reason"};
- * {"type":"unsubscribe","topic"}; delivered: {"type":"message","topic","event","payload","id"}.
+ * {"type":"unsubscribe","topic"}; {"type":"signal","topic","event":"typing"} (a thread the socket listens to; once a
+ * second; the other sockets on the topic get {"event":"typing","payload":{"user_id"}}); delivered:
+ * {"type":"message","topic","event","payload","id"}.
  */
 export type Topic = `user:${string}` | `thread:${string}` | `event:${string}` | `feed:${string}`;
 const TOPIC = /^(user|thread|event|feed):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
@@ -41,6 +43,8 @@ const Frame = z.discriminatedUnion("type", [
   z.object({ type: z.literal("auth"), token: z.string().min(1).max(4096) }),
   z.object({ type: z.literal("subscribe"), topic: z.string().max(80) }),
   z.object({ type: z.literal("unsubscribe"), topic: z.string().max(80) }),
+  // A page-to-page ping on a thread the socket is already subscribed to (the typing indicator); nothing is stored.
+  z.object({ type: z.literal("signal"), topic: z.string().max(80), event: z.literal("typing") }),
 ]);
 
 const Notice = z.object({ topic: z.string(), event: z.string(), payload: z.record(z.string(), z.unknown()), hidden_from: z.array(z.string()).optional(), id: z.string() });
@@ -49,6 +53,8 @@ interface Client {
   ws: WebSocket;
   user: User | null;
   topics: Set<string>;
+  /** When this socket last signalled each topic (ms). */
+  lastSignal: Map<string, number>;
 }
 
 export interface Hub {
@@ -94,7 +100,7 @@ export function createHub(options: HubOptions): Hub {
   }
 
   wss.on("connection", (ws) => {
-    const c: Client = { ws, user: null, topics: new Set() };
+    const c: Client = { ws, user: null, topics: new Set(), lastSignal: new Map() };
     clients.add(c);
     const timer = setTimeout(() => {
       if (!c.user) ws.close(4401, "auth_required");
@@ -116,6 +122,17 @@ export function createHub(options: HubOptions): Hub {
       }
       if (!c.user) return void ws.close(4401, "auth_required");
       if (frame.type === "unsubscribe") return unsubscribe(c, frame.topic);
+      if (frame.type === "signal") {
+        // Only members who are listening may signal, on thread topics, at most once a second; the sender hears nothing back.
+        if (!frame.topic.startsWith("thread:") || !c.topics.has(frame.topic)) return;
+        const now = Date.now();
+        if (now - (c.lastSignal.get(frame.topic) ?? 0) < 1_000) return;
+        c.lastSignal.set(frame.topic, now);
+        for (const other of byTopic.get(frame.topic) ?? []) {
+          if (other !== c) send(other, { type: "message", topic: frame.topic, event: frame.event, payload: { user_id: c.user.id }, id: crypto.randomUUID() });
+        }
+        return;
+      }
       try {
         const r = await may(c.user, frame.topic);
         if (!r.ok) return send(c, { type: "refused", topic: frame.topic, reason: r.reason });

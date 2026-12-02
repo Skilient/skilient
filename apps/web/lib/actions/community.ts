@@ -3,10 +3,13 @@
 import { z } from "zod";
 import { rpcAction } from "@/lib/actions/recruit-run";
 import { actionContext } from "@/lib/actions/context";
-import { fail, ok, type ActionResult } from "@/lib/actions/result";
-import { NO_SESSION, signedIn } from "@/lib/actions/rpc";
+import { fail, fieldErrors, type ActionResult } from "@/lib/actions/result";
 import { getSharedPreviews, type SharedPreview } from "@/lib/data/share";
 import { OPENING_CATEGORIES } from "@/lib/openings/constants";
+import { serviceAction } from "@/lib/services/action";
+import { messaging } from "@/lib/services/messaging";
+import { notify } from "@/lib/services/notify";
+import { people } from "@/lib/services/people";
 import { publicImageUrl } from "@/lib/storage";
 
 /**
@@ -50,40 +53,43 @@ export async function loadShareTargets(input: { q?: string }): Promise<ActionRes
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "Search is up to 80 characters.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  const { data, error } = await session.supabase.rpc("share_targets", { p_q: parsed.data.q || undefined });
-  if (error) {
-    ctx.done("error", { error_code: error.code, user_id: session.userId });
-    return fail("unavailable", "Couldn't load your chats. Try again.", { requestId: ctx.requestId });
-  }
-  ctx.done("ok", { user_id: session.userId });
-  const rows = (data ?? []) as unknown as { id: string; type: "dm" | "group"; title: string | null; avatar_path: string | null }[];
-  return ok(rows.map((r) => ({ id: r.id, type: r.type, title: r.title ?? "Chat", avatarUrl: publicImageUrl("avatars", r.avatar_path) })));
+  const result = await serviceAction(
+    ctx,
+    async () => {
+      const r = await (await messaging()).shareTargets({ q: parsed.data.q ?? "" });
+      return r.targets.map((t): ShareTarget => ({ id: t.id, type: t.type === "group" ? "group" : "dm", title: t.title || "Chat", avatarUrl: publicImageUrl("avatars", t.avatarPath || null) }));
+    },
+    {},
+  );
+  return result.ok ? result : result.code === "unavailable" ? fail("unavailable", "Couldn't load your chats. Try again.", { requestId: ctx.requestId }) : result;
 }
 
-export async function sharePost(input: unknown) {
-  return rpcAction<z.ZodObject<{ postId: typeof uuid; threads: z.ZodArray<typeof uuid>; note: z.ZodOptional<z.ZodString> }>, string[]>({
-    name: "share.post",
-    schema: z.object({
+/** One service call from a validated input: the shape of today's rpcAction, over messaging. */
+async function shareAction<S extends z.ZodType, T>(name: string, schema: S, input: unknown, run: (v: z.output<S>) => Promise<T>): Promise<ActionResult<T>> {
+  const ctx = await actionContext(name);
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) {
+    ctx.done("refused", { error_code: "invalid_input" });
+    return fail("invalid_input", parsed.error.issues[0]?.message ?? "Check the highlighted fields.", { fields: fieldErrors(parsed.error.issues) });
+  }
+  return serviceAction(ctx, () => run(parsed.data));
+}
+
+export async function sharePost(input: unknown): Promise<ActionResult<string[]>> {
+  return shareAction(
+    "share.post",
+    z.object({
       postId: uuid,
       threads: z.array(uuid).min(1, "Pick a chat.").max(5, "Share to up to 5 chats at once."),
       note: z.string().max(1000, "Notes are up to 1,000 characters.").optional(),
     }),
     input,
-    fn: "share_post",
-    args: (v) => ({ p_post: v.postId, p_threads: v.threads, p_note: v.note ?? null }),
-  });
+    async (v) => (await (await messaging()).sharePost({ postId: v.postId, threadIds: v.threads, note: v.note ?? "" })).messageIds,
+  );
 }
 
-export async function undoShare(input: unknown) {
-  return rpcAction<z.ZodObject<{ messages: z.ZodArray<typeof uuid> }>, number>({
-    name: "share.undo",
-    schema: z.object({ messages: z.array(uuid).min(1).max(5) }),
-    input,
-    fn: "undo_share",
-    args: (v) => ({ p_messages: v.messages }),
-  });
+export async function undoShare(input: unknown): Promise<ActionResult<number>> {
+  return shareAction("share.undo", z.object({ messages: z.array(uuid).min(1).max(5) }), input, async (v) => (await (await messaging()).undoShare({ messageIds: v.messages })).removed);
 }
 
 /** A shared post's card for the reader, when a share arrives over Realtime. */
@@ -94,29 +100,18 @@ export async function loadSharedPreviews(input: { ids: string[] }): Promise<Acti
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "That post isn't valid.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  try {
-    const previews = await getSharedPreviews(parsed.data.ids);
-    ctx.done("ok", { user_id: session.userId });
-    return ok(Object.fromEntries(previews));
-  } catch {
-    ctx.done("error", { error_code: "post_cards", user_id: session.userId });
-    return fail("unavailable", "Couldn't load the shared post.", { requestId: ctx.requestId });
-  }
+  const result = await serviceAction(ctx, async () => Object.fromEntries(await getSharedPreviews(parsed.data.ids)));
+  return result.ok || result.code !== "unavailable" ? result : fail("unavailable", "Couldn't load the shared post.", { requestId: ctx.requestId });
 }
 
 // ---------------------------------------------------------------------------
 // People you may know
 // ---------------------------------------------------------------------------
 
-export async function dismissSuggestion(input: unknown) {
-  return rpcAction({
-    name: "pymk.dismiss",
-    schema: z.object({ username }),
-    input,
-    fn: "dismiss_suggestion",
-    args: (v) => ({ p_username: v.username }),
+export async function dismissSuggestion(input: unknown): Promise<ActionResult> {
+  return shareAction("pymk.dismiss", z.object({ username }), input, async (v) => {
+    await (await people()).dismissSuggestion({ username: v.username });
+    return null;
   });
 }
 
@@ -128,51 +123,54 @@ const b64url = (min: number, max: number) => z.string().regex(new RegExp(`^[A-Za
 
 export async function getPushKey(): Promise<ActionResult<string>> {
   const ctx = await actionContext("push.key");
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  const { data, error } = await session.supabase.rpc("push_public_key");
-  if (error || !data) {
-    ctx.done(error ? "error" : "refused", { error_code: error?.code ?? "not_configured", user_id: session.userId });
-    return fail("not_configured", "Phone notifications aren't set up yet.");
-  }
-  ctx.done("ok", { user_id: session.userId });
-  return ok(data);
+  const result = await serviceAction(ctx, async () => (await (await notify()).pushPublicKey({})).publicKey);
+  if (result.ok && !result.data) return fail("not_configured", "Phone notifications aren't set up yet.");
+  return result;
 }
 
-export async function savePushSubscription(input: unknown) {
-  return rpcAction({
-    name: "push.subscribe",
-    schema: z.object({
+const PUSH_REVALIDATE = { revalidate: ["/settings/notifications"] };
+
+async function pushAction<S extends z.ZodType>(name: string, schema: S, input: unknown, run: (v: z.output<S>) => Promise<void>): Promise<ActionResult> {
+  const ctx = await actionContext(name);
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) {
+    ctx.done("refused", { error_code: "invalid_input" });
+    return fail("invalid_input", parsed.error.issues[0]?.message ?? "Check the highlighted fields.", { fields: fieldErrors(parsed.error.issues) });
+  }
+  return serviceAction(
+    ctx,
+    async () => {
+      await run(parsed.data);
+      return null;
+    },
+    PUSH_REVALIDATE,
+  );
+}
+
+export async function savePushSubscription(input: unknown): Promise<ActionResult> {
+  return pushAction(
+    "push.subscribe",
+    z.object({
       endpoint: z.url({ protocol: /^https$/ }).max(1000),
       p256dh: b64url(80, 100),
       auth: b64url(16, 30),
       userAgent: z.string().max(200).optional(),
     }),
     input,
-    fn: "save_push_subscription",
-    args: (v) => ({ p_endpoint: v.endpoint, p_p256dh: v.p256dh, p_auth: v.auth, p_user_agent: v.userAgent ?? null }),
-    revalidate: ["/settings/notifications"],
-  });
+    async (v) => void (await (await notify()).savePushSubscription({ endpoint: v.endpoint, p256dh: v.p256dh, auth: v.auth, userAgent: v.userAgent ?? "" })),
+  );
 }
 
-export async function deletePushSubscription(input: unknown) {
-  return rpcAction({
-    name: "push.unsubscribe",
-    schema: z.object({ endpoint: z.url().max(1000).nullable() }),
-    input,
-    fn: "delete_push_subscription",
-    args: (v) => ({ p_endpoint: v.endpoint }),
-    revalidate: ["/settings/notifications"],
-  });
+export async function deletePushSubscription(input: unknown): Promise<ActionResult> {
+  // A null endpoint takes this account's every device off push (sign out everywhere).
+  return pushAction("push.unsubscribe", z.object({ endpoint: z.url().max(1000).nullable() }), input, async (v) => void (await (await notify()).deletePushSubscription({ endpoint: v.endpoint ?? "" })));
 }
 
-export async function setPushPref(input: unknown) {
-  return rpcAction({
-    name: "push.pref",
-    schema: z.object({ category: z.string().regex(/^[a-z_]{2,40}$/), on: z.boolean() }),
+export async function setPushPref(input: unknown): Promise<ActionResult> {
+  return pushAction(
+    "push.pref",
+    z.object({ category: z.string().regex(/^[a-z_]{2,40}$/), on: z.boolean() }),
     input,
-    fn: "set_push_pref",
-    args: (v) => ({ p_category: v.category, p_on: v.on }),
-    revalidate: ["/settings/notifications"],
-  });
+    async (v) => void (await (await notify()).setPushPref({ category: v.category, on: v.on })),
+  );
 }

@@ -1,4 +1,4 @@
-import { appendEvents, uuidv7 } from "@skilient/platform";
+import { appendEvents, publishRealtime, uuidv7 } from "@skilient/platform";
 import { refused } from "../refusals";
 import { blockedWith, canViewProfile, dmBlocked, excerptSql, isMember, type Db, type Tx } from "./db";
 
@@ -49,8 +49,9 @@ export interface ThreadRow {
 }
 
 /** `my_threads`: every thread the reader is in (a DM only once it has a message), newest first. */
-export async function myThreads(db: Db, me: string | null): Promise<ThreadRow[]> {
+export async function myThreads(db: Db, me: string | null, only: string | null = null): Promise<ThreadRow[]> {
   if (!me) throw refused("not_signed_in");
+  // `only`: one thread by id (GetThread), even before its first message.
   return db<ThreadRow[]>`
     select t.id::text, t.type, t.venture_id::text, t.org_id::text, o.user_id::text as other_id,
            coalesce(o.user_id is not null and ${canViewProfile(db, me, "o.user_id")}, false) as other_visible,
@@ -70,8 +71,17 @@ export async function myThreads(db: Db, me: string | null): Promise<ThreadRow[]>
          order by cm.created_at desc limit 1) lm on true
      where me.user_id = ${me}::uuid
        and not ${dmBlocked(db, me, "t.id")}
-       and (t.type = 'group' or lm.id is not null)
+       and ${only ? db`t.id = ${only}::uuid` : db`(t.type = 'group' or lm.id is not null)`}
      order by coalesce(lm.created_at, t.created_at) desc`;
+}
+
+/** Whether the reader may pin in a thread: the owner of the venture of a team chat they are in (`pin_message`'s rule). */
+export async function canPinIn(db: Db, me: string | null, threadId: string): Promise<boolean> {
+  if (!me) throw refused("not_signed_in");
+  const [r] = await db<{ ok: boolean }[]>`
+    select exists (select 1 from messaging.threads t join messaging.ventures v on v.venture_id = t.venture_id and v.owner_id = ${me}::uuid
+                    where t.id = ${threadId} and t.type = 'group' and ${isMember(db, me, "t.id")}) as ok`;
+  return r!.ok;
 }
 
 /** `unread_chat_count`: unread messages in threads that are not muted (the nav badge). One query. */
@@ -149,6 +159,14 @@ export async function markThreadRead(tx: Tx, me: string | null, threadId: string
   const done = await tx`update messaging.members set last_read_at = now() where thread_id = ${threadId} and user_id = ${me}::uuid`;
   if (done.count !== 1) throw refused("not_in_chat");
   await appendEvents(tx, [{ type: "thread.read", subjects: [threadId, me!], payload: { thread_id: threadId, user_id: me } }]);
+  // A DM with receipts on at both ends: the other tab re-reads the receipt (the ping carries no time and no name).
+  const [dm] = await tx<{ ok: boolean }[]>`
+    select exists (select 1 from messaging.threads t
+                     join messaging.members o on o.thread_id = t.id and o.user_id <> ${me}::uuid
+                     join messaging.profiles op on op.user_id = o.user_id and op.read_receipts
+                     join messaging.profiles mp on mp.user_id = ${me}::uuid and mp.read_receipts
+                    where t.id = ${threadId} and t.type = 'dm') as ok`;
+  if (dm?.ok) await publishRealtime(tx, { topic: `thread:${threadId}`, event: "read", payload: {} });
 }
 
 /** `dm_receipt`: when the other person last read the DM, if both have read receipts on. */

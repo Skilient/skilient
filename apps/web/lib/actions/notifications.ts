@@ -1,13 +1,15 @@
 "use server";
 
+import { EmailChannel } from "@skilient/contracts/notify/v1/notify_pb";
 import { z } from "zod";
 import { actionContext } from "@/lib/actions/context";
 import { fail, type ActionResult } from "@/lib/actions/result";
-import { call, NO_SESSION, signedIn } from "@/lib/actions/rpc";
+import { serviceAction } from "@/lib/services/action";
+import { notify } from "@/lib/services/notify";
 
 /**
- * Notifications (PRD 5.11): mark read and email preferences. The SQL functions act on the
- * caller's own rows only (auth.uid()) and raise when nothing matches.
+ * Notifications (PRD 5.11): mark read and email preferences, through notify (W13). Notify acts on the token's
+ * own rows only and refuses when nothing matches.
  */
 
 export async function markNotificationRead(id: string): Promise<ActionResult> {
@@ -17,22 +19,23 @@ export async function markNotificationRead(id: string): Promise<ActionResult> {
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "That notification doesn't exist.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call(ctx, session.supabase, session.userId, "mark_notification_read", { p_id: parsed.data });
+  return serviceAction(ctx, async () => {
+    await (await notify()).markRead({ id: parsed.data });
+    return null;
+  });
 }
 
 export async function markAllNotificationsRead(): Promise<ActionResult<number>> {
   const ctx = await actionContext("notifications.read_all");
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call<number>(ctx, session.supabase, session.userId, "mark_all_notifications_read", {}, ["/notifications"]);
+  return serviceAction(ctx, async () => (await (await notify()).markAllRead({})).count, { revalidate: ["/notifications"] });
 }
 
 const prefInput = z.object({
   category: z.string().regex(/^[a-z_]{2,40}$/),
   channel: z.enum(["instant_email", "digest", "off"]),
 });
+
+const CHANNELS = { instant_email: EmailChannel.INSTANT_EMAIL, digest: EmailChannel.DIGEST, off: EmailChannel.OFF } as const;
 
 export async function setNotificationPref(category: string, channel: string): Promise<ActionResult> {
   const ctx = await actionContext("notifications.pref");
@@ -41,8 +44,12 @@ export async function setNotificationPref(category: string, channel: string): Pr
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "Choose instant email, daily digest or off.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call(ctx, session.supabase, session.userId, "set_notification_pref",
-    { p_category: parsed.data.category, p_channel: parsed.data.channel }, ["/settings/notifications"]);
+  return serviceAction(
+    ctx,
+    async () => {
+      await (await notify()).setPref({ category: parsed.data.category, channel: CHANNELS[parsed.data.channel] });
+      return null;
+    },
+    { revalidate: ["/settings/notifications"] },
+  );
 }

@@ -1,5 +1,5 @@
 import { create } from "@bufbuild/protobuf";
-import type { ServiceImpl } from "@connectrpc/connect";
+import type { HandlerContext, ServiceImpl } from "@connectrpc/connect";
 import {
   CloseThreadRequestSchema,
   CloseThreadResponseSchema,
@@ -17,12 +17,37 @@ import { z } from "zod";
 import type { ApiDeps } from "../deps";
 import { refused } from "../refusals";
 import { dmBlocked, isMember } from "../store/db";
-import { closeThread, dmReceipt, getOrCreateDm, markThreadRead, muteThread, myThreads, openContactThread, threadPeople, unreadChatCount, ventureChat } from "../store/threads";
+import { canPinIn, closeThread, dmReceipt, getOrCreateDm, markThreadRead, muteThread, myThreads, openContactThread, threadPeople, unreadChatCount, ventureChat, type ThreadRow } from "../store/threads";
 import { iso, meOf, onward, parse, Uuid, write } from "./util";
 
 /** Threads: DMs, the chat list, the badge, team chats, people, mute, read marks; and market's contact DMs. */
 export function threadsApi(deps: ApiDeps): Partial<ServiceImpl<typeof MessagingService>> {
   const { sql } = deps;
+  /** The chat-list rows as messages: names and avatars from people (one batch call), team chat titles from work (one). */
+  const threadMessages = async (rows: ThreadRow[], ctx: HandlerContext) => {
+    const others = [...new Set(rows.map((r) => r.other_id).filter((x): x is string => x !== null))];
+    const ventures = [...new Set(rows.map((r) => r.venture_id).filter((x): x is string => x !== null))];
+    const [people, titles] = await Promise.all([
+      others.length ? deps.people.cards(others, onward(ctx)) : Promise.resolve(new Map()),
+      ventures.length ? deps.ventures.titles(ventures, onward(ctx)) : Promise.resolve(new Map<string, string>()),
+    ]);
+    return rows.map((r) => {
+      const o = r.other_id ? people.get(r.other_id) : undefined;
+      return {
+        id: r.id,
+        type: r.type,
+        title: r.type === "group" ? (titles.get(r.venture_id!) ?? "Venture chat") : (o?.fullName ?? "Deleted account"),
+        username: r.other_visible ? (o?.username ?? "") : "",
+        avatarPath: r.other_visible ? (o?.avatarPath ?? "") : "",
+        ventureId: r.venture_id ?? "",
+        lastMessage: r.last_message ?? "",
+        lastMessageAt: iso(r.last_message_at),
+        lastSenderIsMe: r.last_sender_is_me ?? false,
+        unread: r.unread,
+        muted: r.muted,
+      };
+    });
+  };
   return {
     async getOrCreateDm(req, ctx) {
       const username = parse(z.string().max(64), req.username).trim().toLowerCase();
@@ -33,32 +58,15 @@ export function threadsApi(deps: ApiDeps): Partial<ServiceImpl<typeof MessagingS
       );
     },
     async myThreads(_req, ctx) {
+      return { threads: await threadMessages(await myThreads(sql, meOf(ctx)), ctx) };
+    },
+    async getThread(req, ctx) {
       const me = meOf(ctx);
-      const rows = await myThreads(sql, me);
-      const others = [...new Set(rows.map((r) => r.other_id).filter((x): x is string => x !== null))];
-      const ventures = [...new Set(rows.map((r) => r.venture_id).filter((x): x is string => x !== null))];
-      const [people, titles] = await Promise.all([
-        others.length ? deps.people.cards(others, onward(ctx)) : Promise.resolve(new Map()),
-        ventures.length ? deps.ventures.titles(ventures, onward(ctx)) : Promise.resolve(new Map<string, string>()),
-      ]);
-      return {
-        threads: rows.map((r) => {
-          const o = r.other_id ? people.get(r.other_id) : undefined;
-          return {
-            id: r.id,
-            type: r.type,
-            title: r.type === "group" ? (titles.get(r.venture_id!) ?? "Venture chat") : (o?.fullName ?? "Deleted account"),
-            username: r.other_visible ? (o?.username ?? "") : "",
-            avatarPath: r.other_visible ? (o?.avatarPath ?? "") : "",
-            ventureId: r.venture_id ?? "",
-            lastMessage: r.last_message ?? "",
-            lastMessageAt: iso(r.last_message_at),
-            lastSenderIsMe: r.last_sender_is_me ?? false,
-            unread: r.unread,
-            muted: r.muted,
-          };
-        }),
-      };
+      const threadId = parse(Uuid, req.threadId);
+      const [row] = await myThreads(sql, me, threadId);
+      if (!row) throw refused("not_in_chat");
+      const [thread] = await threadMessages([row], ctx);
+      return { thread, canPin: await canPinIn(sql, me, threadId) };
     },
     async unreadChatCount(_req, ctx) {
       return { count: await unreadChatCount(sql, meOf(ctx)) };

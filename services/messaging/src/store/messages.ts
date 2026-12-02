@@ -230,6 +230,16 @@ export async function reactionSummary(db: Db, me: string | null, ids: readonly s
      group by r.message_id`;
 }
 
+/** Which of these paths are the images of live messages in a thread the reader is in (not a blocked DM). */
+export async function threadImagePaths(db: Db, me: string | null, threadId: string, paths: readonly string[]): Promise<string[]> {
+  if (!me) throw refused("not_signed_in");
+  const rows = await db<{ path: string }[]>`
+    select distinct m.media_path as path from messaging.messages m
+     where m.thread_id = ${threadId} and m.media_path = any(${paths as string[]}::text[]) and m.deleted_at is null
+       and ${isMember(db, me, "m.thread_id")} and not ${dmBlocked(db, me, "m.thread_id")}`;
+  return rows.map((r) => r.path);
+}
+
 /** `pin_message`: the venture owner, in the team chat, at most 3 pins. */
 export async function pinMessage(tx: Tx, me: string | null, messageId: string, pin: boolean, restricted: () => void): Promise<void> {
   const [t] = await tx<{ id: string }[]>`
@@ -240,6 +250,7 @@ export async function pinMessage(tx: Tx, me: string | null, messageId: string, p
   if (!t) throw refused("pin_owner_only");
   if (!pin) {
     await tx`delete from messaging.pins where message_id = ${messageId}`;
+    await publishRealtime(tx, { topic: `thread:${t.id}`, event: "pins.changed", payload: {} });
     return;
   }
   // Serialise pins per thread so two parallel pins can't make a fourth.
@@ -250,6 +261,8 @@ export async function pinMessage(tx: Tx, me: string | null, messageId: string, p
   if (state!.n >= 3) throw refused("pins_full");
   restricted();
   await tx`insert into messaging.pins (message_id, thread_id, pinned_by) values (${messageId}, ${t.id}, ${me})`;
+  // The pins strip in open tabs re-reads (the ping carries no data).
+  await publishRealtime(tx, { topic: `thread:${t.id}`, event: "pins.changed", payload: {} });
 }
 
 /** `thread_pins(thread)`. */

@@ -1,12 +1,13 @@
 import "server-only";
 
+import { EmailChannel as ProtoChannel } from "@skilient/contracts/notify/v1/notify_pb";
+import { describeNotification } from "@/lib/notifications/describe";
+import { notify } from "@/lib/services/notify";
 import { publicImageUrl } from "@/lib/storage";
-import { createClient } from "@/lib/supabase/server";
-import { describeNotification } from "@/supabase/functions/_shared/notify/describe";
 
 /**
- * Notifications for /notifications and settings (PRD 5.11). The read functions return
- * only the caller's own rows; wording comes from the same module the emails use.
+ * Notifications for /notifications and settings (PRD 5.11), from notify (W13). Notify returns only the
+ * caller's own rows; the wording is `lib/notifications/describe.ts`.
  */
 
 export interface NotificationItem {
@@ -29,31 +30,38 @@ const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" });
 
 export const PAGE_SIZE = 50;
 
+function parseData(json: string): Record<string, unknown> {
+  try {
+    const v = JSON.parse(json || "{}") as unknown;
+    return v && typeof v === "object" ? (v as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
 export async function getNotifications(before: string | null = null): Promise<NotificationItem[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("my_notifications", { p_before: before ?? undefined, p_limit: PAGE_SIZE });
-  if (error) throw new Error(`my_notifications failed: ${error.code}`);
+  const r = await (await notify()).myNotifications({ before: before ?? "", limit: PAGE_SIZE });
   const todayKey = dayKey.format(new Date());
-  return (data ?? []).map((n) => {
+  return r.notifications.map((n) => {
     const d = describeNotification({
       type: n.type,
-      actorName: n.actor_name,
-      entityType: n.entity_type,
-      entityId: n.entity_id,
-      data: (n.data ?? {}) as Record<string, unknown>,
+      actorName: n.actorName || null,
+      entityType: n.entityType,
+      entityId: n.entityId,
+      data: parseData(n.dataJson),
     });
+    const today = dayKey.format(new Date(n.createdAt)) === todayKey;
     return {
       id: n.id,
       type: n.type,
       text: d.text,
       href: d.href,
-      actorName: n.actor_name,
-      actorAvatarUrl: publicImageUrl("avatars", n.actor_avatar_path),
-      read: n.read_at !== null,
-      createdAt: n.created_at,
-      today: dayKey.format(new Date(n.created_at)) === todayKey,
-      timeLabel:
-        dayKey.format(new Date(n.created_at)) === todayKey ? timeFormat.format(new Date(n.created_at)) : dateFormat.format(new Date(n.created_at)),
+      actorName: n.actorName || null,
+      actorAvatarUrl: publicImageUrl("avatars", n.actorAvatarPath || null),
+      read: n.readAt !== "",
+      createdAt: n.createdAt,
+      today,
+      timeLabel: today ? timeFormat.format(new Date(n.createdAt)) : dateFormat.format(new Date(n.createdAt)),
     };
   });
 }
@@ -68,16 +76,20 @@ export interface NotificationSetting {
   allowInstant: boolean;
 }
 
+const CHANNEL_NAMES: Record<number, EmailChannel> = {
+  [ProtoChannel.INSTANT_EMAIL]: "instant_email",
+  [ProtoChannel.DIGEST]: "digest",
+  [ProtoChannel.OFF]: "off",
+};
+
 export async function getNotificationSettings(): Promise<NotificationSetting[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("my_notification_settings");
-  if (error) throw new Error(`my_notification_settings failed: ${error.code}`);
-  return (data ?? []).map((s) => ({
+  const r = await (await notify()).mySettings({});
+  return r.categories.map((s) => ({
     category: s.category,
     label: s.label,
     description: s.description,
-    channel: s.channel,
-    allowInstant: s.allow_instant,
+    channel: CHANNEL_NAMES[s.channel] ?? "digest",
+    allowInstant: s.allowInstant,
   }));
 }
 
@@ -89,9 +101,6 @@ export interface PushSettings {
 
 /** Web push (PRD 5.34): subscribed devices and the per-category switch. */
 export async function getPushSettings(): Promise<PushSettings> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("my_push_settings");
-  if (error) throw new Error(`my_push_settings failed: ${error.code}`);
-  const raw = (data ?? {}) as { devices?: number; categories?: PushSettings["categories"] };
-  return { devices: Number(raw.devices ?? 0), categories: raw.categories ?? [] };
+  const r = await (await notify()).myPushSettings({});
+  return { devices: r.devices, categories: r.categories.map((c) => ({ category: c.category, label: c.label, push: c.push })) };
 }

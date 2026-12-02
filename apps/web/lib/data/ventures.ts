@@ -265,6 +265,7 @@ export async function getOwnerInvites(id: string): Promise<PendingInvite[]> {
 }
 
 /** The signed-in owner's shared repositories, for "link a repository". */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept for the callers; the user comes from the token
 export async function getOwnerRepos(_userId?: string): Promise<{ id: number; fullName: string }[]> {
   const r = await (await work()).ownerRepos({});
   return r.repos.map((x) => ({ id: Number(x.repoId), fullName: x.fullName })).sort((a, b) => a.fullName.localeCompare(b.fullName));

@@ -23,6 +23,7 @@ export interface MyCredential {
   submittedLabel: string;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept for the callers; the user comes from the token
 export async function getMyCredentials(_userId?: string): Promise<MyCredential[]> {
   const r = await (await work()).myCredentials({});
   return r.credentials.map((c) => ({

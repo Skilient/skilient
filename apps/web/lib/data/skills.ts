@@ -80,6 +80,7 @@ export function groupByCategory(skills: ProfileSkill[]): { category: SkillCatego
 }
 
 /** The signed-in owner's commits waiting for a trust reviewer ("some activity is being reviewed"). */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept for the callers; the user comes from the token
 export async function getHeldCount(_userId?: string): Promise<number> {
   return (await (await work()).mySkills({})).heldCommits;
 }

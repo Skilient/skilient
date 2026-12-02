@@ -306,6 +306,7 @@ export async function getOpsCvRecords(query: string): Promise<OpsCvRow[]> {
 }
 
 /** Views of the signed-in student's CV in the last 30 days (counts only; names are a Pro feature). */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept for the callers; the user comes from the token
 export async function getCvViewsLast30Days(_userId?: string): Promise<number> {
   const doc = await readMyCvDoc().catch(() => null);
   return doc?.views.last_30_days ?? 0;

@@ -16,6 +16,7 @@ export interface ClaimedSkill {
 }
 
 /** L0: skills the student named themselves. They carry no points and only the owner sees them. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept for the callers; the user comes from the token
 export async function getClaimedSkills(_userId?: string): Promise<ClaimedSkill[]> {
   const r = await (await work()).claimedSkills({});
   const names = await skillNames(r.skillIds);
@@ -34,6 +35,7 @@ export interface MyContribution {
   dateLabel: string;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept for the callers; the user comes from the token
 export async function getMyContributions(_userId?: string): Promise<MyContribution[]> {
   const r = await (await work()).myContributions({});
   return r.contributions.map((c) => ({
@@ -58,6 +60,7 @@ export interface GivenEndorsement {
   dateLabel: string;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept for the callers; the user comes from the token
 export async function getEndorsementsGiven(_userId?: string): Promise<GivenEndorsement[]> {
   const r = await (await work()).endorsementsGiven({});
   if (!r.endorsements.length) return [];

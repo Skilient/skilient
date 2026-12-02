@@ -2898,6 +2898,18 @@
     "dbTrips": 1
   },
   "$w13-b": "W13 slice B (content, messaging, realtime, media, notify): add this slice's lines below this marker",
+  "skilient.messaging.v1.MessagingService/GetThread": {
+    "p95Ms": 60,
+    "dbTrips": 2
+  },
+  "skilient.messaging.v1.MessagingService/ImageLinks": {
+    "p95Ms": 50,
+    "dbTrips": 1
+  },
+  "skilient.messaging.v1.MessagingService/ReactionSummary": {
+    "p95Ms": 30,
+    "dbTrips": 1
+  },
   "$w13-c": "W13 slice C (work, ranking, community, credentials): add this slice's lines below this marker",
   "$w13-d": "W13 slice D (market, trust, billing): add this slice's lines below this marker",
   "$w13-end": "end of the W13 sections"

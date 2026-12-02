@@ -1,13 +1,16 @@
 import "server-only";
 
-import { clockTime, shortTime } from "@/lib/format/time";
-import { publicImageUrl } from "@/lib/storage";
-import { createClient } from "@/lib/supabase/server";
+import type { Message, Reaction as ProtoReaction, Thread } from "@skilient/contracts/messaging/v1/messaging_pb";
 import { getSharedPreviews, type SharedPreview } from "@/lib/data/share";
+import { clockTime, shortTime } from "@/lib/format/time";
+import { messaging } from "@/lib/services/messaging";
+import { people } from "@/lib/services/people";
+import { reasonOf } from "@/lib/services/refusals";
+import { publicImageUrl } from "@/lib/storage";
 
 /**
- * Chat reads (PRD 5.9). Every function returns only threads the caller is in; images come
- * back as signed URLs (1 hour) because the chat-media bucket is private.
+ * Chat reads (PRD 5.9), from messaging (W13). Every read returns only threads the caller is in; images come
+ * back as short-lived links messaging signs for the thread's members, because chat-media is private.
  */
 
 export interface ThreadRow {
@@ -24,24 +27,26 @@ export interface ThreadRow {
   muted: boolean;
 }
 
-export async function getThreads(): Promise<ThreadRow[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("my_threads");
-  if (error) throw new Error(`my_threads failed: ${error.code}`);
-  return (data ?? []).map((t) => ({
+function toThread(t: Thread): ThreadRow {
+  return {
     id: t.id,
-    type: t.type,
-    // The other member of a DM may have deleted their account: never pass a null title on.
-    title: t.title ?? (t.type === "group" ? "Venture chat" : "Deleted account"),
-    username: t.username,
-    avatarUrl: publicImageUrl("avatars", t.avatar_path),
-    ventureId: t.venture_id,
-    lastMessage: t.last_message,
-    lastSenderIsMe: t.last_sender_is_me ?? false,
-    timeLabel: shortTime(t.last_message_at),
+    type: t.type === "group" ? "group" : "dm",
+    // The other member of a DM may have deleted their account: messaging never sends an empty title.
+    title: t.title || (t.type === "group" ? "Venture chat" : "Deleted account"),
+    username: t.username || null,
+    avatarUrl: publicImageUrl("avatars", t.avatarPath || null),
+    ventureId: t.ventureId || null,
+    lastMessage: t.lastMessage || null,
+    lastSenderIsMe: t.lastSenderIsMe,
+    timeLabel: t.lastMessageAt ? shortTime(t.lastMessageAt) : "",
     unread: t.unread,
     muted: t.muted,
-  }));
+  };
+}
+
+export async function getThreads(): Promise<ThreadRow[]> {
+  const r = await (await messaging()).myThreads({});
+  return r.threads.map(toThread);
 }
 
 export interface ChatPerson {
@@ -105,135 +110,98 @@ export interface ThreadView {
   canPin: boolean;
 }
 
-export function toReactions(value: unknown): Reaction[] {
-  return Array.isArray(value)
-    ? value.map((r: Record<string, unknown>) => ({ emoji: String(r.emoji), count: Number(r.count), mine: Boolean(r.mine) }))
-    : [];
-}
+export const toReactions = (value: readonly ProtoReaction[]): Reaction[] => value.map((r) => ({ emoji: r.emoji, count: r.count, mine: r.mine }));
 
-export function toLink(value: unknown): ChatLink | null {
-  if (!value || typeof value !== "object") return null;
-  const l = value as Record<string, string | null>;
-  return l.url ? { url: l.url, title: l.title ?? null, description: l.description ?? null, siteName: l.site_name ?? null } : null;
+function toLink(m: Message): ChatLink | null {
+  const l = m.link;
+  return l?.url ? { url: l.url, title: l.title || null, description: l.description || null, siteName: l.siteName || null } : null;
 }
 
 export async function getPins(threadId: string): Promise<ChatPin[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("thread_pins", { p_thread: threadId });
-  if (error) throw new Error(`thread_pins failed: ${error.code}`);
-  return (data ?? []).map((p) => ({ messageId: p.message_id, senderId: p.sender_id, excerpt: p.excerpt }));
+  const r = await (await messaging()).threadPins({ threadId });
+  return r.pins.map((p) => ({ messageId: p.messageId, senderId: p.senderId, excerpt: p.excerpt }));
 }
 
 const PAGE = 50;
 
-export async function signChatImages(paths: string[]): Promise<Map<string, string>> {
+/** Signed links for chat images of one thread (messaging checks the reader is a member and the paths are the thread's). */
+export async function signChatImages(threadId: string, paths: string[]): Promise<Map<string, string>> {
   if (!paths.length) return new Map();
-  const supabase = await createClient();
-  const { data } = await supabase.storage.from("chat-media").createSignedUrls(paths, 3600);
-  const out = new Map<string, string>();
-  for (const d of data ?? []) if (d.path && d.signedUrl) out.set(d.path, d.signedUrl);
-  return out;
+  const r = await (await messaging()).imageLinks({ threadId, paths });
+  return new Map(r.links.map((l) => [l.path, l.url]));
 }
 
 /** One thread for /chat/[id], or null when the caller isn't in it (or the DM is closed). */
 export async function getThread(id: string, before: string | null = null): Promise<ThreadView | null> {
   if (!/^[0-9a-f-]{36}$/.test(id)) return null;
-  const threads = await getThreads();
-  const thread = threads.find((t) => t.id === id);
-  const supabase = await createClient();
-  const [people, msgs, receipt, settings] = await Promise.all([
-    supabase.rpc("thread_people", { p_thread: id }),
-    supabase.rpc("thread_messages", { p_thread: id, p_before: before ?? undefined, p_limit: PAGE }),
-    supabase.rpc("dm_receipt", { p_thread: id }),
-    supabase.rpc("my_chat_settings"),
-  ]);
-  if (people.error || msgs.error) throw new Error(`thread read failed: ${people.error?.code ?? msgs.error?.code}`);
-  if (!people.data?.length) return null;
-  // A thread with no messages yet isn't in the list's "last message" order; build its row.
-  const other = people.data.find((p) => !p.is_me);
-  const row: ThreadRow =
-    thread ??
-    (await (async () => {
-      const { data: t } = await supabase.from("chat_threads").select("id, type, venture_id, ventures(title)").eq("id", id).maybeSingle();
-      if (!t) return null;
-      return {
-        id: t.id,
-        type: t.type,
-        title: t.type === "dm" ? (other?.name ?? "Chat") : (t.ventures?.title ?? "Chat"),
-        username: t.type === "dm" ? (other?.username ?? null) : null,
-        avatarUrl: t.type === "dm" ? publicImageUrl("avatars", other?.avatar_path ?? null) : null,
-        ventureId: t.venture_id,
-        lastMessage: null,
-        lastSenderIsMe: false,
-        timeLabel: "",
-        unread: 0,
-        muted: false,
-      } satisfies ThreadRow;
-    })()) as ThreadRow;
-  if (!row) return null;
-  const rows = msgs.data ?? [];
-  const [pins, owner] = await Promise.all([
+  const m = await messaging();
+  const found = await m.getThread({ threadId: id }).catch((e: unknown) => {
+    if (reasonOf(e, "messaging") === "not_in_chat") return null;
+    throw e;
+  });
+  if (!found?.thread) return null;
+  const row = toThread(found.thread);
+  const [crew, msgs, receipt, me, pins] = await Promise.all([
+    m.threadPeople({ threadId: id }),
+    m.threadMessages({ threadId: id, before: before ?? "", limit: PAGE }),
+    m.dmReceipt({ threadId: id }),
+    (await people()).getMyProfile({}),
     row.type === "group" ? getPins(id) : Promise.resolve([]),
-    row.type === "group" && row.ventureId
-      ? supabase.from("ventures").select("owner_id").eq("id", row.ventureId).maybeSingle()
-      : Promise.resolve({ data: null }),
   ]);
-  const me = people.data.find((p) => p.is_me)?.user_id;
+  if (!crew.people.length) return null;
+  const rows = msgs.messages;
   const [signed, previews] = await Promise.all([
-    signChatImages(rows.map((m) => m.media_path).filter((p): p is string => Boolean(p))),
-    getSharedPreviews(rows.map((m) => m.shared_post_id).filter((p): p is string => Boolean(p))),
+    signChatImages(id, rows.map((x) => x.media?.path).filter((p): p is string => Boolean(p))),
+    getSharedPreviews(rows.map((x) => x.sharedPostId).filter(Boolean)),
   ]);
   return {
     thread: row,
-    people: people.data.map((p) => ({
-      userId: p.user_id,
+    people: crew.people.map((p) => ({
+      userId: p.userId,
       name: p.name,
-      username: p.username,
-      avatarUrl: publicImageUrl("avatars", p.avatar_path),
+      username: p.username || null,
+      avatarUrl: publicImageUrl("avatars", p.avatarPath || null),
       blocked: p.blocked,
-      isMe: p.is_me,
+      isMe: p.isMe,
     })),
     messages: rows
-      .map((m) => ({
-        id: m.id,
-        senderId: m.sender_id,
-        body: m.body,
-        imageUrl: m.media_path ? (signed.get(m.media_path) ?? null) : null,
-        imageWidth: m.media_width,
-        imageHeight: m.media_height,
-        createdAt: m.created_at,
-        timeLabel: clockTime(m.created_at),
-        edited: m.edited_at !== null,
-        deleted: m.deleted,
-        replyTo: m.reply_to_id ? { id: m.reply_to_id, senderId: m.reply_sender_id, excerpt: m.reply_excerpt ?? "Earlier message" } : null,
-        reactions: toReactions(m.reactions),
-        pinned: m.pinned,
-        link: toLink(m.link),
-        shared: m.shared ? ((m.shared_post_id ? previews.get(m.shared_post_id) : null) ?? { available: false as const }) : null,
-      }))
+      .map(
+        (x): ChatMessage => ({
+          id: x.id,
+          senderId: x.senderId,
+          body: x.body,
+          imageUrl: x.media ? (signed.get(x.media.path) ?? null) : null,
+          imageWidth: x.media?.width ?? null,
+          imageHeight: x.media?.height ?? null,
+          createdAt: x.createdAt,
+          timeLabel: clockTime(x.createdAt),
+          edited: x.editedAt !== "",
+          deleted: x.deleted,
+          replyTo: x.replyToId ? { id: x.replyToId, senderId: x.replySenderId || null, excerpt: x.replyExcerpt || "Earlier message" } : null,
+          reactions: toReactions(x.reactions),
+          pinned: x.pinned,
+          link: toLink(x),
+          shared: x.shared ? ((x.sharedPostId ? previews.get(x.sharedPostId) : null) ?? { available: false as const }) : null,
+        }),
+      )
       .reverse(),
     hasOlder: rows.length === PAGE,
     pins,
-    receipt: receipt.data ?? null,
-    readReceipts: settings.data?.[0]?.read_receipts ?? true,
-    canPin: Boolean(me && owner.data?.owner_id === me),
+    receipt: receipt.readAt || null,
+    readReceipts: me.readReceipts,
+    canPin: found.canPin,
   };
 }
 
 export async function getVentureChatId(ventureId: string): Promise<string | null> {
-  const supabase = await createClient();
-  const { data } = await supabase.rpc("venture_chat", { p_venture: ventureId });
-  return data ?? null;
+  const r = await (await messaging()).ventureChat({ ventureId });
+  return r.threadId || null;
 }
 
 export async function getUnreadChatCount(): Promise<number> {
-  const supabase = await createClient();
-  const { data } = await supabase.rpc("unread_chat_count");
-  return data ?? 0;
+  return (await (await messaging()).unreadChatCount({})).count;
 }
 
 export async function getChatSettings(): Promise<{ readReceipts: boolean }> {
-  const supabase = await createClient();
-  const { data } = await supabase.rpc("my_chat_settings");
-  return { readReceipts: data?.[0]?.read_receipts ?? true };
+  return { readReceipts: (await (await people()).getMyProfile({})).readReceipts };
 }

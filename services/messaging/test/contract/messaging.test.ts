@@ -13,6 +13,7 @@ import { refusalReason } from "@skilient/platform";
 import { describeTransports } from "@skilient/testing";
 import { afterAll, expect, it } from "vitest";
 import { usernameOf } from "../../../people/test/contract/world";
+import { canPinIn } from "../../src/store/threads";
 import { connect, drainCopies, messagingWorld, NU, stopWorlds, student, venture, type MessagingWorld } from "./world";
 
 const worlds: MessagingWorld[] = [];
@@ -107,6 +108,8 @@ describeTransports(
       expect(msgs.messages.map((m) => [m.body, m.shared, m.sharedPostId])).toEqual([["look", true, postId]]);
       expect((await messaging().undoShare({ messageIds }, as(a.token))).removed).toBe(1);
       expect((await events("message.deleted", threadId)).map((e) => e.payload["undone_share"])).toEqual([true]);
+      // A new DM with no message yet is still a thread its members can open.
+      expect((await messaging().getThread({ threadId }, read(b.token))).thread).toMatchObject({ id: threadId, type: "dm", title: "Share Alpha" });
     });
 
     it("realtime: a member hears the thread, a stranger is refused, a blocked member is skipped, badges arrive on user:", async () => {
@@ -144,7 +147,16 @@ describeTransports(
       expect(sx.received).toEqual([]);
       // Pins: the venture's owner, in the team chat.
       await messaging().pinMessage({ messageId, pin: true }, as(owner.token));
+      await s1.next((m) => m.event === "pins.changed");
       expect((await messaging().threadPins({ threadId }, read(m1.token))).pins.map((p) => p.messageId)).toEqual([messageId]);
+      // GetThread: the thread row, and whether the reader may pin (the venture's owner only); a stranger is refused.
+      // (A team chat's title comes from work, which this world doesn't host: the pin rule is read from the store.)
+      expect([await canPinIn(w.messaging, owner.id, threadId), await canPinIn(w.messaging, m1.id, threadId), await canPinIn(w.messaging, stranger.id, threadId)]).toEqual([true, false, false]);
+      await expect(messaging().getThread({ threadId }, read(stranger.token))).rejects.toSatisfy((e) => reason(e) === "not_in_chat");
+      // Reactions for the reader; images only for members and only the thread's own (no media here: nothing to sign).
+      await messaging().toggleReaction({ messageId, emoji: "👍" }, as(m1.token));
+      expect((await messaging().reactionSummary({ messageIds: [messageId] }, read(owner.token))).messages).toMatchObject([{ messageId, reactions: [{ emoji: "👍", count: 1, mine: false }] }]);
+      expect((await messaging().imageLinks({ threadId, paths: [`${threadId}/${crypto.randomUUID()}.webp`] }, read(stranger.token))).links).toEqual([]);
       await expect(messaging().pinMessage({ messageId, pin: false }, as(m1.token))).rejects.toSatisfy((e) => reason(e) === "pin_owner_only");
       for (const s of [s1, s2, sx]) s.close();
     });

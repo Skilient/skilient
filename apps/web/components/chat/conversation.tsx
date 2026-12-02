@@ -43,7 +43,7 @@ import { ReportButton, type EarlierMessage } from "@/components/reports/report-b
 import { SharedPostCard } from "@/components/chat/shared-post-card";
 import { PushOffer } from "@/components/pwa/push-offer";
 import { loadSharedPreviews } from "@/lib/actions/community";
-import { createClient } from "@/lib/supabase/client";
+import { signal, subscribe } from "@/lib/realtime/client";
 import { cn } from "@/lib/cn";
 
 type Status = "sent" | "sending" | "failed";
@@ -96,7 +96,6 @@ export function Conversation({
   meId,
   initialPins,
   initialReceipt,
-  readReceipts,
   canPin,
 }: {
   thread: ThreadRow;
@@ -106,7 +105,6 @@ export function Conversation({
   meId: string;
   initialPins: ChatPin[];
   initialReceipt: string | null;
-  readReceipts: boolean;
   canPin: boolean;
 }) {
   const router = useRouter();
@@ -120,7 +118,7 @@ export function Conversation({
   const [searching, setSearching] = useState(false);
   const [highlight, setHighlight] = useState<string | null>(null);
   const listRef = useRef<HTMLOListElement>(null);
-  const pingRef = useRef<((event: string, payload?: Record<string, unknown>) => void) | null>(null);
+  const pingRef = useRef<(() => void) | null>(null);
   const lastTypingSent = useRef(0);
   const byId = new Map(people.map((p) => [p.userId, p]));
   // A DM whose other member deleted their account: only the caller is left in it.
@@ -130,16 +128,15 @@ export function Conversation({
     requestAnimationFrame(() => listRef.current?.lastElementChild?.scrollIntoView({ block: "end" }));
   }, []);
 
-  const ping = useCallback((event: string, payload: Record<string, unknown> = {}) => pingRef.current?.(event, payload), []);
+  const ping = useCallback((_event: "typing") => pingRef.current?.(), []);
 
   // Read marks: on open, on focus, and when a message arrives while the tab is visible.
   // With receipts on, the other side is pinged to re-read our mark (never the mark itself).
   const markRead = useCallback(() => {
     if (document.visibilityState !== "visible") return;
-    void markThreadRead(thread.id).then((r) => {
-      if (r.ok && readReceipts && thread.type === "dm") ping("read");
-    });
-  }, [thread.id, thread.type, readReceipts, ping]);
+    // Messaging tells the other side's tab to re-read the receipt (only where both have receipts on).
+    void markThreadRead(thread.id);
+  }, [thread.id]);
   useEffect(() => {
     markRead();
     scrollDown();
@@ -147,131 +144,100 @@ export function Conversation({
     return () => window.removeEventListener("focus", markRead);
   }, [markRead, scrollDown]);
 
-  // Realtime: inserts and edits for this thread (RLS limits the stream to members), and
-  // the members-only broadcast channel for typing and change pings.
+  // Realtime: messaging publishes on the thread's topic (checked by realtime: members only): `message.sent`,
+  // `message.edited`, `message.deleted` (blanked), `message.removed` (an undone share), `reaction.changed`,
+  // `pins.changed` and `read`; the socket itself carries the typing signal. Every ping that holds no data
+  // makes this tab re-read through messaging, which applies blocks and receipt settings.
   useEffect(() => {
-    const supabase = createClient();
-    let alive = true;
-    let changes: ReturnType<typeof supabase.channel> | null = null;
-    let pings: ReturnType<typeof supabase.channel> | null = null;
     const onOffline = () => setOnline(false);
     const onOnline = () => setOnline(true);
     window.addEventListener("offline", onOffline);
     window.addEventListener("online", onOnline);
-    void supabase.realtime.setAuth().then(() => {
-      if (!alive) return;
-      changes = supabase
-        .channel(`chat:${thread.id}`)
-        .on("postgres_changes", { event: "*", schema: "public", table: "chat_messages", filter: `thread_id=eq.${thread.id}` }, async (payload) => {
-          if (payload.eventType === "DELETE") {
-            // A share taken back with Undo (PRD 5.34) disappears as if never sent.
-            const gone = (payload.old as Partial<Row>)?.id;
-            if (gone) setItems((prev) => prev.filter((m) => m.id !== gone));
-            return;
+    const topic = `thread:${thread.id}`;
+    pingRef.current = () => signal(topic, "typing");
+    const stop = subscribe(topic, async (m) => {
+      const p = m.payload;
+      if (m.event === "message.sent") {
+        const row = p as unknown as Row;
+        if (!row?.id) return;
+        let shared: ChatMessage["shared"] = null;
+        if (row.shared) {
+          shared = { available: false };
+          if (row.shared_post_id) {
+            const previews = await loadSharedPreviews({ ids: [row.shared_post_id] });
+            if (previews.ok) shared = previews.data[row.shared_post_id] ?? { available: false };
           }
-          const row = payload.new as Row;
-          if (!row?.id) return;
-          let shared: ChatMessage["shared"] = null;
-          if (row.shared && !row.deleted_at) {
-            shared = { available: false };
-            if (row.shared_post_id) {
-              const previews = await loadSharedPreviews({ ids: [row.shared_post_id] });
-              if (previews.ok) shared = previews.data[row.shared_post_id] ?? { available: false };
-            }
-          }
-          let imageUrl: string | null = null;
-          if (row.media_path && !row.deleted_at) {
-            const signed = await signImages([row.media_path]);
-            imageUrl = signed.ok ? (signed.data[row.media_path] ?? null) : null;
-          }
-          setItems((prev) => {
-            const at = prev.findIndex((m) => m.id === row.id);
-            const quoted = row.reply_to_id ? prev.find((m) => m.id === row.reply_to_id) : undefined;
-            const base = {
-              id: row.id,
-              senderId: row.sender_id,
-              body: row.body,
-              imageUrl,
-              imageWidth: row.media_width,
-              imageHeight: row.media_height,
-              createdAt: row.created_at,
-              timeLabel: clockTime(row.created_at),
-              edited: row.edited_at !== null,
-              deleted: row.deleted_at !== null,
-              status: "sent" as const,
-              shared,
-            };
-            if (at >= 0) {
-              const copy = [...prev];
-              const old = copy[at];
-              copy[at] = {
-                ...old,
-                ...base,
-                imageUrl: base.imageUrl ?? (base.deleted ? null : old.imageUrl),
-                link: base.deleted ? null : old.link,
-                shared: base.deleted ? null : (old.shared ?? base.shared),
-              };
-              return copy;
-            }
-            const next: Item = {
-              ...base,
-              replyTo: row.reply_to_id
-                ? { id: row.reply_to_id, senderId: quoted?.senderId ?? null, excerpt: quoted ? excerptOf(quoted) : "Earlier message" }
-                : null,
-              reactions: [],
-              pinned: false,
-              link: null,
-            };
-            return [...prev, next];
-          });
-          if (payload.eventType === "INSERT") {
-            setTyping((t) => Object.fromEntries(Object.entries(t).filter(([k]) => k !== row.sender_id)));
-            scrollDown();
-            if (row.sender_id !== meId) markRead();
-          }
-        })
-        .subscribe((status) => {
-          if (!alive) return;
-          setOnline(status === "SUBSCRIBED");
+        }
+        let imageUrl: string | null = null;
+        if (row.media_path) {
+          const signed = await signImages(thread.id, [row.media_path]);
+          imageUrl = signed.ok ? (signed.data[row.media_path] ?? null) : null;
+        }
+        setItems((prev) => {
+          if (prev.some((x) => x.id === row.id)) return prev;
+          const quoted = row.reply_to_id ? prev.find((x) => x.id === row.reply_to_id) : undefined;
+          const next: Item = {
+            id: row.id,
+            senderId: row.sender_id,
+            body: row.body,
+            imageUrl,
+            imageWidth: row.media_width,
+            imageHeight: row.media_height,
+            createdAt: row.created_at,
+            timeLabel: clockTime(row.created_at),
+            edited: false,
+            deleted: false,
+            status: "sent",
+            shared,
+            replyTo: row.reply_to_id
+              ? { id: row.reply_to_id, senderId: quoted?.senderId ?? null, excerpt: quoted ? excerptOf(quoted) : "Earlier message" }
+              : null,
+            reactions: [],
+            pinned: false,
+            link: null,
+          };
+          return [...prev, next];
         });
-
-      pings = supabase
-        .channel(`thread:${thread.id}`, { config: { private: true, broadcast: { self: false } } })
-        .on("broadcast", { event: "typing" }, ({ payload }) => {
-          const who = typeof payload?.userId === "string" ? payload.userId : null;
-          if (!who || who === meId) return;
-          setTyping((t) => ({ ...t, [who]: Date.now() + TYPING_SHOWN_MS }));
-          setTimeout(() => setTyping((t) => (t[who] && t[who] <= Date.now() ? Object.fromEntries(Object.entries(t).filter(([k]) => k !== who)) : t)), TYPING_SHOWN_MS + 50);
-        })
-        .on("broadcast", { event: "reactions" }, async ({ payload }) => {
-          const id = typeof payload?.messageId === "string" ? payload.messageId : null;
-          if (!id) return;
-          const fresh = await loadReactions([id]);
-          if (fresh.ok) setItems((prev) => prev.map((m) => (m.id === id ? { ...m, reactions: fresh.data[id] ?? [] } : m)));
-        })
-        .on("broadcast", { event: "pins" }, async () => {
-          const fresh = await loadPins(thread.id);
-          if (fresh.ok) {
-            setPins(fresh.data);
-            const pinned = new Set(fresh.data.map((p) => p.messageId));
-            setItems((prev) => prev.map((m) => ({ ...m, pinned: pinned.has(m.id) })));
-          }
-        })
-        .on("broadcast", { event: "read" }, async () => {
-          const fresh = await loadReceipt(thread.id);
-          if (fresh.ok) setReceipt(fresh.data);
-        })
-        .subscribe();
-      const channel = pings;
-      pingRef.current = (event, payload) => void channel.send({ type: "broadcast", event, payload });
+        setTyping((t) => Object.fromEntries(Object.entries(t).filter(([k]) => k !== row.sender_id)));
+        scrollDown();
+        if (row.sender_id !== meId) markRead();
+      } else if (m.event === "message.edited") {
+        const id = typeof p["id"] === "string" ? p["id"] : null;
+        if (id) setItems((prev) => prev.map((x) => (x.id === id ? { ...x, body: typeof p["body"] === "string" ? p["body"] : x.body, edited: true } : x)));
+      } else if (m.event === "message.deleted") {
+        const id = typeof p["id"] === "string" ? p["id"] : null;
+        if (id) setItems((prev) => prev.map((x) => (x.id === id ? { ...x, body: "", deleted: true, imageUrl: null, link: null, shared: null } : x)));
+      } else if (m.event === "message.removed") {
+        // A share taken back with Undo (PRD 5.34) disappears as if never sent.
+        const id = typeof p["id"] === "string" ? p["id"] : null;
+        if (id) setItems((prev) => prev.filter((x) => x.id !== id));
+      } else if (m.event === "reaction.changed") {
+        const id = typeof p["message_id"] === "string" ? p["message_id"] : null;
+        if (!id) return;
+        const fresh = await loadReactions([id]);
+        if (fresh.ok) setItems((prev) => prev.map((x) => (x.id === id ? { ...x, reactions: fresh.data[id] ?? [] } : x)));
+      } else if (m.event === "pins.changed") {
+        const fresh = await loadPins(thread.id);
+        if (fresh.ok) {
+          setPins(fresh.data);
+          const pinned = new Set(fresh.data.map((x) => x.messageId));
+          setItems((prev) => prev.map((x) => ({ ...x, pinned: pinned.has(x.id) })));
+        }
+      } else if (m.event === "read") {
+        const fresh = await loadReceipt(thread.id);
+        if (fresh.ok) setReceipt(fresh.data);
+      } else if (m.event === "typing") {
+        const who = typeof p["user_id"] === "string" ? p["user_id"] : null;
+        if (!who || who === meId) return;
+        setTyping((t) => ({ ...t, [who]: Date.now() + TYPING_SHOWN_MS }));
+        setTimeout(() => setTyping((t) => (t[who] && t[who] <= Date.now() ? Object.fromEntries(Object.entries(t).filter(([k]) => k !== who)) : t)), TYPING_SHOWN_MS + 50);
+      }
     });
     return () => {
-      alive = false;
       pingRef.current = null;
       window.removeEventListener("offline", onOffline);
       window.removeEventListener("online", onOnline);
-      if (changes) void supabase.removeChannel(changes);
-      if (pings) void supabase.removeChannel(pings);
+      stop();
     };
   }, [thread.id, meId, markRead, scrollDown]);
 
@@ -279,8 +245,8 @@ export function Conversation({
     const now = Date.now();
     if (now - lastTypingSent.current < TYPING_EVERY_MS) return;
     lastTypingSent.current = now;
-    ping("typing", { userId: meId });
-  }, [ping, meId]);
+    ping("typing");
+  }, [ping]);
 
   // PRD 5.34: push is offered after a first meaningful action; sending a message is one.
   const [sentOne, setSentOne] = useState(false);
@@ -486,7 +452,6 @@ export function Conversation({
                 onReply={() => setReplyTo({ id: m.id, senderId: m.senderId, excerpt: excerptOf(m) })}
                 onReacted={(reactions) => {
                   setItems((prev) => prev.map((x) => (x.id === m.id ? { ...x, reactions } : x)));
-                  ping("reactions", { messageId: m.id });
                 }}
                 earlier={
                   mine
@@ -500,7 +465,6 @@ export function Conversation({
                   setPins(next);
                   const pinned = new Set(next.map((p) => p.messageId));
                   setItems((prev) => prev.map((x) => ({ ...x, pinned: pinned.has(x.id) })));
-                  ping("pins");
                 }}
                 threadId={thread.id}
               />

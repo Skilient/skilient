@@ -138,4 +138,25 @@ describe("realtime hub", () => {
     expect(ids(a)).toEqual(["m1", "m2"]);
     expect(hub.stats().delivered).toBe(4);
   });
+
+  it("a typing signal goes to the other sockets on a thread the sender listens to, once a second, never back to the sender", async () => {
+    const a = await client("alice");
+    const b = await client("bob");
+    const outsider = await client("bob");
+    await a.sub(`thread:${THREAD}`);
+    await b.sub(`thread:${THREAD}`);
+    await outsider.sub(`user:${BOB}`);
+    const typing = (c: Awaited<ReturnType<typeof client>>) => c.frames.filter((f) => f["event"] === "typing");
+    // Not subscribed to that topic, and not a thread topic: dropped.
+    outsider.ws.send(JSON.stringify({ type: "signal", topic: `thread:${THREAD}`, event: "typing" }));
+    a.ws.send(JSON.stringify({ type: "signal", topic: `user:${ALICE}`, event: "typing" }));
+    a.ws.send(JSON.stringify({ type: "signal", topic: `thread:${THREAD}`, event: "typing" }));
+    a.ws.send(JSON.stringify({ type: "signal", topic: `thread:${THREAD}`, event: "typing" }));
+    await b.wait(() => typing(b).length >= 1);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(typing(b)).toHaveLength(1);
+    expect(typing(b)[0]).toMatchObject({ type: "message", topic: `thread:${THREAD}`, payload: { user_id: ALICE } });
+    expect(typing(a)).toHaveLength(0);
+    expect(typing(outsider)).toHaveLength(0);
+  });
 });

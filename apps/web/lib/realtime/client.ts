@@ -101,6 +101,11 @@ function onVisibility() {
   }
 }
 
+/** A page-to-page ping on a thread this tab listens to (the typing indicator); the hub drops it otherwise and limits it to once a second. */
+export function signal(topic: string, event: "typing"): void {
+  if (ready) send({ type: "signal", topic, event });
+}
+
 /** Listens to one topic; returns the function that stops listening. */
 export function subscribe(topic: string, handler: Handler): () => void {
   if (typeof window === "undefined") return () => {};

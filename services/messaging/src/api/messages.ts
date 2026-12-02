@@ -16,8 +16,8 @@ import {
 import { z } from "zod";
 import type { ApiDeps } from "../deps";
 import { extractLink } from "../domain/text";
-import { deleteMessage, editMessage, pinMessage, searchChats, sendMessage, threadMessages, threadPins, toggleReaction } from "../store/messages";
-import { iso, meOf, onward, OptionalUuid, parse, restrictedOf, Uuid, write } from "./util";
+import { deleteMessage, editMessage, pinMessage, reactionSummary, searchChats, sendMessage, threadImagePaths, threadMessages, threadPins, toggleReaction } from "../store/messages";
+import { Ids, iso, meOf, onward, OptionalUuid, parse, restrictedOf, Uuid, write } from "./util";
 
 const MediaIn = z.object({ path: z.string().max(200), width: z.number().int().min(1).max(4000), height: z.number().int().min(1).max(4000) });
 
@@ -88,6 +88,19 @@ export function messagesApi(deps: ApiDeps): Partial<ServiceImpl<typeof Messaging
           };
         }),
       };
+    },
+    async reactionSummary(req, ctx) {
+      const ids = parse(Ids(100), req.messageIds);
+      const rows = await reactionSummary(sql, meOf(ctx), ids);
+      return { messages: rows.map((r) => ({ messageId: r.message_id, reactions: r.reactions })) };
+    },
+    // chat-media is private: media signs only for services. The reader must be in the thread, and each path must be
+    // an image of one of its messages; media is asked once for the lot.
+    async imageLinks(req, ctx) {
+      const r = parse(z.object({ threadId: Uuid, paths: z.array(z.string().max(200)).max(50) }), req);
+      const owned = r.paths.length ? await threadImagePaths(sql, meOf(ctx), r.threadId, r.paths) : [];
+      const urls = owned.length && deps.media ? await deps.media.links(owned, onward(ctx)) : new Map<string, string>();
+      return { links: owned.flatMap((path) => (urls.has(path) ? [{ path, url: urls.get(path)! }] : [])) };
     },
     async toggleReaction(req, ctx) {
       const r = parse(z.object({ messageId: Uuid, emoji: z.string().max(16) }), req);

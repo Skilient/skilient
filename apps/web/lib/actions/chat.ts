@@ -4,16 +4,20 @@ import type { Route } from "next";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { actionContext } from "@/lib/actions/context";
-import { fail, ok, type ActionResult } from "@/lib/actions/result";
-import { call, NO_SESSION, REFUSALS, sentence, signedIn, type Supabase } from "@/lib/actions/rpc";
+import { fail, type ActionResult } from "@/lib/actions/result";
 import { REACTIONS } from "@/lib/chat/constants";
 import { getPins, signChatImages, toReactions, type ChatPin, type Reaction } from "@/lib/data/chat";
 import { clockTime, shortTime } from "@/lib/format/time";
-import { removeContentImages, storeContentImages } from "@/lib/images/content-images";
+import { storeImages } from "@/lib/images/store-images";
+import { NO_SESSION, serviceAction } from "@/lib/services/action";
+import { messaging } from "@/lib/services/messaging";
+import { people } from "@/lib/services/people";
+import { viewerId } from "@/lib/services/server";
 
 /**
- * Chat (PRD 5.9, 5.28). Membership, blocks and the 30-a-minute limit are checked in SQL;
- * images are re-encoded here (EXIF/GPS stripped) into the private chat-media bucket.
+ * Chat (PRD 5.9, 5.28) through messaging (W13). Membership, blocks and the 30-a-minute limit are messaging's;
+ * images are re-encoded here (EXIF/GPS stripped) and stored through media in the private chat-media bucket,
+ * under the thread, and messaging checks each one is the sender's before it attaches it.
  */
 
 const uuid = z.uuid();
@@ -26,9 +30,7 @@ export async function openDm(username: string): Promise<ActionResult> {
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "That person doesn't exist.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  const result = await call<string>(ctx, session.supabase, session.userId, "get_or_create_dm", { p_username: parsed.data });
+  const result = await serviceAction(ctx, async () => (await (await messaging()).getOrCreateDm({ username: parsed.data })).threadId);
   if (!result.ok) return result;
   redirect(`/chat/${result.data}` as Route);
 }
@@ -55,39 +57,32 @@ export async function sendMessage(formData: FormData): Promise<ActionResult<Sent
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "Write a message or add an image.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  const { supabase, userId } = session;
+  const userId = await viewerId();
+  if (!userId) {
+    ctx.done("refused", { error_code: "no_session" });
+    return NO_SESSION;
+  }
+  const thread = parsed.data.thread;
 
   let media: { path: string; width: number; height: number } | null = null;
   if (file) {
-    const stored = await storeContentImages(supabase, parsed.data.thread, [file], 1, "chat-media");
+    const stored = await storeImages([file], { bucket: "chat-media", folder: thread, max: 1 });
     if (!stored.ok) {
       ctx.done(stored.code === "upload_failed" ? "error" : "refused", { error_code: stored.code, user_id: userId });
       return fail(stored.code, stored.code === "upload_failed" ? "Couldn't send the image. Try again." : stored.message, { requestId: ctx.requestId });
     }
-    media = stored.images[0];
+    media = stored.images[0]!;
   }
-  const { data, error } = await supabase.rpc("send_message", {
-    p_thread: parsed.data.thread,
-    p_body: parsed.data.body,
-    p_media: (media ?? undefined) as never,
-    p_reply_to: parsed.data.replyTo ?? undefined,
-  });
-  if (error || !data) {
-    const orphan = media ? await removeContentImages(supabase, [media.path], "chat-media") : false;
-    const code = REFUSALS[error?.code ?? ""];
-    if (code) {
-      ctx.done("refused", { error_code: code, user_id: userId, orphan_left: orphan });
-      return fail(code, code === "rate_limited" ? "You're sending messages too fast. Wait a moment." : sentence(error!.message));
-    }
-    ctx.done("error", { error_code: error?.code ?? "no_row_written", user_id: userId, orphan_left: orphan });
-    return fail("unavailable", "Couldn't send your message. Try again.", { requestId: ctx.requestId });
-  }
-  const signed = media ? await signChatImages([media.path]) : new Map<string, string>();
-  const now = new Date().toISOString();
-  ctx.done("ok", { user_id: userId, image: Boolean(media) });
-  return ok({ id: data, createdAt: now, timeLabel: clockTime(now), imageUrl: media ? (signed.get(media.path) ?? null) : null });
+  return serviceAction(
+    ctx,
+    async () => {
+      const sent = await (await messaging()).sendMessage({ threadId: thread, body: parsed.data.body, media: media ?? undefined, replyToId: parsed.data.replyTo ?? "" });
+      const signed = media ? await signChatImages(thread, [media.path]).catch(() => new Map<string, string>()) : new Map<string, string>();
+      const now = new Date().toISOString();
+      return { id: sent.messageId, createdAt: now, timeLabel: clockTime(now), imageUrl: media ? (signed.get(media.path) ?? null) : null };
+    },
+    { wording: { chat_rate_limited: "You're sending messages too fast. Wait a moment." } },
+  );
 }
 
 export async function editMessage(messageId: string, body: string): Promise<ActionResult> {
@@ -97,9 +92,10 @@ export async function editMessage(messageId: string, body: string): Promise<Acti
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "Messages are up to 10,000 characters.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call(ctx, session.supabase, session.userId, "edit_message", { p_message: parsed.data.id, p_body: parsed.data.body });
+  return serviceAction(ctx, async () => {
+    await (await messaging()).editMessage({ messageId: parsed.data.id, body: parsed.data.body });
+    return null;
+  });
 }
 
 export async function deleteMessage(messageId: string): Promise<ActionResult> {
@@ -108,11 +104,11 @@ export async function deleteMessage(messageId: string): Promise<ActionResult> {
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "That message doesn't exist.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  const result = await call<string | null>(ctx, session.supabase, session.userId, "delete_message", { p_message: messageId });
-  if (result.ok && result.data) await removeContentImages(session.supabase, [result.data], "chat-media");
-  return result.ok ? ok(null) : result;
+  // The image goes when messaging's `message.deleted` reaches media; web removes nothing.
+  return serviceAction(ctx, async () => {
+    await (await messaging()).deleteMessage({ messageId });
+    return null;
+  });
 }
 
 export async function markThreadRead(threadId: string): Promise<ActionResult> {
@@ -121,9 +117,10 @@ export async function markThreadRead(threadId: string): Promise<ActionResult> {
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "That chat doesn't exist.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call(ctx, session.supabase, session.userId, "mark_thread_read", { p_thread: threadId });
+  return serviceAction(ctx, async () => {
+    await (await messaging()).markThreadRead({ threadId });
+    return null;
+  });
 }
 
 export async function muteThread(threadId: string, hours: number): Promise<ActionResult> {
@@ -133,24 +130,32 @@ export async function muteThread(threadId: string, hours: number): Promise<Actio
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "Choose how long to mute.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call(ctx, session.supabase, session.userId, "mute_thread", { p_thread: parsed.data.id, p_hours: parsed.data.hours }, ["/chat"]);
+  return serviceAction(
+    ctx,
+    async () => {
+      await (await messaging()).muteThread({ threadId: parsed.data.id, hours: parsed.data.hours });
+      return null;
+    },
+    { revalidate: ["/chat"] },
+  );
 }
 
-/** Signed URLs for images that arrived over Realtime (members only, by storage policy). */
-export async function signImages(paths: string[]): Promise<ActionResult<Record<string, string>>> {
+/** Signed links for images that arrived live (messaging checks the reader is a member and the paths are the thread's). */
+export async function signImages(threadId: string, paths: string[]): Promise<ActionResult<Record<string, string>>> {
   const ctx = await actionContext("chat.sign");
-  const parsed = z.array(z.string().regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.webp$/)).min(1).max(20).safeParse(paths);
+  const parsed = z
+    .object({ thread: uuid, paths: z.array(z.string().regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.webp$/)).min(1).max(20) })
+    .safeParse({ thread: threadId, paths });
   if (!parsed.success) {
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "Nothing to show.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  const signed = await signChatImages(parsed.data);
-  ctx.done("ok", { user_id: session.userId, count: signed.size });
-  return ok(Object.fromEntries(signed));
+  return serviceAction(ctx, async () => Object.fromEntries(await signChatImages(parsed.data.thread, parsed.data.paths)));
+}
+
+async function readReactions(ids: string[]): Promise<Record<string, Reaction[]>> {
+  const r = await (await messaging()).reactionSummary({ messageIds: ids });
+  return Object.fromEntries(r.messages.map((m) => [m.messageId, toReactions(m.reactions)]));
 }
 
 /** Adds or takes back one of the six reactions; returns the message's reactions after. */
@@ -161,22 +166,13 @@ export async function toggleReaction(messageId: string, emoji: string): Promise<
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "Pick one of the six reactions.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  const result = await call<boolean>(ctx, session.supabase, session.userId, "toggle_reaction", { p_message: parsed.data.id, p_emoji: parsed.data.emoji });
-  if (!result.ok) return result;
-  const reactions = await readReactions(session.supabase, [parsed.data.id]);
-  return ok(reactions[parsed.data.id] ?? []);
+  return serviceAction(ctx, async () => {
+    await (await messaging()).toggleReaction({ messageId: parsed.data.id, emoji: parsed.data.emoji });
+    return (await readReactions([parsed.data.id]))[parsed.data.id] ?? [];
+  });
 }
 
-async function readReactions(supabase: Supabase, ids: string[]) {
-  const { data } = await supabase.rpc("reaction_summary", { p_messages: ids });
-  const out: Record<string, Reaction[]> = {};
-  for (const r of data ?? []) out[r.message_id] = toReactions(r.reactions);
-  return out;
-}
-
-/** Fresh reactions after another member's change (Realtime ping). */
+/** Fresh reactions after another member's change (the live ping). */
 export async function loadReactions(messageIds: string[]): Promise<ActionResult<Record<string, Reaction[]>>> {
   const ctx = await actionContext("chat.reactions");
   const parsed = z.array(uuid).min(1).max(50).safeParse(messageIds);
@@ -184,11 +180,7 @@ export async function loadReactions(messageIds: string[]): Promise<ActionResult<
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "Nothing to show.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  const reactions = await readReactions(session.supabase, parsed.data);
-  ctx.done("ok", { user_id: session.userId });
-  return ok(reactions);
+  return serviceAction(ctx, () => readReactions(parsed.data));
 }
 
 /** Venture owner: pin or unpin a team-chat message (up to 3). Returns the pins after. */
@@ -199,11 +191,10 @@ export async function pinMessage(threadId: string, messageId: string, pin: boole
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "That message doesn't exist.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  const result = await call(ctx, session.supabase, session.userId, "pin_message", { p_message: parsed.data.id, p_pin: parsed.data.pin });
-  if (!result.ok) return result;
-  return ok(await getPins(parsed.data.thread));
+  return serviceAction(ctx, async () => {
+    await (await messaging()).pinMessage({ messageId: parsed.data.id, pin: parsed.data.pin });
+    return getPins(parsed.data.thread);
+  });
 }
 
 export async function loadPins(threadId: string): Promise<ActionResult<ChatPin[]>> {
@@ -212,23 +203,17 @@ export async function loadPins(threadId: string): Promise<ActionResult<ChatPin[]
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "That chat doesn't exist.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  const pins = await getPins(threadId);
-  ctx.done("ok", { user_id: session.userId });
-  return ok(pins);
+  return serviceAction(ctx, () => getPins(threadId));
 }
 
-/** The other person's read mark in a DM, only when both have receipts on (checked in SQL). */
+/** The other person's read mark in a DM, only when both have receipts on (messaging checks). */
 export async function loadReceipt(threadId: string): Promise<ActionResult<string | null>> {
   const ctx = await actionContext("chat.receipt");
   if (!uuid.safeParse(threadId).success) {
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "That chat doesn't exist.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call<string | null>(ctx, session.supabase, session.userId, "dm_receipt", { p_thread: threadId });
+  return serviceAction(ctx, async () => (await (await messaging()).dmReceipt({ threadId })).readAt || null);
 }
 
 export async function setReadReceipts(on: boolean): Promise<ActionResult> {
@@ -237,9 +222,14 @@ export async function setReadReceipts(on: boolean): Promise<ActionResult> {
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "Choose on or off.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call(ctx, session.supabase, session.userId, "set_read_receipts", { p_on: on }, ["/settings/chat"]);
+  return serviceAction(
+    ctx,
+    async () => {
+      await (await people()).setReadReceipts({ on });
+      return null;
+    },
+    { revalidate: ["/settings/chat"] },
+  );
 }
 
 export interface ChatSearchHit {
@@ -259,20 +249,15 @@ export async function searchChats(query: string, threadId?: string): Promise<Act
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "Type at least 2 letters.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  const result = await call<{ message_id: string; thread_id: string; thread_title: string; sender_name: string; excerpt: string; created_at: string }[]>(
-    ctx, session.supabase, session.userId, "search_chats", { p_q: parsed.data.q, p_thread: parsed.data.thread },
-  );
-  if (!result.ok) return result;
-  return ok(
-    (result.data ?? []).map((h) => ({
-      messageId: h.message_id,
-      threadId: h.thread_id,
-      threadTitle: h.thread_title,
-      senderName: h.sender_name,
+  return serviceAction(ctx, async () => {
+    const r = await (await messaging()).searchChats({ q: parsed.data.q, threadId: parsed.data.thread ?? "" });
+    return r.hits.map((h) => ({
+      messageId: h.messageId,
+      threadId: h.threadId,
+      threadTitle: h.threadTitle,
+      senderName: h.senderName,
       excerpt: h.excerpt,
-      timeLabel: shortTime(h.created_at),
-    })),
-  );
+      timeLabel: shortTime(h.createdAt),
+    }));
+  });
 }

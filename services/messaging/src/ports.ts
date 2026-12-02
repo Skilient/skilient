@@ -14,6 +14,10 @@ export function mediaPort(clients: ClientFactory): MediaPort {
       const f = r.files.find((x) => x.path === path);
       return f?.stored ? f.ownerId || null : null;
     },
+    async links(paths, call) {
+      const r = await clients.client(MediaService).downloadLinks({ bucket: "chat-media", paths: [...paths], ttlSeconds: 3600 }, call as CallOptions);
+      return new Map(r.links.map((l) => [l.path, l.url]));
+    },
   };
 }
 

@@ -10,7 +10,7 @@ import type { Message as Message$1 } from "@bufbuild/protobuf";
  * Describes the file skilient/messaging/v1/messaging.proto.
  */
 export const file_skilient_messaging_v1_messaging: GenFile = /*@__PURE__*/
-  fileDesc("CiVza2lsaWVudC9tZXNzYWdpbmcvdjEvbWVzc2FnaW5nLnByb3RvEhVza2lsaWVudC5tZXNzYWdpbmcudjEiKAoUR2V0T3JDcmVhdGVEbVJlcXVlc3QSEAoIdXNlcm5hbWUYASABKAkiKgoVR2V0T3JDcmVhdGVEbVJlc3BvbnNlEhEKCXRocmVhZF9pZBgBIAEoCSISChBNeVRocmVhZHNSZXF1ZXN0ItUBCgZUaHJlYWQSCgoCaWQYASABKAkSDAoEdHlwZRgCIAEoCRINCgV0aXRsZRgDIAEoCRIQCgh1c2VybmFtZRgEIAEoCRITCgthdmF0YXJfcGF0aBgFIAEoCRISCgp2ZW50dXJlX2lkGAYgASgJEhQKDGxhc3RfbWVzc2FnZRgHIAEoCRIXCg9sYXN0X21lc3NhZ2VfYXQYCCABKAkSGQoRbGFzdF9zZW5kZXJfaXNfbWUYCSABKAgSDgoGdW5yZWFkGAogASgFEg0KBW11dGVkGAsgASgIIkMKEU15VGhyZWFkc1Jlc3BvbnNlEi4KB3RocmVhZHMYASADKAsyHS5za2lsaWVudC5tZXNzYWdpbmcudjEuVGhyZWFkIhgKFlVucmVhZENoYXRDb3VudFJlcXVlc3QiKAoXVW5yZWFkQ2hhdENvdW50UmVzcG9uc2USDQoFY291bnQYASABKAUiKAoSVmVudHVyZUNoYXRSZXF1ZXN0EhIKCnZlbnR1cmVfaWQYASABKAkiKAoTVmVudHVyZUNoYXRSZXNwb25zZRIRCgl0aHJlYWRfaWQYASABKAkiKAoTVGhyZWFkUGVvcGxlUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAkiygEKFFRocmVhZFBlb3BsZVJlc3BvbnNlEkIKBnBlb3BsZRgBIAMoCzIyLnNraWxpZW50Lm1lc3NhZ2luZy52MS5UaHJlYWRQZW9wbGVSZXNwb25zZS5QZXJzb24abgoGUGVyc29uEg8KB3VzZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIQCgh1c2VybmFtZRgDIAEoCRITCgthdmF0YXJfcGF0aBgEIAEoCRIPCgdibG9ja2VkGAUgASgIEg0KBWlzX21lGAYgASgIIjUKEU11dGVUaHJlYWRSZXF1ZXN0EhEKCXRocmVhZF9pZBgBIAEoCRINCgVob3VycxgCIAEoBSIUChJNdXRlVGhyZWFkUmVzcG9uc2UiKgoVTWFya1RocmVhZFJlYWRSZXF1ZXN0EhEKCXRocmVhZF9pZBgBIAEoCSIYChZNYXJrVGhyZWFkUmVhZFJlc3BvbnNlIiUKEERtUmVjZWlwdFJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJIiQKEURtUmVjZWlwdFJlc3BvbnNlEg8KB3JlYWRfYXQYASABKAkiNAoFTWVkaWESDAoEcGF0aBgBIAEoCRINCgV3aWR0aBgCIAEoBRIOCgZoZWlnaHQYAyABKAUidwoSU2VuZE1lc3NhZ2VSZXF1ZXN0EhEKCXRocmVhZF9pZBgBIAEoCRIMCgRib2R5GAIgASgJEisKBW1lZGlhGAMgASgLMhwuc2tpbGllbnQubWVzc2FnaW5nLnYxLk1lZGlhEhMKC3JlcGx5X3RvX2lkGAQgASgJIikKE1NlbmRNZXNzYWdlUmVzcG9uc2USEgoKbWVzc2FnZV9pZBgBIAEoCSI2ChJFZGl0TWVzc2FnZVJlcXVlc3QSEgoKbWVzc2FnZV9pZBgBIAEoCRIMCgRib2R5GAIgASgJIhUKE0VkaXRNZXNzYWdlUmVzcG9uc2UiKgoURGVsZXRlTWVzc2FnZVJlcXVlc3QSEgoKbWVzc2FnZV9pZBgBIAEoCSIrChVEZWxldGVNZXNzYWdlUmVzcG9uc2USEgoKbWVkaWFfcGF0aBgBIAEoCSJJChVUaHJlYWRNZXNzYWdlc1JlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJEg4KBmJlZm9yZRgCIAEoCRINCgVsaW1pdBgDIAEoBSI2CghSZWFjdGlvbhINCgVlbW9qaRgBIAEoCRINCgVjb3VudBgCIAEoBRIMCgRtaW5lGAMgASgIIssDCgdNZXNzYWdlEgoKAmlkGAEgASgJEhEKCXNlbmRlcl9pZBgCIAEoCRIMCgRib2R5GAMgASgJEisKBW1lZGlhGAQgASgLMhwuc2tpbGllbnQubWVzc2FnaW5nLnYxLk1lZGlhEhIKCmNyZWF0ZWRfYXQYBSABKAkSEQoJZWRpdGVkX2F0GAYgASgJEg8KB2RlbGV0ZWQYByABKAgSEwoLcmVwbHlfdG9faWQYCCABKAkSFwoPcmVwbHlfc2VuZGVyX2lkGAkgASgJEhUKDXJlcGx5X2V4Y2VycHQYCiABKAkSMgoJcmVhY3Rpb25zGAsgAygLMh8uc2tpbGllbnQubWVzc2FnaW5nLnYxLlJlYWN0aW9uEg4KBnBpbm5lZBgMIAEoCBIxCgRsaW5rGA0gASgLMiMuc2tpbGllbnQubWVzc2FnaW5nLnYxLk1lc3NhZ2UuTGluaxIWCg5zaGFyZWRfcG9zdF9pZBgOIAEoCRIOCgZzaGFyZWQYDyABKAgaSgoETGluaxILCgN1cmwYASABKAkSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSEQoJc2l0ZV9uYW1lGAQgASgJIkoKFlRocmVhZE1lc3NhZ2VzUmVzcG9uc2USMAoIbWVzc2FnZXMYASADKAsyHi5za2lsaWVudC5tZXNzYWdpbmcudjEuTWVzc2FnZSI6ChVUb2dnbGVSZWFjdGlvblJlcXVlc3QSEgoKbWVzc2FnZV9pZBgBIAEoCRINCgVlbW9qaRgCIAEoCSIkChZUb2dnbGVSZWFjdGlvblJlc3BvbnNlEgoKAm9uGAEgASgIIjQKEVBpbk1lc3NhZ2VSZXF1ZXN0EhIKCm1lc3NhZ2VfaWQYASABKAkSCwoDcGluGAIgASgIIhQKElBpbk1lc3NhZ2VSZXNwb25zZSImChFUaHJlYWRQaW5zUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAkiowEKElRocmVhZFBpbnNSZXNwb25zZRI7CgRwaW5zGAEgAygLMi0uc2tpbGllbnQubWVzc2FnaW5nLnYxLlRocmVhZFBpbnNSZXNwb25zZS5QaW4aUAoDUGluEhIKCm1lc3NhZ2VfaWQYASABKAkSEQoJc2VuZGVyX2lkGAIgASgJEg8KB2V4Y2VycHQYAyABKAkSEQoJcGlubmVkX2F0GAQgASgJIjIKElNlYXJjaENoYXRzUmVxdWVzdBIJCgFxGAEgASgJEhEKCXRocmVhZF9pZBgCIAEoCSLRAQoTU2VhcmNoQ2hhdHNSZXNwb25zZRI8CgRoaXRzGAEgAygLMi4uc2tpbGllbnQubWVzc2FnaW5nLnYxLlNlYXJjaENoYXRzUmVzcG9uc2UuSGl0GnwKA0hpdBISCgptZXNzYWdlX2lkGAEgASgJEhEKCXRocmVhZF9pZBgCIAEoCRIUCgx0aHJlYWRfdGl0bGUYAyABKAkSEwoLc2VuZGVyX25hbWUYBCABKAkSDwoHZXhjZXJwdBgFIAEoCRISCgpjcmVhdGVkX2F0GAYgASgJIiAKE1NoYXJlVGFyZ2V0c1JlcXVlc3QSCQoBcRgBIAEoCSLGAQoUU2hhcmVUYXJnZXRzUmVzcG9uc2USQwoHdGFyZ2V0cxgBIAMoCzIyLnNraWxpZW50Lm1lc3NhZ2luZy52MS5TaGFyZVRhcmdldHNSZXNwb25zZS5UYXJnZXQaaQoGVGFyZ2V0EgoKAmlkGAEgASgJEgwKBHR5cGUYAiABKAkSDQoFdGl0bGUYAyABKAkSEAoIdXNlcm5hbWUYBCABKAkSEwoLYXZhdGFyX3BhdGgYBSABKAkSDwoHbGFzdF9hdBgGIAEoCSJFChBTaGFyZVBvc3RSZXF1ZXN0Eg8KB3Bvc3RfaWQYASABKAkSEgoKdGhyZWFkX2lkcxgCIAMoCRIMCgRub3RlGAMgASgJIigKEVNoYXJlUG9zdFJlc3BvbnNlEhMKC21lc3NhZ2VfaWRzGAEgAygJIicKEFVuZG9TaGFyZVJlcXVlc3QSEwoLbWVzc2FnZV9pZHMYASADKAkiJAoRVW5kb1NoYXJlUmVzcG9uc2USDwoHcmVtb3ZlZBgBIAEoBSI2ChBDYW5MaXN0ZW5SZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkSEQoJdGhyZWFkX2lkGAIgASgJIiQKEUNhbkxpc3RlblJlc3BvbnNlEg8KB2FsbG93ZWQYASABKAgihgEKGE9wZW5Db250YWN0VGhyZWFkUmVxdWVzdBISCgpzdHVkZW50X2lkGAEgASgJEhQKDHJlY3J1aXRlcl9pZBgCIAEoCRIOCgZvcmdfaWQYAyABKAkSFwoPb3BlbmluZ19tZXNzYWdlGAQgASgJEhcKD29wZW5pbmdfc2VudF9hdBgFIAEoCSIuChlPcGVuQ29udGFjdFRocmVhZFJlc3BvbnNlEhEKCXRocmVhZF9pZBgBIAEoCSInChJDbG9zZVRocmVhZFJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJIhUKE0Nsb3NlVGhyZWFkUmVzcG9uc2UiLQoWTWVzc2FnZUV4Y2VycHRzUmVxdWVzdBITCgttZXNzYWdlX2lkcxgBIAMoCSK2AQoXTWVzc2FnZUV4Y2VycHRzUmVzcG9uc2USRgoIbWVzc2FnZXMYASADKAsyNC5za2lsaWVudC5tZXNzYWdpbmcudjEuTWVzc2FnZUV4Y2VycHRzUmVzcG9uc2UuRW50cnkaUwoFRW50cnkSEgoKbWVzc2FnZV9pZBgBIAEoCRIRCgl0aHJlYWRfaWQYAiABKAkSDwoHZXhjZXJwdBgDIAEoCRISCgp2ZW50dXJlX2lkGAQgASgJIqcBChRSZXBvcnRUYXJnZXRzUmVxdWVzdBIRCgl2aWV3ZXJfaWQYASABKAkSQwoHdGFyZ2V0cxgCIAMoCzIyLnNraWxpZW50Lm1lc3NhZ2luZy52MS5SZXBvcnRUYXJnZXRzUmVxdWVzdC5UYXJnZXQSEwoLY29udGV4dF9pZHMYAyADKAkaIgoGVGFyZ2V0EgwKBHR5cGUYASABKAkSCgoCaWQYAiABKAkimgMKFVJlcG9ydFRhcmdldHNSZXNwb25zZRJACgVmYWN0cxgBIAMoCzIxLnNraWxpZW50Lm1lc3NhZ2luZy52MS5SZXBvcnRUYXJnZXRzUmVzcG9uc2UuRmFjdBJNCghtZXNzYWdlcxgCIAMoCzI7LnNraWxpZW50Lm1lc3NhZ2luZy52MS5SZXBvcnRUYXJnZXRzUmVzcG9uc2UuQ29udGV4dE1lc3NhZ2UacAoERmFjdBIMCgR0eXBlGAEgASgJEgoKAmlkGAIgASgJEhIKCnJlcG9ydGFibGUYAyABKAgSEAoIb3duZXJfaWQYBCABKAkSFQoNc25hcHNob3RfanNvbhgFIAEoCRIRCglhdXRob3JfaWQYBiABKAkafgoOQ29udGV4dE1lc3NhZ2USEgoKbWVzc2FnZV9pZBgBIAEoCRIRCglzZW5kZXJfaWQYAiABKAkSDAoEYm9keRgDIAEoCRIRCgloYWRfaW1hZ2UYBCABKAgSDwoHc2VudF9hdBgFIAEoCRITCgtpc19yZXBvcnRlZBgGIAEoCDKPFAoQTWVzc2FnaW5nU2VydmljZRJqCg1HZXRPckNyZWF0ZURtEisuc2tpbGllbnQubWVzc2FnaW5nLnYxLkdldE9yQ3JlYXRlRG1SZXF1ZXN0Giwuc2tpbGllbnQubWVzc2FnaW5nLnYxLkdldE9yQ3JlYXRlRG1SZXNwb25zZRJjCglNeVRocmVhZHMSJy5za2lsaWVudC5tZXNzYWdpbmcudjEuTXlUaHJlYWRzUmVxdWVzdBooLnNraWxpZW50Lm1lc3NhZ2luZy52MS5NeVRocmVhZHNSZXNwb25zZSIDkAIBEnUKD1VucmVhZENoYXRDb3VudBItLnNraWxpZW50Lm1lc3NhZ2luZy52MS5VbnJlYWRDaGF0Q291bnRSZXF1ZXN0Gi4uc2tpbGllbnQubWVzc2FnaW5nLnYxLlVucmVhZENoYXRDb3VudFJlc3BvbnNlIgOQAgESaQoLVmVudHVyZUNoYXQSKS5za2lsaWVudC5tZXNzYWdpbmcudjEuVmVudHVyZUNoYXRSZXF1ZXN0Giouc2tpbGllbnQubWVzc2FnaW5nLnYxLlZlbnR1cmVDaGF0UmVzcG9uc2UiA5ACARJsCgxUaHJlYWRQZW9wbGUSKi5za2lsaWVudC5tZXNzYWdpbmcudjEuVGhyZWFkUGVvcGxlUmVxdWVzdBorLnNraWxpZW50Lm1lc3NhZ2luZy52MS5UaHJlYWRQZW9wbGVSZXNwb25zZSIDkAIBEmEKCk11dGVUaHJlYWQSKC5za2lsaWVudC5tZXNzYWdpbmcudjEuTXV0ZVRocmVhZFJlcXVlc3QaKS5za2lsaWVudC5tZXNzYWdpbmcudjEuTXV0ZVRocmVhZFJlc3BvbnNlEm0KDk1hcmtUaHJlYWRSZWFkEiwuc2tpbGllbnQubWVzc2FnaW5nLnYxLk1hcmtUaHJlYWRSZWFkUmVxdWVzdBotLnNraWxpZW50Lm1lc3NhZ2luZy52MS5NYXJrVGhyZWFkUmVhZFJlc3BvbnNlEmMKCURtUmVjZWlwdBInLnNraWxpZW50Lm1lc3NhZ2luZy52MS5EbVJlY2VpcHRSZXF1ZXN0Giguc2tpbGllbnQubWVzc2FnaW5nLnYxLkRtUmVjZWlwdFJlc3BvbnNlIgOQAgESZAoLU2VuZE1lc3NhZ2USKS5za2lsaWVudC5tZXNzYWdpbmcudjEuU2VuZE1lc3NhZ2VSZXF1ZXN0Giouc2tpbGllbnQubWVzc2FnaW5nLnYxLlNlbmRNZXNzYWdlUmVzcG9uc2USZAoLRWRpdE1lc3NhZ2USKS5za2lsaWVudC5tZXNzYWdpbmcudjEuRWRpdE1lc3NhZ2VSZXF1ZXN0Giouc2tpbGllbnQubWVzc2FnaW5nLnYxLkVkaXRNZXNzYWdlUmVzcG9uc2USagoNRGVsZXRlTWVzc2FnZRIrLnNraWxpZW50Lm1lc3NhZ2luZy52MS5EZWxldGVNZXNzYWdlUmVxdWVzdBosLnNraWxpZW50Lm1lc3NhZ2luZy52MS5EZWxldGVNZXNzYWdlUmVzcG9uc2UScgoOVGhyZWFkTWVzc2FnZXMSLC5za2lsaWVudC5tZXNzYWdpbmcudjEuVGhyZWFkTWVzc2FnZXNSZXF1ZXN0Gi0uc2tpbGllbnQubWVzc2FnaW5nLnYxLlRocmVhZE1lc3NhZ2VzUmVzcG9uc2UiA5ACARJtCg5Ub2dnbGVSZWFjdGlvbhIsLnNraWxpZW50Lm1lc3NhZ2luZy52MS5Ub2dnbGVSZWFjdGlvblJlcXVlc3QaLS5za2lsaWVudC5tZXNzYWdpbmcudjEuVG9nZ2xlUmVhY3Rpb25SZXNwb25zZRJhCgpQaW5NZXNzYWdlEiguc2tpbGllbnQubWVzc2FnaW5nLnYxLlBpbk1lc3NhZ2VSZXF1ZXN0Gikuc2tpbGllbnQubWVzc2FnaW5nLnYxLlBpbk1lc3NhZ2VSZXNwb25zZRJmCgpUaHJlYWRQaW5zEiguc2tpbGllbnQubWVzc2FnaW5nLnYxLlRocmVhZFBpbnNSZXF1ZXN0Gikuc2tpbGllbnQubWVzc2FnaW5nLnYxLlRocmVhZFBpbnNSZXNwb25zZSIDkAIBEmkKC1NlYXJjaENoYXRzEikuc2tpbGllbnQubWVzc2FnaW5nLnYxLlNlYXJjaENoYXRzUmVxdWVzdBoqLnNraWxpZW50Lm1lc3NhZ2luZy52MS5TZWFyY2hDaGF0c1Jlc3BvbnNlIgOQAgESbAoMU2hhcmVUYXJnZXRzEiouc2tpbGllbnQubWVzc2FnaW5nLnYxLlNoYXJlVGFyZ2V0c1JlcXVlc3QaKy5za2lsaWVudC5tZXNzYWdpbmcudjEuU2hhcmVUYXJnZXRzUmVzcG9uc2UiA5ACARJeCglTaGFyZVBvc3QSJy5za2lsaWVudC5tZXNzYWdpbmcudjEuU2hhcmVQb3N0UmVxdWVzdBooLnNraWxpZW50Lm1lc3NhZ2luZy52MS5TaGFyZVBvc3RSZXNwb25zZRJeCglVbmRvU2hhcmUSJy5za2lsaWVudC5tZXNzYWdpbmcudjEuVW5kb1NoYXJlUmVxdWVzdBooLnNraWxpZW50Lm1lc3NhZ2luZy52MS5VbmRvU2hhcmVSZXNwb25zZRJjCglDYW5MaXN0ZW4SJy5za2lsaWVudC5tZXNzYWdpbmcudjEuQ2FuTGlzdGVuUmVxdWVzdBooLnNraWxpZW50Lm1lc3NhZ2luZy52MS5DYW5MaXN0ZW5SZXNwb25zZSIDkAIBEnYKEU9wZW5Db250YWN0VGhyZWFkEi8uc2tpbGllbnQubWVzc2FnaW5nLnYxLk9wZW5Db250YWN0VGhyZWFkUmVxdWVzdBowLnNraWxpZW50Lm1lc3NhZ2luZy52MS5PcGVuQ29udGFjdFRocmVhZFJlc3BvbnNlEmQKC0Nsb3NlVGhyZWFkEikuc2tpbGllbnQubWVzc2FnaW5nLnYxLkNsb3NlVGhyZWFkUmVxdWVzdBoqLnNraWxpZW50Lm1lc3NhZ2luZy52MS5DbG9zZVRocmVhZFJlc3BvbnNlEnUKD01lc3NhZ2VFeGNlcnB0cxItLnNraWxpZW50Lm1lc3NhZ2luZy52MS5NZXNzYWdlRXhjZXJwdHNSZXF1ZXN0Gi4uc2tpbGllbnQubWVzc2FnaW5nLnYxLk1lc3NhZ2VFeGNlcnB0c1Jlc3BvbnNlIgOQAgESagoNUmVwb3J0VGFyZ2V0cxIrLnNraWxpZW50Lm1lc3NhZ2luZy52MS5SZXBvcnRUYXJnZXRzUmVxdWVzdBosLnNraWxpZW50Lm1lc3NhZ2luZy52MS5SZXBvcnRUYXJnZXRzUmVzcG9uc2ViBnByb3RvMw");
+  fileDesc("CiVza2lsaWVudC9tZXNzYWdpbmcvdjEvbWVzc2FnaW5nLnByb3RvEhVza2lsaWVudC5tZXNzYWdpbmcudjEiKAoUR2V0T3JDcmVhdGVEbVJlcXVlc3QSEAoIdXNlcm5hbWUYASABKAkiKgoVR2V0T3JDcmVhdGVEbVJlc3BvbnNlEhEKCXRocmVhZF9pZBgBIAEoCSISChBNeVRocmVhZHNSZXF1ZXN0ItUBCgZUaHJlYWQSCgoCaWQYASABKAkSDAoEdHlwZRgCIAEoCRINCgV0aXRsZRgDIAEoCRIQCgh1c2VybmFtZRgEIAEoCRITCgthdmF0YXJfcGF0aBgFIAEoCRISCgp2ZW50dXJlX2lkGAYgASgJEhQKDGxhc3RfbWVzc2FnZRgHIAEoCRIXCg9sYXN0X21lc3NhZ2VfYXQYCCABKAkSGQoRbGFzdF9zZW5kZXJfaXNfbWUYCSABKAgSDgoGdW5yZWFkGAogASgFEg0KBW11dGVkGAsgASgIIkMKEU15VGhyZWFkc1Jlc3BvbnNlEi4KB3RocmVhZHMYASADKAsyHS5za2lsaWVudC5tZXNzYWdpbmcudjEuVGhyZWFkIiUKEEdldFRocmVhZFJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJIlMKEUdldFRocmVhZFJlc3BvbnNlEi0KBnRocmVhZBgBIAEoCzIdLnNraWxpZW50Lm1lc3NhZ2luZy52MS5UaHJlYWQSDwoHY2FuX3BpbhgCIAEoCCI1ChFJbWFnZUxpbmtzUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAkSDQoFcGF0aHMYAiADKAkidgoSSW1hZ2VMaW5rc1Jlc3BvbnNlEj0KBWxpbmtzGAEgAygLMi4uc2tpbGllbnQubWVzc2FnaW5nLnYxLkltYWdlTGlua3NSZXNwb25zZS5MaW5rGiEKBExpbmsSDAoEcGF0aBgBIAEoCRILCgN1cmwYAiABKAkiLQoWUmVhY3Rpb25TdW1tYXJ5UmVxdWVzdBITCgttZXNzYWdlX2lkcxgBIAMoCSKyAQoXUmVhY3Rpb25TdW1tYXJ5UmVzcG9uc2USRgoIbWVzc2FnZXMYASADKAsyNC5za2lsaWVudC5tZXNzYWdpbmcudjEuUmVhY3Rpb25TdW1tYXJ5UmVzcG9uc2UuRW50cnkaTwoFRW50cnkSEgoKbWVzc2FnZV9pZBgBIAEoCRIyCglyZWFjdGlvbnMYAiADKAsyHy5za2lsaWVudC5tZXNzYWdpbmcudjEuUmVhY3Rpb24iGAoWVW5yZWFkQ2hhdENvdW50UmVxdWVzdCIoChdVbnJlYWRDaGF0Q291bnRSZXNwb25zZRINCgVjb3VudBgBIAEoBSIoChJWZW50dXJlQ2hhdFJlcXVlc3QSEgoKdmVudHVyZV9pZBgBIAEoCSIoChNWZW50dXJlQ2hhdFJlc3BvbnNlEhEKCXRocmVhZF9pZBgBIAEoCSIoChNUaHJlYWRQZW9wbGVSZXF1ZXN0EhEKCXRocmVhZF9pZBgBIAEoCSLKAQoUVGhyZWFkUGVvcGxlUmVzcG9uc2USQgoGcGVvcGxlGAEgAygLMjIuc2tpbGllbnQubWVzc2FnaW5nLnYxLlRocmVhZFBlb3BsZVJlc3BvbnNlLlBlcnNvbhpuCgZQZXJzb24SDwoHdXNlcl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCHVzZXJuYW1lGAMgASgJEhMKC2F2YXRhcl9wYXRoGAQgASgJEg8KB2Jsb2NrZWQYBSABKAgSDQoFaXNfbWUYBiABKAgiNQoRTXV0ZVRocmVhZFJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJEg0KBWhvdXJzGAIgASgFIhQKEk11dGVUaHJlYWRSZXNwb25zZSIqChVNYXJrVGhyZWFkUmVhZFJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJIhgKFk1hcmtUaHJlYWRSZWFkUmVzcG9uc2UiJQoQRG1SZWNlaXB0UmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAkiJAoRRG1SZWNlaXB0UmVzcG9uc2USDwoHcmVhZF9hdBgBIAEoCSI0CgVNZWRpYRIMCgRwYXRoGAEgASgJEg0KBXdpZHRoGAIgASgFEg4KBmhlaWdodBgDIAEoBSJ3ChJTZW5kTWVzc2FnZVJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJEgwKBGJvZHkYAiABKAkSKwoFbWVkaWEYAyABKAsyHC5za2lsaWVudC5tZXNzYWdpbmcudjEuTWVkaWESEwoLcmVwbHlfdG9faWQYBCABKAkiKQoTU2VuZE1lc3NhZ2VSZXNwb25zZRISCgptZXNzYWdlX2lkGAEgASgJIjYKEkVkaXRNZXNzYWdlUmVxdWVzdBISCgptZXNzYWdlX2lkGAEgASgJEgwKBGJvZHkYAiABKAkiFQoTRWRpdE1lc3NhZ2VSZXNwb25zZSIqChREZWxldGVNZXNzYWdlUmVxdWVzdBISCgptZXNzYWdlX2lkGAEgASgJIisKFURlbGV0ZU1lc3NhZ2VSZXNwb25zZRISCgptZWRpYV9wYXRoGAEgASgJIkkKFVRocmVhZE1lc3NhZ2VzUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAkSDgoGYmVmb3JlGAIgASgJEg0KBWxpbWl0GAMgASgFIjYKCFJlYWN0aW9uEg0KBWVtb2ppGAEgASgJEg0KBWNvdW50GAIgASgFEgwKBG1pbmUYAyABKAgiywMKB01lc3NhZ2USCgoCaWQYASABKAkSEQoJc2VuZGVyX2lkGAIgASgJEgwKBGJvZHkYAyABKAkSKwoFbWVkaWEYBCABKAsyHC5za2lsaWVudC5tZXNzYWdpbmcudjEuTWVkaWESEgoKY3JlYXRlZF9hdBgFIAEoCRIRCgllZGl0ZWRfYXQYBiABKAkSDwoHZGVsZXRlZBgHIAEoCBITCgtyZXBseV90b19pZBgIIAEoCRIXCg9yZXBseV9zZW5kZXJfaWQYCSABKAkSFQoNcmVwbHlfZXhjZXJwdBgKIAEoCRIyCglyZWFjdGlvbnMYCyADKAsyHy5za2lsaWVudC5tZXNzYWdpbmcudjEuUmVhY3Rpb24SDgoGcGlubmVkGAwgASgIEjEKBGxpbmsYDSABKAsyIy5za2lsaWVudC5tZXNzYWdpbmcudjEuTWVzc2FnZS5MaW5rEhYKDnNoYXJlZF9wb3N0X2lkGA4gASgJEg4KBnNoYXJlZBgPIAEoCBpKCgRMaW5rEgsKA3VybBgBIAEoCRINCgV0aXRsZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCRIRCglzaXRlX25hbWUYBCABKAkiSgoWVGhyZWFkTWVzc2FnZXNSZXNwb25zZRIwCghtZXNzYWdlcxgBIAMoCzIeLnNraWxpZW50Lm1lc3NhZ2luZy52MS5NZXNzYWdlIjoKFVRvZ2dsZVJlYWN0aW9uUmVxdWVzdBISCgptZXNzYWdlX2lkGAEgASgJEg0KBWVtb2ppGAIgASgJIiQKFlRvZ2dsZVJlYWN0aW9uUmVzcG9uc2USCgoCb24YASABKAgiNAoRUGluTWVzc2FnZVJlcXVlc3QSEgoKbWVzc2FnZV9pZBgBIAEoCRILCgNwaW4YAiABKAgiFAoSUGluTWVzc2FnZVJlc3BvbnNlIiYKEVRocmVhZFBpbnNSZXF1ZXN0EhEKCXRocmVhZF9pZBgBIAEoCSKjAQoSVGhyZWFkUGluc1Jlc3BvbnNlEjsKBHBpbnMYASADKAsyLS5za2lsaWVudC5tZXNzYWdpbmcudjEuVGhyZWFkUGluc1Jlc3BvbnNlLlBpbhpQCgNQaW4SEgoKbWVzc2FnZV9pZBgBIAEoCRIRCglzZW5kZXJfaWQYAiABKAkSDwoHZXhjZXJwdBgDIAEoCRIRCglwaW5uZWRfYXQYBCABKAkiMgoSU2VhcmNoQ2hhdHNSZXF1ZXN0EgkKAXEYASABKAkSEQoJdGhyZWFkX2lkGAIgASgJItEBChNTZWFyY2hDaGF0c1Jlc3BvbnNlEjwKBGhpdHMYASADKAsyLi5za2lsaWVudC5tZXNzYWdpbmcudjEuU2VhcmNoQ2hhdHNSZXNwb25zZS5IaXQafAoDSGl0EhIKCm1lc3NhZ2VfaWQYASABKAkSEQoJdGhyZWFkX2lkGAIgASgJEhQKDHRocmVhZF90aXRsZRgDIAEoCRITCgtzZW5kZXJfbmFtZRgEIAEoCRIPCgdleGNlcnB0GAUgASgJEhIKCmNyZWF0ZWRfYXQYBiABKAkiIAoTU2hhcmVUYXJnZXRzUmVxdWVzdBIJCgFxGAEgASgJIsYBChRTaGFyZVRhcmdldHNSZXNwb25zZRJDCgd0YXJnZXRzGAEgAygLMjIuc2tpbGllbnQubWVzc2FnaW5nLnYxLlNoYXJlVGFyZ2V0c1Jlc3BvbnNlLlRhcmdldBppCgZUYXJnZXQSCgoCaWQYASABKAkSDAoEdHlwZRgCIAEoCRINCgV0aXRsZRgDIAEoCRIQCgh1c2VybmFtZRgEIAEoCRITCgthdmF0YXJfcGF0aBgFIAEoCRIPCgdsYXN0X2F0GAYgASgJIkUKEFNoYXJlUG9zdFJlcXVlc3QSDwoHcG9zdF9pZBgBIAEoCRISCgp0aHJlYWRfaWRzGAIgAygJEgwKBG5vdGUYAyABKAkiKAoRU2hhcmVQb3N0UmVzcG9uc2USEwoLbWVzc2FnZV9pZHMYASADKAkiJwoQVW5kb1NoYXJlUmVxdWVzdBITCgttZXNzYWdlX2lkcxgBIAMoCSIkChFVbmRvU2hhcmVSZXNwb25zZRIPCgdyZW1vdmVkGAEgASgFIjYKEENhbkxpc3RlblJlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCRIRCgl0aHJlYWRfaWQYAiABKAkiJAoRQ2FuTGlzdGVuUmVzcG9uc2USDwoHYWxsb3dlZBgBIAEoCCKGAQoYT3BlbkNvbnRhY3RUaHJlYWRSZXF1ZXN0EhIKCnN0dWRlbnRfaWQYASABKAkSFAoMcmVjcnVpdGVyX2lkGAIgASgJEg4KBm9yZ19pZBgDIAEoCRIXCg9vcGVuaW5nX21lc3NhZ2UYBCABKAkSFwoPb3BlbmluZ19zZW50X2F0GAUgASgJIi4KGU9wZW5Db250YWN0VGhyZWFkUmVzcG9uc2USEQoJdGhyZWFkX2lkGAEgASgJIicKEkNsb3NlVGhyZWFkUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAkiFQoTQ2xvc2VUaHJlYWRSZXNwb25zZSItChZNZXNzYWdlRXhjZXJwdHNSZXF1ZXN0EhMKC21lc3NhZ2VfaWRzGAEgAygJIrYBChdNZXNzYWdlRXhjZXJwdHNSZXNwb25zZRJGCghtZXNzYWdlcxgBIAMoCzI0LnNraWxpZW50Lm1lc3NhZ2luZy52MS5NZXNzYWdlRXhjZXJwdHNSZXNwb25zZS5FbnRyeRpTCgVFbnRyeRISCgptZXNzYWdlX2lkGAEgASgJEhEKCXRocmVhZF9pZBgCIAEoCRIPCgdleGNlcnB0GAMgASgJEhIKCnZlbnR1cmVfaWQYBCABKAkipwEKFFJlcG9ydFRhcmdldHNSZXF1ZXN0EhEKCXZpZXdlcl9pZBgBIAEoCRJDCgd0YXJnZXRzGAIgAygLMjIuc2tpbGllbnQubWVzc2FnaW5nLnYxLlJlcG9ydFRhcmdldHNSZXF1ZXN0LlRhcmdldBITCgtjb250ZXh0X2lkcxgDIAMoCRoiCgZUYXJnZXQSDAoEdHlwZRgBIAEoCRIKCgJpZBgCIAEoCSKaAwoVUmVwb3J0VGFyZ2V0c1Jlc3BvbnNlEkAKBWZhY3RzGAEgAygLMjEuc2tpbGllbnQubWVzc2FnaW5nLnYxLlJlcG9ydFRhcmdldHNSZXNwb25zZS5GYWN0Ek0KCG1lc3NhZ2VzGAIgAygLMjsuc2tpbGllbnQubWVzc2FnaW5nLnYxLlJlcG9ydFRhcmdldHNSZXNwb25zZS5Db250ZXh0TWVzc2FnZRpwCgRGYWN0EgwKBHR5cGUYASABKAkSCgoCaWQYAiABKAkSEgoKcmVwb3J0YWJsZRgDIAEoCBIQCghvd25lcl9pZBgEIAEoCRIVCg1zbmFwc2hvdF9qc29uGAUgASgJEhEKCWF1dGhvcl9pZBgGIAEoCRp+Cg5Db250ZXh0TWVzc2FnZRISCgptZXNzYWdlX2lkGAEgASgJEhEKCXNlbmRlcl9pZBgCIAEoCRIMCgRib2R5GAMgASgJEhEKCWhhZF9pbWFnZRgEIAEoCBIPCgdzZW50X2F0GAUgASgJEhMKC2lzX3JlcG9ydGVkGAYgASgIMtMWChBNZXNzYWdpbmdTZXJ2aWNlEmoKDUdldE9yQ3JlYXRlRG0SKy5za2lsaWVudC5tZXNzYWdpbmcudjEuR2V0T3JDcmVhdGVEbVJlcXVlc3QaLC5za2lsaWVudC5tZXNzYWdpbmcudjEuR2V0T3JDcmVhdGVEbVJlc3BvbnNlEmMKCU15VGhyZWFkcxInLnNraWxpZW50Lm1lc3NhZ2luZy52MS5NeVRocmVhZHNSZXF1ZXN0Giguc2tpbGllbnQubWVzc2FnaW5nLnYxLk15VGhyZWFkc1Jlc3BvbnNlIgOQAgESdQoPVW5yZWFkQ2hhdENvdW50Ei0uc2tpbGllbnQubWVzc2FnaW5nLnYxLlVucmVhZENoYXRDb3VudFJlcXVlc3QaLi5za2lsaWVudC5tZXNzYWdpbmcudjEuVW5yZWFkQ2hhdENvdW50UmVzcG9uc2UiA5ACARJjCglHZXRUaHJlYWQSJy5za2lsaWVudC5tZXNzYWdpbmcudjEuR2V0VGhyZWFkUmVxdWVzdBooLnNraWxpZW50Lm1lc3NhZ2luZy52MS5HZXRUaHJlYWRSZXNwb25zZSIDkAIBEmYKCkltYWdlTGlua3MSKC5za2lsaWVudC5tZXNzYWdpbmcudjEuSW1hZ2VMaW5rc1JlcXVlc3QaKS5za2lsaWVudC5tZXNzYWdpbmcudjEuSW1hZ2VMaW5rc1Jlc3BvbnNlIgOQAgESdQoPUmVhY3Rpb25TdW1tYXJ5Ei0uc2tpbGllbnQubWVzc2FnaW5nLnYxLlJlYWN0aW9uU3VtbWFyeVJlcXVlc3QaLi5za2lsaWVudC5tZXNzYWdpbmcudjEuUmVhY3Rpb25TdW1tYXJ5UmVzcG9uc2UiA5ACARJpCgtWZW50dXJlQ2hhdBIpLnNraWxpZW50Lm1lc3NhZ2luZy52MS5WZW50dXJlQ2hhdFJlcXVlc3QaKi5za2lsaWVudC5tZXNzYWdpbmcudjEuVmVudHVyZUNoYXRSZXNwb25zZSIDkAIBEmwKDFRocmVhZFBlb3BsZRIqLnNraWxpZW50Lm1lc3NhZ2luZy52MS5UaHJlYWRQZW9wbGVSZXF1ZXN0Gisuc2tpbGllbnQubWVzc2FnaW5nLnYxLlRocmVhZFBlb3BsZVJlc3BvbnNlIgOQAgESYQoKTXV0ZVRocmVhZBIoLnNraWxpZW50Lm1lc3NhZ2luZy52MS5NdXRlVGhyZWFkUmVxdWVzdBopLnNraWxpZW50Lm1lc3NhZ2luZy52MS5NdXRlVGhyZWFkUmVzcG9uc2USbQoOTWFya1RocmVhZFJlYWQSLC5za2lsaWVudC5tZXNzYWdpbmcudjEuTWFya1RocmVhZFJlYWRSZXF1ZXN0Gi0uc2tpbGllbnQubWVzc2FnaW5nLnYxLk1hcmtUaHJlYWRSZWFkUmVzcG9uc2USYwoJRG1SZWNlaXB0Eicuc2tpbGllbnQubWVzc2FnaW5nLnYxLkRtUmVjZWlwdFJlcXVlc3QaKC5za2lsaWVudC5tZXNzYWdpbmcudjEuRG1SZWNlaXB0UmVzcG9uc2UiA5ACARJkCgtTZW5kTWVzc2FnZRIpLnNraWxpZW50Lm1lc3NhZ2luZy52MS5TZW5kTWVzc2FnZVJlcXVlc3QaKi5za2lsaWVudC5tZXNzYWdpbmcudjEuU2VuZE1lc3NhZ2VSZXNwb25zZRJkCgtFZGl0TWVzc2FnZRIpLnNraWxpZW50Lm1lc3NhZ2luZy52MS5FZGl0TWVzc2FnZVJlcXVlc3QaKi5za2lsaWVudC5tZXNzYWdpbmcudjEuRWRpdE1lc3NhZ2VSZXNwb25zZRJqCg1EZWxldGVNZXNzYWdlEisuc2tpbGllbnQubWVzc2FnaW5nLnYxLkRlbGV0ZU1lc3NhZ2VSZXF1ZXN0Giwuc2tpbGllbnQubWVzc2FnaW5nLnYxLkRlbGV0ZU1lc3NhZ2VSZXNwb25zZRJyCg5UaHJlYWRNZXNzYWdlcxIsLnNraWxpZW50Lm1lc3NhZ2luZy52MS5UaHJlYWRNZXNzYWdlc1JlcXVlc3QaLS5za2lsaWVudC5tZXNzYWdpbmcudjEuVGhyZWFkTWVzc2FnZXNSZXNwb25zZSIDkAIBEm0KDlRvZ2dsZVJlYWN0aW9uEiwuc2tpbGllbnQubWVzc2FnaW5nLnYxLlRvZ2dsZVJlYWN0aW9uUmVxdWVzdBotLnNraWxpZW50Lm1lc3NhZ2luZy52MS5Ub2dnbGVSZWFjdGlvblJlc3BvbnNlEmEKClBpbk1lc3NhZ2USKC5za2lsaWVudC5tZXNzYWdpbmcudjEuUGluTWVzc2FnZVJlcXVlc3QaKS5za2lsaWVudC5tZXNzYWdpbmcudjEuUGluTWVzc2FnZVJlc3BvbnNlEmYKClRocmVhZFBpbnMSKC5za2lsaWVudC5tZXNzYWdpbmcudjEuVGhyZWFkUGluc1JlcXVlc3QaKS5za2lsaWVudC5tZXNzYWdpbmcudjEuVGhyZWFkUGluc1Jlc3BvbnNlIgOQAgESaQoLU2VhcmNoQ2hhdHMSKS5za2lsaWVudC5tZXNzYWdpbmcudjEuU2VhcmNoQ2hhdHNSZXF1ZXN0Giouc2tpbGllbnQubWVzc2FnaW5nLnYxLlNlYXJjaENoYXRzUmVzcG9uc2UiA5ACARJsCgxTaGFyZVRhcmdldHMSKi5za2lsaWVudC5tZXNzYWdpbmcudjEuU2hhcmVUYXJnZXRzUmVxdWVzdBorLnNraWxpZW50Lm1lc3NhZ2luZy52MS5TaGFyZVRhcmdldHNSZXNwb25zZSIDkAIBEl4KCVNoYXJlUG9zdBInLnNraWxpZW50Lm1lc3NhZ2luZy52MS5TaGFyZVBvc3RSZXF1ZXN0Giguc2tpbGllbnQubWVzc2FnaW5nLnYxLlNoYXJlUG9zdFJlc3BvbnNlEl4KCVVuZG9TaGFyZRInLnNraWxpZW50Lm1lc3NhZ2luZy52MS5VbmRvU2hhcmVSZXF1ZXN0Giguc2tpbGllbnQubWVzc2FnaW5nLnYxLlVuZG9TaGFyZVJlc3BvbnNlEmMKCUNhbkxpc3RlbhInLnNraWxpZW50Lm1lc3NhZ2luZy52MS5DYW5MaXN0ZW5SZXF1ZXN0Giguc2tpbGllbnQubWVzc2FnaW5nLnYxLkNhbkxpc3RlblJlc3BvbnNlIgOQAgESdgoRT3BlbkNvbnRhY3RUaHJlYWQSLy5za2lsaWVudC5tZXNzYWdpbmcudjEuT3BlbkNvbnRhY3RUaHJlYWRSZXF1ZXN0GjAuc2tpbGllbnQubWVzc2FnaW5nLnYxLk9wZW5Db250YWN0VGhyZWFkUmVzcG9uc2USZAoLQ2xvc2VUaHJlYWQSKS5za2lsaWVudC5tZXNzYWdpbmcudjEuQ2xvc2VUaHJlYWRSZXF1ZXN0Giouc2tpbGllbnQubWVzc2FnaW5nLnYxLkNsb3NlVGhyZWFkUmVzcG9uc2USdQoPTWVzc2FnZUV4Y2VycHRzEi0uc2tpbGllbnQubWVzc2FnaW5nLnYxLk1lc3NhZ2VFeGNlcnB0c1JlcXVlc3QaLi5za2lsaWVudC5tZXNzYWdpbmcudjEuTWVzc2FnZUV4Y2VycHRzUmVzcG9uc2UiA5ACARJqCg1SZXBvcnRUYXJnZXRzEisuc2tpbGllbnQubWVzc2FnaW5nLnYxLlJlcG9ydFRhcmdldHNSZXF1ZXN0Giwuc2tpbGllbnQubWVzc2FnaW5nLnYxLlJlcG9ydFRhcmdldHNSZXNwb25zZWIGcHJvdG8z");
 
 /**
  * @generated from message skilient.messaging.v1.GetOrCreateDmRequest
@@ -149,6 +149,166 @@ export const MyThreadsResponseSchema: GenMessage<MyThreadsResponse> = /*@__PURE_
   messageDesc(file_skilient_messaging_v1_messaging, 4);
 
 /**
+ * @generated from message skilient.messaging.v1.GetThreadRequest
+ */
+export type GetThreadRequest = Message$1<"skilient.messaging.v1.GetThreadRequest"> & {
+  /**
+   * @generated from field: string thread_id = 1;
+   */
+  threadId: string;
+};
+
+/**
+ * Describes the message skilient.messaging.v1.GetThreadRequest.
+ * Use `create(GetThreadRequestSchema)` to create a new message.
+ */
+export const GetThreadRequestSchema: GenMessage<GetThreadRequest> = /*@__PURE__*/
+  messageDesc(file_skilient_messaging_v1_messaging, 5);
+
+/**
+ * @generated from message skilient.messaging.v1.GetThreadResponse
+ */
+export type GetThreadResponse = Message$1<"skilient.messaging.v1.GetThreadResponse"> & {
+  /**
+   * @generated from field: skilient.messaging.v1.Thread thread = 1;
+   */
+  thread?: Thread | undefined;
+
+  /**
+   * @generated from field: bool can_pin = 2;
+   */
+  canPin: boolean;
+};
+
+/**
+ * Describes the message skilient.messaging.v1.GetThreadResponse.
+ * Use `create(GetThreadResponseSchema)` to create a new message.
+ */
+export const GetThreadResponseSchema: GenMessage<GetThreadResponse> = /*@__PURE__*/
+  messageDesc(file_skilient_messaging_v1_messaging, 6);
+
+/**
+ * @generated from message skilient.messaging.v1.ImageLinksRequest
+ */
+export type ImageLinksRequest = Message$1<"skilient.messaging.v1.ImageLinksRequest"> & {
+  /**
+   * @generated from field: string thread_id = 1;
+   */
+  threadId: string;
+
+  /**
+   * At most 50 paths.
+   *
+   * @generated from field: repeated string paths = 2;
+   */
+  paths: string[];
+};
+
+/**
+ * Describes the message skilient.messaging.v1.ImageLinksRequest.
+ * Use `create(ImageLinksRequestSchema)` to create a new message.
+ */
+export const ImageLinksRequestSchema: GenMessage<ImageLinksRequest> = /*@__PURE__*/
+  messageDesc(file_skilient_messaging_v1_messaging, 7);
+
+/**
+ * @generated from message skilient.messaging.v1.ImageLinksResponse
+ */
+export type ImageLinksResponse = Message$1<"skilient.messaging.v1.ImageLinksResponse"> & {
+  /**
+   * @generated from field: repeated skilient.messaging.v1.ImageLinksResponse.Link links = 1;
+   */
+  links: ImageLinksResponse_Link[];
+};
+
+/**
+ * Describes the message skilient.messaging.v1.ImageLinksResponse.
+ * Use `create(ImageLinksResponseSchema)` to create a new message.
+ */
+export const ImageLinksResponseSchema: GenMessage<ImageLinksResponse> = /*@__PURE__*/
+  messageDesc(file_skilient_messaging_v1_messaging, 8);
+
+/**
+ * @generated from message skilient.messaging.v1.ImageLinksResponse.Link
+ */
+export type ImageLinksResponse_Link = Message$1<"skilient.messaging.v1.ImageLinksResponse.Link"> & {
+  /**
+   * @generated from field: string path = 1;
+   */
+  path: string;
+
+  /**
+   * @generated from field: string url = 2;
+   */
+  url: string;
+};
+
+/**
+ * Describes the message skilient.messaging.v1.ImageLinksResponse.Link.
+ * Use `create(ImageLinksResponse_LinkSchema)` to create a new message.
+ */
+export const ImageLinksResponse_LinkSchema: GenMessage<ImageLinksResponse_Link> = /*@__PURE__*/
+  messageDesc(file_skilient_messaging_v1_messaging, 8, 0);
+
+/**
+ * @generated from message skilient.messaging.v1.ReactionSummaryRequest
+ */
+export type ReactionSummaryRequest = Message$1<"skilient.messaging.v1.ReactionSummaryRequest"> & {
+  /**
+   * At most 100 messages.
+   *
+   * @generated from field: repeated string message_ids = 1;
+   */
+  messageIds: string[];
+};
+
+/**
+ * Describes the message skilient.messaging.v1.ReactionSummaryRequest.
+ * Use `create(ReactionSummaryRequestSchema)` to create a new message.
+ */
+export const ReactionSummaryRequestSchema: GenMessage<ReactionSummaryRequest> = /*@__PURE__*/
+  messageDesc(file_skilient_messaging_v1_messaging, 9);
+
+/**
+ * @generated from message skilient.messaging.v1.ReactionSummaryResponse
+ */
+export type ReactionSummaryResponse = Message$1<"skilient.messaging.v1.ReactionSummaryResponse"> & {
+  /**
+   * @generated from field: repeated skilient.messaging.v1.ReactionSummaryResponse.Entry messages = 1;
+   */
+  messages: ReactionSummaryResponse_Entry[];
+};
+
+/**
+ * Describes the message skilient.messaging.v1.ReactionSummaryResponse.
+ * Use `create(ReactionSummaryResponseSchema)` to create a new message.
+ */
+export const ReactionSummaryResponseSchema: GenMessage<ReactionSummaryResponse> = /*@__PURE__*/
+  messageDesc(file_skilient_messaging_v1_messaging, 10);
+
+/**
+ * @generated from message skilient.messaging.v1.ReactionSummaryResponse.Entry
+ */
+export type ReactionSummaryResponse_Entry = Message$1<"skilient.messaging.v1.ReactionSummaryResponse.Entry"> & {
+  /**
+   * @generated from field: string message_id = 1;
+   */
+  messageId: string;
+
+  /**
+   * @generated from field: repeated skilient.messaging.v1.Reaction reactions = 2;
+   */
+  reactions: Reaction[];
+};
+
+/**
+ * Describes the message skilient.messaging.v1.ReactionSummaryResponse.Entry.
+ * Use `create(ReactionSummaryResponse_EntrySchema)` to create a new message.
+ */
+export const ReactionSummaryResponse_EntrySchema: GenMessage<ReactionSummaryResponse_Entry> = /*@__PURE__*/
+  messageDesc(file_skilient_messaging_v1_messaging, 10, 0);
+
+/**
  * @generated from message skilient.messaging.v1.UnreadChatCountRequest
  */
 export type UnreadChatCountRequest = Message$1<"skilient.messaging.v1.UnreadChatCountRequest"> & {
@@ -159,7 +319,7 @@ export type UnreadChatCountRequest = Message$1<"skilient.messaging.v1.UnreadChat
  * Use `create(UnreadChatCountRequestSchema)` to create a new message.
  */
 export const UnreadChatCountRequestSchema: GenMessage<UnreadChatCountRequest> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 5);
+  messageDesc(file_skilient_messaging_v1_messaging, 11);
 
 /**
  * @generated from message skilient.messaging.v1.UnreadChatCountResponse
@@ -176,7 +336,7 @@ export type UnreadChatCountResponse = Message$1<"skilient.messaging.v1.UnreadCha
  * Use `create(UnreadChatCountResponseSchema)` to create a new message.
  */
 export const UnreadChatCountResponseSchema: GenMessage<UnreadChatCountResponse> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 6);
+  messageDesc(file_skilient_messaging_v1_messaging, 12);
 
 /**
  * @generated from message skilient.messaging.v1.VentureChatRequest
@@ -193,7 +353,7 @@ export type VentureChatRequest = Message$1<"skilient.messaging.v1.VentureChatReq
  * Use `create(VentureChatRequestSchema)` to create a new message.
  */
 export const VentureChatRequestSchema: GenMessage<VentureChatRequest> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 7);
+  messageDesc(file_skilient_messaging_v1_messaging, 13);
 
 /**
  * @generated from message skilient.messaging.v1.VentureChatResponse
@@ -212,7 +372,7 @@ export type VentureChatResponse = Message$1<"skilient.messaging.v1.VentureChatRe
  * Use `create(VentureChatResponseSchema)` to create a new message.
  */
 export const VentureChatResponseSchema: GenMessage<VentureChatResponse> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 8);
+  messageDesc(file_skilient_messaging_v1_messaging, 14);
 
 /**
  * @generated from message skilient.messaging.v1.ThreadPeopleRequest
@@ -229,7 +389,7 @@ export type ThreadPeopleRequest = Message$1<"skilient.messaging.v1.ThreadPeopleR
  * Use `create(ThreadPeopleRequestSchema)` to create a new message.
  */
 export const ThreadPeopleRequestSchema: GenMessage<ThreadPeopleRequest> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 9);
+  messageDesc(file_skilient_messaging_v1_messaging, 15);
 
 /**
  * @generated from message skilient.messaging.v1.ThreadPeopleResponse
@@ -246,7 +406,7 @@ export type ThreadPeopleResponse = Message$1<"skilient.messaging.v1.ThreadPeople
  * Use `create(ThreadPeopleResponseSchema)` to create a new message.
  */
 export const ThreadPeopleResponseSchema: GenMessage<ThreadPeopleResponse> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 10);
+  messageDesc(file_skilient_messaging_v1_messaging, 16);
 
 /**
  * @generated from message skilient.messaging.v1.ThreadPeopleResponse.Person
@@ -288,7 +448,7 @@ export type ThreadPeopleResponse_Person = Message$1<"skilient.messaging.v1.Threa
  * Use `create(ThreadPeopleResponse_PersonSchema)` to create a new message.
  */
 export const ThreadPeopleResponse_PersonSchema: GenMessage<ThreadPeopleResponse_Person> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 10, 0);
+  messageDesc(file_skilient_messaging_v1_messaging, 16, 0);
 
 /**
  * @generated from message skilient.messaging.v1.MuteThreadRequest
@@ -310,7 +470,7 @@ export type MuteThreadRequest = Message$1<"skilient.messaging.v1.MuteThreadReque
  * Use `create(MuteThreadRequestSchema)` to create a new message.
  */
 export const MuteThreadRequestSchema: GenMessage<MuteThreadRequest> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 11);
+  messageDesc(file_skilient_messaging_v1_messaging, 17);
 
 /**
  * @generated from message skilient.messaging.v1.MuteThreadResponse
@@ -323,7 +483,7 @@ export type MuteThreadResponse = Message$1<"skilient.messaging.v1.MuteThreadResp
  * Use `create(MuteThreadResponseSchema)` to create a new message.
  */
 export const MuteThreadResponseSchema: GenMessage<MuteThreadResponse> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 12);
+  messageDesc(file_skilient_messaging_v1_messaging, 18);
 
 /**
  * @generated from message skilient.messaging.v1.MarkThreadReadRequest
@@ -340,7 +500,7 @@ export type MarkThreadReadRequest = Message$1<"skilient.messaging.v1.MarkThreadR
  * Use `create(MarkThreadReadRequestSchema)` to create a new message.
  */
 export const MarkThreadReadRequestSchema: GenMessage<MarkThreadReadRequest> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 13);
+  messageDesc(file_skilient_messaging_v1_messaging, 19);
 
 /**
  * @generated from message skilient.messaging.v1.MarkThreadReadResponse
@@ -353,7 +513,7 @@ export type MarkThreadReadResponse = Message$1<"skilient.messaging.v1.MarkThread
  * Use `create(MarkThreadReadResponseSchema)` to create a new message.
  */
 export const MarkThreadReadResponseSchema: GenMessage<MarkThreadReadResponse> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 14);
+  messageDesc(file_skilient_messaging_v1_messaging, 20);
 
 /**
  * @generated from message skilient.messaging.v1.DmReceiptRequest
@@ -370,7 +530,7 @@ export type DmReceiptRequest = Message$1<"skilient.messaging.v1.DmReceiptRequest
  * Use `create(DmReceiptRequestSchema)` to create a new message.
  */
 export const DmReceiptRequestSchema: GenMessage<DmReceiptRequest> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 15);
+  messageDesc(file_skilient_messaging_v1_messaging, 21);
 
 /**
  * @generated from message skilient.messaging.v1.DmReceiptResponse
@@ -387,7 +547,7 @@ export type DmReceiptResponse = Message$1<"skilient.messaging.v1.DmReceiptRespon
  * Use `create(DmReceiptResponseSchema)` to create a new message.
  */
 export const DmReceiptResponseSchema: GenMessage<DmReceiptResponse> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 16);
+  messageDesc(file_skilient_messaging_v1_messaging, 22);
 
 /**
  * @generated from message skilient.messaging.v1.Media
@@ -414,7 +574,7 @@ export type Media = Message$1<"skilient.messaging.v1.Media"> & {
  * Use `create(MediaSchema)` to create a new message.
  */
 export const MediaSchema: GenMessage<Media> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 17);
+  messageDesc(file_skilient_messaging_v1_messaging, 23);
 
 /**
  * @generated from message skilient.messaging.v1.SendMessageRequest
@@ -446,7 +606,7 @@ export type SendMessageRequest = Message$1<"skilient.messaging.v1.SendMessageReq
  * Use `create(SendMessageRequestSchema)` to create a new message.
  */
 export const SendMessageRequestSchema: GenMessage<SendMessageRequest> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 18);
+  messageDesc(file_skilient_messaging_v1_messaging, 24);
 
 /**
  * @generated from message skilient.messaging.v1.SendMessageResponse
@@ -463,7 +623,7 @@ export type SendMessageResponse = Message$1<"skilient.messaging.v1.SendMessageRe
  * Use `create(SendMessageResponseSchema)` to create a new message.
  */
 export const SendMessageResponseSchema: GenMessage<SendMessageResponse> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 19);
+  messageDesc(file_skilient_messaging_v1_messaging, 25);
 
 /**
  * @generated from message skilient.messaging.v1.EditMessageRequest
@@ -485,7 +645,7 @@ export type EditMessageRequest = Message$1<"skilient.messaging.v1.EditMessageReq
  * Use `create(EditMessageRequestSchema)` to create a new message.
  */
 export const EditMessageRequestSchema: GenMessage<EditMessageRequest> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 20);
+  messageDesc(file_skilient_messaging_v1_messaging, 26);
 
 /**
  * @generated from message skilient.messaging.v1.EditMessageResponse
@@ -498,7 +658,7 @@ export type EditMessageResponse = Message$1<"skilient.messaging.v1.EditMessageRe
  * Use `create(EditMessageResponseSchema)` to create a new message.
  */
 export const EditMessageResponseSchema: GenMessage<EditMessageResponse> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 21);
+  messageDesc(file_skilient_messaging_v1_messaging, 27);
 
 /**
  * @generated from message skilient.messaging.v1.DeleteMessageRequest
@@ -515,7 +675,7 @@ export type DeleteMessageRequest = Message$1<"skilient.messaging.v1.DeleteMessag
  * Use `create(DeleteMessageRequestSchema)` to create a new message.
  */
 export const DeleteMessageRequestSchema: GenMessage<DeleteMessageRequest> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 22);
+  messageDesc(file_skilient_messaging_v1_messaging, 28);
 
 /**
  * @generated from message skilient.messaging.v1.DeleteMessageResponse
@@ -532,7 +692,7 @@ export type DeleteMessageResponse = Message$1<"skilient.messaging.v1.DeleteMessa
  * Use `create(DeleteMessageResponseSchema)` to create a new message.
  */
 export const DeleteMessageResponseSchema: GenMessage<DeleteMessageResponse> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 23);
+  messageDesc(file_skilient_messaging_v1_messaging, 29);
 
 /**
  * @generated from message skilient.messaging.v1.ThreadMessagesRequest
@@ -559,7 +719,7 @@ export type ThreadMessagesRequest = Message$1<"skilient.messaging.v1.ThreadMessa
  * Use `create(ThreadMessagesRequestSchema)` to create a new message.
  */
 export const ThreadMessagesRequestSchema: GenMessage<ThreadMessagesRequest> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 24);
+  messageDesc(file_skilient_messaging_v1_messaging, 30);
 
 /**
  * @generated from message skilient.messaging.v1.Reaction
@@ -586,7 +746,7 @@ export type Reaction = Message$1<"skilient.messaging.v1.Reaction"> & {
  * Use `create(ReactionSchema)` to create a new message.
  */
 export const ReactionSchema: GenMessage<Reaction> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 25);
+  messageDesc(file_skilient_messaging_v1_messaging, 31);
 
 /**
  * @generated from message skilient.messaging.v1.Message
@@ -673,7 +833,7 @@ export type Message = Message$1<"skilient.messaging.v1.Message"> & {
  * Use `create(MessageSchema)` to create a new message.
  */
 export const MessageSchema: GenMessage<Message> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 26);
+  messageDesc(file_skilient_messaging_v1_messaging, 32);
 
 /**
  * @generated from message skilient.messaging.v1.Message.Link
@@ -705,7 +865,7 @@ export type Message_Link = Message$1<"skilient.messaging.v1.Message.Link"> & {
  * Use `create(Message_LinkSchema)` to create a new message.
  */
 export const Message_LinkSchema: GenMessage<Message_Link> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 26, 0);
+  messageDesc(file_skilient_messaging_v1_messaging, 32, 0);
 
 /**
  * @generated from message skilient.messaging.v1.ThreadMessagesResponse
@@ -722,7 +882,7 @@ export type ThreadMessagesResponse = Message$1<"skilient.messaging.v1.ThreadMess
  * Use `create(ThreadMessagesResponseSchema)` to create a new message.
  */
 export const ThreadMessagesResponseSchema: GenMessage<ThreadMessagesResponse> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 27);
+  messageDesc(file_skilient_messaging_v1_messaging, 33);
 
 /**
  * @generated from message skilient.messaging.v1.ToggleReactionRequest
@@ -744,7 +904,7 @@ export type ToggleReactionRequest = Message$1<"skilient.messaging.v1.ToggleReact
  * Use `create(ToggleReactionRequestSchema)` to create a new message.
  */
 export const ToggleReactionRequestSchema: GenMessage<ToggleReactionRequest> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 28);
+  messageDesc(file_skilient_messaging_v1_messaging, 34);
 
 /**
  * @generated from message skilient.messaging.v1.ToggleReactionResponse
@@ -761,7 +921,7 @@ export type ToggleReactionResponse = Message$1<"skilient.messaging.v1.ToggleReac
  * Use `create(ToggleReactionResponseSchema)` to create a new message.
  */
 export const ToggleReactionResponseSchema: GenMessage<ToggleReactionResponse> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 29);
+  messageDesc(file_skilient_messaging_v1_messaging, 35);
 
 /**
  * @generated from message skilient.messaging.v1.PinMessageRequest
@@ -783,7 +943,7 @@ export type PinMessageRequest = Message$1<"skilient.messaging.v1.PinMessageReque
  * Use `create(PinMessageRequestSchema)` to create a new message.
  */
 export const PinMessageRequestSchema: GenMessage<PinMessageRequest> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 30);
+  messageDesc(file_skilient_messaging_v1_messaging, 36);
 
 /**
  * @generated from message skilient.messaging.v1.PinMessageResponse
@@ -796,7 +956,7 @@ export type PinMessageResponse = Message$1<"skilient.messaging.v1.PinMessageResp
  * Use `create(PinMessageResponseSchema)` to create a new message.
  */
 export const PinMessageResponseSchema: GenMessage<PinMessageResponse> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 31);
+  messageDesc(file_skilient_messaging_v1_messaging, 37);
 
 /**
  * @generated from message skilient.messaging.v1.ThreadPinsRequest
@@ -813,7 +973,7 @@ export type ThreadPinsRequest = Message$1<"skilient.messaging.v1.ThreadPinsReque
  * Use `create(ThreadPinsRequestSchema)` to create a new message.
  */
 export const ThreadPinsRequestSchema: GenMessage<ThreadPinsRequest> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 32);
+  messageDesc(file_skilient_messaging_v1_messaging, 38);
 
 /**
  * @generated from message skilient.messaging.v1.ThreadPinsResponse
@@ -830,7 +990,7 @@ export type ThreadPinsResponse = Message$1<"skilient.messaging.v1.ThreadPinsResp
  * Use `create(ThreadPinsResponseSchema)` to create a new message.
  */
 export const ThreadPinsResponseSchema: GenMessage<ThreadPinsResponse> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 33);
+  messageDesc(file_skilient_messaging_v1_messaging, 39);
 
 /**
  * @generated from message skilient.messaging.v1.ThreadPinsResponse.Pin
@@ -862,7 +1022,7 @@ export type ThreadPinsResponse_Pin = Message$1<"skilient.messaging.v1.ThreadPins
  * Use `create(ThreadPinsResponse_PinSchema)` to create a new message.
  */
 export const ThreadPinsResponse_PinSchema: GenMessage<ThreadPinsResponse_Pin> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 33, 0);
+  messageDesc(file_skilient_messaging_v1_messaging, 39, 0);
 
 /**
  * @generated from message skilient.messaging.v1.SearchChatsRequest
@@ -884,7 +1044,7 @@ export type SearchChatsRequest = Message$1<"skilient.messaging.v1.SearchChatsReq
  * Use `create(SearchChatsRequestSchema)` to create a new message.
  */
 export const SearchChatsRequestSchema: GenMessage<SearchChatsRequest> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 34);
+  messageDesc(file_skilient_messaging_v1_messaging, 40);
 
 /**
  * @generated from message skilient.messaging.v1.SearchChatsResponse
@@ -901,7 +1061,7 @@ export type SearchChatsResponse = Message$1<"skilient.messaging.v1.SearchChatsRe
  * Use `create(SearchChatsResponseSchema)` to create a new message.
  */
 export const SearchChatsResponseSchema: GenMessage<SearchChatsResponse> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 35);
+  messageDesc(file_skilient_messaging_v1_messaging, 41);
 
 /**
  * @generated from message skilient.messaging.v1.SearchChatsResponse.Hit
@@ -943,7 +1103,7 @@ export type SearchChatsResponse_Hit = Message$1<"skilient.messaging.v1.SearchCha
  * Use `create(SearchChatsResponse_HitSchema)` to create a new message.
  */
 export const SearchChatsResponse_HitSchema: GenMessage<SearchChatsResponse_Hit> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 35, 0);
+  messageDesc(file_skilient_messaging_v1_messaging, 41, 0);
 
 /**
  * @generated from message skilient.messaging.v1.ShareTargetsRequest
@@ -960,7 +1120,7 @@ export type ShareTargetsRequest = Message$1<"skilient.messaging.v1.ShareTargetsR
  * Use `create(ShareTargetsRequestSchema)` to create a new message.
  */
 export const ShareTargetsRequestSchema: GenMessage<ShareTargetsRequest> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 36);
+  messageDesc(file_skilient_messaging_v1_messaging, 42);
 
 /**
  * @generated from message skilient.messaging.v1.ShareTargetsResponse
@@ -977,7 +1137,7 @@ export type ShareTargetsResponse = Message$1<"skilient.messaging.v1.ShareTargets
  * Use `create(ShareTargetsResponseSchema)` to create a new message.
  */
 export const ShareTargetsResponseSchema: GenMessage<ShareTargetsResponse> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 37);
+  messageDesc(file_skilient_messaging_v1_messaging, 43);
 
 /**
  * @generated from message skilient.messaging.v1.ShareTargetsResponse.Target
@@ -1019,7 +1179,7 @@ export type ShareTargetsResponse_Target = Message$1<"skilient.messaging.v1.Share
  * Use `create(ShareTargetsResponse_TargetSchema)` to create a new message.
  */
 export const ShareTargetsResponse_TargetSchema: GenMessage<ShareTargetsResponse_Target> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 37, 0);
+  messageDesc(file_skilient_messaging_v1_messaging, 43, 0);
 
 /**
  * @generated from message skilient.messaging.v1.SharePostRequest
@@ -1048,7 +1208,7 @@ export type SharePostRequest = Message$1<"skilient.messaging.v1.SharePostRequest
  * Use `create(SharePostRequestSchema)` to create a new message.
  */
 export const SharePostRequestSchema: GenMessage<SharePostRequest> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 38);
+  messageDesc(file_skilient_messaging_v1_messaging, 44);
 
 /**
  * @generated from message skilient.messaging.v1.SharePostResponse
@@ -1065,7 +1225,7 @@ export type SharePostResponse = Message$1<"skilient.messaging.v1.SharePostRespon
  * Use `create(SharePostResponseSchema)` to create a new message.
  */
 export const SharePostResponseSchema: GenMessage<SharePostResponse> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 39);
+  messageDesc(file_skilient_messaging_v1_messaging, 45);
 
 /**
  * @generated from message skilient.messaging.v1.UndoShareRequest
@@ -1082,7 +1242,7 @@ export type UndoShareRequest = Message$1<"skilient.messaging.v1.UndoShareRequest
  * Use `create(UndoShareRequestSchema)` to create a new message.
  */
 export const UndoShareRequestSchema: GenMessage<UndoShareRequest> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 40);
+  messageDesc(file_skilient_messaging_v1_messaging, 46);
 
 /**
  * @generated from message skilient.messaging.v1.UndoShareResponse
@@ -1099,7 +1259,7 @@ export type UndoShareResponse = Message$1<"skilient.messaging.v1.UndoShareRespon
  * Use `create(UndoShareResponseSchema)` to create a new message.
  */
 export const UndoShareResponseSchema: GenMessage<UndoShareResponse> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 41);
+  messageDesc(file_skilient_messaging_v1_messaging, 47);
 
 /**
  * @generated from message skilient.messaging.v1.CanListenRequest
@@ -1121,7 +1281,7 @@ export type CanListenRequest = Message$1<"skilient.messaging.v1.CanListenRequest
  * Use `create(CanListenRequestSchema)` to create a new message.
  */
 export const CanListenRequestSchema: GenMessage<CanListenRequest> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 42);
+  messageDesc(file_skilient_messaging_v1_messaging, 48);
 
 /**
  * @generated from message skilient.messaging.v1.CanListenResponse
@@ -1138,7 +1298,7 @@ export type CanListenResponse = Message$1<"skilient.messaging.v1.CanListenRespon
  * Use `create(CanListenResponseSchema)` to create a new message.
  */
 export const CanListenResponseSchema: GenMessage<CanListenResponse> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 43);
+  messageDesc(file_skilient_messaging_v1_messaging, 49);
 
 /**
  * @generated from message skilient.messaging.v1.OpenContactThreadRequest
@@ -1177,7 +1337,7 @@ export type OpenContactThreadRequest = Message$1<"skilient.messaging.v1.OpenCont
  * Use `create(OpenContactThreadRequestSchema)` to create a new message.
  */
 export const OpenContactThreadRequestSchema: GenMessage<OpenContactThreadRequest> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 44);
+  messageDesc(file_skilient_messaging_v1_messaging, 50);
 
 /**
  * @generated from message skilient.messaging.v1.OpenContactThreadResponse
@@ -1194,7 +1354,7 @@ export type OpenContactThreadResponse = Message$1<"skilient.messaging.v1.OpenCon
  * Use `create(OpenContactThreadResponseSchema)` to create a new message.
  */
 export const OpenContactThreadResponseSchema: GenMessage<OpenContactThreadResponse> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 45);
+  messageDesc(file_skilient_messaging_v1_messaging, 51);
 
 /**
  * @generated from message skilient.messaging.v1.CloseThreadRequest
@@ -1211,7 +1371,7 @@ export type CloseThreadRequest = Message$1<"skilient.messaging.v1.CloseThreadReq
  * Use `create(CloseThreadRequestSchema)` to create a new message.
  */
 export const CloseThreadRequestSchema: GenMessage<CloseThreadRequest> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 46);
+  messageDesc(file_skilient_messaging_v1_messaging, 52);
 
 /**
  * @generated from message skilient.messaging.v1.CloseThreadResponse
@@ -1224,7 +1384,7 @@ export type CloseThreadResponse = Message$1<"skilient.messaging.v1.CloseThreadRe
  * Use `create(CloseThreadResponseSchema)` to create a new message.
  */
 export const CloseThreadResponseSchema: GenMessage<CloseThreadResponse> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 47);
+  messageDesc(file_skilient_messaging_v1_messaging, 53);
 
 /**
  * @generated from message skilient.messaging.v1.MessageExcerptsRequest
@@ -1241,7 +1401,7 @@ export type MessageExcerptsRequest = Message$1<"skilient.messaging.v1.MessageExc
  * Use `create(MessageExcerptsRequestSchema)` to create a new message.
  */
 export const MessageExcerptsRequestSchema: GenMessage<MessageExcerptsRequest> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 48);
+  messageDesc(file_skilient_messaging_v1_messaging, 54);
 
 /**
  * @generated from message skilient.messaging.v1.MessageExcerptsResponse
@@ -1258,7 +1418,7 @@ export type MessageExcerptsResponse = Message$1<"skilient.messaging.v1.MessageEx
  * Use `create(MessageExcerptsResponseSchema)` to create a new message.
  */
 export const MessageExcerptsResponseSchema: GenMessage<MessageExcerptsResponse> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 49);
+  messageDesc(file_skilient_messaging_v1_messaging, 55);
 
 /**
  * @generated from message skilient.messaging.v1.MessageExcerptsResponse.Entry
@@ -1292,7 +1452,7 @@ export type MessageExcerptsResponse_Entry = Message$1<"skilient.messaging.v1.Mes
  * Use `create(MessageExcerptsResponse_EntrySchema)` to create a new message.
  */
 export const MessageExcerptsResponse_EntrySchema: GenMessage<MessageExcerptsResponse_Entry> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 49, 0);
+  messageDesc(file_skilient_messaging_v1_messaging, 55, 0);
 
 /**
  * @generated from message skilient.messaging.v1.ReportTargetsRequest
@@ -1323,7 +1483,7 @@ export type ReportTargetsRequest = Message$1<"skilient.messaging.v1.ReportTarget
  * Use `create(ReportTargetsRequestSchema)` to create a new message.
  */
 export const ReportTargetsRequestSchema: GenMessage<ReportTargetsRequest> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 50);
+  messageDesc(file_skilient_messaging_v1_messaging, 56);
 
 /**
  * @generated from message skilient.messaging.v1.ReportTargetsRequest.Target
@@ -1347,7 +1507,7 @@ export type ReportTargetsRequest_Target = Message$1<"skilient.messaging.v1.Repor
  * Use `create(ReportTargetsRequest_TargetSchema)` to create a new message.
  */
 export const ReportTargetsRequest_TargetSchema: GenMessage<ReportTargetsRequest_Target> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 50, 0);
+  messageDesc(file_skilient_messaging_v1_messaging, 56, 0);
 
 /**
  * @generated from message skilient.messaging.v1.ReportTargetsResponse
@@ -1371,7 +1531,7 @@ export type ReportTargetsResponse = Message$1<"skilient.messaging.v1.ReportTarge
  * Use `create(ReportTargetsResponseSchema)` to create a new message.
  */
 export const ReportTargetsResponseSchema: GenMessage<ReportTargetsResponse> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 51);
+  messageDesc(file_skilient_messaging_v1_messaging, 57);
 
 /**
  * @generated from message skilient.messaging.v1.ReportTargetsResponse.Fact
@@ -1420,7 +1580,7 @@ export type ReportTargetsResponse_Fact = Message$1<"skilient.messaging.v1.Report
  * Use `create(ReportTargetsResponse_FactSchema)` to create a new message.
  */
 export const ReportTargetsResponse_FactSchema: GenMessage<ReportTargetsResponse_Fact> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 51, 0);
+  messageDesc(file_skilient_messaging_v1_messaging, 57, 0);
 
 /**
  * @generated from message skilient.messaging.v1.ReportTargetsResponse.ContextMessage
@@ -1462,7 +1622,7 @@ export type ReportTargetsResponse_ContextMessage = Message$1<"skilient.messaging
  * Use `create(ReportTargetsResponse_ContextMessageSchema)` to create a new message.
  */
 export const ReportTargetsResponse_ContextMessageSchema: GenMessage<ReportTargetsResponse_ContextMessage> = /*@__PURE__*/
-  messageDesc(file_skilient_messaging_v1_messaging, 51, 1);
+  messageDesc(file_skilient_messaging_v1_messaging, 57, 1);
 
 /**
  * messaging: chat threads (DMs and venture team chats), members, messages, reactions, pins, read receipts,
@@ -1509,6 +1669,39 @@ export const MessagingService: GenService<{
     methodKind: "unary";
     input: typeof UnreadChatCountRequestSchema;
     output: typeof UnreadChatCountResponseSchema;
+  },
+  /**
+   * GetThread is one thread the viewer is in, even before its first message (a new DM), with whether the viewer
+   * may pin in it (the venture owner, in the team chat). Refuses with not_in_chat for anyone else.
+   *
+   * @generated from rpc skilient.messaging.v1.MessagingService.GetThread
+   */
+  getThread: {
+    methodKind: "unary";
+    input: typeof GetThreadRequestSchema;
+    output: typeof GetThreadResponseSchema;
+  },
+  /**
+   * ImageLinks signs short-lived links for the images of a thread's messages, for the thread's members only
+   * (chat-media is private; media signs for messaging, which checks membership and that each path is a
+   * message image of that thread).
+   *
+   * @generated from rpc skilient.messaging.v1.MessagingService.ImageLinks
+   */
+  imageLinks: {
+    methodKind: "unary";
+    input: typeof ImageLinksRequestSchema;
+    output: typeof ImageLinksResponseSchema;
+  },
+  /**
+   * ReactionSummary is each message's reactions for the viewer (members only; blocked people's left out).
+   *
+   * @generated from rpc skilient.messaging.v1.MessagingService.ReactionSummary
+   */
+  reactionSummary: {
+    methodKind: "unary";
+    input: typeof ReactionSummaryRequestSchema;
+    output: typeof ReactionSummaryResponseSchema;
   },
   /**
    * VentureChat is a venture's team chat, if the viewer is in it.

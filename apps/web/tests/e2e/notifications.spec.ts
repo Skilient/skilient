@@ -1,16 +1,16 @@
 import AxeBuilder from "@axe-core/playwright";
-import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
-import { createStudent, hasBackend, signInWithPassword, watchConsole } from "./support";
+import { ConnectError } from "@connectrpc/connect";
+import { EmailChannel, NotifyService } from "@skilient/contracts/notify/v1/notify_pb";
+import { client, createStudent, hasBackend, signInWithPassword, watchConsole } from "./support";
 
 /**
  * Phase 3 slice 2 (PRD 5.11): a friend request lights the receiver's bell live; opening
  * the notification marks it read and lands on the request; the sender hears about the
- * accept; mark all read; email settings per category (no instant email for team news);
- * nobody can write a notification through the API.
+ * accept; mark all read; email settings per category (no instant email for team news).
  */
 test.describe("Notifications", () => {
-  test.skip(!hasBackend, "needs the local Supabase stack");
+  test.skip(!hasBackend, "needs the E2E stack");
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== "desktop", "account flows run once, on desktop");
   });
@@ -94,12 +94,13 @@ test.describe("Notifications", () => {
     await page.keyboard.press("ArrowLeft");
     await expect(page.getByTestId("pref-team").getByRole("status")).toContainText("Saved: daily digest for your teams.");
 
-    const url = process.env.E2E_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!;
-    const api = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } });
-    await api.auth.signInWithPassword({ email: student.email, password: student.password });
-    const insert = await api.from("notifications").insert({ user_id: student.id, type: "friend_request", entity_type: "x", entity_id: student.id });
-    expect(insert.error?.code).toBe("42501");
-    const pref = await api.rpc("set_notification_pref", { p_category: "team", p_channel: "instant_email" });
-    expect(pref.error?.code).toBe("22023");
+    // No method writes a notification (only notify's own consumers do); a team notice can't be set to instant email.
+    const refused = await client(NotifyService, student.token)
+      .setPref({ category: "team", channel: EmailChannel.INSTANT_EMAIL })
+      .then(
+        () => null,
+        (e: unknown) => ConnectError.from(e).metadata.get("x-refusal"),
+      );
+    expect(refused).toBe("not_instant");
   });
 });

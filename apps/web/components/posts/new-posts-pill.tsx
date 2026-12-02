@@ -3,7 +3,10 @@
 import { ArrowUp } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { subscribe } from "@/lib/realtime/client";
+
+/** The Global Feed's topic id; a university's feed uses the university's id (packages/platform/src/realtime.ts). */
+const GLOBAL_FEED = "00000000-0000-0000-0000-000000000000";
 
 /**
  * "New posts" pill (PRD 5.6): new posts in this feed never jump in mid-scroll; the pill
@@ -14,25 +17,12 @@ export function NewPostsPill({ userId, scope, universityId }: { userId: string; 
   const [count, setCount] = useState(0);
 
   useEffect(() => {
-    const supabase = createClient();
-    let alive = true;
-    let channel: ReturnType<typeof supabase.channel> | null = null;
-    void supabase.realtime.setAuth().then(() => {
-      if (!alive) return;
-      channel = supabase
-        .channel(`feed:${scope}:${userId}`)
-        .on("postgres_changes", { event: "INSERT", schema: "public", table: "posts" }, (payload) => {
-          const row = payload.new as { author_id?: string; audience?: string; university_id?: string | null };
-          if (row.author_id === userId) return;
-          const inScope = scope === "global" ? row.audience === "global" : row.university_id === universityId;
-          if (inScope) setCount((c) => c + 1);
-        })
-        .subscribe();
+    const feed = scope === "global" ? GLOBAL_FEED : universityId;
+    if (!feed) return;
+    // Content publishes `post.created` on the feed's topic; realtime checks that the reader may listen.
+    return subscribe(`feed:${feed}`, (m) => {
+      if (m.event === "post.created" && m.payload["author_id"] !== userId) setCount((c) => c + 1);
     });
-    return () => {
-      alive = false;
-      if (channel) void supabase.removeChannel(channel);
-    };
   }, [userId, scope, universityId]);
 
   if (!count) return null;

@@ -3,14 +3,18 @@
 import { z } from "zod";
 import { actionContext } from "@/lib/actions/context";
 import { fail, fieldErrors, ok, type ActionResult } from "@/lib/actions/result";
-import { call, NO_SESSION, REFUSALS, sentence, signedIn } from "@/lib/actions/rpc";
 import { getFeed, listPosts, FEED_FILTERS, type PostPage } from "@/lib/data/posts";
-import { removeContentImages, storeContentImages } from "@/lib/images/content-images";
+import { storeImages } from "@/lib/images/store-images";
+import { NO_SESSION, serviceAction } from "@/lib/services/action";
+import { content } from "@/lib/services/content";
+import { people } from "@/lib/services/people";
+import { actionError, reasonOf } from "@/lib/services/refusals";
+import { viewerId } from "@/lib/services/server";
 
 /**
- * Posts (PRD 5.6, 5.28). Limits are enforced again in SQL (create_post and friends), so
- * calling these directly with bad input is refused either way. Images are re-encoded here
- * (EXIF/GPS stripped) and stored before the post is written; a refused post removes them.
+ * Posts (PRD 5.6, 5.28) through content (W13). Content re-checks every limit and who may do what, so calling
+ * these directly with bad input is refused either way. Images are re-encoded here (EXIF/GPS stripped) and
+ * stored through media before the post is written; content checks each path with media and attaches it.
  */
 
 const uuid = z.uuid();
@@ -50,36 +54,31 @@ export async function createPost(formData: FormData): Promise<ActionResult<{ id:
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "Images go on general and invite posts.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  const { supabase, userId } = session;
+  const userId = await viewerId();
+  if (!userId) {
+    ctx.done("refused", { error_code: "no_session" });
+    return NO_SESSION;
+  }
 
-  const stored = await storeContentImages(supabase, userId, files);
+  const stored = await storeImages(files);
   if (!stored.ok) {
     ctx.done(stored.code === "upload_failed" ? "error" : "refused", { error_code: stored.code, user_id: userId });
     return fail(stored.code, stored.message, { requestId: ctx.requestId });
   }
 
-  const p: Record<string, unknown> = { type: input.type, body: input.body, media: stored.images };
-  if (input.type !== "announcement") p.audience = input.audience;
-  if (input.type === "invite") p.venture_id = input.ventureId;
-  if (input.type === "announcement") p.pin_days = input.pinDays;
-  if ((input.type === "general" || input.type === "poll") && input.societyId) p.society_id = input.societyId;
-  if (input.type === "poll") p.poll = { options: input.options, days: input.days };
-
-  const { data, error } = await supabase.rpc("create_post", { p: p as never });
-  if (error || !data) {
-    const orphan = await removeContentImages(supabase, stored.images.map((i) => i.path));
-    const code = REFUSALS[error?.code ?? ""];
-    if (code) {
-      ctx.done("refused", { error_code: code, user_id: userId, orphan_left: orphan });
-      return fail(code, code === "rate_limited" ? "Wait 30 seconds between posts." : sentence(error!.message));
-    }
-    ctx.done("error", { error_code: error?.code ?? "no_row_written", user_id: userId, orphan_left: orphan });
-    return fail("unavailable", "Couldn't publish your post. Try again.", { requestId: ctx.requestId });
-  }
-  ctx.done("ok", { user_id: userId, type: input.type, images: stored.images.length });
-  return ok({ id: data });
+  return serviceAction(ctx, async () => {
+    const r = await (await content()).createPost({
+      type: input.type,
+      audience: input.type === "announcement" ? "" : input.audience,
+      body: input.body,
+      media: stored.images,
+      ventureId: input.type === "invite" ? input.ventureId : "",
+      societyId: (input.type === "general" || input.type === "poll") && input.societyId ? input.societyId : "",
+      poll: input.type === "poll" ? { options: input.options, days: input.days } : undefined,
+      pinDays: input.type === "announcement" ? input.pinDays : 0,
+    });
+    return { id: r.postId };
+  });
 }
 
 export async function editPost(postId: string, text: string): Promise<ActionResult> {
@@ -89,9 +88,10 @@ export async function editPost(postId: string, text: string): Promise<ActionResu
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "Posts are 1 to 2,000 characters.", { fields: { body: "Posts are 1 to 2,000 characters." } });
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call(ctx, session.supabase, session.userId, "edit_post", { p_post: parsed.data.id, p_body: parsed.data.body });
+  return serviceAction(ctx, async () => {
+    await (await content()).editPost({ postId: parsed.data.id, body: parsed.data.body });
+    return null;
+  });
 }
 
 export async function deletePost(postId: string): Promise<ActionResult> {
@@ -100,17 +100,11 @@ export async function deletePost(postId: string): Promise<ActionResult> {
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "That post doesn't exist.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  const { data, error } = await session.supabase.rpc("delete_post", { p_post: postId });
-  if (error) {
-    const code = REFUSALS[error.code ?? ""] ?? "unavailable";
-    ctx.done(code === "unavailable" ? "error" : "refused", { error_code: code, user_id: session.userId });
-    return fail(code, code === "unavailable" ? "Couldn't delete the post. Try again." : sentence(error.message), { requestId: ctx.requestId });
-  }
-  const orphan = await removeContentImages(session.supabase, data ?? []);
-  ctx.done("ok", { user_id: session.userId, orphan_left: orphan });
-  return ok(null);
+  // The post's files go when content's `post.removed` reaches media; web removes nothing.
+  return serviceAction(ctx, async () => {
+    await (await content()).deletePost({ postId });
+    return null;
+  });
 }
 
 export async function votePoll(postId: string, position: number): Promise<ActionResult> {
@@ -120,9 +114,10 @@ export async function votePoll(postId: string, position: number): Promise<Action
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "Pick one of the options.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call(ctx, session.supabase, session.userId, "vote_poll", { p_post: parsed.data.id, p_position: parsed.data.position });
+  return serviceAction(ctx, async () => {
+    await (await content()).votePoll({ postId: parsed.data.id, position: parsed.data.position });
+    return null;
+  });
 }
 
 export async function rsvpEvent(postId: string, status: "going" | "interested" | null): Promise<ActionResult> {
@@ -132,19 +127,20 @@ export async function rsvpEvent(postId: string, status: "going" | "interested" |
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "Choose Going or Interested.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call(ctx, session.supabase, session.userId, "rsvp_event", { p_post: parsed.data.id, p_status: parsed.data.status });
+  return serviceAction(ctx, async () => {
+    await (await content()).rsvpEvent({ postId: parsed.data.id, status: parsed.data.status ?? "" });
+    return null;
+  });
 }
 
-/** Next page for infinite scroll (reads only; RLS decides what comes back). */
+/** Next page for infinite scroll (reads only; content decides what comes back). */
 export async function loadMorePosts(scope: string, filter: string, cursor: string, authorId?: string): Promise<ActionResult<PostPage>> {
   const ctx = await actionContext("posts.page");
   const parsed = z
     .object({
       scope: z.enum(["university", "global", "author"]),
       filter: z.enum(FEED_FILTERS),
-      cursor: z.string().max(100),
+      cursor: z.string().max(120),
       authorId: uuid.optional(),
     })
     .safeParse({ scope, filter, cursor, authorId });
@@ -152,17 +148,10 @@ export async function loadMorePosts(scope: string, filter: string, cursor: strin
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "Refresh the page to load more.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  try {
+  return serviceAction(ctx, async () => {
     const { scope, filter, cursor, authorId } = parsed.data;
-    const page = scope === "author" ? await listPosts({ scope, filter, cursor, authorId }) : await getFeed(scope, filter, cursor);
-    ctx.done("ok", { user_id: session.userId, count: page.posts.length });
-    return ok(page);
-  } catch {
-    ctx.done("error", { error_code: "list_failed", user_id: session.userId });
-    return fail("unavailable", "Couldn't load more posts. Try again.", { requestId: ctx.requestId });
-  }
+    return scope === "author" ? await listPosts({ scope, filter, cursor, authorId }) : await getFeed(scope, filter, cursor);
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -178,24 +167,10 @@ export async function addComment(postId: string, parentId: string | null, text: 
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "Comments are 1 to 1,000 characters.", { fields: { body: "Comments are 1 to 1,000 characters." } });
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  const { data, error } = await session.supabase.rpc("add_comment", {
-    p_post: parsed.data.post,
-    p_parent: parsed.data.parent as string,
-    p_body: parsed.data.body,
+  return serviceAction(ctx, async () => {
+    const r = await (await content()).addComment({ postId: parsed.data.post, parentId: parsed.data.parent ?? "", body: parsed.data.body });
+    return { id: r.commentId };
   });
-  if (error || !data) {
-    const code = REFUSALS[error?.code ?? ""];
-    if (code) {
-      ctx.done("refused", { error_code: code, user_id: session.userId });
-      return fail(code, code === "rate_limited" ? "Wait 10 seconds between comments." : sentence(error!.message));
-    }
-    ctx.done("error", { error_code: error?.code ?? "no_row_written", user_id: session.userId });
-    return fail("unavailable", "Couldn't post your comment. Try again.", { requestId: ctx.requestId });
-  }
-  ctx.done("ok", { user_id: session.userId });
-  return ok({ id: data });
 }
 
 export async function deleteComment(commentId: string): Promise<ActionResult> {
@@ -204,9 +179,10 @@ export async function deleteComment(commentId: string): Promise<ActionResult> {
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "That comment doesn't exist.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call(ctx, session.supabase, session.userId, "delete_comment", { p_comment: commentId });
+  return serviceAction(ctx, async () => {
+    await (await content()).deleteComment({ commentId });
+    return null;
+  });
 }
 
 export async function pinComment(commentId: string, pin: boolean): Promise<ActionResult> {
@@ -215,9 +191,10 @@ export async function pinComment(commentId: string, pin: boolean): Promise<Actio
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "That comment doesn't exist.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call(ctx, session.supabase, session.userId, "pin_comment", { p_comment: commentId, p_pin: pin === true });
+  return serviceAction(ctx, async () => {
+    await (await content()).pinComment({ commentId, pin: pin === true });
+    return null;
+  });
 }
 
 export async function hidePost(postId: string, hide: boolean): Promise<ActionResult> {
@@ -226,9 +203,10 @@ export async function hidePost(postId: string, hide: boolean): Promise<ActionRes
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "That post doesn't exist.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call(ctx, session.supabase, session.userId, "hide_post", { p_post: postId, p_hide: hide === true });
+  return serviceAction(ctx, async () => {
+    await (await content()).hidePost({ postId, hide: hide === true });
+    return null;
+  });
 }
 
 export async function muteUser(username: string, mute: boolean): Promise<ActionResult> {
@@ -238,10 +216,11 @@ export async function muteUser(username: string, mute: boolean): Promise<ActionR
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "That person doesn't exist.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
   // No revalidation: refreshing the feed would drop the card before its Undo notice shows.
-  return call(ctx, session.supabase, session.userId, "mute_user", { p_username: parsed.data, p_mute: mute === true });
+  return serviceAction(ctx, async () => {
+    await (await people()).muteUser({ username: parsed.data, mute: mute === true });
+    return null;
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -256,9 +235,7 @@ export async function recordViews(postIds: string[]): Promise<ActionResult<numbe
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "Nothing to record.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call<number>(ctx, session.supabase, session.userId, "record_views", { p_ids: [...new Set(parsed.data)] });
+  return serviceAction(ctx, async () => (await (await content()).recordViews({ postIds: [...new Set(parsed.data)] })).recorded);
 }
 
 export async function answerSurvey(postId: string, answer: boolean, latencyMs: number): Promise<ActionResult> {
@@ -270,12 +247,9 @@ export async function answerSurvey(postId: string, answer: boolean, latencyMs: n
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "Answer yes or no.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call(ctx, session.supabase, session.userId, "answer_survey", {
-    p_post: parsed.data.id,
-    p_answer: parsed.data.answer,
-    p_latency_ms: parsed.data.latency,
+  return serviceAction(ctx, async () => {
+    await (await content()).answerSurvey({ postId: parsed.data.id, answer: parsed.data.answer, latencyMs: parsed.data.latency });
+    return null;
   });
 }
 
@@ -287,17 +261,28 @@ export interface InsightRow {
   weightedRate: number | null;
 }
 
-/** Paid (PRD 5.28): the author's full breakdown. Refused in SQL without the entitlement. */
+/** Paid (PRD 5.28): the author's full breakdown. Content refuses without the entitlement (`insights_paid`). */
 export async function getPostInsights(postId: string): Promise<ActionResult<InsightRow[]>> {
   const ctx = await actionContext("survey.insights");
   if (!uuid.safeParse(postId).success) {
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "That post doesn't exist.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  const result = await call<{ dimension: string; label: string; ticks: number; crosses: number; weighted_rate: number | null }[]>(
-    ctx, session.supabase, session.userId, "post_insights", { p_post: postId });
-  if (!result.ok) return result.code === "forbidden" ? fail("upgrade", "Post insights come with Student Pro.") : result;
-  return ok(result.data.map((r) => ({ dimension: r.dimension, label: r.label, ticks: r.ticks, crosses: r.crosses, weightedRate: r.weighted_rate })));
+  const userId = await viewerId();
+  if (!userId) {
+    ctx.done("refused", { error_code: "no_session" });
+    return NO_SESSION;
+  }
+  try {
+    const r = await (await content()).postInsights({ postId });
+    ctx.done("ok", { user_id: userId });
+    return ok(r.rows.map((x) => ({ dimension: x.dimension, label: x.label, ticks: x.ticks, crosses: x.crosses, weightedRate: x.weightedRate < 0 ? null : x.weightedRate })));
+  } catch (error) {
+    if (reasonOf(error, "content") === "insights_paid") {
+      ctx.done("refused", { error_code: "upgrade", user_id: userId });
+      return fail("upgrade", "Post insights come with Student Pro.");
+    }
+    ctx.done("error", { error_code: "insights_failed", user_id: userId });
+    return actionError(error, ctx.requestId, "content");
+  }
 }

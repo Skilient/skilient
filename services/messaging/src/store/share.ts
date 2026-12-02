@@ -1,4 +1,4 @@
-import { appendEvents } from "@skilient/platform";
+import { appendEvents, publishRealtime } from "@skilient/platform";
 import { refused } from "../refusals";
 import { canViewProfile, dmBlocked, type Db, type Tx } from "./db";
 import { sendMessage } from "./messages";
@@ -67,6 +67,8 @@ export async function undoShare(tx: Tx, me: string | null, messageIds: readonly 
      where id = any(${messageIds as string[]}::uuid[]) and sender_id = ${me} and shared and created_at > now() - interval '15 seconds'
     returning id::text, thread_id::text`;
   if (gone.length === 0) throw refused("undo_late");
+  // Open tabs drop the message as if it was never sent (the row is gone, not blanked as a deleted message is).
+  for (const g of gone) await publishRealtime(tx, { topic: `thread:${g.thread_id}`, event: "message.removed", payload: { id: g.id } });
   // notify takes back the chat notices those messages raised (W9).
   const byThread = new Map<string, string[]>();
   for (const g of gone) byThread.set(g.thread_id, [...(byThread.get(g.thread_id) ?? []), g.id]);

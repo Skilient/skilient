@@ -3,36 +3,31 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { subscribe } from "@/lib/realtime/client";
 
-/** Header "Chat" link with the unread count, live over Realtime (PRD 5.9 unread badges). */
+/** Header "Chat" link with the unread count: the shell's count, live from messaging's `badge {key: chat}` on user:{id} (PRD 5.9). */
 export function ChatNavLink({ userId }: { userId: string }) {
   const pathname = usePathname();
   const [count, setCount] = useState(0);
   useEffect(() => {
-    const supabase = createClient();
     let alive = true;
-    let channel: ReturnType<typeof supabase.channel> | null = null;
     const refresh = () =>
-      supabase.rpc("unread_chat_count").then(({ data }) => {
-        if (alive && typeof data === "number") setCount(data);
-      });
-    void refresh();
-    void supabase.realtime.setAuth().then(() => {
-      if (!alive) return;
-      channel = supabase
-        .channel(`chat-badge:${userId}`)
-        .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_messages" }, (payload) => {
-          if ((payload.new as { sender_id?: string }).sender_id !== userId) setTimeout(() => void refresh(), 1500);
+      fetch("/api/shell/badges", { cache: "no-store" })
+        .then((r) => (r.ok ? (r.json() as Promise<{ chat?: number }>) : null))
+        .then((d) => {
+          if (alive && typeof d?.chat === "number") setCount(d.chat);
         })
-        .subscribe();
+        .catch(() => undefined);
+    void refresh();
+    const stop = subscribe(`user:${userId}`, (m) => {
+      if (m.event === "badge" && m.payload["key"] === "chat" && typeof m.payload["count"] === "number") setCount(m.payload["count"] as number);
     });
     const onFocus = () => void refresh();
     window.addEventListener("focus", onFocus);
     return () => {
       alive = false;
       window.removeEventListener("focus", onFocus);
-      if (channel) void supabase.removeChannel(channel);
+      stop();
     };
   }, [userId, pathname]);
   return (

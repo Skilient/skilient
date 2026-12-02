@@ -1,7 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
-import { createClient } from "@supabase/supabase-js";
+import { MessagingService } from "@skilient/contracts/messaging/v1/messaging_pb";
 import { expect, test, type Page } from "@playwright/test";
-import { adminClient, createStudent, hasBackend, signInWithPassword, watchConsole, type TestStudent } from "./support";
+import { client, createStudent, hasBackend, signInWithPassword, watchConsole } from "./support";
+import { befriend, openDm, ventureTeam } from "./social-helpers";
 
 /**
  * Phase 3 slice 8 (PRD 5.28 "Chat"): typing shows on the other side; a reply quotes its
@@ -10,7 +11,7 @@ import { adminClient, createStudent, hasBackend, signInWithPassword, watchConsol
  * across chats and within a thread; the venture owner pins a message the team sees.
  */
 test.describe("Chat extras", () => {
-  test.skip(!hasBackend, "needs the local Supabase stack");
+  test.skip(!hasBackend, "needs the E2E stack");
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== "desktop", "account flows run once, on desktop");
   });
@@ -19,12 +20,6 @@ test.describe("Chat extras", () => {
     await expect(page).toHaveTitle(/\S/);
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
     expect(results.violations.map((v) => `${label} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
-  }
-
-  function apiAs(student: TestStudent) {
-    const url = process.env.E2E_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!;
-    const api = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } });
-    return api.auth.signInWithPassword({ email: student.email, password: student.password }).then(() => api);
   }
 
   // Match on the message's own text, not a reply's quote of it.
@@ -36,9 +31,8 @@ test.describe("Chat extras", () => {
     const tag = Date.now().toString(36);
     const a = await createStudent({ domain: "nutech.edu.pk", fullName: "Asma Extras" });
     const b = await createStudent({ domain: "nutech.edu.pk", fullName: "Bilal Extras" });
-    const [x, y] = a.id < b.id ? [a.id, b.id] : [b.id, a.id];
-    await adminClient().from("friendships").insert({ user_id_a: x, user_id_b: y });
-    const { data: threadId } = await (await apiAs(a)).rpc("get_or_create_dm", { p_username: b.username });
+    await befriend(a, b);
+    const threadId = await openDm(a, b);
     const threadUrl = `/chat/${threadId}`;
 
     await signInWithPassword(page, a.email, a.password);
@@ -116,13 +110,8 @@ test.describe("Chat extras", () => {
     await expect(page.getByText("No messages match.")).toBeVisible();
 
     // Pins: the venture owner pins a team message; the team sees it; members can't pin.
-    const aApi = await apiAs(a);
-    const { data: ventureId } = await aApi.rpc("create_venture", { p: { type: "project", title: `Pin test ${tag}`, description: "d" } });
-    const bApi = await apiAs(b);
-    const { data: app } = await bApi.rpc("apply_to_venture", { p_venture: ventureId, p_message: "In" });
-    await aApi.rpc("decide_application", { p_thread: app, p_accept: true });
-    const { data: groupId } = await aApi.rpc("venture_chat", { p_venture: ventureId });
-    await aApi.rpc("send_message", { p_thread: groupId, p_body: "Demo day is 14 March" });
+    const { groupId } = await ventureTeam(a, b, `Pin test ${tag}`);
+    await client(MessagingService, a.token).sendMessage({ threadId: groupId, body: "Demo day is 14 March", replyToId: "" });
     await page.goto(`/chat/${groupId}`);
     await bPage.goto(`/chat/${groupId}`);
     await expect(message(bPage, "Demo day")).toBeVisible();

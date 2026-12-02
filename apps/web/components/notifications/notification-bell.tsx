@@ -4,39 +4,30 @@ import { Bell } from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { subscribe } from "@/lib/realtime/client";
 
 /**
- * Header bell with the unread count (PRD 5.11): read from unread_notification_count(),
- * refreshed live by a Realtime subscription on the user's own notifications and on each
- * navigation.
+ * Header bell with the unread count (PRD 5.11): the shell's count (/api/shell/badges, notify's unread count),
+ * re-read on each navigation, and live from notify's `badge {key: notifications}` on user:{id}.
  */
 export function NotificationBell({ userId }: { userId: string }) {
   const pathname = usePathname();
   const [count, setCount] = useState(0);
 
   useEffect(() => {
-    const supabase = createClient();
     let alive = true;
-    let channel: ReturnType<typeof supabase.channel> | null = null;
-    const refresh = () =>
-      supabase.rpc("unread_notification_count").then(({ data }) => {
-        if (alive && typeof data === "number") setCount(data);
-      });
-    void refresh();
-    // Realtime applies RLS with the socket's token: load the signed-in JWT before joining.
-    void supabase.realtime.setAuth().then(() => {
-      if (!alive) return;
-      channel = supabase
-        .channel(`notifications:${userId}`)
-        .on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${userId}` }, () => {
-          void refresh();
-        })
-        .subscribe();
+    fetch("/api/shell/badges", { cache: "no-store" })
+      .then((r) => (r.ok ? (r.json() as Promise<{ notifications?: number }>) : null))
+      .then((d) => {
+        if (alive && typeof d?.notifications === "number") setCount(d.notifications);
+      })
+      .catch(() => undefined);
+    const stop = subscribe(`user:${userId}`, (m) => {
+      if (m.event === "badge" && m.payload["key"] === "notifications" && typeof m.payload["count"] === "number") setCount(m.payload["count"] as number);
     });
     return () => {
       alive = false;
-      if (channel) void supabase.removeChannel(channel);
+      stop();
     };
   }, [userId, pathname]);
 

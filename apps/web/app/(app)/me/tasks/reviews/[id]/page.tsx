@@ -6,7 +6,7 @@ import { ActionButton } from "@/components/societies/action-button";
 import { Badge } from "@/components/ui";
 import { acceptTaskReview, declineTaskReview } from "@/lib/actions/growth";
 import { getTaskReview } from "@/lib/data/growth";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/data/service-errors";
 
 export const metadata: Metadata = { title: "Review a proof task" };
 
@@ -27,7 +27,7 @@ export default async function TaskReviewPage({ params }: PageProps<"/me/tasks/re
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const r = await getTaskReview(id).catch((err: unknown) => {
-    if (isRefusal(err, "P0002", "42501", "22P02")) notFound();
+    if (isRefusal(err, "not_found", "forbidden", "invalid_input")) notFound();
     throw err;
   });
   return (

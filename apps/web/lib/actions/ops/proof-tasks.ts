@@ -1,12 +1,12 @@
 "use server";
 
 import { z } from "zod";
-import { rpcAction } from "@/lib/actions/recruit-run";
+import { proofAction } from "@/lib/actions/proof-run";
+import { work } from "@/lib/services/work";
 
 /**
- * The proof-task bank (PRD 5.32), edited in /ops/config/tasks like the code-check prompts. SQL
- * (`ops_save_proof_task`) requires a trust reviewer on two-factor and writes ops_audit_log with
- * before and after. There are no student-written tasks.
+ * The proof-task bank (PRD 5.32), edited in /ops/config/tasks like the code-check prompts. Work
+ * (`OpsSaveProofTask`) requires a trust reviewer on two-factor and audits before and after. There are no student-written tasks.
  */
 const schema = z.object({
   id: z.uuid().nullable(),
@@ -23,16 +23,23 @@ const schema = z.object({
 });
 
 export async function saveProofTask(input: unknown) {
-  return rpcAction<typeof schema, string>({
+  return proofAction<typeof schema, string>({
     name: "ops.proof_task_save",
     schema,
     input,
-    fn: "ops_save_proof_task",
-    args: (v) => ({
-      p_id: v.id,
-      p: { skill_id: v.skillId, title: v.title, difficulty: v.difficulty, brief: v.brief, checklist: v.checklist, active: v.active },
-      p_reason: v.reason,
-    }),
+    run: async (v) =>
+      (
+        await (await work()).opsSaveProofTask({
+          id: v.id ?? "",
+          skillId: v.skillId,
+          title: v.title,
+          difficulty: v.difficulty,
+          brief: v.brief,
+          checklist: v.checklist,
+          active: v.active,
+          reason: v.reason,
+        })
+      ).id,
     revalidate: ["/ops/config/tasks", "/ops/audit"],
   });
 }

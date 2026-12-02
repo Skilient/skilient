@@ -7,7 +7,7 @@ import { ActionButton } from "@/components/societies/action-button";
 import { Avatar, Badge, buttonClass, EmptyState } from "@/components/ui";
 import { cancelSwapSession, decideSwapNote, endSwap, respondSwapSession } from "@/lib/actions/growth";
 import { getSwap } from "@/lib/data/growth";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/data/service-errors";
 import { CLOSE_REASON_LABELS, hoursLabel, NO_SHOW_REASONS, SESSION_STATUS_LABELS, SWAP_STATUS_LABELS } from "@/lib/growth/constants";
 import { formatCode } from "@/supabase/functions/_shared/cv/sign.ts";
 
@@ -22,7 +22,7 @@ export default async function SwapPage({ params }: PageProps<"/swaps/[id]">) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const s = await getSwap(id).catch((err: unknown) => {
-    if (isRefusal(err, "P0002", "42501", "22P02")) notFound();
+    if (isRefusal(err, "not_found", "forbidden", "invalid_input")) notFound();
     throw err;
   });
   const teacherName = s.role === "teacher" ? "you" : s.other.firstName;

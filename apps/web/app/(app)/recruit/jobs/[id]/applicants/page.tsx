@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ApplicantBoard } from "@/components/recruit/applicant-board";
 import { EmptyState } from "@/components/ui";
 import { getMyOrg } from "@/lib/features/organizations/data";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/services/doc";
 import { getApplicants } from "@/lib/features/job-applications/data";
 
 export const metadata: Metadata = { title: "Applicants" };

@@ -3,10 +3,9 @@ import { notFound } from "next/navigation";
 import { Card, PageTitle } from "@/components/uni/page-parts";
 import { RpcForm, type FormAction } from "@/components/uni/rpc-form";
 import { decideClaim } from "@/lib/actions/uni";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/services/doc";
 import { getOpsClaim } from "@/lib/data/uni";
 import { dayLabel } from "@/lib/format/time";
-import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "University claim" };
 
@@ -21,8 +20,7 @@ export default async function ClaimCasePage({ params }: PageProps<"/ops/universi
     if (isRefusal(err, "P0002", "42501")) notFound();
     throw err;
   }
-  const supabase = await createClient();
-  const letter = c.letter_path ? (await supabase.storage.from("university-claims").createSignedUrl(c.letter_path, 60)).data?.signedUrl : null;
+  const letter = c.letter_url;
   return (
     <main className="flex flex-col gap-6">
       <PageTitle title={`Claim: ${c.university}`}>Sent {dayLabel(c.created_at)} · {c.status}</PageTitle>

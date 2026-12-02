@@ -7,11 +7,11 @@ import { actionContext } from "@/lib/actions/context";
 import { fail, fieldErrors, ok, type ActionResult } from "@/lib/actions/result";
 import { sendEmail } from "@/lib/email/send";
 import { universityRequestEmail } from "@/lib/email/templates";
-import { rateLimit } from "@/lib/security/rate-limit";
 import { verifyTurnstile } from "@/lib/security/turnstile";
-import { createClient } from "@/lib/supabase/server";
+import { isRefusal } from "@/lib/services/doc";
+import { market } from "@/lib/services/market";
 import { people } from "@/lib/services/people";
-import { reasonOf, refusalText, sentence } from "@/lib/services/refusals";
+import { reasonOf, refusalText, sentence, translate } from "@/lib/services/refusals";
 
 /**
  * "Request it" from the landing email field (PRD 5.1). Signed out: Zod, a honeypot,
@@ -134,9 +134,6 @@ const leadSchema = z.object({
   kind: z.enum(["university", "recruiter"]).default("university"),
 });
 
-const LEADS_PER_IP = 5;
-const LEADS_ALL = 200;
-
 export async function submitSalesLead(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
   const ctx = await actionContext("marketing.submit_sales_lead");
   const values = Object.fromEntries(
@@ -159,35 +156,25 @@ export async function submitSalesLead(_prev: ActionResult | null, formData: Form
     return fail("captcha", "Complete the check that you're human, then try again.", { requestId: ctx.requestId });
   }
 
-  const supabase = await createClient();
-  const [ipOk, allOk] = await Promise.all([
-    rateLimit(supabase, "sales_lead", ctx.ip ?? "unknown", LEADS_PER_IP, 3600),
-    rateLimit(supabase, "sales_lead_all", "all", LEADS_ALL, 3600),
-  ]);
-  if (!ipOk || !allOk) {
-    ctx.done("refused", { error_code: "rate_limited" });
-    return fail("rate_limited", universitiesPage.talk.rateLimited);
-  }
-
-  const { error } = await supabase.rpc("submit_sales_lead", {
-    p_name: input.name,
-    p_role: input.role,
-    p_organisation: input.organisation,
-    p_email: input.email,
-    p_message: input.message,
-    p_kind: input.kind,
-  });
-  if (error) {
+  try {
+    // Market keeps the address per network and overall (5 an hour, 200 an hour) from the hash of the caller's address.
+    await (await market()).submitSalesLead({ kind: input.kind, name: input.name, role: input.role, organisation: input.organisation, email: input.email, message: input.message, ipHash: ctx.ipHash ?? "" });
+  } catch (error) {
     // One open lead per address: the visitor already reached us, so this reads as sent.
-    if (error.code === "23505") {
+    if (isRefusal(error, "23505")) {
       ctx.done("ok", { status: "exists" });
       return ok(null);
     }
-    if (error.code === "22023") {
-      ctx.done("refused", { error_code: "refused" });
-      return fail("refused", error.message);
+    if (isRefusal(error, "54000")) {
+      ctx.done("refused", { error_code: "rate_limited" });
+      return fail("rate_limited", universitiesPage.talk.rateLimited);
     }
-    ctx.done("error", { error_code: error.code ?? "unknown" });
+    const t = translate(error, "market");
+    if (t.refused) {
+      ctx.done("refused", { error_code: "refused" });
+      return fail("refused", t.message);
+    }
+    ctx.done("error", { error_code: "unavailable" });
     return fail("unavailable", "We couldn't send your message. Try again in a minute.", { requestId: ctx.requestId });
   }
   ctx.done("ok", { status: "created" });

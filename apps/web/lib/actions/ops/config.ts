@@ -3,7 +3,9 @@
 import { z } from "zod";
 import { actionContext } from "@/lib/actions/context";
 import { fail, type ActionResult } from "@/lib/actions/result";
-import { call, NO_SESSION, signedIn } from "@/lib/actions/rpc";
+import { serviceAction } from "@/lib/services/action";
+import { trust } from "@/lib/services/trust";
+import { billing } from "@/lib/services/billing";
 
 /**
  * Platform config, plan prices and the skill dictionary (PRD 5.26). SQL checks the role (super
@@ -29,15 +31,10 @@ export async function saveConfig(key: string, json: string, why: string, expecte
     ctx.done("refused", { error_code: "invalid_json" });
     return fail("invalid_input", "That isn't valid JSON.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call<number>(
+  return serviceAction(
     ctx,
-    session.supabase,
-    session.userId,
-    "ops_set_config",
-    { p_key: key, p_value: value, p_reason: parsed.data.why, p_expected: parsed.data.expectedVersion ?? 0 },
-    ["/ops/config", `/ops/config/${key}`, "/ops/audit"],
+    async () => (await (await trust()).opsSetConfig({ key, valueJson: JSON.stringify(value), reason: parsed.data.why, expectedVersion: parsed.data.expectedVersion ?? 0 })).version,
+    { revalidate: ["/ops/config", `/ops/config/${key}`, "/ops/audit"] },
   );
 }
 
@@ -52,21 +49,15 @@ export async function setPlanPrice(planId: string, pkr: string, usd: string, why
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", parsed.error.issues[0]?.message ?? "Check the form.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call(
-    ctx,
-    session.supabase,
-    session.userId,
-    "ops_set_plan_price",
-    {
-      p_plan: planId,
-      p_price_pkr: parsed.data.pkr ? Number(parsed.data.pkr) : null,
-      p_price_usd: parsed.data.usd ? Number(parsed.data.usd) : null,
-      p_reason: parsed.data.why,
-    },
-    ["/ops/config/plans", "/ops/audit"],
-  );
+  return serviceAction(ctx, async () => {
+    await (await billing()).opsSetPlanPrice({
+      planId,
+      ...(parsed.data.pkr ? { pricePkr: Number(parsed.data.pkr) } : {}),
+      ...(parsed.data.usd ? { priceUsd: Number(parsed.data.usd) } : {}),
+      reason: parsed.data.why,
+    });
+    return null;
+  }, { revalidate: ["/ops/config/plans", "/ops/audit"] });
 }
 
 export async function editSkill(input: { action: string; id: string; name: string; category: string; parent: string; reason: string }): Promise<ActionResult> {

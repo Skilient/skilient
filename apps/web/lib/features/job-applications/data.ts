@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { JobStatus, JobType, Stage, TierKey } from "@/lib/recruit/constants";
-import { rpcJson } from "@/lib/data/rpc-json";
+import { marketDoc } from "@/lib/services/market";
 
 // SQL shapes and authorizes these views for the student or the recruiter's organisation.
 export interface ApplicationDoc {
@@ -37,5 +37,5 @@ export interface ApplicantsDoc {
   applicants: Applicant[];
 }
 
-export const getApplication = async (id: string): Promise<ApplicationDoc> => rpcJson<ApplicationDoc>("application_get", { p_id: id });
-export const getApplicants = async (jobId: string): Promise<ApplicantsDoc> => rpcJson<ApplicantsDoc>("job_applicants", { p_job: jobId });
+export const getApplication = async (id: string): Promise<ApplicationDoc> => marketDoc<ApplicationDoc>((m) => m.applicationGet({ applicationId: id }));
+export const getApplicants = async (jobId: string): Promise<ApplicantsDoc> => marketDoc<ApplicantsDoc>((m) => m.jobApplicants({ jobId: jobId }));

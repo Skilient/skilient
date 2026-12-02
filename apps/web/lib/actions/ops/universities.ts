@@ -3,6 +3,8 @@
 import { z } from "zod";
 import { rpcAction } from "@/lib/actions/recruit-run";
 import type { ActionResult } from "@/lib/actions/result";
+import { market } from "@/lib/services/market";
+import { people } from "@/lib/services/people";
 
 /**
  * University onboarding in /ops (PRD 5.26): accounts staff on two-factor assign an owner (a
@@ -19,8 +21,9 @@ export async function assignUniOwner(input: Record<string, unknown>): Promise<Ac
     name: "ops.uni_owner_assign",
     schema: ownerSchema,
     input,
-    fn: "ops_assign_uni_owner",
-    args: (v) => ({ p_university: v.university, p_email: v.email.trim().toLowerCase(), p_reason: v.reason }),
+    run: async (v) => {
+      await (await market()).opsAssignUniOwner({ universityId: v.university, email: v.email.trim().toLowerCase(), reason: v.reason });
+    },
     revalidate: ["/ops/universities", `/ops/universities/${String(input.university)}`],
   });
 }
@@ -36,8 +39,9 @@ export async function addUniDomain(input: Record<string, unknown>): Promise<Acti
     name: "ops.uni_domain_add",
     schema: domainSchema,
     input,
-    fn: "ops_add_uni_domain",
-    args: (v) => ({ p_university: v.university, p_domain: v.domain, p_kind: v.kind, p_reason: v.reason }),
+    run: async (v) => {
+      await (await people()).opsAddUniDomain({ universityId: v.university, domain: v.domain, kind: v.kind, reason: v.reason });
+    },
     revalidate: [`/ops/universities/${String(input.university)}`],
   });
 }
@@ -49,8 +53,9 @@ export async function setUniversityLive(input: Record<string, unknown>): Promise
     name: "ops.uni_set_live",
     schema: liveSchema,
     input,
-    fn: "ops_set_university_live",
-    args: (v) => ({ p_university: v.university, p_live: v.live, p_reason: v.reason }),
+    run: async (v) => {
+      await (await people()).opsSetUniversityLive({ universityId: v.university, live: v.live, reason: v.reason });
+    },
     revalidate: [`/ops/universities/${String(input.university)}`, "/ops/leads"],
   });
 }
@@ -64,8 +69,9 @@ export async function openAllUniversities(input: Record<string, unknown>): Promi
     name: "ops.uni_open_all",
     schema: openAllSchema,
     input,
-    fn: "ops_open_all_universities",
-    args: (v) => ({ p_reason: v.reason }),
+    run: async (v) => {
+      await (await people()).opsOpenAllUniversities({ reason: v.reason });
+    },
     revalidate: ["/ops/universities", "/ops/leads"],
   });
 }

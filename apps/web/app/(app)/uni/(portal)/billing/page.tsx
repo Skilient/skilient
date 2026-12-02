@@ -21,7 +21,7 @@ export default async function UniBillingPage() {
   const uni = await getMyUni();
   if (!uni?.is_owner) notFound();
   const b = await getBillingOverview("university");
-  const options = paymentOptions();
+  const options = await paymentOptions();
   const levels = b.plans;
   return (
     <main className="flex flex-col gap-8">

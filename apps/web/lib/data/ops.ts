@@ -2,25 +2,21 @@ import "server-only";
 
 import { cache } from "react";
 import { ageLabel, shortTime } from "@/lib/format/time";
-import { createClient } from "@/lib/supabase/server";
-import type { Database } from "@/types/database";
-
-type Enums = Database["public"]["Enums"];
+import { doc } from "@/lib/services/doc";
+import { trust } from "@/lib/services/trust";
+import { staffRoles } from "@/lib/data/ops-trust";
 
 /**
- * /ops moderation reads (PRD 5.12, 5.26). Every read goes through a SQL function that
- * refuses anyone but a moderator on a two-factor session; staff never read chats except
- * the messages a reporter attached.
+ * /ops moderation reads (PRD 5.12, 5.26), from trust (W13). Every read refuses anyone but a moderator on a
+ * two-factor session; staff never read chats except the messages a reporter attached.
  */
 
-export type ReportTarget = Enums["report_target"];
-export type CaseStatus = Enums["report_case_status"];
+export type ReportTarget = "post" | "comment" | "message" | "profile" | "venture" | "society" | "event" | "event_registration" | "record_entry" | "swap";
+export type CaseStatus = "open" | "resolved";
 
 /** A moderator with two-factor on (is_staff checks the aal2 claim). */
 export const isModerator = cache(async (): Promise<boolean> => {
-  const supabase = await createClient();
-  const { data } = await supabase.rpc("is_staff", { p_role: "moderator" });
-  return data === true;
+  return (await staffRoles()).has("moderator");
 });
 
 export interface QueueRow {
@@ -37,11 +33,23 @@ export interface QueueRow {
   age: string;
 }
 
+interface RawQueueRow {
+  id: string;
+  target_type: ReportTarget;
+  reports: number;
+  soft_signal: boolean;
+  reasons: string[] | null;
+  excerpt: string;
+  owner_name: string | null;
+  status: CaseStatus;
+  claimed_by_name: string | null;
+  claimed_by_me: boolean | null;
+  opened_at: string;
+}
+
 export async function getQueue(status: "open" | "resolved"): Promise<QueueRow[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("ops_queue", { p_status: status });
-  if (error) throw new Error(`ops_queue failed: ${error.code}`);
-  return (data ?? []).map((r) => ({
+  const r = await (await trust()).opsQueue({ status });
+  return (doc<RawQueueRow[] | null>(r.json) ?? []).map((r) => ({
     id: r.id,
     targetType: r.target_type,
     reports: r.reports,
@@ -76,11 +84,9 @@ export interface CaseDetail {
 
 export async function getCase(id: string): Promise<CaseDetail | null> {
   if (!/^[0-9a-f-]{36}$/.test(id)) return null;
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("ops_case", { p_case: id });
-  if (error) throw new Error(`ops_case failed: ${error.code}`);
+  const data = doc<Record<string, never> | null>((await (await trust()).opsCase({ caseId: id })).json);
   if (!data) return null;
-  const c = data as Record<string, never>;
+  const c = data;
   const owner = c.owner as Record<string, unknown> | null;
   return {
     id: c.id,
@@ -135,8 +141,7 @@ export interface ModerationNotice {
 /** For the person whose content was moderated: what and why (never who). */
 export async function getMyModerationNotice(id: string): Promise<ModerationNotice | null> {
   if (!/^[0-9a-f-]{36}$/.test(id)) return null;
-  const supabase = await createClient();
-  const { data } = await supabase.rpc("my_moderation_notice", { p_case: id });
-  const row = data?.[0];
-  return row ? { targetType: row.target_type, excerpt: row.excerpt, status: row.status, reason: row.reason, action: row.action } : null;
+  const r = await (await trust()).myModerationNotice({ caseId: id });
+  if (!r.found) return null;
+  return { targetType: r.targetType as ReportTarget, excerpt: r.excerpt, status: r.status as CaseStatus, reason: r.reason || null, action: r.action || null };
 }

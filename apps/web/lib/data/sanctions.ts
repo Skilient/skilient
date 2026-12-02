@@ -2,7 +2,8 @@ import "server-only";
 
 import { cache } from "react";
 import { dayLabel, eventTime } from "@/lib/format/time";
-import { isRefusal, rpcJson } from "@/lib/data/rpc-json";
+import { doc, isRefusal } from "@/lib/services/doc";
+import { trust } from "@/lib/services/trust";
 import type { AppealStatus, AppealType, SanctionKind } from "@/lib/ops/appeals";
 import type { StaffRole } from "@/lib/ops/nav";
 
@@ -20,7 +21,7 @@ export interface Restriction {
 /** The signed-in account's current suspension or ban, or null. */
 export const getMyRestriction = cache(async (): Promise<Restriction | null> => {
   try {
-    const r = await rpcJson<{ id: string; kind: "suspend" | "ban"; until: string | null } | null>("my_restriction");
+    const r = doc<{ id: string; kind: "suspend" | "ban"; until: string | null } | null>((await (await trust()).myRestriction({})).json);
     return r ? { id: r.id, kind: r.kind, untilLabel: r.until ? eventTime(r.until) : null } : null;
   } catch {
     return null;
@@ -36,7 +37,7 @@ export interface Appealable {
 }
 
 export async function getMyAppealable(): Promise<Appealable[]> {
-  const raw = await rpcJson<{ type: AppealType; id: string; summary: Record<string, unknown>; decided_at: string; deadline: string }[]>("my_appealable");
+  const raw = doc<{ type: AppealType; id: string; summary: Record<string, unknown>; decided_at: string; deadline: string }[]>((await (await trust()).myAppealable({})).json);
   return raw.map((a) => ({ type: a.type, id: a.id, summary: a.summary, decidedLabel: dayLabel(a.decided_at), deadlineLabel: dayLabel(a.deadline) }));
 }
 
@@ -52,9 +53,9 @@ export interface MyAppeal {
 }
 
 export async function getMyAppeals(): Promise<MyAppeal[]> {
-  const raw = await rpcJson<
+  const raw = doc<
     { id: string; type: AppealType; summary: Record<string, unknown>; body: string; status: AppealStatus; created_at: string; decided_at: string | null; decision_reason: string | null }[]
-  >("my_appeals");
+  >((await (await trust()).myAppeals({})).json);
   return raw.map((a) => ({
     id: a.id,
     type: a.type,
@@ -86,7 +87,7 @@ export interface OpsSanction {
 }
 
 export async function getOpsSanctions(active: boolean): Promise<OpsSanction[]> {
-  const raw = await rpcJson<
+  const raw = doc<
     {
       id: string;
       kind: SanctionKind;
@@ -104,7 +105,7 @@ export async function getOpsSanctions(active: boolean): Promise<OpsSanction[]> {
       staff_name: string | null;
       staff_is_me: boolean;
     }[]
-  >("ops_sanctions", { p_active: active });
+  >((await (await trust()).opsSanctions({ active })).json);
   return raw.map((r) => ({
     id: r.id,
     kind: r.kind,
@@ -133,9 +134,8 @@ export interface FoundAccount {
 }
 
 export async function findAccount(query: string): Promise<FoundAccount | null> {
-  const r = await rpcJson<{ user_id: string; name: string | null; username: string | null; email: string; active: FoundAccount["active"] } | null>(
-    "ops_find_account",
-    { p_query: query },
+  const r = doc<{ user_id: string; name: string | null; username: string | null; email: string; active: FoundAccount["active"] } | null>(
+    (await (await trust()).opsFindAccount({ query })).json,
   );
   return r ? { userId: r.user_id, name: r.name, username: r.username, email: r.email, active: r.active } : null;
 }
@@ -156,7 +156,7 @@ export interface OpsAppealRow {
 }
 
 export async function getOpsAppeals(open: boolean): Promise<OpsAppealRow[]> {
-  const raw = await rpcJson<
+  const raw = doc<
     {
       id: string;
       type: AppealType;
@@ -171,7 +171,7 @@ export async function getOpsAppeals(open: boolean): Promise<OpsAppealRow[]> {
       mine_originally: boolean;
       stuck: boolean;
     }[]
-  >("ops_appeals", { p_open: open });
+  >((await (await trust()).opsAppeals({ open })).json);
   return raw.map((a) => ({
     id: a.id,
     type: a.type,
@@ -213,7 +213,7 @@ export interface OpsAppeal {
 
 export async function getOpsAppeal(id: string): Promise<OpsAppeal | null> {
   try {
-    const a = await rpcJson<{
+    const a = doc<{
       id: string;
       type: AppealType;
       decision_id: string;
@@ -234,7 +234,7 @@ export async function getOpsAppeal(id: string): Promise<OpsAppeal | null> {
       claimed_by_me: boolean | null;
       decided_by_name: string | null;
       filed_by_staff: boolean;
-    }>("ops_appeal_case", { p_id: id });
+    }>((await (await trust()).opsAppealCase({ appealId: id })).json);
     return {
       id: a.id,
       type: a.type,

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { rpcAction } from "@/lib/actions/recruit-run";
 import type { ActionResult } from "@/lib/actions/result";
 import { ACTIVE_DAYS, AVAILABILITY, TIERS } from "@/lib/recruit/constants";
+import { market } from "@/lib/services/market";
 
 const uuid = z.uuid();
 const skillId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/);
@@ -28,12 +29,13 @@ export async function saveSearch(name: string, filters: z.input<typeof filtersSc
     name: "recruit.save_search", entitlement: "recruit.saved_searches",
     schema: z.object({ name: text(1, 60, "Name"), filters: filtersSchema, frequency: z.enum(["daily", "weekly"]) }),
     input: { name, filters, frequency },
-    fn: "save_search",
-    args: (v) => ({ p_name: v.name, p_filters: v.filters, p_frequency: v.frequency }),
+    run: async (v) => (await (await market()).saveSearch({ name: v.name, filtersJson: JSON.stringify(v.filters), frequency: v.frequency })).savedSearchId,
     revalidate: ["/recruit/search"],
   });
 }
 
 export async function deleteSavedSearch(id: string): Promise<ActionResult> {
-  return rpcAction({ name: "recruit.delete_saved_search", schema: uuid, input: id, fn: "delete_saved_search", args: (v) => ({ p_id: v }), revalidate: ["/recruit/search"] });
+  return rpcAction({ name: "recruit.delete_saved_search", schema: uuid, input: id, run: async (v) => {
+      await (await market()).deleteSavedSearch({ savedSearchId: v });
+    }, revalidate: ["/recruit/search"] });
 }

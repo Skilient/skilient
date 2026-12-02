@@ -1,6 +1,6 @@
 import "server-only";
 
-import { rpcJson } from "@/lib/data/rpc-json";
+import { marketDoc } from "@/lib/services/market";
 import type { TierKey } from "@/lib/recruit/constants";
 
 export interface Note {
@@ -10,7 +10,7 @@ export interface Note {
   author: string | null;
   mine: boolean;
 }
-export const getNotes = async (studentId: string): Promise<Note[]> => rpcJson<Note[]>("notes_for", { p_student: studentId });
+export const getNotes = async (studentId: string): Promise<Note[]> => marketDoc<Note[]>((m) => m.notesFor({ studentId: studentId }));
 
 export interface ShortlistSummary {
   id: string;
@@ -18,7 +18,7 @@ export interface ShortlistSummary {
   count: number;
   created_at: string;
 }
-export const getShortlists = async (): Promise<ShortlistSummary[]> => rpcJson<ShortlistSummary[]>("shortlists_list");
+export const getShortlists = async (): Promise<ShortlistSummary[]> => marketDoc<ShortlistSummary[]>((m) => m.shortlistsList({}));
 
 export interface ShortlistItem {
   id: string;
@@ -33,4 +33,4 @@ export interface ShortlistItem {
   added_at: string;
 }
 export const getShortlist = async (id: string): Promise<{ id: string; name: string; items: ShortlistItem[] }> =>
-  rpcJson("shortlist_get", { p_list: id });
+  marketDoc((m) => m.shortlistGet({ shortlistId: id }));

@@ -1,7 +1,10 @@
 import "server-only";
 
 import { ageLabel, dayLabel } from "@/lib/format/time";
-import { rpcJson } from "@/lib/data/rpc-json";
+import { identity } from "@/lib/services/identity";
+import { doc } from "@/lib/services/doc";
+import { trust } from "@/lib/services/trust";
+import { STAFF_ROLE_NAMES } from "@/lib/data/ops-trust";
 import type { StaffRole } from "@/lib/ops/nav";
 
 /**
@@ -50,7 +53,7 @@ interface RawInbox {
 }
 
 export async function getInbox(queue: string | null): Promise<{ queues: InboxQueue[]; items: InboxItem[] }> {
-  const raw = await rpcJson<RawInbox>("ops_inbox", { p_queue: queue });
+  const raw = doc<RawInbox>((await (await trust()).opsInbox({ queue: queue ?? "" })).json);
   const now = new Date();
   return {
     queues: raw.queues.map((q) => ({
@@ -89,9 +92,16 @@ export interface StaffMember {
 }
 
 export async function getStaff(): Promise<StaffMember[]> {
-  const raw = await rpcJson<{ user_id: string; name: string | null; email: string; roles: StaffRole[]; since: string; is_me: boolean; two_factor: boolean }[]>(
-    "ops_staff",
-  );
+  const r = await (await identity()).opsStaff({});
+  const raw = r.members.map((m) => ({
+    user_id: m.userId,
+    name: m.name || null,
+    email: m.email,
+    roles: m.roles.map((x) => STAFF_ROLE_NAMES[x]).filter((x): x is StaffRole => !!x),
+    since: m.since,
+    is_me: m.isMe,
+    two_factor: m.twoFactor,
+  }));
   return raw.map((s) => ({
     userId: s.user_id,
     name: s.name ?? s.email,
@@ -129,18 +139,19 @@ export interface AuditRow {
 const stamp = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Karachi" });
 
 export async function getAudit(filters: AuditFilters, before: string | null, limit = 50): Promise<AuditRow[]> {
-  const raw = await rpcJson<
-    { id: string; staff_id: string; staff_name: string | null; action: string; target_type: string; target_id: string; reason: string; before: unknown; after: unknown; created_at: string }[]
-  >("ops_audit_search", {
-    p_staff: filters.staff ?? null,
-    p_action: filters.action ?? null,
-    p_target_type: filters.targetType ?? null,
-    p_target_id: filters.targetId ?? null,
-    p_from: filters.from ?? null,
-    p_to: filters.to ?? null,
-    p_before: before,
-    p_limit: limit,
+  const res = await (await trust()).opsAuditSearch({
+    staffId: filters.staff ?? "",
+    action: filters.action ?? "",
+    targetType: filters.targetType ?? "",
+    targetId: filters.targetId ?? "",
+    from: filters.from ?? "",
+    to: filters.to ?? "",
+    before: before ?? "",
+    limit,
   });
+  const raw = doc<
+    { id: string; staff_id: string; staff_name: string | null; action: string; target_type: string; target_id: string; reason: string; before: unknown; after: unknown; created_at: string }[]
+  >(res.json);
   return raw.map((r) => ({
     id: r.id,
     staffId: r.staff_id,
@@ -157,6 +168,6 @@ export async function getAudit(filters: AuditFilters, before: string | null, lim
 }
 
 export async function getAuditFilterOptions(): Promise<{ actions: string[]; targetTypes: string[]; staff: { id: string; name: string }[] }> {
-  const raw = await rpcJson<{ actions: string[]; target_types: string[]; staff: { id: string; name: string }[] }>("ops_audit_filters");
+  const raw = doc<{ actions: string[]; target_types: string[]; staff: { id: string; name: string }[] }>((await (await trust()).opsAuditFilters({})).json);
   return { actions: raw.actions, targetTypes: raw.target_types, staff: raw.staff };
 }

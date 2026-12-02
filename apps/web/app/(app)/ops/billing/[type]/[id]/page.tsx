@@ -8,7 +8,7 @@ import { RpcForm, type FormAction } from "@/components/uni/rpc-form";
 import { opsCompPlan, opsEndSubscription, opsGrant, opsMarkPaid, opsQuotaOverride, opsRefund, opsRevokeGrant, opsSimulate, opsVoidInvoice } from "@/lib/actions/ops/billing";
 import { ENTITLEMENT_LABELS, grantValue, INVOICE_KIND_LABELS, money, PLAN_STATUS_LABELS } from "@/lib/billing/constants";
 import { opsBillingSubject, type BillingOverview, type OpsSubject } from "@/lib/data/billing";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/services/doc";
 import { staffRoles } from "@/lib/data/ops-trust";
 import { dayLabel } from "@/lib/format/time";
 

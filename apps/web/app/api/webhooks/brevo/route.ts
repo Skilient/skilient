@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { logger, requestIdFrom } from "@/lib/log";
 import { handleBrevoWebhook, verifyBrevoAuthorization } from "@/lib/monitoring/brevo-webhook";
 import { newRequestId } from "@/lib/request-id";
-import { createServiceClient } from "@/lib/supabase/service";
+import { bind } from "@/lib/services/transport";
+import { TrustService } from "@skilient/contracts/trust/v1/trust_pb";
 
 export const dynamic = "force-dynamic";
 
@@ -33,8 +34,8 @@ export async function POST(request: NextRequest) {
   const result = await handleBrevoWebhook({
     rawBody, headers: request.headers, secret,
     record: async (signal, eventKey) => {
-      const { error } = await createServiceClient().rpc("record_brevo_email_signal", { p_kind: signal, p_event_key: eventKey });
-      if (error) throw new Error("email_signal_record_failed");
+      // A delivery report is not a user's call: web calls trust as itself, once per report (the key is the report's hash).
+      await bind(TrustService, { requestId }).recordEmailSignal({ eventKey, kind: signal });
     },
   }).catch(() => ({ status: 500, outcome: "error" as const }));
   logger[result.outcome === "refused" ? "warn" : result.outcome === "error" ? "error" : "info"]("brevo.webhook", {

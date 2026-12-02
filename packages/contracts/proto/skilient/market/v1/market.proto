@@ -264,6 +264,15 @@ service MarketService {
   // ---- Openings (students) ----
 
   rpc OpeningsOverview(OpeningsOverviewRequest) returns (OpeningsOverviewResponse);
+  // MyUniAnnouncements: the announcements a member of a university sees on its page (not expired, not hidden,
+  // targeted at the member's department and batch), newest first, at most `limit` (1 to 10). A member's own call.
+  rpc MyUniAnnouncements(MyUniAnnouncementsRequest) returns (MyUniAnnouncementsResponse);
+  // LandingStats: the marketing page's counts (signed-out web). Each is null below `marketing.stats_min` and while
+  // market has no read model for it (the counts live in people and work); json: {universities, verified_students,
+  // ventures, shipped_ventures}.
+  rpc LandingStats(LandingStatsRequest) returns (LandingStatsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   rpc Openings(OpeningsRequest) returns (OpeningsResponse);
   rpc MarkOpeningsSeen(MarkOpeningsSeenRequest) returns (MarkOpeningsSeenResponse);
   rpc OpeningsThisWeek(OpeningsThisWeekRequest) returns (OpeningsThisWeekResponse);
@@ -417,6 +426,8 @@ message SubmitSalesLeadRequest {
   string organisation = 4;
   string email = 5;
   string message = 6;
+  // The hash of the visitor's network address (web's), for the rate limit: 5 an hour each, 200 an hour overall.
+  string ip_hash = 7;
 }
 message SubmitSalesLeadResponse {
   string lead_id = 1;
@@ -1467,5 +1478,17 @@ message StaleOffersRequest {
   int32 days = 1;
 }
 message StaleOffersResponse {
+  string json = 1;
+}
+
+message MyUniAnnouncementsRequest {
+  int32 limit = 1;
+}
+// json: [{id, body, category, created_at}]
+message MyUniAnnouncementsResponse {
+  string json = 1;
+}
+message LandingStatsRequest {}
+message LandingStatsResponse {
   string json = 1;
 }

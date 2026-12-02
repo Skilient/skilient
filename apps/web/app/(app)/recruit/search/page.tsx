@@ -7,7 +7,7 @@ import { Avatar, Badge, Button, EmptyState, SkillChip, TierBadge } from "@/compo
 import type { SkillLevel } from "@/components/ui";
 import { getMyOrg, getOrgPlan } from "@/lib/features/organizations/data";
 import { exploreTalent, getTalentFacets, searchTalent, type TalentRow } from "@/lib/features/talent/data";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/services/doc";
 import { getSavedSearches } from "@/lib/features/saved-searches/data";
 import { filtersFromParams, filtersToParams } from "@/lib/recruit/constants";
 import { publicImageUrl } from "@/lib/storage";

@@ -6,7 +6,7 @@ import { BlockCompanyButton } from "@/components/recruit/student-controls";
 import { Badge, EmptyState } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { getCompanyPage } from "@/lib/features/public-opportunities/data";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/services/doc";
 import { dayLabel } from "@/lib/format/time";
 import { JOB_TYPE_LABELS } from "@/lib/recruit/constants";
 

@@ -1,6 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import type { ServiceImpl } from "@connectrpc/connect";
 import * as M from "@skilient/contracts/market/v1/market_pb";
+import { rateLimit } from "@skilient/platform";
 import { refused } from "../refusals";
 import * as A from "../store/api";
 import * as C from "../store/competitions";
@@ -156,7 +157,14 @@ export function recruitApi(deps: ApiDeps): Impl {
         M.SubmitSalesLeadRequestSchema,
         M.SubmitSalesLeadResponseSchema,
         req,
-        async (tx) => ({ leadId: await L.submitLead(tx, { kind: req.kind, name: req.name, role: req.role, organisation: req.organisation, email: req.email, message: req.message, universityId: [...unis].sort()[0] ?? null }) }),
+        async (tx) => {
+          // 5 messages an hour per network and 200 an hour overall (the stack's limits, from web's address hash).
+          if (req.ipHash) {
+            const limited = !(await rateLimit(tx, `sales_lead:${req.ipHash.slice(0, 64)}`, 5, 3600)) || !(await rateLimit(tx, "sales_lead_all", 200, 3600));
+            if (limited) throw refused("rate_limited");
+          }
+          return { leadId: await L.submitLead(tx, { kind: req.kind, name: req.name, role: req.role, organisation: req.organisation, email: req.email, message: req.message, universityId: [...unis].sort()[0] ?? null }) };
+        },
         { storeReply: false },
       );
     },

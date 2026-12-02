@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { ContactStatus } from "@/lib/recruit/constants";
-import { rpcJson } from "@/lib/data/rpc-json";
+import { marketDoc } from "@/lib/services/market";
 
 // The database returns only requests visible to the signed-in student or organisation.
 export interface MyContactRequest {
@@ -29,5 +29,5 @@ export interface OrgContact {
   thread_id: string | null;
 }
 
-export const getMyContactRequests = async (): Promise<MyContactRequest[]> => rpcJson<MyContactRequest[]>("my_contact_requests");
-export const getOrgContacts = async (): Promise<OrgContact[]> => rpcJson<OrgContact[]>("org_contact_requests");
+export const getMyContactRequests = async (): Promise<MyContactRequest[]> => marketDoc<MyContactRequest[]>((m) => m.myContactRequests({}));
+export const getOrgContacts = async (): Promise<OrgContact[]> => marketDoc<OrgContact[]>((m) => m.orgContactRequests({}));

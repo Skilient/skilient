@@ -306,7 +306,19 @@ export function createApi(deps: ApiDeps): ServiceImpl<typeof B.BillingService> {
       return { json: json(P.invoiceDocument(row, true)) };
     },
     async mayUseSimulated(_req, ctx) {
-      return { allowed: (await isStaffCaller(deps, ctx, null)) || ((await config<string[]>(sql, "billing.simulated_testers")) ?? []).includes(userOf(ctx)?.id ?? "") };
+      // Outside production the simulated gateway is open to everyone; in production to staff and invited testers.
+      return { allowed: await maySimulate(deps, ctx) };
+    },
+    async publicPlans() {
+      return { json: json(await P.publicPlans(sql)) };
+    },
+    async publicPricingExtras() {
+      const [addOns, hireFees, lifecycle] = await Promise.all([
+        config<unknown>(sql, "billing.add_ons").catch(() => null),
+        config<unknown>(sql, "billing.hire_fees").catch(() => null),
+        config<{ trial_days?: number } | null>(sql, "billing.lifecycle").catch(() => null),
+      ]);
+      return { json: json({ add_ons: addOns, hire_fees: hireFees, trial_days: lifecycle?.trial_days ?? null }) };
     },
 
     // ---- Gateway webhooks ----

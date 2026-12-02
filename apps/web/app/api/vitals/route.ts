@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { logger, requestIdFrom } from "@/lib/log";
 import { newRequestId } from "@/lib/request-id";
-import { createClient } from "@/lib/supabase/server";
+import { reasonOf } from "@/lib/services/refusals";
+import { trust } from "@/lib/services/trust";
 
 export const dynamic = "force-dynamic";
 
@@ -27,10 +28,10 @@ export async function POST(request: NextRequest) {
     return new NextResponse(null, { status: 400 });
   }
   if (!parsed.success) return new NextResponse(null, { status: 400 });
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("record_web_vitals", { p_route: parsed.data.route, p_metrics: parsed.data.metrics });
-  if (error) {
-    logger.warn("vitals.record", { request_id: requestId, action: "POST /api/vitals", outcome: "error", error_code: error.code });
+  try {
+    await (await trust()).recordWebVitals({ route: parsed.data.route, metricsJson: JSON.stringify(parsed.data.metrics) });
+  } catch (error) {
+    logger.warn("vitals.record", { request_id: requestId, action: "POST /api/vitals", outcome: "error", error_code: reasonOf(error, "trust") ?? "unavailable" });
     return new NextResponse(null, { status: 400 });
   }
   return new NextResponse(null, { status: 204 });

@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/ui";
 import { getMyOrg } from "@/lib/features/organizations/data";
 import { getOrgJobs } from "@/lib/features/job-postings/data";
 import { getShortlist } from "@/lib/features/shortlists/data";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/services/doc";
 
 export const metadata: Metadata = { title: "Shortlist" };
 

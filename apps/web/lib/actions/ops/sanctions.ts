@@ -3,11 +3,12 @@
 import { z } from "zod";
 import { actionContext } from "@/lib/actions/context";
 import { fail, type ActionResult } from "@/lib/actions/result";
-import { call, NO_SESSION, signedIn } from "@/lib/actions/rpc";
+import { serviceAction } from "@/lib/services/action";
+import { trust } from "@/lib/services/trust";
 import { APPEAL_TYPES } from "@/lib/ops/appeals";
 
 /**
- * Sanctions and appeals for staff (PRD 5.26). SQL checks every role limit (a moderator suspends for
+ * Sanctions and appeals for staff (PRD 5.26), through trust (W13). Trust checks every role limit (a moderator suspends for
  * at most 7 days; bans are super admin only; nobody decides an appeal on their own decision) and
  * writes ops_audit_log with before and after.
  */
@@ -41,15 +42,10 @@ export async function sanctionUser(input: { userId: string; kind: string; days: 
     if (Number.isNaN(t)) return fail("invalid_input", "Choose a valid end date, or leave it empty for a permanent ban.");
     end = new Date(t).toISOString();
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call<string>(
+  return serviceAction(
     ctx,
-    session.supabase,
-    session.userId,
-    "sanction_user",
-    { p_user: parsed.data.userId, p_kind: kind, p_until: end, p_reason: parsed.data.reason, p_case: parsed.data.caseId },
-    [...PAGES, ...(parsed.data.caseId ? [`/ops/reports/${parsed.data.caseId}`] : [])],
+    async () => (await (await trust()).sanctionUser({ userId: parsed.data.userId, kind, until: end ?? "", reason: parsed.data.reason, caseId: parsed.data.caseId ?? "" })).sanctionId,
+    { revalidate: [...PAGES, ...(parsed.data.caseId ? [`/ops/reports/${parsed.data.caseId}`] : [])] },
   );
 }
 
@@ -70,21 +66,19 @@ export async function sanctionOrg(input: { orgId: string; kind: string; days: nu
   }
   const { kind, days, perDay } = parsed.data;
   if (kind === "throttle" && (!days || !perDay)) return fail("invalid_input", "Choose a daily limit and how long it lasts.");
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call<string>(
+  return serviceAction(
     ctx,
-    session.supabase,
-    session.userId,
-    "sanction_org",
-    {
-      p_org: parsed.data.orgId,
-      p_kind: kind,
-      p_until: kind === "throttle" && days ? new Date(Date.now() + days * 86_400_000 - 60_000).toISOString() : null,
-      p_per_day: kind === "throttle" ? perDay : null,
-      p_reason: parsed.data.reason,
-    },
-    [...PAGES, `/ops/orgs/${parsed.data.orgId}`],
+    async () =>
+      (
+        await (await trust()).sanctionOrg({
+          orgId: parsed.data.orgId,
+          kind,
+          until: kind === "throttle" && days ? new Date(Date.now() + days * 86_400_000 - 60_000).toISOString() : "",
+          perDay: kind === "throttle" ? (perDay ?? 0) : 0,
+          reason: parsed.data.reason,
+        })
+      ).sanctionId,
+    { revalidate: [...PAGES, `/ops/orgs/${parsed.data.orgId}`] },
   );
 }
 
@@ -95,9 +89,10 @@ export async function liftSanction(id: string, why: string): Promise<ActionResul
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", parsed.error.issues[0]?.message ?? "Check the form.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call(ctx, session.supabase, session.userId, "lift_sanction", { p_id: id, p_reason: parsed.data.why }, PAGES);
+  return serviceAction(ctx, async () => {
+    await (await trust()).liftSanction({ sanctionId: id, reason: parsed.data.why });
+    return null;
+  }, { revalidate: PAGES });
 }
 
 export async function claimAppeal(id: string, claim: boolean): Promise<ActionResult> {
@@ -107,9 +102,10 @@ export async function claimAppeal(id: string, claim: boolean): Promise<ActionRes
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "That appeal doesn't exist.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call(ctx, session.supabase, session.userId, "claim_appeal", { p_id: id, p_claim: claim }, ["/ops", "/ops/appeals", `/ops/appeals/${id}`]);
+  return serviceAction(ctx, async () => {
+    await (await trust()).claimAppeal({ appealId: id, claim });
+    return null;
+  }, { revalidate: ["/ops", "/ops/appeals", `/ops/appeals/${id}`] });
 }
 
 export async function decideAppeal(id: string, outcome: string, why: string): Promise<ActionResult> {
@@ -119,16 +115,10 @@ export async function decideAppeal(id: string, outcome: string, why: string): Pr
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", parsed.error.issues[0]?.message ?? "Check the form.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call(
-    ctx,
-    session.supabase,
-    session.userId,
-    "decide_appeal",
-    { p_id: id, p_outcome: parsed.data.outcome, p_reason: parsed.data.why },
-    ["/ops", "/ops/appeals", `/ops/appeals/${id}`, "/ops/sanctions", "/appeals"],
-  );
+  return serviceAction(ctx, async () => {
+    await (await trust()).decideAppeal({ appealId: id, outcome: parsed.data.outcome, reason: parsed.data.why });
+    return null;
+  }, { revalidate: ["/ops", "/ops/appeals", `/ops/appeals/${id}`, "/ops/sanctions", "/appeals"] });
 }
 
 /** A banned account can't sign in; staff file its emailed appeal. */
@@ -146,14 +136,9 @@ export async function fileAppealForUser(input: { type: string; decisionId: strin
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", parsed.error.issues[0]?.message ?? "Check the form.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call<string>(
+  return serviceAction(
     ctx,
-    session.supabase,
-    session.userId,
-    "ops_file_appeal",
-    { p_type: parsed.data.type, p_id: parsed.data.decisionId, p_body: parsed.data.body, p_reason: parsed.data.reason },
-    ["/ops", "/ops/appeals"],
+    async () => (await (await trust()).opsFileAppeal({ decisionType: parsed.data.type, decisionId: parsed.data.decisionId, body: parsed.data.body, reason: parsed.data.reason })).appealId,
+    { revalidate: ["/ops", "/ops/appeals"] },
   );
 }

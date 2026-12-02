@@ -1,7 +1,10 @@
 import "server-only";
 
 import { dayLabel, eventTime } from "@/lib/format/time";
-import { isRefusal, rpcJson } from "@/lib/data/rpc-json";
+import { doc, isRefusal } from "@/lib/services/doc";
+import { billing } from "@/lib/services/billing";
+import { work } from "@/lib/services/owners";
+import { trust } from "@/lib/services/trust";
 
 /**
  * /ops/config and /ops/metrics reads (PRD 5.26). One SQL function each, any staff role on a
@@ -21,9 +24,9 @@ export interface ConfigKeyRow {
 }
 
 export async function getConfigKeys(): Promise<ConfigKeyRow[]> {
-  const raw = await rpcJson<
+  const raw = doc<
     { key: string; area: string; description: string; applies: "now" | "next_nightly"; version: number | null; effective_at: string | null; reason: string | null; staff_name: string | null; versions: number }[]
-  >("ops_config_keys");
+  >((await (await trust()).opsConfigKeys({})).json);
   return raw.map((r) => ({
     key: r.key,
     area: r.area,
@@ -56,14 +59,14 @@ export interface ConfigDetail {
 
 export async function getConfigDetail(key: string): Promise<ConfigDetail | null> {
   try {
-    const r = await rpcJson<{
+    const r = doc<{
       key: string;
       area: string;
       description: string;
       applies: "now" | "next_nightly";
       current: unknown;
       versions: { version: number; value: unknown; reason: string; staff_name: string | null; effective_at: string }[];
-    }>("ops_config_history", { p_key: key });
+    }>((await (await trust()).opsConfigHistory({ key })).json);
     return {
       key: r.key,
       area: r.area,
@@ -92,9 +95,9 @@ export interface PlanRow {
 }
 
 export async function getPlans(): Promise<PlanRow[]> {
-  const raw = await rpcJson<
+  const raw = doc<
     { id: string; label: string; audience: string; tier: string; interval: string; price_pkr: number | null; price_usd: number | null; self_serve: boolean; active: boolean; changes: number }[]
-  >("ops_plans");
+  >((await (await billing()).opsPlans({})).json);
   return raw.map((p) => ({
     id: p.id,
     label: p.label,
@@ -120,7 +123,7 @@ export interface SkillRow {
 }
 
 export async function getSkills(): Promise<SkillRow[]> {
-  const raw = await rpcJson<{ id: string; name: string; category: string; parent_id: string | null; detectors: boolean; retired_at: string | null; holders: number }[]>("ops_skills");
+  const raw = doc<{ id: string; name: string; category: string; parent_id: string | null; detectors: boolean; retired_at: string | null; holders: number }[]>((await (await work()).opsSkills({})).json);
   return raw.map((s) => ({
     id: s.id,
     name: s.name,
@@ -144,7 +147,7 @@ export interface Metrics {
 }
 
 export async function getMetrics(): Promise<Metrics> {
-  const r = await rpcJson<Record<string, unknown>>("ops_metrics");
+  const r = doc<Record<string, unknown>>((await (await trust()).opsMetrics({})).json);
   return {
     refreshed: eventTime(String(r.refreshed)),
     signups: (r.signups as Metrics["signups"]) ?? [],

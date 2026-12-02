@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Blocks, EcosphereFrame } from "@/components/uni/ecosphere-view";
 import { DataTable, Section } from "@/components/uni/page-parts";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/services/doc";
 import { getEcosphereHome, getEcospherePage, getEvents, getMyUniAnnouncements, type EcosphereHome } from "@/lib/data/uni";
 import { dayLabel, eventTime } from "@/lib/format/time";
 

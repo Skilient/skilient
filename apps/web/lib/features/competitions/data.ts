@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { CompetitionStatus, TierKey } from "@/lib/recruit/constants";
-import { rpcJson } from "@/lib/data/rpc-json";
+import { marketDoc } from "@/lib/services/market";
 
 export interface CompetitionSummary {
   id: string;
@@ -12,7 +12,7 @@ export interface CompetitionSummary {
   teams: number;
   review_note: string | null;
 }
-export const getOrgCompetitions = async (): Promise<{ entitled: boolean; items: CompetitionSummary[] }> => rpcJson("competitions_for_org");
+export const getOrgCompetitions = async (): Promise<{ entitled: boolean; items: CompetitionSummary[] }> => marketDoc((m) => m.competitionsForOrg({}));
 
 export interface CompetitionManage {
   competition: {
@@ -45,7 +45,7 @@ export interface CompetitionManage {
     members: string[];
   }[];
 }
-export const getCompetitionManage = async (id: string): Promise<CompetitionManage> => rpcJson<CompetitionManage>("competition_manage", { p_id: id });
+export const getCompetitionManage = async (id: string): Promise<CompetitionManage> => marketDoc<CompetitionManage>((m) => m.competitionManage({ competitionId: id }));
 
 export interface PublicCompetition {
   id: string;
@@ -77,4 +77,4 @@ export interface PublicCompetition {
     members: { name: string; status: "invited" | "joined" }[];
   } | null;
 }
-export const getPublicCompetition = async (id: string): Promise<PublicCompetition> => rpcJson<PublicCompetition>("competition_public", { p_id: id });
+export const getPublicCompetition = async (id: string): Promise<PublicCompetition> => marketDoc<PublicCompetition>((m) => m.competitionPublic({ competitionId: id }));

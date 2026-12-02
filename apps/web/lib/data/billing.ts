@@ -1,13 +1,12 @@
 import "server-only";
 
-import { rpcJson } from "@/lib/data/rpc-json";
-import { gateways } from "@/lib/billing/gateways";
 import type { SubjectKind } from "@/lib/billing/constants";
-import { readiness, simulatedAllowed, gatewayFor, type GatewayReadiness } from "@/supabase/functions/_shared/billing/config.ts";
+import { billing } from "@/lib/services/billing";
+import { doc } from "@/lib/services/doc";
 
 /**
- * Billing reads (PRD 5.24): one SQL function per page, which checks who is asking
- * (supabase/migrations/20261024_billing_lifecycle.sql, 20261025_billing_ops.sql).
+ * Billing reads (PRD 5.24), from billing (W13): one method per page, which checks who is asking and prices
+ * everything itself; the gateways live in billing, not here.
  */
 
 export interface Plan {
@@ -99,7 +98,15 @@ export interface HireFeeRow {
   can_dispute: boolean;
 }
 
+/** The beta that gives Student Pro free (config `billing.beta`): the message and what a student gets. */
+export interface BetaBlock {
+  free_pro: boolean;
+  message: string | null;
+  features: { key: string; label: string; value: unknown }[];
+}
+
 export interface BillingOverview {
+  beta: BetaBlock;
   subject_type: SubjectKind;
   subject_id: string;
   name: string;
@@ -120,8 +127,8 @@ export interface BillingOverview {
   invoices: InvoiceRow[];
 }
 
-export function getBillingOverview(subject: SubjectKind): Promise<BillingOverview> {
-  return rpcJson<BillingOverview>("billing_overview", { p_subject: subject });
+export async function getBillingOverview(subject: SubjectKind): Promise<BillingOverview> {
+  return (await billing()).billingOverview({ subject }).then((r) => doc<BillingOverview>(r.json));
 }
 
 export interface CheckoutSession {
@@ -149,20 +156,18 @@ export interface CheckoutSession {
   return_to: string;
 }
 
-export function getCheckoutSession(id: string): Promise<CheckoutSession> {
-  return rpcJson<CheckoutSession>("checkout_session", { p_id: id });
+export async function getCheckoutSession(id: string): Promise<CheckoutSession> {
+  return doc<CheckoutSession>((await (await billing()).checkoutSession({ sessionId: id })).json);
 }
 
-/** Which payment options a checkout form may offer (env-driven; amounts still come from SQL). */
-export function paymentOptions(): { pkr: boolean; usd: boolean; testMode: boolean } {
-  const g = gateways();
-  const pkr = gatewayFor(g, "PKR");
-  const usd = gatewayFor(g, "USD");
-  return {
-    pkr: pkr.ok,
-    usd: usd.ok,
-    testMode: (pkr.ok && pkr.gateway === "simulated") || (usd.ok && usd.gateway === "simulated"),
-  };
+/**
+ * Which payment options a checkout form may offer. Billing picks the gateway and prices everything; web only
+ * knows whether this caller may pay at all: while payments are closed (no real gateway yet, and the simulated one
+ * only for invited testers and non-production runs) no page links to a checkout.
+ */
+export async function paymentOptions(): Promise<{ pkr: boolean; usd: boolean; testMode: boolean }> {
+  const allowed = await (await billing()).mayUseSimulated({}).then((r) => r.allowed, () => false);
+  return { pkr: allowed, usd: allowed, testMode: allowed };
 }
 
 // ---------------------------------------------------------------------------
@@ -176,8 +181,8 @@ export interface OpsSubjectHit {
   plan: string | null;
 }
 
-export function opsBillingSearch(q: string): Promise<OpsSubjectHit[]> {
-  return rpcJson<OpsSubjectHit[]>("ops_billing_search", { p_q: q });
+export async function opsBillingSearch(q: string): Promise<OpsSubjectHit[]> {
+  return (await billing()).opsBillingSearch({ q }).then((r) => doc<OpsSubjectHit[]>(r.json));
 }
 
 export interface OpsGrant {
@@ -209,8 +214,8 @@ export interface OpsSubject {
   invoices: InvoiceRow[];
 }
 
-export function opsBillingSubject(type: SubjectKind, id: string): Promise<OpsSubject> {
-  return rpcJson<OpsSubject>("ops_billing_subject", { p_type: type, p_id: id });
+export async function opsBillingSubject(type: SubjectKind, id: string): Promise<OpsSubject> {
+  return (await billing()).opsBillingSubject({ subjectType: type, subjectId: id }).then((r) => doc<OpsSubject>(r.json));
 }
 
 export interface OpsTask {
@@ -223,8 +228,8 @@ export interface OpsTask {
   created_at: string;
 }
 
-export function opsBillingTasks(): Promise<OpsTask[]> {
-  return rpcJson<OpsTask[]>("ops_billing_tasks");
+export async function opsBillingTasks(): Promise<OpsTask[]> {
+  return (await billing()).opsBillingTasks({}).then((r) => doc<OpsTask[]>(r.json));
 }
 
 export interface OpsRevenue {
@@ -237,11 +242,22 @@ export interface OpsRevenue {
   test_payments_30_days: number;
 }
 
-export function opsRevenue(): Promise<OpsRevenue> {
-  return rpcJson<OpsRevenue>("ops_revenue");
+export async function opsRevenue(): Promise<OpsRevenue> {
+  return (await billing()).opsRevenue({}).then((r) => doc<OpsRevenue>(r.json));
+}
+
+export interface GatewayReadiness {
+  id: string;
+  role: "local" | "mor" | "test";
+  configured: boolean;
+  selected: boolean;
+  mode: string;
+  usable: boolean;
+  missing: string[];
 }
 
 export interface GatewayActivity {
+  readiness: GatewayReadiness[];
   queue: { events: number; jobs: number };
   tax_rates: { province: string; label: string; rate: number; effective_from: string }[];
   company_complete: boolean;
@@ -249,12 +265,11 @@ export interface GatewayActivity {
   [gateway: string]: unknown;
 }
 
-export async function opsGatewayReadiness(): Promise<{ adapters: (GatewayReadiness & { last_received_at: string | null; events_24h: number; failed: number })[]; activity: GatewayActivity; simulatedAllowed: boolean; production: boolean }> {
-  const activity = await rpcJson<GatewayActivity>("ops_gateway_activity");
-  const g = gateways();
-  const adapters = readiness(g, (name) => process.env[name]).map((a) => {
+export async function opsGatewayReadiness(): Promise<{ adapters: (GatewayReadiness & { last_received_at: string | null; events_24h: number; failed: number })[]; activity: GatewayActivity; simulatedAllowed: boolean }> {
+  const activity = doc<GatewayActivity>((await (await billing()).opsGatewayActivity({})).json);
+  const adapters = activity.readiness.map((a) => {
     const act = (activity[a.id] ?? {}) as { last_received_at?: string; events_24h?: number; failed?: number };
     return { ...a, last_received_at: act.last_received_at ?? null, events_24h: act.events_24h ?? 0, failed: act.failed ?? 0 };
   });
-  return { adapters, activity, simulatedAllowed: simulatedAllowed(g), production: g.production };
+  return { adapters, activity, simulatedAllowed: activity.readiness.some((a) => a.id === "simulated" && a.usable) };
 }

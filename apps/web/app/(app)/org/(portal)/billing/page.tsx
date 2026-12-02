@@ -8,7 +8,7 @@ import { RpcForm, type FormAction } from "@/components/uni/rpc-form";
 import { cancelSubscription, chooseSeats, disputeHireFee, reopenPausedJob, saveBillingDetails, schedulePlanChange } from "@/lib/actions/billing";
 import { money, PROVINCES } from "@/lib/billing/constants";
 import { getBillingOverview, paymentOptions } from "@/lib/data/billing";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/services/doc";
 import { getMyOrg } from "@/lib/features/organizations/data";
 import { dayLabel } from "@/lib/format/time";
 
@@ -30,7 +30,7 @@ export default async function OrgBillingPage() {
     if (isRefusal(e, "42501")) notFound();
     throw e;
   }
-  const options = paymentOptions();
+  const options = await paymentOptions();
   const sub = b.subscription;
   const paid = sub && sub.status !== "trialing" && sub.status !== "expired";
   const selfServe = b.plans.filter((p) => p.self_serve);

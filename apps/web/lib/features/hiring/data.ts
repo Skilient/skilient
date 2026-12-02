@@ -1,6 +1,6 @@
 import "server-only";
 
-import { rpcJson } from "@/lib/data/rpc-json";
+import { marketDoc } from "@/lib/services/market";
 
 export interface HireRow {
   id: string;
@@ -13,4 +13,4 @@ export interface HireRow {
   answered_at: string | null;
   due: boolean;
 }
-export const getHires = async (): Promise<HireRow[]> => rpcJson<HireRow[]>("hires_list");
+export const getHires = async (): Promise<HireRow[]> => marketDoc<HireRow[]>((m) => m.hiresList({}));

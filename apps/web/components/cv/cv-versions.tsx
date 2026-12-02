@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { Badge, Button, Dialog, DialogClose, DialogContent, DialogFooter, DialogTrigger, FieldError } from "@/components/ui";
 import { reissueCv, revokeCvVersion } from "@/lib/actions/cv";
 import type { CvVersion } from "@/lib/data/cv";
-import { formatCode } from "@/supabase/functions/_shared/cv/sign.ts";
+import { formatCode } from "@/lib/cv/signing/sign.ts";
 
 const REASONS: Record<string, string> = {
   owner: "revoked by you",

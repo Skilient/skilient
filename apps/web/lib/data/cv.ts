@@ -13,7 +13,7 @@ import { clientIp, userAgent } from "@/lib/security/request-meta";
 import { credentials } from "@/lib/services/credentials";
 import { reasonOf } from "@/lib/services/refusals";
 import { viewerId } from "@/lib/services/server";
-import { checkEnvelope, envelopeOf, normaliseCode } from "@/supabase/functions/_shared/cv/sign.ts";
+import { checkEnvelope, envelopeOf, normaliseCode } from "@/lib/cv/signing/sign.ts";
 
 /**
  * Verified CV reads (PRD 5.18): the owner's CV page, a share link, and the public verify lookup. Credentials

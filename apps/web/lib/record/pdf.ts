@@ -7,7 +7,7 @@ import { esc } from "@/lib/cv/document";
 import { qrDataUri } from "@/lib/cv/qr";
 import { academicYearLabel, KIND_LABELS } from "@/lib/record/constants";
 import type { RecordKind } from "@/lib/record/types";
-import { formatCode } from "@/supabase/functions/_shared/cv/sign.ts";
+import { formatCode } from "@/lib/cv/signing/sign.ts";
 
 /**
  * The Record's PDFs (PRD 5.30): a certificate for one entry and a transcript of every entry the

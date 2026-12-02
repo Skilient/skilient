@@ -2,7 +2,7 @@ import "server-only";
 
 import { logger } from "@/lib/log";
 import { randomUUID } from "node:crypto";
-import { sendViaBrevo, type EmailMessage } from "@/supabase/functions/_shared/email/brevo";
+import { sendViaBrevo, type EmailMessage } from "@/lib/email/brevo";
 
 export type Email = EmailMessage;
 

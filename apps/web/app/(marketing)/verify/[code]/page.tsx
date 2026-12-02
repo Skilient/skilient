@@ -12,7 +12,7 @@ import { verifyAllowed, verifyRecordCode } from "@/lib/data/record";
 import { EntryVerifyCard } from "@/components/record/entry-verify";
 import { getCandidateForCode } from "@/lib/features/talent/data";
 import { cn } from "@/lib/cn";
-import { formatCode } from "@/supabase/functions/_shared/cv/sign.ts";
+import { formatCode } from "@/lib/cv/signing/sign.ts";
 
 export const metadata: Metadata = { title: "Verify a CV or Record entry", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";

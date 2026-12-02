@@ -14,7 +14,7 @@ import { getSwapNotesFor } from "@/lib/data/growth";
 import { hoursLabel } from "@/lib/growth/constants";
 import { ReportButton } from "@/components/reports/report-button";
 import { KIND_LABELS } from "@/lib/record/constants";
-import { formatCode } from "@/supabase/functions/_shared/cv/sign.ts";
+import { formatCode } from "@/lib/cv/signing/sign.ts";
 import { LOOKING_FOR, VISIBILITY } from "@/lib/profile/options";
 
 /** Top skills on the overview; the Skills tab lists them all. */

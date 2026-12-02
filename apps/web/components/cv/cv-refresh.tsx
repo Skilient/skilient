@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { showUpgrade } from "@/components/billing/upgrade-sheet";
 import { Button, FieldError } from "@/components/ui";
 import { refreshCv } from "@/lib/actions/cv";
-import { formatCode } from "@/supabase/functions/_shared/cv/sign.ts";
+import { formatCode } from "@/lib/cv/signing/sign.ts";
 
 /**
  * The Updates box on My CV (screen spec "My CV"): the next monthly refresh date on Free, and

@@ -13,7 +13,7 @@ import { verifyUrl } from "@/lib/cv/document";
 import { getMyCv } from "@/lib/data/cv";
 import { getCvActivityChoices } from "@/lib/data/record";
 import { CvActivitiesPicker } from "@/components/record/cv-activities-picker";
-import { formatCode } from "@/supabase/functions/_shared/cv/sign.ts";
+import { formatCode } from "@/lib/cv/signing/sign.ts";
 
 export const metadata: Metadata = { title: "Your verified CV", robots: { index: false } };
 

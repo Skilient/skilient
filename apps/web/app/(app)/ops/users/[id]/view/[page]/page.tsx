@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { getUserRecord, getViewAsPage, VIEW_PAGES, type ViewPage } from "@/lib/data/ops-users";
 import { dayLabel } from "@/lib/format/time";
-import { describeNotification } from "@/supabase/functions/_shared/notify/describe";
+import { describeNotification } from "@/lib/notifications/describe";
 
 export const metadata: Metadata = { title: "View as user" };
 

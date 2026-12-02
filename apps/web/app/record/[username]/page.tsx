@@ -5,7 +5,7 @@ import { PublicFrame } from "@/components/cv/public-frame";
 import { EmptyState, RecordEntry } from "@/components/ui";
 import { getSharedRecord, groupByYear } from "@/lib/data/record";
 import { KIND_LABELS } from "@/lib/record/constants";
-import { formatCode } from "@/supabase/functions/_shared/cv/sign.ts";
+import { formatCode } from "@/lib/cv/signing/sign.ts";
 
 export const metadata: Metadata = { title: "The Record", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";

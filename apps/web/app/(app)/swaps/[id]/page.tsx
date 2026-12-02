@@ -9,7 +9,7 @@ import { cancelSwapSession, decideSwapNote, endSwap, respondSwapSession } from "
 import { getSwap } from "@/lib/data/growth";
 import { isRefusal } from "@/lib/data/service-errors";
 import { CLOSE_REASON_LABELS, hoursLabel, NO_SHOW_REASONS, SESSION_STATUS_LABELS, SWAP_STATUS_LABELS } from "@/lib/growth/constants";
-import { formatCode } from "@/supabase/functions/_shared/cv/sign.ts";
+import { formatCode } from "@/lib/cv/signing/sign.ts";
 
 export const metadata: Metadata = { title: "Skill swap" };
 

@@ -2,7 +2,7 @@ import type { Metadata, Route } from "next";
 import { redirect } from "next/navigation";
 import { VerifyColumn } from "@/components/marketing/verify-column";
 import { Button, Field, Input } from "@/components/ui";
-import { normaliseCode } from "@/supabase/functions/_shared/cv/sign.ts";
+import { normaliseCode } from "@/lib/cv/signing/sign.ts";
 
 export const metadata: Metadata = {
   title: "Check a verified CV",

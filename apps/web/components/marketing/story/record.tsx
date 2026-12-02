@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { story, verifiedCv } from "@/content/marketing";
 import { cn } from "@/lib/cn";
 import type { ObjectName } from "@/lib/marketing/objects";
-import { formatCode } from "@/supabase/functions/_shared/cv/sign.ts";
+import { formatCode } from "@/lib/cv/signing/sign.ts";
 import { Seal, TierBadge } from "../neu";
 import { ObjectImage } from "./object-image";
 

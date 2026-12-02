@@ -9,7 +9,7 @@ import { siteUrl } from "@/lib/cv/site";
 import { getMyRecord, groupByYear, type RecordEntry as Entry } from "@/lib/data/record";
 import { KIND_LABELS, revokeCategoryLabel } from "@/lib/record/constants";
 import type { RecordKind } from "@/lib/record/types";
-import { formatCode } from "@/supabase/functions/_shared/cv/sign.ts";
+import { formatCode } from "@/lib/cv/signing/sign.ts";
 
 export const metadata: Metadata = { title: "Your Record" };
 

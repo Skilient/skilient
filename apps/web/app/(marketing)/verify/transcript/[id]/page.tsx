@@ -2,7 +2,7 @@ import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { VerifyColumn } from "@/components/marketing/verify-column";
 import { verifyAllowed, verifyTranscript } from "@/lib/data/record";
-import { formatCode } from "@/supabase/functions/_shared/cv/sign.ts";
+import { formatCode } from "@/lib/cv/signing/sign.ts";
 
 export const metadata: Metadata = { title: "Verify a Record transcript", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";

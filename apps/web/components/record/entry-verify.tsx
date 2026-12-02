@@ -4,7 +4,7 @@ import Link from "next/link";
 import { cn } from "@/lib/cn";
 import type { EntryVerify } from "@/lib/data/record";
 import { KIND_LABELS, revokeCategoryLabel } from "@/lib/record/constants";
-import { formatCode } from "@/supabase/functions/_shared/cv/sign.ts";
+import { formatCode } from "@/lib/cv/signing/sign.ts";
 
 const TEXT = {
   valid: { title: "Valid", body: "This Record entry was signed by Skilient and hasn't changed since.", Icon: CheckCircle, tone: "border-verified bg-verified-subtle" },

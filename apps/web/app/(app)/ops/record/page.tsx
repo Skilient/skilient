@@ -6,7 +6,7 @@ import { Badge, Button, EmptyState, Input, Label } from "@/components/ui";
 import { isRefusal } from "@/lib/data/service-errors";
 import { getOpsRecordEntry } from "@/lib/data/record";
 import { KIND_LABELS, revokeCategoryLabel, STATUS_LABELS } from "@/lib/record/constants";
-import { formatCode, normaliseCode } from "@/supabase/functions/_shared/cv/sign.ts";
+import { formatCode, normaliseCode } from "@/lib/cv/signing/sign.ts";
 
 export const metadata: Metadata = { title: "Record entries" };
 

@@ -1,7 +1,7 @@
 /**
  * RecordEntryV1: what private.record_sign_prepare() builds and cv-sign signs (PRD 5.30). The
  * signed envelope is {v: 1, type: "record_entry", code, key_id, issued_at, entry}, Ed25519 over
- * the SHA-256 of its RFC 8785 canonical JSON (supabase/functions/_shared/cv/record.ts).
+ * the SHA-256 of its RFC 8785 canonical JSON (lib/cv/signing/record.ts).
  * Integers and strings only. Client-safe.
  */
 export type RecordKind = "attended" | "completed" | "result" | "office_bearer" | "volunteer" | "venture_completed" | "taught" | "proof_task";

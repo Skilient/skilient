@@ -12,8 +12,8 @@ import { clientIp, userAgent } from "@/lib/security/request-meta";
 import { community } from "@/lib/services/community";
 import { credentials } from "@/lib/services/credentials";
 import { viewerId } from "@/lib/services/server";
-import { checkRecordEnvelope, recordEnvelopeOf } from "@/supabase/functions/_shared/cv/record.ts";
-import { normaliseCode } from "@/supabase/functions/_shared/cv/sign.ts";
+import { checkRecordEnvelope, recordEnvelopeOf } from "@/lib/cv/signing/record.ts";
+import { normaliseCode } from "@/lib/cv/signing/sign.ts";
 
 /**
  * The Record's reads (PRD 5.30): the owner's ledger, share links, verify for entries and

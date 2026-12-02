@@ -6,7 +6,7 @@ import { Badge, Stepper } from "@/components/ui";
 import { getMyTask } from "@/lib/data/growth";
 import { isRefusal } from "@/lib/data/service-errors";
 import { DIFFICULTY_LABELS, TASK_STATUS_LABELS, TASK_STEPS, taskStep, VERIFIED_BY_LABELS } from "@/lib/growth/constants";
-import { formatCode } from "@/supabase/functions/_shared/cv/sign.ts";
+import { formatCode } from "@/lib/cv/signing/sign.ts";
 
 export const metadata: Metadata = { title: "Proof task" };
 

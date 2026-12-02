@@ -2900,5 +2900,21 @@
   "$w13-b": "W13 slice B (content, messaging, realtime, media, notify): add this slice's lines below this marker",
   "$w13-c": "W13 slice C (work, ranking, community, credentials): add this slice's lines below this marker",
   "$w13-d": "W13 slice D (market, trust, billing): add this slice's lines below this marker",
+  "skilient.market.v1.MarketService/MyUniAnnouncements": {
+    "p95Ms": 80,
+    "dbTrips": 3
+  },
+  "skilient.market.v1.MarketService/LandingStats": {
+    "p95Ms": 20,
+    "dbTrips": 0
+  },
+  "skilient.billing.v1.BillingService/PublicPlans": {
+    "p95Ms": 30,
+    "dbTrips": 1
+  },
+  "skilient.billing.v1.BillingService/PublicPricingExtras": {
+    "p95Ms": 30,
+    "dbTrips": 3
+  },
   "$w13-end": "end of the W13 sections"
 }

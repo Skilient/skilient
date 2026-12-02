@@ -32,6 +32,8 @@ export const callers: CallerPolicy<typeof BillingService> = {
   billingOverview: WEB,
   invoiceDocument: WEB,
   mayUseSimulated: WEB,
+  publicPlans: WEB,
+  publicPricingExtras: WEB,
   recordGatewayEvent: WEB,
   opsBillingSearch: WEB,
   opsBillingSubject: WEB,

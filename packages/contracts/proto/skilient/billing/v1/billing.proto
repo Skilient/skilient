@@ -78,8 +78,21 @@ service BillingService {
   rpc InvoiceDocument(InvoiceDocumentRequest) returns (InvoiceDocumentResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
-  // MayUseSimulated: Whether this person may use the simulated gateway (staff and billing.simulated_testers).
+  // MayUseSimulated: Whether this person may pay through the simulated gateway: anyone outside production; in
+  // production staff and billing.simulated_testers. Web shows no checkout button while it is false.
   rpc MayUseSimulated(MayUseSimulatedRequest) returns (MayUseSimulatedResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // ---- Public reads (signed-out web: the marketing pages; nothing personal) ----
+
+  // PublicPlans: the active plans with their prices and grants (public_plans). json: [{id, audience, tier, label,
+  // interval, price_pkr, self_serve, position, grants}].
+  rpc PublicPlans(PublicPlansRequest) returns (PublicPlansResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // PublicPricingExtras: add-ons, hiring fees and the trial length as configured (public_pricing_extras).
+  rpc PublicPricingExtras(PublicPricingExtrasRequest) returns (PublicPricingExtrasResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
@@ -428,5 +441,15 @@ message NoticeFactsResponse {
 }
 message OpsInboxQueuesRequest {}
 message OpsInboxQueuesResponse {
+  string json = 1;
+}
+
+message PublicPlansRequest {}
+message PublicPlansResponse {
+  string json = 1;
+}
+message PublicPricingExtrasRequest {}
+// json: {add_ons, hire_fees, trial_days}, each null when the config key is missing.
+message PublicPricingExtrasResponse {
   string json = 1;
 }

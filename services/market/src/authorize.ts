@@ -208,6 +208,8 @@ export const callers: CallerPolicy<typeof MarketService> = {
   uniDashboard: WEB,
   uniHome: WEB,
   openingsOverview: WEB,
+  myUniAnnouncements: WEB,
+  landingStats: WEB,
   openings: WEB,
   markOpeningsSeen: WEB,
   openingsThisWeek: WEB,

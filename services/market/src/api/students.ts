@@ -65,6 +65,33 @@ export function studentsApi(deps: ApiDeps): Impl {
       return create(M.PortalsStateResponseSchema, p);
     },
 
+    // ---- The university page, for a member ----
+    async myUniAnnouncements(req, ctx) {
+      const user = me(ctx);
+      const m = await member(sql, user);
+      if (!m?.university_id) return create(M.MyUniAnnouncementsResponseSchema, { json: "[]" });
+      const limit = Math.min(Math.max(req.limit || 5, 1), 10);
+      const log = await sql<{ post_id: string }[]>`
+        select post_id::text from market.announcement_log where university_id = ${m.university_id} order by created_at desc limit 100`;
+      if (log.length === 0) return create(M.MyUniAnnouncementsResponseSchema, { json: "[]" });
+      const items = await deps.ports.announcements({ universityId: m.university_id, postIds: log.map((l) => l.post_id) }, onward(ctx));
+      const now = Date.now();
+      // Targets are the poster's choice: empty means everyone, otherwise the member's department and batch must be listed.
+      const reaches = (list: unknown, value: string | number | null) => !Array.isArray(list) || list.length === 0 || (value !== null && list.map(String).includes(String(value)));
+      const visible = items
+        .filter((i) => i["hidden"] !== true && Date.parse(String(i["expires_at"])) > now)
+        .filter((i) => reaches(i["department_ids"], m.department_id) && reaches(i["batches"], m.graduation_year))
+        .sort((a, b) => String(b["created_at"]).localeCompare(String(a["created_at"])))
+        .slice(0, limit)
+        .map((i) => ({ id: i["id"], body: i["body"], category: i["category"] ?? null, created_at: i["created_at"] }));
+      return create(M.MyUniAnnouncementsResponseSchema, { json: JSON.stringify(visible) });
+    },
+    async landingStats() {
+      // The counts live in people (verified students, live universities) and work (ventures); market keeps no read
+      // model of them yet, so every number stays hidden (null), as the page does below `marketing.stats_min`.
+      return create(M.LandingStatsResponseSchema, { json: JSON.stringify({ universities: [], verified_students: null, ventures: null, shipped_ventures: null }) });
+    },
+
     // ---- Openings ----
     async openingsOverview(_req, ctx) {
       const user = me(ctx);

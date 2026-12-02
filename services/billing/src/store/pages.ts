@@ -51,6 +51,13 @@ export async function history(db: Db, type: Subject, id: string): Promise<Doc> {
   return { payments: payments.map((r) => t(r, "created_at")), invoices: invoices.map((r) => t(r, "issued_at", "due_at")) };
 }
 
+/** `public_plans()`: every active plan with its price and grants, for the signed-out marketing pages. */
+export async function publicPlans(db: Db): Promise<Doc[]> {
+  return await db<Doc[]>`
+    select id, audience::text as audience, tier, label, interval, price_pkr::float8 as price_pkr, self_serve, position, grants
+      from billing.plans where active order by audience, position, interval`;
+}
+
 export async function plansFor(db: Db, type: Subject): Promise<Doc[]> {
   const rows = await db<Doc[]>`
     select id, tier, label, interval, price_pkr::float8 as price_pkr, price_usd::float8 as price_usd, grants, self_serve, position

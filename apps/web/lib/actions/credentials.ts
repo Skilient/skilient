@@ -1,20 +1,20 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { actionContext } from "@/lib/actions/context";
-import { fail, fieldErrors, ok, type ActionResult } from "@/lib/actions/result";
-import { call, NO_SESSION, signedIn } from "@/lib/actions/rpc";
+import { fail, fieldErrors, type ActionResult } from "@/lib/actions/result";
 import { CREDENTIAL_BUCKET, CREDENTIAL_PDF_MAX_BYTES } from "@/lib/credentials/constants";
 import { ImageRejected, reencodeToFit } from "@/lib/images/reencode";
+import { serviceAction } from "@/lib/services/action";
+import { uploadFile } from "@/lib/services/media";
+import { work } from "@/lib/services/work";
 
 /**
- * Credentials (PRD 5.19). Images come through here and are re-encoded by the server (EXIF and
- * GPS stripped, decisions.md 2026-09-28); PDFs (up to 5 MB, as-is) go from the browser
- * straight to the private bucket because Vercel refuses larger request bodies, and this
- * action checks the stored file before attaching it. submit_credential re-checks ownership,
- * type, size, dates and limits in SQL.
+ * Credentials (PRD 5.19). Images are re-encoded by the server (EXIF and GPS stripped, decisions.md
+ * 2026-09-28); PDFs (up to 5 MB, as-is, `%PDF-` checked) are stored as they are. Both go to the student's
+ * private folder through media and are attached by work's SubmitCredential, which re-checks ownership, type,
+ * size, dates and limits with media.
  */
 
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
@@ -36,22 +36,45 @@ const fields = z
   .refine((v) => !v.expiresOn || v.expiresOn > v.issuedOn, { path: ["expiresOn"], message: "The expiry date must be after the issue date." });
 export type CredentialFields = z.input<typeof fields>;
 
-function args(v: z.output<typeof fields>, path: string) {
-  return {
-    p: { title: v.title, issuer: v.issuer, issued_on: v.issuedOn, expires_on: v.expiresOn || null, verify_url: v.verifyUrl || null, path },
-  };
-}
-
-/** An image certificate: re-encoded here, stored in the student's folder, then submitted. */
-export async function submitCredentialImage(formData: FormData): Promise<ActionResult<{ id: string }>> {
-  const ctx = await actionContext("credentials.submit_image");
-  const parsed = fields.safeParse({
+function textFields(formData: FormData) {
+  return fields.safeParse({
     title: formData.get("title"),
     issuer: formData.get("issuer"),
     issuedOn: formData.get("issuedOn"),
     expiresOn: formData.get("expiresOn") ?? "",
     verifyUrl: formData.get("verifyUrl") ?? "",
   });
+}
+
+async function submit(
+  ctx: Awaited<ReturnType<typeof actionContext>>,
+  v: z.output<typeof fields>,
+  bytes: Uint8Array,
+  mime: "image/webp" | "application/pdf",
+): Promise<ActionResult<{ id: string }>> {
+  return serviceAction(
+    ctx,
+    async () => {
+      // The path is always the signed-in student's own folder (media decides it).
+      const path = await uploadFile(CREDENTIAL_BUCKET, bytes, mime);
+      const r = await (await work()).submitCredential({
+        path,
+        title: v.title,
+        issuer: v.issuer,
+        issuedOn: v.issuedOn,
+        expiresOn: v.expiresOn || "",
+        verifyUrl: v.verifyUrl || "",
+      });
+      return { id: r.credentialId };
+    },
+    { revalidate: ["/me/credentials"] },
+  );
+}
+
+/** An image certificate: re-encoded here, stored in the student's folder, then submitted. */
+export async function submitCredentialImage(formData: FormData): Promise<ActionResult<{ id: string }>> {
+  const ctx = await actionContext("credentials.submit_image");
+  const parsed = textFields(formData);
   const file = formData.get("file");
   if (!parsed.success) {
     ctx.done("refused", { error_code: "invalid_input" });
@@ -61,64 +84,33 @@ export async function submitCredentialImage(formData: FormData): Promise<ActionR
     ctx.done("refused", { error_code: "invalid_file" });
     return fail("invalid_file", "Choose an image under 5 MB.", { fields: { file: "Choose an image under 5 MB." } });
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-
   let image: Buffer;
   try {
     image = (await reencodeToFit(Buffer.from(await file.arrayBuffer()))).data;
   } catch (err) {
     const tooLarge = err instanceof ImageRejected && err.reason === "too_large";
-    ctx.done("refused", { error_code: "not_an_image", user_id: session.userId });
+    ctx.done("refused", { error_code: "not_an_image" });
     const message = tooLarge ? "That image is too big (max 6,000 × 6,000 pixels)." : "That file isn't an image we can read. Use JPEG, PNG or WebP.";
     return fail("invalid_file", message, { fields: { file: message } });
   }
-  // Ownership: the path is always the signed-in student's own folder.
-  const path = `${session.userId}/${randomUUID()}.webp`;
-  const upload = await session.supabase.storage.from(CREDENTIAL_BUCKET).upload(path, image, { contentType: "image/webp", upsert: false });
-  if (upload.error) {
-    ctx.done("error", { error_code: "upload_failed", user_id: session.userId });
-    return fail("unavailable", "Couldn't upload the file. Try again.", { requestId: ctx.requestId });
-  }
-  const result = await call<string>(ctx, session.supabase, session.userId, "submit_credential", args(parsed.data, path), ["/me/credentials"]);
-  if (!result.ok) {
-    await session.supabase.storage.from(CREDENTIAL_BUCKET).remove([path]);
-    return result;
-  }
-  return ok({ id: result.data });
+  return submit(ctx, parsed.data, image, "image/webp");
 }
 
-/** A PDF the browser has already put in the student's folder: checked here, then submitted. */
-export async function submitCredentialPdf(input: CredentialFields & { path: string }): Promise<ActionResult<{ id: string }>> {
+/** A PDF: the bytes are checked here (`%PDF-`, up to 5 MB), stored as they are, then submitted. */
+export async function submitCredentialPdf(formData: FormData): Promise<ActionResult<{ id: string }>> {
   const ctx = await actionContext("credentials.submit_pdf");
-  const parsed = fields.safeParse(input);
+  const parsed = textFields(formData);
+  const file = formData.get("file");
   if (!parsed.success) {
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "Check the highlighted fields.", { fields: fieldErrors(parsed.error.issues) });
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  // Ownership: only a fresh name in the caller's own folder.
-  if (!new RegExp(`^${session.userId}/[0-9a-f-]{36}\\.pdf$`).test(input.path)) {
-    ctx.done("refused", { error_code: "forbidden", user_id: session.userId });
-    return fail("forbidden", "Upload the file again.");
-  }
-  // The bucket only takes application/pdf by its declared type; check the bytes really are one.
-  const { data: blob, error } = await session.supabase.storage.from(CREDENTIAL_BUCKET).download(input.path);
-  const head = blob ? Buffer.from(await blob.slice(0, 5).arrayBuffer()).toString("latin1") : "";
-  if (error || !blob || blob.size > CREDENTIAL_PDF_MAX_BYTES || head !== "%PDF-") {
-    await session.supabase.storage.from(CREDENTIAL_BUCKET).remove([input.path]);
-    ctx.done("refused", { error_code: "invalid_file", user_id: session.userId });
+  const bytes = file instanceof File ? Buffer.from(await file.arrayBuffer()) : null;
+  if (!bytes || bytes.byteLength === 0 || bytes.byteLength > CREDENTIAL_PDF_MAX_BYTES || bytes.subarray(0, 5).toString("latin1") !== "%PDF-") {
+    ctx.done("refused", { error_code: "invalid_file" });
     return fail("invalid_file", "That file isn't a PDF we can accept (up to 5 MB).", { fields: { file: "Choose a PDF up to 5 MB." } });
   }
-  const result = await call<string>(ctx, session.supabase, session.userId, "submit_credential", args(parsed.data, input.path), [
-    "/me/credentials",
-  ]);
-  if (!result.ok) {
-    await session.supabase.storage.from(CREDENTIAL_BUCKET).remove([input.path]);
-    return result;
-  }
-  return ok({ id: result.data });
+  return submit(ctx, parsed.data, bytes, "application/pdf");
 }
 
 export async function deleteCredential(id: string): Promise<ActionResult> {
@@ -127,10 +119,14 @@ export async function deleteCredential(id: string): Promise<ActionResult> {
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "That credential doesn't exist.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  const result = await call<boolean>(ctx, session.supabase, session.userId, "delete_credential", { p_id: id }, ["/me/credentials"]);
-  if (!result.ok) return result;
-  revalidatePath("/profile/[username]", "layout");
-  return ok(null);
+  const result = await serviceAction(
+    ctx,
+    async () => {
+      await (await work()).deleteCredential({ credentialId: id });
+      return null;
+    },
+    { revalidate: ["/me/credentials"] },
+  );
+  if (result.ok) revalidatePath("/profile/[username]", "layout");
+  return result;
 }

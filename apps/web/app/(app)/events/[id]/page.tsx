@@ -8,7 +8,7 @@ import { ReportButton } from "@/components/reports/report-button";
 import { EventCard as UniEventCard } from "@/components/uni/event-card";
 import { Avatar, Badge, buttonClass } from "@/components/ui";
 import { getEventPage, type EventPageData } from "@/lib/data/events";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/data/service-errors";
 import { getEvent, type EventCard as UniCard } from "@/lib/data/uni";
 import { EVENT_STATUS, eventTypeLabel, pkr, RECORD_KINDS, REGISTRATION_STATUS } from "@/lib/societies/constants";
 
@@ -19,12 +19,12 @@ async function loadEvent(id: string): Promise<{ kind: "society"; e: EventPageDat
   try {
     return { kind: "society", e: await getEventPage(id) };
   } catch (err) {
-    if (!isRefusal(err, "P0002", "42501")) throw err;
+    if (!isRefusal(err, "not_found", "forbidden")) throw err;
   }
   try {
     return { kind: "uni", uni: await getEvent(id) };
   } catch (err) {
-    if (isRefusal(err, "P0002", "42501")) return null;
+    if (isRefusal(err, "not_found", "forbidden")) return null;
     throw err;
   }
 }

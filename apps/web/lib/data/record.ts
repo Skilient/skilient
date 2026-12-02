@@ -1,15 +1,17 @@
 import "server-only";
 
 import { headers } from "next/headers";
-import { rpcJson } from "@/lib/data/rpc-json";
+import { parseJson } from "@/lib/data/service-errors";
 import { dayLabel, clockTime } from "@/lib/format/time";
 import { logger, requestIdFrom } from "@/lib/log";
 import { academicYearLabel, KIND_LABELS, KIND_ORDER } from "@/lib/record/constants";
 import type { RecordEntryV1, RecordKind } from "@/lib/record/types";
-import { keyedHash, sha256Hex } from "@/lib/security/hash";
-import { rateLimit } from "@/lib/security/rate-limit";
+import { keyedHash } from "@/lib/security/hash";
+import { localLimit } from "@/lib/security/local-limit";
 import { clientIp, userAgent } from "@/lib/security/request-meta";
-import { createClient } from "@/lib/supabase/server";
+import { community } from "@/lib/services/community";
+import { credentials } from "@/lib/services/credentials";
+import { viewerId } from "@/lib/services/server";
 import { checkRecordEnvelope, recordEnvelopeOf } from "@/supabase/functions/_shared/cv/record.ts";
 import { normaliseCode } from "@/supabase/functions/_shared/cv/sign.ts";
 
@@ -116,14 +118,22 @@ export interface MyRecord {
 }
 
 export async function getMyRecord(): Promise<MyRecord> {
-  const raw = await rpcJson<{
+  const raw = parseJson<{
     entries: RawEntry[];
     superseded: RawEntry[];
     waiting: number;
     pins: number;
     links: { id: string; label: string | null; expires_at: string; view_count: number; created_at: string }[];
     next_event: { id: string; title: string; society: string; starts_at: string } | null;
-  }>("my_record");
+  }>((await (await credentials()).myRecord({})).json)!;
+  // The empty state's suggestion is community's: the next society event the student can register for.
+  if (!raw.entries.length && !raw.next_event) {
+    const upcoming = parseJson<{ id: string; title: string; starts_at: string; status: string; society: { name: string } | null }[]>(
+      (await (await community()).societyEvents({ when: "upcoming", type: "" }).catch(() => ({ json: "" }))).json,
+    );
+    const next = upcoming?.find((e) => e.status === "published" && e.society);
+    raw.next_event = next ? { id: next.id, title: next.title, society: next.society?.name ?? "", starts_at: next.starts_at } : null;
+  }
   const entries = raw.entries.map(entryFrom);
   const sealed = entries.filter((e) => e.status === "sealed");
   return {
@@ -140,7 +150,7 @@ export async function getMyRecord(): Promise<MyRecord> {
 }
 
 export async function getRecordWaiting(): Promise<number> {
-  return rpcJson<number>("record_waiting");
+  return (await (await credentials()).recordWaiting({})).count;
 }
 
 export interface SharedEntry {
@@ -160,16 +170,14 @@ export type SharedRecord =
 export async function getSharedRecord(token: string): Promise<SharedRecord> {
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return { state: "invalid" };
   const h = await headers();
-  const supabase = await createClient();
   const viewerKey = keyedHash(`record-view:${clientIp(h) ?? "unknown"}|${userAgent(h)}`);
-  const { data, error } = await supabase.rpc("open_record_share", { p_token_hash: sha256Hex(token), p_viewer_key: viewerKey });
-  if (error) throw new Error(`shared record: ${error.code}`);
-  const d = data as unknown as {
+  const r = await (await credentials()).openRecordShare({ token, viewerKey });
+  const d = parseJson<{
     state: string;
     expires_at?: string;
     person?: { name: string; username: string; university: string; department: string | null };
     entries?: { kind: RecordKind; title: string; issuer_name: string; line: string | null; occurred_on: string; code: string; academic_year: number }[];
-  } | null;
+  }>(r.json);
   if (!d || d.state !== "ok" || !d.person) return { state: "invalid" };
   return {
     state: "ok",
@@ -205,10 +213,8 @@ export type EntryVerify =
 export async function verifyRecordCode(rawCode: string): Promise<EntryVerify | null> {
   const code = normaliseCode(rawCode);
   if (!code) return null;
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("verify_record_entry", { p_code: code });
-  if (error) throw new Error(`verify entry: ${error.code}`);
-  const d = data as unknown as {
+  const r = await (await credentials()).verifyRecordEntry({ code });
+  const d = parseJson<{
     code: string;
     status: "sealed" | "revoked" | "superseded";
     signed_at: string;
@@ -220,7 +226,7 @@ export async function verifyRecordCode(rawCode: string): Promise<EntryVerify | n
     envelope_hash?: string;
     signature?: string;
     superseded_by_code?: string | null;
-  } | null;
+  }>(r.json);
   if (!d) return null;
   if (d.status === "revoked") {
     return { status: "revoked", code: d.code, sealedLabel: dayLabel(d.signed_at), revokedLabel: dayLabel(d.revoked_at ?? d.signed_at), category: d.revoked_category ?? null };
@@ -245,8 +251,7 @@ export async function verifyRecordCode(rawCode: string): Promise<EntryVerify | n
 /** The verify page's rate limit, shared by CVs and entries (30 a minute per IP). */
 export async function verifyAllowed(): Promise<boolean> {
   const h = await headers();
-  const supabase = await createClient();
-  return rateLimit(supabase, "cv_verify", clientIp(h) ?? "unknown", 30, 60);
+  return localLimit("cv_verify", clientIp(h) ?? "unknown", 30, 60);
 }
 
 export interface TranscriptVerify {
@@ -259,16 +264,14 @@ export interface TranscriptVerify {
 
 export async function verifyTranscript(id: string): Promise<TranscriptVerify | null> {
   if (!/^[0-9a-f-]{36}$/.test(id)) return null;
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("verify_record_transcript", { p_id: id });
-  if (error) throw new Error(`verify transcript: ${error.code}`);
-  const d = data as unknown as {
+  const r = await (await credentials()).verifyRecordTranscript({ exportId: id });
+  const d = parseJson<{
     kind: "certificate" | "transcript";
     holder_name: string;
     created_at: string;
     pdf_hash: string;
     entries: { code: string; status: string; title: string | null; issuer_name: string | null; occurred_on: string | null }[];
-  } | null;
+  }>(r.json);
   if (!d) return null;
   return {
     kind: d.kind,
@@ -287,12 +290,12 @@ export interface SocietyRecord {
 }
 
 export async function getSocietyRecord(societyId: string): Promise<SocietyRecord> {
-  const d = await rpcJson<{
+  const d = parseJson<{
     awaiting: { id: string; kind: RecordKind; title: string; line: string | null; name: string; can_confirm: boolean }[];
     mistakes: { id: string; entry_id: string; kind: RecordKind; title: string; line: string | null; code: string; note: string; name: string; place: number | null; minutes: number | null }[];
     entries: { id: string; kind: RecordKind; title: string; line: string | null; status: string; code: string | null; name: string; issued_at: string }[];
     held: number;
-  }>("society_record_page", { p_society: societyId });
+  }>((await (await credentials()).societyRecordPage({ societyId })).json)!;
   return {
     awaiting: d.awaiting.map((a) => ({ id: a.id, kind: a.kind, title: a.title, line: a.line ?? "", name: a.name, canConfirm: a.can_confirm })),
     mistakes: d.mistakes.map((m) => ({
@@ -315,33 +318,28 @@ export interface Highlight {
 }
 
 export async function getRecordHighlights(userId: string): Promise<Highlight[]> {
-  const d = await rpcJson<{ id: string; kind: RecordKind; title: string; issuer_name: string; line: string | null; occurred_on: string; code: string }[]>(
-    "record_highlights",
-    { p_user: userId },
-  );
+  const d =
+    parseJson<{ id: string; kind: RecordKind; title: string; issuer_name: string; line: string | null; occurred_on: string; code: string }[]>(
+      (await (await credentials()).recordHighlights({ userId })).json,
+    ) ?? [];
   return d.map((h) => ({ id: h.id, kind: h.kind, title: h.title, issuerName: h.issuer_name, line: h.line ?? "", dateLabel: dayLabel(h.occurred_on), code: h.code }));
 }
 
 export async function getOpsRecordEntry(code: string): Promise<(RecordEntry & { holder: string | null; username: string | null; issuedBy: string | null }) | null> {
-  const d = await rpcJson<(RawEntry & { holder: string | null; username: string | null; issued_by: string | null }) | null>("ops_record_entry", { p_code: code });
+  const d = parseJson<RawEntry & { holder: string | null; username: string | null; issued_by: string | null }>((await (await credentials()).opsRecordEntry({ code })).json);
   if (!d) return null;
   return { ...entryFrom(d), holder: d.holder, username: d.username, issuedBy: d.issued_by };
 }
 
 /** The CV picker: sealed entries, the ones on the CV, and the limit. */
 export async function getCvActivityChoices(): Promise<{ entries: { id: string; label: string; meta: string }[]; selected: string[]; max: number }> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { entries: [], selected: [], max: 8 };
-  const [{ data: rows }, { data: settings }] = await Promise.all([
-    supabase.from("record_entries").select("id, kind, title, issuer_name, occurred_on").eq("user_id", user.id).eq("status", "sealed").order("occurred_on", { ascending: false }).limit(200),
-    supabase.from("cv_settings").select("record_entries").eq("user_id", user.id).maybeSingle(),
-  ]);
+  if (!(await viewerId())) return { entries: [], selected: [], max: 8 };
+  const d = parseJson<{ entries: { id: string; kind: string; title: string; issuer_name: string; occurred_on: string }[]; chosen: string[] }>(
+    (await (await credentials()).cvActivityOptions({})).json,
+  );
   return {
-    entries: (rows ?? []).map((r) => ({ id: r.id, label: `${KIND_LABELS[r.kind as RecordKind]}: ${r.title}`, meta: `${r.issuer_name} · ${dayLabel(r.occurred_on)}` })),
-    selected: (settings?.record_entries as string[] | undefined) ?? [],
+    entries: (d?.entries ?? []).map((r) => ({ id: r.id, label: `${KIND_LABELS[r.kind as RecordKind]}: ${r.title}`, meta: `${r.issuer_name} · ${dayLabel(r.occurred_on)}` })),
+    selected: d?.chosen ?? [],
     max: 8,
   };
 }

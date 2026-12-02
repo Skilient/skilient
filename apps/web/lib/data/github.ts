@@ -1,10 +1,9 @@
 import "server-only";
 
-import { createClient } from "@/lib/supabase/server";
-import type { Database } from "@/types/database";
+import { work } from "@/lib/services/work";
 
-type SyncStatus = Database["public"]["Enums"]["sync_status"];
-type RepoKind = Database["public"]["Enums"]["github_repo_kind"];
+type SyncStatus = "queued" | "running" | "done" | "failed" | "cancelled";
+type RepoKind = "owned" | "collaborator" | "fork" | "template";
 
 export interface GithubSync {
   status: SyncStatus;
@@ -31,53 +30,25 @@ export interface GithubOverview {
   repos: GithubRepoRow[];
 }
 
-/** The signed-in student's own GitHub connection, sync and repositories (RLS: owner only). */
-export async function getGithubOverview(userId: string, withRepos = true): Promise<GithubOverview> {
-  const supabase = await createClient();
-  const [account, sync, repos] = await Promise.all([
-    supabase.from("github_accounts").select("login, connected_at, revoked_at").eq("user_id", userId).maybeSingle(),
-    supabase
-      .from("sync_jobs")
-      .select("status, stage, repos_total, repos_done, commits_analysed, skills_found, created_at, finished_at")
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-    withRepos
-      ? supabase
-          .from("github_user_repos")
-          .select("repo_id, kind, excluded, github_repos!inner(full_name, private)")
-          .eq("user_id", userId)
-          .order("repo_id")
-      : Promise.resolve({ data: [], error: null }),
-  ]);
-  const failed = account.error ?? sync.error ?? repos.error;
-  if (failed) throw new Error(`github overview: ${failed.code}`);
-
+/** The signed-in student's own GitHub connection, sync and repositories, from work's GithubOverview. */
+export async function getGithubOverview(_userId?: string, withRepos = true): Promise<GithubOverview> {
+  const r = await (await work()).githubOverview({ withRepos });
   return {
-    account: account.data
-      ? { login: account.data.login, connectedAt: account.data.connected_at, revoked: account.data.revoked_at !== null }
-      : null,
-    sync: sync.data
+    account: r.connected || r.login ? { login: r.login, connectedAt: r.connectedAt, revoked: Boolean(r.revokedAt) } : null,
+    sync: r.sync
       ? {
-          status: sync.data.status,
-          stage: sync.data.stage,
-          reposTotal: sync.data.repos_total,
-          reposDone: sync.data.repos_done,
-          commitsAnalysed: sync.data.commits_analysed,
-          skillsFound: sync.data.skills_found,
-          createdAt: sync.data.created_at,
-          finishedAt: sync.data.finished_at,
+          status: r.sync.status as SyncStatus,
+          stage: r.sync.stage || null,
+          reposTotal: r.sync.reposTotal,
+          reposDone: r.sync.reposDone,
+          commitsAnalysed: r.sync.commitsAnalysed,
+          skillsFound: r.sync.skillsFound,
+          createdAt: r.sync.createdAt,
+          finishedAt: r.sync.finishedAt || null,
         }
       : null,
-    repos: (repos.data ?? [])
-      .map((r) => ({
-        repoId: r.repo_id,
-        fullName: r.github_repos.full_name,
-        private: r.github_repos.private,
-        kind: r.kind,
-        excluded: r.excluded,
-      }))
+    repos: r.repos
+      .map((x) => ({ repoId: Number(x.repoId), fullName: x.fullName, private: x.private, kind: (x.kind || null) as RepoKind | null, excluded: x.excluded }))
       .sort((a, b) => a.fullName.localeCompare(b.fullName)),
   };
 }

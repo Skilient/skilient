@@ -12,6 +12,7 @@ import { REFUSALS, refused } from "../refusals";
 import * as CC from "../store/code-checks";
 import * as CR from "../store/credentials";
 import * as E from "../store/endorsements";
+import * as X from "../store/extras";
 import * as RF from "../store/review-flags";
 import { iso, meOf, parse, restrictedOf, Uuid, write } from "./util";
 
@@ -188,6 +189,56 @@ export function evidenceApi(deps: ApiDeps): Partial<ServiceImpl<typeof W.WorkSer
       const lines = sliceLines(content, access.start_line, access.end_line);
       if (access.role === "student") await sql.begin((tx) => CC.codeCheckServed(tx, check));
       return create(W.CodeCheckSnippetResponseSchema, { path: access.path, startLine: access.start_line, lines });
+    },
+
+    // ---- Web's own pages (W13) ----
+    async githubLoginOf(req, ctx) {
+      const me = need(ctx);
+      return create(W.GithubLoginOfResponseSchema, { login: (await X.githubLoginOf(sql, me, parse(Uuid, req.userId))) ?? "" });
+    },
+    async claimedSkills(_req, ctx) {
+      return create(W.ClaimedSkillsResponseSchema, { skillIds: await X.claimedSkills(sql, need(ctx)) });
+    },
+    async myContributions(_req, ctx) {
+      const r = await X.myContributions(sql, need(ctx));
+      return create(W.MyContributionsResponseSchema, {
+        ventureTitles: r.titles,
+        contributions: r.rows.map((c) => ({
+          id: c.id, ventureId: c.venture_id, userId: c.user_id, currentId: c.current_id, kind: c.kind, description: c.description,
+          evidenceUrl: c.evidence_url ?? "", hours: c.hours === null ? 0 : Number(c.hours), source: c.source, commitSha: c.commit_sha ?? "",
+          createdAt: iso(c.created_at), correctedAt: iso(c.corrected_at), confirmations: c.confirmations, verified: c.verified,
+          beforeVenture: c.before_venture, skillIds: c.skill_ids, aiAgent: c.ai_agent ?? "", confirmedByMe: c.confirmed_by_me, byMember: c.by_member,
+        })),
+      });
+    },
+    async endorsementsGiven(_req, ctx) {
+      const rows = await X.endorsementsGiven(sql, need(ctx));
+      return create(W.EndorsementsGivenResponseSchema, {
+        endorsements: rows.map((r) => ({ id: r.id, endorseeId: r.endorsee_id, skillId: r.skill_id, ventureId: r.venture_id, createdAt: iso(r.created_at) })),
+      });
+    },
+    async opsProofTasks(_req, ctx) {
+      await staff(ctx);
+      return json(W.OpsProofTasksResponseSchema, await X.proofTaskBank(sql));
+    },
+    async opsSaveProofTask(req, ctx) {
+      const me = await staff(ctx);
+      const p = parse(
+        z.object({
+          id: z.union([z.literal(""), Uuid]),
+          skillId: SkillId,
+          title: z.string().min(5).max(120),
+          difficulty: z.enum(["starter", "core", "stretch"]),
+          brief: z.string().min(40).max(4000),
+          checklist: z.array(z.string().max(200)).max(10),
+          active: z.boolean(),
+          reason: Text(500),
+        }),
+        { id: req.id, skillId: req.skillId, title: req.title, difficulty: req.difficulty, brief: req.brief, checklist: req.checklist, active: req.active, reason: req.reason },
+      );
+      return write(deps, ctx, W.OpsSaveProofTaskRequestSchema, W.OpsSaveProofTaskResponseSchema, req, async (tx) =>
+        create(W.OpsSaveProofTaskResponseSchema, { id: await X.saveProofTask(tx, me, { ...p, id: p.id || null }) }),
+      );
     },
 
     // ---- Staff ----

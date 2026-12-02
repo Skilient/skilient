@@ -6,7 +6,7 @@ import { DeleteCredential } from "@/components/credentials/delete-credential";
 import { Badge, EmptyState } from "@/components/ui";
 import { CREDENTIAL_STATUS_LABELS } from "@/lib/credentials/constants";
 import { getMyCredentials } from "@/lib/data/credentials";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/current-user";
 
 export const metadata: Metadata = { title: "Credentials" };
 
@@ -18,10 +18,7 @@ const TONE = { pending: "warning", approved: "verified", rejected: "error", expi
  * and the score; files are private to the student and the reviewer.
  */
 export default async function CredentialsPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) redirect("/signin?next=/me/credentials");
   const credentials = await getMyCredentials(user.id);
 

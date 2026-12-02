@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { RevokeEntryButton } from "@/components/record/officer-forms";
 import { Badge, Button, EmptyState, Input, Label } from "@/components/ui";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/data/service-errors";
 import { getOpsRecordEntry } from "@/lib/data/record";
 import { KIND_LABELS, revokeCategoryLabel, STATUS_LABELS } from "@/lib/record/constants";
 import { formatCode, normaliseCode } from "@/supabase/functions/_shared/cv/sign.ts";
@@ -23,7 +23,7 @@ export default async function OpsRecordPage({ searchParams }: PageProps<"/ops/re
     try {
       entry = await getOpsRecordEntry(code);
     } catch (err) {
-      if (isRefusal(err, "42501")) notFound();
+      if (isRefusal(err, "forbidden")) notFound();
       throw err;
     }
   }

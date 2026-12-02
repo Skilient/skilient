@@ -2620,4 +2620,9 @@ One PR: the chat crash, Openings cards, the sidebar's second tier, Your progress
 
 ### W13 slice C (proof and record)
 
+- **2026-12-02 (W13 C): the public lookups web answers itself (verify pages, the CV and Record PDF routes) use a per-replica limit (`lib/security/local-limit.ts`) now that `rate_limit_events` went with Supabase.** Why: the old limit lived in the dropped database; Cloudflare's rules are the shared limit (question for Ahmed: a rate-limit check in credentials, or a Cloudflare rule).
+- **2026-12-02 (W13 C): work answers web's `VentureCards` and `VentureTitles` as the signed-in reader (a viewer id in the request is ignored), and gains `GithubLoginOf`, `ClaimedSkills`, `MyContributions`, `EndorsementsGiven`, `OpsProofTasks`, `OpsSaveProofTask`.** Why: pages read these across ventures or for another person, with no method in the call map; visibility stays work's.
+- **2026-12-02 (W13 C): the CV PDF stays rendered in web and is recorded with `RecordCvExport` (stored through media, 60-second download link); the Record certificate and transcript PDFs are returned, not stored, with `RecordPdfExport`.** Why: the least change to today's behaviour; credentials' `RequestPdf` job can replace it later.
+- **2026-12-02 (W13 C): credential PDFs now go through the server action like images (body limit 9 MB), not browser-direct to storage.** Why: media issues the upload link from the server side; web has no storage client.
+
 ### W13 slice D (portals, staff and money)

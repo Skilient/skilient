@@ -3,11 +3,11 @@ import "server-only";
 import { cache } from "react";
 import type { Tier } from "@/components/ui/tier-badge";
 import { publicImageUrl } from "@/lib/storage";
-import { createClient } from "@/lib/supabase/server";
 import { people } from "@/lib/services/people";
 import { reasonOf } from "@/lib/services/refusals";
+import { work } from "@/lib/services/work";
 import { getTiers } from "@/lib/data/tiers";
-import { skillNames, type VentureRow, type VentureType } from "@/lib/data/ventures";
+import { ventureRows, type VentureRow, type VentureType } from "@/lib/data/ventures";
 
 /**
  * Explore (PRD 5.10). Both searches run in their owning services (people; work for ventures, slice C): blocks,
@@ -70,37 +70,18 @@ export async function searchPeople(f: ExploreFilters): Promise<SearchOutcome<Per
   };
 }
 
+/** Explore's ventures tab through work's SearchVentures: visibility, the minimum and the rate limit are work's. */
 export async function searchVentures(type: VentureType, f: ExploreFilters): Promise<SearchOutcome<VentureRow>> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("search_ventures", {
-    p_q: f.q,
-    p_type: type,
-    p_skill: f.skill ?? undefined,
-    p_university: f.university ?? undefined,
-    p_offset: f.from,
-  });
-  if (error?.code === "54000") return { ok: false, reason: "rate_limited" };
-  if (error) throw new Error(`search_ventures failed: ${error.code}`);
-  const names = await skillNames((data ?? []).flatMap((v) => v.skill_ids));
-  return {
-    ok: true,
-    rows: (data ?? []).map((v) => ({
-      id: v.id,
-      type: v.type,
-      title: v.title,
-      summary: v.summary,
-      status: v.status,
-      visibility: v.visibility,
-      stage: v.stage,
-      skills: v.skill_ids.filter((id) => names.has(id)).map((id) => ({ id, name: names.get(id)! })),
-      universityName: v.university_name,
-      owner: { username: v.owner_username, name: v.owner_name },
-      members: v.members,
-      teamSize: v.team_size,
-      openSlots: v.open_slots,
-      createdAt: v.created_at,
-    })),
-  };
+  let reply;
+  try {
+    // The page filters by university slug; work filters by id.
+    const universityId = f.university ? ((await (await people()).listUniversities({ domain: "" })).universities.find((u) => u.slug === f.university)?.id ?? "") : "";
+    reply = await (await work()).searchVentures({ q: f.q, type, skillId: f.skill ?? "", universityId, offset: f.from });
+  } catch (error) {
+    if (reasonOf(error, "work") === "searching_too_fast") return { ok: false, reason: "rate_limited" };
+    throw error;
+  }
+  return { ok: true, rows: await ventureRows(reply.ventures) };
 }
 
 /** Universities for the filter (people's ListUniversities). */

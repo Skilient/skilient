@@ -5,16 +5,17 @@ import { authorizeUrl, githubApp } from "@/lib/github/config";
 import { clearGithubState, githubReturnPath, readGithubState } from "@/lib/github/state";
 import { logger, requestIdFrom } from "@/lib/log";
 import { newRequestId } from "@/lib/request-id";
-import { createClient } from "@/lib/supabase/server";
+import { reasonOf } from "@/lib/services/refusals";
+import { viewerId } from "@/lib/services/server";
+import { work } from "@/lib/services/work";
 
 export const dynamic = "force-dynamic";
 
 const OUTCOMES = new Set(["linked", "clash", "other_account", "expired", "failed"]);
 
 /**
- * GitHub App callback (PRD 5.5 P0). Checks `state` against the signed-in student, turns
- * the one-time code into a ticket under the student's own session, and has the
- * github-link Edge Function exchange it with GitHub. The browser never names a GitHub
+ * GitHub App callback (PRD 5.5 P0). Checks `state` against the signed-in student (web's own check), then has the
+ * work's ConnectGithub exchange it with GitHub. The browser never names a GitHub
  * account; this route never sees a token.
  */
 export async function GET(request: NextRequest) {
@@ -33,22 +34,19 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL(to, origin), 303);
   };
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return done("refused", "/signin?next=%2Fsettings%2Fgithub", { error_code: "no_session" });
+  const userId = await viewerId();
+  if (!userId) return done("refused", "/signin?next=%2Fsettings%2Fgithub", { error_code: "no_session" });
 
   const saved = await readGithubState();
-  if (!saved || saved.state !== params.get("state") || saved.userId !== user.id) {
+  if (!saved || saved.state !== params.get("state") || saved.userId !== userId) {
     await clearGithubState();
-    return done("refused", "/settings/github?github=state", { error_code: "state_mismatch", user_id: user.id });
+    return done("refused", "/settings/github?github=state", { error_code: "state_mismatch", user_id: userId });
   }
   const back = githubReturnPath(saved.returnTo);
 
   if (params.get("error")) {
     await clearGithubState();
-    return done("refused", `${back}?github=denied`, { error_code: params.get("error") ?? "denied", user_id: user.id });
+    return done("refused", `${back}?github=denied`, { error_code: params.get("error") ?? "denied", user_id: userId });
   }
 
   const code = params.get("code");
@@ -56,28 +54,25 @@ export async function GET(request: NextRequest) {
   if (!code) {
     // Installed or reconfigured without authorising: ask GitHub to authorise, same state.
     const app = githubApp();
-    if (installationId && app) return done("ok", authorizeUrl(app, saved.state), { step: "authorize", user_id: user.id });
+    if (installationId && app) return done("ok", authorizeUrl(app, saved.state), { step: "authorize", user_id: userId });
     await clearGithubState();
-    return done("refused", `${back}?github=failed`, { error_code: "no_code", user_id: user.id });
+    return done("refused", `${back}?github=failed`, { error_code: "no_code", user_id: userId });
   }
   await clearGithubState();
 
-  const { data: ticket, error: ticketError } = await supabase.rpc("start_github_link", {
-    p_code: code,
-    p_installation_id: installationId ?? undefined,
-  });
-  if (ticketError || !ticket) {
-    const limited = ticketError?.code === "54000";
+  let status = "failed";
+  try {
+    const r = await (await work()).connectGithub({ code, installationId: BigInt(installationId ?? 0) });
+    status = r.status && OUTCOMES.has(r.status) ? r.status : "failed";
+  } catch (error) {
+    const limited = reasonOf(error, "work") === "rate_limited";
     return done(limited ? "refused" : "error", `${back}?github=${limited ? "rate_limited" : "failed"}`, {
-      error_code: ticketError?.code ?? "no_ticket",
-      user_id: user.id,
+      error_code: reasonOf(error, "work") ?? (error instanceof Error ? error.name : "unknown"),
+      user_id: userId,
     });
   }
-
-  const { data, error } = await supabase.functions.invoke<{ status: string }>("github-link", { body: { ticket } });
-  const status = data?.status && OUTCOMES.has(data.status) ? data.status : "failed";
-  return done(status === "linked" ? "ok" : error ? "error" : "refused", `${back}?github=${status}` as Route, {
-    error_code: status === "linked" ? undefined : (error?.name ?? status),
-    user_id: user.id,
+  return done(status === "linked" ? "ok" : "refused", `${back}?github=${status}` as Route, {
+    error_code: status === "linked" ? undefined : status,
+    user_id: userId,
   });
 }

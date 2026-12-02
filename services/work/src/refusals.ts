@@ -189,6 +189,7 @@ export const REFUSALS = {
   endorse_self: { kind: "not_allowed", text: "you can't endorse yourself", sqlstate: "42501" },
   teammate_not_found: { kind: "not_found", text: "teammate not found", sqlstate: "P0002" },
   endorse_not_yet: { kind: "precondition", text: "endorsements open once the venture is in progress", sqlstate: "55000" },
+  checklist_range: { kind: "invalid_input", text: "the checklist has 3 to 6 items of up to 200 characters", sqlstate: "22023" },
   choose_skill: { kind: "invalid_input", text: "choose at least one skill", sqlstate: "22023" },
   each_skill_once: { kind: "invalid_input", text: "each skill once", sqlstate: "22023" },
   note_280: { kind: "invalid_input", text: "keep the note under 280 characters", sqlstate: "23514" },

@@ -3,7 +3,7 @@ import "server-only";
 import { cache } from "react";
 import { dayLabel } from "@/lib/format/time";
 import { CATEGORY_ORDER, type SkillCategory, type SkillStats } from "@/lib/skills/levels";
-import { createClient } from "@/lib/supabase/server";
+import { work } from "@/lib/services/work";
 
 export interface ProfileSkill {
   id: string;
@@ -25,60 +25,53 @@ const byStrength = (a: ProfileSkill, b: ProfileSkill) =>
   b.level - a.level || (b.lastUsedAt ?? "").localeCompare(a.lastUsedAt ?? "") || a.name.localeCompare(b.name);
 
 /**
- * A profile's skills at L1+, strongest first. RLS decides who reads them (the same rule
- * as the full profile); the owner also gets the counts behind each level via my_skills().
+ * A profile's skills at L1+, strongest first. Work decides who reads them; the owner also gets the counts
+ * behind each level (MySkills), everyone else the level (SkillsOf).
  */
 export const getProfileSkills = cache(async (userId: string, isOwner: boolean): Promise<ProfileSkill[]> => {
-  const supabase = await createClient();
+  const w = await work();
   if (isOwner) {
-    const [{ data, error }, { data: marks }] = await Promise.all([
-      supabase.rpc("my_skills"),
-      supabase.from("user_skills").select("skill_id").eq("user_id", userId).eq("peer_verified", true),
-    ]);
-    if (error) throw new Error(`my skills: ${error.code}`);
-    if (!data?.length) return [];
-    const peerVerified = new Set((marks ?? []).map((m) => m.skill_id));
-    const { data: names, error: namesError } = await supabase
-      .from("skills")
-      .select("id, name, category")
-      .in("id", data.map((s) => s.skill_id));
-    if (namesError) throw new Error(`skill names: ${namesError.code}`);
-    const meta = new Map((names ?? []).map((n) => [n.id, n]));
-    return data
-      .filter((s) => meta.has(s.skill_id))
+    const mine = await w.mySkills({});
+    if (!mine.skills.length) return [];
+    const meta = await catalogue(mine.skills.map((s) => s.skillId));
+    return mine.skills
+      .filter((s) => meta.has(s.skillId))
       .map((s) => ({
-        id: s.skill_id,
-        name: meta.get(s.skill_id)!.name,
-        category: meta.get(s.skill_id)!.category,
+        id: s.skillId,
+        name: meta.get(s.skillId)!.name,
+        category: meta.get(s.skillId)!.category as SkillCategory,
         level: s.level as ProfileSkill["level"],
-        lastUsedAt: s.last_used_at,
-        lastUsedLabel: s.last_used_at ? dayLabel(s.last_used_at) : null,
-        peerVerified: peerVerified.has(s.skill_id),
-        aiAssisted: s.ai_assisted,
-        stats: { activeDays: s.active_days, lines: s.lines, hits: s.hits, repos: s.repos, aiLines: s.ai_lines },
+        lastUsedAt: s.lastUsedAt || null,
+        lastUsedLabel: s.lastUsedAt ? dayLabel(s.lastUsedAt) : null,
+        peerVerified: s.peerVerified,
+        aiAssisted: s.aiAssisted,
+        stats: { activeDays: s.activeDays, lines: s.lines, hits: s.hits, repos: s.repos, aiLines: s.aiLines },
       }))
       .sort(byStrength);
   }
-
-  const { data, error } = await supabase
-    .from("user_skills")
-    .select("skill_id, level, last_used_at, peer_verified, ai_assisted, skills!inner(name, category)")
-    .eq("user_id", userId)
-    .gte("level", 1);
-  if (error) throw new Error(`profile skills: ${error.code}`);
-  return (data ?? [])
+  const r = await w.skillsOf({ userIds: [userId] });
+  const rows = r.skills.filter((s) => s.level >= 1);
+  if (!rows.length) return [];
+  const meta = await catalogue(rows.map((s) => s.skillId));
+  return rows
+    .filter((s) => meta.has(s.skillId))
     .map((s) => ({
-      id: s.skill_id,
-      name: s.skills.name,
-      category: s.skills.category,
+      id: s.skillId,
+      name: meta.get(s.skillId)!.name,
+      category: meta.get(s.skillId)!.category as SkillCategory,
       level: s.level as ProfileSkill["level"],
-      lastUsedAt: s.last_used_at,
-      lastUsedLabel: s.last_used_at ? dayLabel(s.last_used_at) : null,
-      peerVerified: s.peer_verified,
-      aiAssisted: s.ai_assisted,
+      lastUsedAt: null,
+      lastUsedLabel: null,
+      peerVerified: s.peerVerified,
+      aiAssisted: s.aiAssisted,
     }))
     .sort(byStrength);
 });
+
+async function catalogue(ids: string[]): Promise<Map<string, { name: string; category: string }>> {
+  const r = await (await work()).skillCatalogue({ skillIds: [...new Set(ids)] });
+  return new Map(r.skills.map((s) => [s.id, { name: s.name, category: s.category }]));
+}
 
 export function groupByCategory(skills: ProfileSkill[]): { category: SkillCategory; skills: ProfileSkill[] }[] {
   return CATEGORY_ORDER.map((category) => ({ category, skills: skills.filter((s) => s.category === category) })).filter(
@@ -86,29 +79,20 @@ export function groupByCategory(skills: ProfileSkill[]): { category: SkillCatego
   );
 }
 
-/** The owner's commits waiting for a trust reviewer ("some activity is being reviewed"). */
-export async function getHeldCount(userId: string): Promise<number> {
-  const supabase = await createClient();
-  const { count, error } = await supabase
-    .from("github_commits")
-    .select("sha", { count: "exact", head: true })
-    .eq("user_id", userId)
-    .eq("status", "held");
-  if (error) throw new Error(`held commits: ${error.code}`);
-  return count ?? 0;
+/** The signed-in owner's commits waiting for a trust reviewer ("some activity is being reviewed"). */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept for the callers; the user comes from the token
+export async function getHeldCount(_userId?: string): Promise<number> {
+  return (await (await work()).mySkills({})).heldCommits;
 }
 
-/** The GitHub login shown on a profile (readable wherever the full profile is). */
+/** The GitHub login shown on a profile (work shows it wherever the reader may see the full profile). */
 export const getGithubLogin = cache(async (userId: string): Promise<string | null> => {
-  const supabase = await createClient();
-  const { data } = await supabase.from("github_accounts").select("login").eq("user_id", userId).maybeSingle();
-  return data?.login ?? null;
+  const r = await (await work()).githubLoginOf({ userId }).catch(() => null);
+  return r?.login || null;
 });
 
 /** The live taxonomy, for skill pickers (venture skills and roles). */
 export const listTaxonomy = cache(async (): Promise<{ id: string; name: string; category: string }[]> => {
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("skills").select("id, name, category").is("retired_at", null).order("name");
-  if (error) throw new Error(`taxonomy: ${error.code}`);
-  return data ?? [];
+  const r = await (await work()).skillCatalogue({ skillIds: [] });
+  return r.skills.map((s) => ({ id: s.id, name: s.name, category: s.category })).sort((a, b) => a.name.localeCompare(b.name));
 });

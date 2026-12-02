@@ -9,7 +9,7 @@ import { ConfirmAction } from "@/components/ventures/confirm-action";
 import { unblockCompany } from "@/lib/features/privacy/actions";
 import { unblockUser } from "@/lib/actions/friends";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { getCvViewsLast30Days } from "@/lib/data/cv";
+import { readMyCvDoc } from "@/lib/data/cv";
 import { getBlocks } from "@/lib/data/friends";
 import { ageLabel } from "@/lib/format/time";
 import { getMyRecordViewers } from "@/lib/data/uni";
@@ -17,7 +17,6 @@ import { ADMIN_ROLE_LABELS } from "@/lib/uni/constants";
 import { getBlockedCompanies, getProfileViewers, getRecruiterPrefs } from "@/lib/features/privacy/data";
 import { getPortals } from "@/lib/data/portals";
 import { VISIBILITY } from "@/lib/profile/options";
-import { createClient } from "@/lib/supabase/server";
 import { people } from "@/lib/services/people";
 
 export const metadata: Metadata = { title: "Privacy" };
@@ -45,20 +44,20 @@ const CV_VISIBILITY = { private: "Only you", link: "Anyone with one of your shar
 export default async function PrivacyCentrePage() {
   const user = await getCurrentUser();
   if (!user) redirect("/signin?next=/settings/privacy");
-  const supabase = await createClient();
   // Recruiter and university parts wait for their portals (phase 14); nothing of theirs is read meanwhile.
   const portals = await getPortals();
-  const [mine, { data: cv }, { count: links }, views, blocks, companies, viewers, prefs, recordViewers] = await Promise.all([
+  const [mine, cvDoc, blocks, companies, viewers, prefs, recordViewers] = await Promise.all([
     (await people()).getMyProfile({}).catch(() => null),
-    supabase.from("cv_settings").select("visibility").eq("user_id", user.id).maybeSingle(),
-    supabase.from("cv_share_links").select("id", { count: "exact", head: true }).eq("user_id", user.id).is("revoked_at", null),
-    getCvViewsLast30Days(user.id),
+    readMyCvDoc().catch(() => null),
     getBlocks(),
     portals.recruiter ? getBlockedCompanies() : [],
     portals.recruiter ? getProfileViewers() : null,
     portals.recruiter ? getRecruiterPrefs() : null,
     portals.university ? getMyRecordViewers().catch(() => ({ locked: true as const })) : null,
   ]);
+  const cv = cvDoc?.settings ?? null;
+  const links = cvDoc?.links.length ?? 0;
+  const views = cvDoc?.views.last_30_days ?? 0;
   const profile = mine ? { leaderboard_opt_out: mine.leaderboardOptOut, visibility: mine.visibility, recruiter_visible: mine.recruiterVisible, looking_for: mine.lookingFor } : null;
   const visibility = VISIBILITY.find((o) => o.value === profile?.visibility) ?? VISIBILITY[0];
   const looking = (profile?.looking_for ?? []) as string[];

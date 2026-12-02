@@ -9,7 +9,7 @@ import { ResubmitForm } from "@/components/societies/resubmit-form";
 import { Avatar, Badge, buttonClass, EmptyState } from "@/components/ui";
 import { followSociety, joinSociety, leaveSociety } from "@/lib/actions/societies";
 import { getSocietyEventList } from "@/lib/data/events";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/data/service-errors";
 import { getSocietyPage, type SocietyPage } from "@/lib/data/societies";
 import { categoryLabel, MEMBERSHIP_MODES, SOCIETY_STATUS } from "@/lib/societies/constants";
 
@@ -34,7 +34,7 @@ export default async function SocietyPageRoute({ params, searchParams }: PagePro
   try {
     s = await getSocietyPage(slug);
   } catch (err) {
-    if (isRefusal(err, "P0002", "42501")) notFound();
+    if (isRefusal(err, "not_found", "forbidden")) notFound();
     throw err;
   }
   const tab = TABS.some((t) => t.key === sp.tab) ? (sp.tab as (typeof TABS)[number]["key"]) : "about";

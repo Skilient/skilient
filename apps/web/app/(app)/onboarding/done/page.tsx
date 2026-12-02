@@ -4,7 +4,7 @@ import { WelcomeActions, WelcomeRoot } from "@/components/onboarding/welcome-con
 import { WelcomeScene } from "@/components/onboarding/welcome-scene";
 import { ClaimCard } from "@/components/record/claim-card";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { createClient } from "@/lib/supabase/server";
+import { getRecordWaiting } from "@/lib/data/record";
 import "./welcome.css";
 
 export const metadata: Metadata = { title: "Welcome to Skilient" };
@@ -20,9 +20,7 @@ export default async function WelcomePage({ searchParams }: PageProps<"/onboardi
   if (!user) redirect("/signin");
   // The tour it leads to is the student one; everyone else goes to their own home.
   if (user.role !== "student") redirect("/feed");
-  const supabase = await createClient();
-  const [{ data: waiting }, sp] = await Promise.all([supabase.rpc("record_waiting"), searchParams]);
-  const entries = typeof waiting === "number" ? waiting : 0;
+  const [entries, sp] = await Promise.all([getRecordWaiting().catch(() => 0), searchParams]);
   return (
     <WelcomeRoot replay={sp.replay === "1"}>
       <WelcomeScene

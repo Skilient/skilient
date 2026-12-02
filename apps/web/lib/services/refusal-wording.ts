@@ -180,6 +180,7 @@ export const REFUSAL_WORDING: Record<string, Record<string, readonly [string, st
     "check_retry": ["precondition", "one attempt per skill every 30 days", "55000"],
     "check_rubric": ["invalid_input", "mark each of the four rubric parts", "22023"],
     "check_time_up": ["precondition", "time is up", "55000"],
+    "checklist_range": ["invalid_input", "the checklist has 3 to 6 items of up to 200 characters", "22023"],
     "choose_skill": ["invalid_input", "choose at least one skill", "22023"],
     "complete_needs_deliverable": ["precondition", "add at least one deliverable link before completing", "23514"],
     "complete_needs_members": ["precondition", "a venture needs at least 2 members to complete", "23514"],

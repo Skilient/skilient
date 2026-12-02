@@ -6,7 +6,7 @@ import { Button, Input, Label } from "@/components/ui";
 import { controlBase } from "@/components/ui/field";
 import { checkInEmail, checkInPerson, checkInScan, checkInSearch, eventHeadcount } from "@/lib/actions/events";
 import { useMounted } from "@/lib/hooks/use-mounted";
-import { createClient } from "@/lib/supabase/client";
+import { subscribe } from "@/lib/realtime/client";
 import { cn } from "@/lib/cn";
 
 interface Result {
@@ -62,23 +62,11 @@ export function CheckInConsole({
 
   // Live headcount: the server broadcasts on event:{id} after every check-in.
   useEffect(() => {
-    const supabase = createClient();
-    let channel: ReturnType<typeof supabase.channel> | null = null;
-    let alive = true;
-    void supabase.realtime.setAuth().then(() => {
-      if (!alive) return;
-      channel = supabase
-        .channel(`event:${eventId}`, { config: { private: true } })
-        .on("broadcast", { event: "headcount" }, ({ payload }) => {
-          const p = payload as { session_id: string; checked_in: number };
-          setCount({ sessionId: p.session_id, checkedIn: p.checked_in });
-        })
-        .subscribe();
+    return subscribe(`event:${eventId}`, (m) => {
+      if (m.event !== "headcount") return;
+      const p = m.payload as { session_id: string; checked_in: number };
+      setCount({ sessionId: p.session_id, checkedIn: p.checked_in });
     });
-    return () => {
-      alive = false;
-      if (channel) void supabase.removeChannel(channel);
-    };
   }, [eventId]);
 
   const refresh = useCallback(

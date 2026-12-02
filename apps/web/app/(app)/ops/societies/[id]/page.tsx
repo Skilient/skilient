@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ClaimSocietyButton, DecideSocietyForm } from "@/components/ops/society-forms";
 import { Badge } from "@/components/ui";
 import { staffRoles } from "@/lib/data/ops-trust";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/data/service-errors";
 import { getOpsSocietyCase, proofLink, type OpsSocietyCase } from "@/lib/data/societies";
 import { categoryLabel, REQUEST_STATUS, SOCIETY_STATUS } from "@/lib/societies/constants";
 
@@ -20,7 +20,7 @@ export default async function OpsSocietyCasePage({ params }: PageProps<"/ops/soc
   try {
     c = await getOpsSocietyCase(id);
   } catch (err) {
-    if (isRefusal(err, "P0002", "42501")) notFound();
+    if (isRefusal(err, "not_found", "forbidden")) notFound();
     throw err;
   }
   const proof = await proofLink(c.proofPath);

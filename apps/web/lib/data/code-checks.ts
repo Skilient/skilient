@@ -1,13 +1,16 @@
 import "server-only";
 
 import type { CodeCheckStatus } from "@/lib/code-checks/constants";
+import { cardsFor } from "@/lib/data/person-cards";
+import { isRefusal, parseJson } from "@/lib/data/service-errors";
 import { ageLabel, dayLabel } from "@/lib/format/time";
-import { createClient } from "@/lib/supabase/server";
+import { reasonOf } from "@/lib/services/refusals";
+import { work } from "@/lib/services/work";
 
 /**
- * Code-check reads (PRD 5.5). The student reads their own check through my_code_check();
- * graders through code_check_case(). The code itself comes from the code-check Edge Function,
- * which reads it from GitHub each time and checks who is asking (never stored here either).
+ * Code-check reads (PRD 5.5), from work (W13). The student reads their own check through MyCodeCheck; graders
+ * through OpsCodeCheckCase. The code itself comes from work's CodeCheckSnippet, which reads it from GitHub each
+ * time and checks who is asking (never stored here either).
  */
 
 export interface Snippet {
@@ -18,17 +21,14 @@ export interface Snippet {
 
 export type SnippetResult = { ok: true; snippet: Snippet } | { ok: false; reason: "gone" | "unavailable" };
 
-/** Calls the Edge Function with the signed-in user's session; it verifies the token with Auth. */
 export async function getSnippet(checkId: string): Promise<SnippetResult> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.functions.invoke<{ path: string; start_line: number; lines: string[] }>("code-check", {
-    body: { check_id: checkId },
-  });
-  if (error || !data?.lines) {
-    const status = (error as { context?: { status?: number } } | null)?.context?.status;
-    return { ok: false, reason: status === 410 ? "gone" : "unavailable" };
+  try {
+    const r = await (await work()).codeCheckSnippet({ checkId });
+    if (!r.lines.length) return { ok: false, reason: "unavailable" };
+    return { ok: true, snippet: { path: r.path, startLine: r.startLine, lines: r.lines } };
+  } catch (error) {
+    return { ok: false, reason: reasonOf(error, "work") === "snippet_gone" ? "gone" : "unavailable" };
   }
-  return { ok: true, snippet: { path: data.path, startLine: data.start_line, lines: data.lines } };
 }
 
 export interface MyCodeCheck {
@@ -51,10 +51,17 @@ export interface MyCodeCheck {
 
 export async function getMyCodeCheck(id: string): Promise<MyCodeCheck | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("my_code_check", { p_id: id });
-  if (error) throw new Error(`my_code_check: ${error.code}`);
-  const c = data?.[0];
+  let c;
+  try {
+    c = parseJson<{
+      id: string; skill_id: string; skill_name: string; status: CodeCheckStatus; prompt: string | null; path: string | null;
+      answers: MyCodeCheck["answers"] | null; rubric: MyCodeCheck["rubric"]; feedback: string | null; deadline_at: string | null;
+      snippet_served: boolean; requested_at: string; submitted_at: string | null; unavailable_reason: string | null;
+    }>((await (await work()).myCodeCheck({ checkId: id })).json);
+  } catch (error) {
+    if (isRefusal(error, "not_found")) return null;
+    throw error;
+  }
   if (!c) return null;
   return {
     id: c.id,
@@ -63,8 +70,8 @@ export async function getMyCodeCheck(id: string): Promise<MyCodeCheck | null> {
     status: c.status,
     prompt: c.prompt,
     path: c.path,
-    answers: (c.answers ?? {}) as MyCodeCheck["answers"],
-    rubric: (c.rubric ?? null) as MyCodeCheck["rubric"],
+    answers: c.answers ?? {},
+    rubric: c.rubric ?? null,
     feedback: c.feedback,
     secondsLeft: c.deadline_at ? Math.max(0, Math.floor((Date.parse(c.deadline_at) - Date.now()) / 1000)) : null,
     snippetServed: c.snippet_served,
@@ -88,15 +95,17 @@ export interface CodeCheckQueueRow {
 }
 
 export async function getCodeCheckQueue(status: "submitted" | "graded"): Promise<CodeCheckQueueRow[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("code_check_queue", { p_status: status });
-  if (error) throw new Error(`code_check_queue: ${error.code}`);
-  return (data ?? []).map((r) => ({
+  const rows =
+    parseJson<
+      { id: string; user_id: string; skill_name: string; status: CodeCheckStatus; claimed_by: string | null; claimed_by_me: boolean; conflict: boolean; submitted_at: string | null; overdue: boolean; graded_at: string | null }[]
+    >((await (await work()).opsCodeCheckQueue({ status })).json) ?? [];
+  const cards = await cardsFor(rows.flatMap((r) => [r.user_id, r.claimed_by]));
+  return rows.map((r) => ({
     id: r.id,
-    student: r.student_name,
+    student: cards.get(r.user_id)?.name ?? "A student",
     skill: r.skill_name,
     status: r.status,
-    claimedBy: r.claimed_by_name,
+    claimedBy: r.claimed_by ? (cards.get(r.claimed_by)?.name ?? null) : null,
     claimedByMe: r.claimed_by_me ?? false,
     conflict: r.conflict ?? false,
     age: r.submitted_at ? ageLabel(r.submitted_at) : "",
@@ -124,22 +133,24 @@ export interface CodeCheckCase {
 
 export async function getCodeCheckCase(id: string): Promise<CodeCheckCase | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("code_check_case", { p_id: id });
-  if (error) throw new Error(`code_check_case: ${error.code}`);
-  const c = data?.[0];
+  const c = parseJson<{
+    id: string; user_id: string; skill_name: string; status: CodeCheckStatus; prompt: string | null; path: string | null;
+    answers: CodeCheckCase["answers"] | null; rubric: CodeCheckCase["rubric"]; feedback: string | null; claimed_by: string | null;
+    claimed_by_me: boolean; conflict: boolean; submitted_at: string | null; overdue: boolean;
+  }>((await (await work()).opsCodeCheckCase({ id })).json);
   if (!c) return null;
+  const cards = await cardsFor([c.user_id, c.claimed_by]);
   return {
     id: c.id,
-    student: c.student_name,
+    student: cards.get(c.user_id)?.name ?? "A student",
     skill: c.skill_name,
     status: c.status,
     prompt: c.prompt,
     path: c.path,
-    answers: (c.answers ?? {}) as CodeCheckCase["answers"],
-    rubric: (c.rubric ?? null) as CodeCheckCase["rubric"],
+    answers: c.answers ?? {},
+    rubric: c.rubric ?? null,
     feedback: c.feedback,
-    claimedBy: c.claimed_by_name,
+    claimedBy: c.claimed_by ? (cards.get(c.claimed_by)?.name ?? null) : null,
     claimedByMe: c.claimed_by_me ?? false,
     conflict: c.conflict ?? false,
     age: c.submitted_at ? ageLabel(c.submitted_at) : "",

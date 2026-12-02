@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { TaskPanel } from "@/components/growth/task-panel";
 import { Badge, Stepper } from "@/components/ui";
 import { getMyTask } from "@/lib/data/growth";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/data/service-errors";
 import { DIFFICULTY_LABELS, TASK_STATUS_LABELS, TASK_STEPS, taskStep, VERIFIED_BY_LABELS } from "@/lib/growth/constants";
 import { formatCode } from "@/supabase/functions/_shared/cv/sign.ts";
 
@@ -26,7 +26,7 @@ export default async function TaskPage({ params }: PageProps<"/me/tasks/[id]">) 
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const task = await getMyTask(id).catch((err: unknown) => {
-    if (isRefusal(err, "P0002", "42501", "22P02")) notFound();
+    if (isRefusal(err, "not_found", "forbidden", "invalid_input")) notFound();
     throw err;
   });
   return (

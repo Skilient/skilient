@@ -1,10 +1,9 @@
 import "server-only";
 
-import { rpcJson } from "@/lib/data/rpc-json";
+import { work } from "@/lib/services/work";
 import { clockTime, dayLabel } from "@/lib/format/time";
 import type { PathStepState, TaskStatus, SwapStatus, SessionStatus } from "@/lib/growth/constants";
 import { publicImageUrl } from "@/lib/storage";
-import { createClient } from "@/lib/supabase/server";
 
 /**
  * Paths, proof tasks and the skill swap (PRD 5.32). Each read is one SQL function that checks
@@ -12,7 +11,10 @@ import { createClient } from "@/lib/supabase/server";
  * are formatted here, on the server, and passed to client components as labels.
  */
 
-const avatar = (path: string | null | undefined) => publicImageUrl("avatars", path ?? null);
+/** One work read that answers with a JSON document. */
+const J = async <T,>(f: (s: Awaited<ReturnType<typeof work>>) => Promise<{ json: string }>): Promise<T> => JSON.parse((await f(await work())).json) as T;
+
+const avatar =(path: string | null | undefined) => publicImageUrl("avatars", path ?? null);
 const when = (iso: string | null | undefined) => (iso ? `${dayLabel(iso)}, ${clockTime(iso)}` : null);
 
 // ---------------------------------------------------------------------------
@@ -70,7 +72,7 @@ interface RawPaths {
 }
 
 export async function getMyPaths(): Promise<MyPaths> {
-  const r = await rpcJson<RawPaths>("my_paths");
+  const r = await J<RawPaths>((s) => s.myPaths({}));
   return {
     maxFollows: r.max_follows,
     minSeniors: r.min_seniors,
@@ -123,7 +125,7 @@ interface RawPathView {
 }
 
 export async function getPathView(role: string): Promise<PathView> {
-  const r = await rpcJson<RawPathView>("path_view", { p_role: role });
+  const r = await J<RawPathView>((s) => s.pathView({ role }));
   return {
     role: r.role, name: r.name, pictogram: r.pictogram, source: r.source, seniors: r.seniors, following: r.following,
     total: r.total, proved: r.proved, next: r.next ? { skillId: r.next.skill_id, name: r.next.name } : null,
@@ -175,7 +177,7 @@ interface RawTask {
 }
 
 export async function getMyTask(id: string): Promise<MyTask> {
-  const r = await rpcJson<RawTask>("my_task", { p_attempt: id });
+  const r = await J<RawTask>((s) => s.myTask({ attemptId: id }));
   return {
     id: r.id, status: r.status, verifiedBy: r.verified_by, note: r.note,
     startedLabel: dayLabel(r.started_at), submittedLabel: when(r.submitted_at), doneLabel: r.done_at ? dayLabel(r.done_at) : null,
@@ -200,10 +202,10 @@ export interface TaskReview {
 }
 
 export async function getTaskReview(id: string): Promise<TaskReview> {
-  const r = await rpcJson<{
+  const r = await J<{
     id: string; status: TaskReview["status"]; note: string | null; student: string; university: string | null; skill: string;
     task: TaskReview["task"]; repo: string | null; submitted_at: string | null; reviews_left: number;
-  }>("task_review_page", { p_review: id });
+  }>((s) => s.taskReviewPage({ reviewId: id }));
   return {
     id: r.id, status: r.status, note: r.note, student: r.student, university: r.university, skill: r.skill, task: r.task,
     repo: r.repo, submittedLabel: when(r.submitted_at), reviewsLeft: r.reviews_left,
@@ -291,14 +293,14 @@ export interface SwapsPage {
 }
 
 export async function getSwapsPage(): Promise<SwapsPage> {
-  const r = await rpcJson<{
+  const r = await J<{
     teachable: { skill_id: string; name: string; level: number; offered: boolean; note: string | null; wanted_by: number }[];
     wants: { skill_id: string; name: string; note: string | null; teachers: RawTeacher[] }[];
     requests: { id: string; skill: string; learner: string; username: string; avatar_path: string | null; note: string | null; preferred_times: string | null; offered_skill: string | null; expires_at: string }[];
     swaps: { id: string; role: "teacher" | "learner"; status: SwapStatus; skill: string; other: string; username: string; avatar_path: string | null; sessions: number; next_session: string | null; requested_at: string }[];
     minutes_taught: number;
     notes_pending: number;
-  }>("swaps_page");
+  }>((s) => s.swapsPage({}));
   return {
     teachable: r.teachable.map((t) => ({ skillId: t.skill_id, name: t.name, level: t.level, offered: t.offered, note: t.note, wantedBy: t.wanted_by })),
     wants: r.wants.map((w) => ({ skillId: w.skill_id, name: w.name, note: w.note, teachers: w.teachers.map(teacher) })),
@@ -316,7 +318,7 @@ export async function getSwapsPage(): Promise<SwapsPage> {
 }
 
 export async function getSwapTeachers(skill: string): Promise<Teacher[]> {
-  return (await rpcJson<RawTeacher[]>("swap_teachers", { p_skill: skill })).map(teacher);
+  return (await J<RawTeacher[]>((s) => s.swapTeachers({ skillId: skill }))).map(teacher);
 }
 
 export interface SwapSession {
@@ -356,14 +358,14 @@ export interface SwapView {
 }
 
 export async function getSwap(id: string): Promise<SwapView> {
-  const r = await rpcJson<{
+  const r = await J<{
     id: string; role: "teacher" | "learner"; status: SwapStatus; skill: { id: string; name: string }; teacher_level: number | null;
     other: { name: string; first_name: string; username: string | null; avatar_path: string | null };
     note: string | null; preferred_times: string | null; offered_skill: string | null; mutual: { id: string; skill: string } | null;
     requested_at: string; expires_at: string; closed_at: string | null; close_reason: SwapView["closeReason"]; thread_id: string | null;
     blocked: boolean; taught_code: string | null; confirmed: { sessions: number; minutes: number };
     sessions: { id: string; starts_at: string; minutes: number; place: string; status: SessionStatus; proposed_by_me: boolean; confirmed_minutes: number | null; no_show_reason: string | null; note: SwapSession["note"] }[];
-  }>("swap_page", { p_swap: id });
+  }>((s) => s.swapPage({ swapId: id }));
   const now = Date.now();
   return {
     id: r.id, role: r.role, status: r.status, skill: r.skill, teacherLevel: r.teacher_level,
@@ -385,7 +387,7 @@ export interface ThankYouNotes {
 }
 
 export async function getSwapNotesFor(userId: string): Promise<ThankYouNotes> {
-  return rpcJson<ThankYouNotes>("swap_notes_for", { p_user: userId });
+  return J<ThankYouNotes>((s) => s.swapNotesFor({ userId }));
 }
 
 // ---------------------------------------------------------------------------
@@ -406,14 +408,12 @@ export interface BankTask {
 }
 
 export async function getProofTaskBank(): Promise<BankTask[]> {
-  const r = await rpcJson<{ id: string; skill_id: string; skill: string; title: string; difficulty: BankTask["difficulty"]; brief: string; checklist: string[]; active: boolean; started: number; done: number }[]>("ops_proof_tasks");
+  const r = await J<{ id: string; skill_id: string; skill: string; title: string; difficulty: BankTask["difficulty"]; brief: string; checklist: string[]; active: boolean; started: number; done: number }[]>((s) => s.opsProofTasks({}));
   return r.map((t) => ({ id: t.id, skillId: t.skill_id, skill: t.skill, title: t.title, difficulty: t.difficulty, brief: t.brief, checklist: t.checklist, active: t.active, started: t.started, done: t.done }));
 }
 
 /** Every live skill (the "I want to learn" picker). */
 export async function getSkillOptions(): Promise<{ id: string; name: string }[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("skills").select("id, name").is("retired_at", null).order("name");
-  if (error) throw new Error(`skills: ${error.code}`);
-  return data ?? [];
+  const r = await (await work()).skillCatalogue({ skillIds: [] });
+  return r.skills.map((s) => ({ id: s.id, name: s.name })).sort((a, b) => a.name.localeCompare(b.name));
 }

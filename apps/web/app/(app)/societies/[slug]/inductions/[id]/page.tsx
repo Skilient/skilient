@@ -7,7 +7,7 @@ import { ApplyForm } from "@/components/societies/apply-form";
 import { PageTitle } from "@/components/uni/page-parts";
 import { Badge, EmptyState } from "@/components/ui";
 import { decideInductionApplication, publishInductionRound } from "@/lib/actions/societies";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/data/service-errors";
 import { getInductionRound, type InductionRound } from "@/lib/data/societies";
 import { INDUCTION_STATUS } from "@/lib/societies/constants";
 
@@ -21,7 +21,7 @@ export default async function InductionRoundPage({ params }: PageProps<"/societi
   try {
     r = await getInductionRound(id);
   } catch (err) {
-    if (isRefusal(err, "P0002", "42501")) notFound();
+    if (isRefusal(err, "not_found", "forbidden")) notFound();
     throw err;
   }
   if (r.society.slug !== slug) notFound();

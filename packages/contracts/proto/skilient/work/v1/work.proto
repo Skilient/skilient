@@ -171,7 +171,23 @@ service WorkService {
   rpc SwapTeachers(SwapTeachersRequest) returns (SwapTeachersResponse);
   rpc SwapNotesFor(SwapNotesForRequest) returns (SwapNotesForResponse);
 
+  // ---- Web's own pages (W13) ----
+
+  // GithubLoginOf is the login shown on a profile, where the reader may see the full profile ("" otherwise).
+  rpc GithubLoginOf(GithubLoginOfRequest) returns (GithubLoginOfResponse);
+  // ClaimedSkills lists the reader's own L0 skills (named, no points).
+  rpc ClaimedSkills(ClaimedSkillsRequest) returns (ClaimedSkillsResponse);
+  // MyContributions lists the reader's own entries across their ventures, newest 50, with the ventures' titles.
+  rpc MyContributions(MyContributionsRequest) returns (MyContributionsResponse);
+  // EndorsementsGiven lists the endorsements the reader gave, newest 50.
+  rpc EndorsementsGiven(EndorsementsGivenRequest) returns (EndorsementsGivenResponse);
+
   // ---- Staff (Trust reviewers on two-factor; every write audited before and after) ----
+
+  // OpsProofTasks is the proof-task bank with how many attempts each started and finished (JSON).
+  rpc OpsProofTasks(OpsProofTasksRequest) returns (OpsProofTasksResponse);
+  // OpsSaveProofTask adds (empty id) or edits one task; a reason of 3 to 500 characters; audited before and after.
+  rpc OpsSaveProofTask(OpsSaveProofTaskRequest) returns (OpsSaveProofTaskResponse);
 
   rpc OpsCredentialQueue(OpsCredentialQueueRequest) returns (OpsCredentialQueueResponse);
   rpc OpsCredentialCase(OpsCredentialCaseRequest) returns (OpsCredentialCaseResponse);
@@ -1648,4 +1664,52 @@ message OpeningItemsResponse {
     bool matched = 10;
   }
   repeated Item items = 1;
+}
+
+// ---- Web's own pages (W13) ----
+
+message GithubLoginOfRequest {
+  string user_id = 1;
+}
+message GithubLoginOfResponse {
+  string login = 1;
+}
+message ClaimedSkillsRequest {}
+message ClaimedSkillsResponse {
+  repeated string skill_ids = 1;
+}
+message MyContributionsRequest {}
+message MyContributionsResponse {
+  repeated Contribution contributions = 1;
+  // venture id -> title.
+  map<string, string> venture_titles = 2;
+}
+message EndorsementsGivenRequest {}
+message EndorsementsGivenResponse {
+  message Entry {
+    string id = 1;
+    string endorsee_id = 2;
+    string skill_id = 3;
+    string venture_id = 4;
+    string created_at = 5;
+  }
+  repeated Entry endorsements = 1;
+}
+message OpsProofTasksRequest {}
+message OpsProofTasksResponse {
+  string json = 1;
+}
+message OpsSaveProofTaskRequest {
+  string id = 1;
+  string skill_id = 2;
+  string title = 3;
+  // starter | core | stretch.
+  string difficulty = 4;
+  string brief = 5;
+  repeated string checklist = 6;
+  bool active = 7;
+  string reason = 8;
+}
+message OpsSaveProofTaskResponse {
+  string id = 1;
 }

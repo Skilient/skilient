@@ -3,8 +3,15 @@ import "server-only";
 import { TIERS, type Tier } from "@/components/ui/tier-badge";
 import { dayLabel } from "@/lib/format/time";
 import { COMPONENT_INFO, COMPONENT_KEYS, REQUIREMENT_LABELS, type ComponentKey, type Scope } from "@/lib/ranking/labels";
-import { publicImageUrl } from "@/lib/storage";
-import { createClient } from "@/lib/supabase/server";
+import { createHash } from "node:crypto";
+import { ContentService } from "@skilient/contracts/content/v1/content_pb";
+import { credentials } from "@/lib/services/credentials";
+import { svc } from "@/lib/services/server";
+import { work } from "@/lib/services/work";
+import { getCurrentUser } from "@/lib/auth/current-user";
+import { cardsFor } from "@/lib/data/person-cards";
+import { people } from "@/lib/services/people";
+import { ranking } from "@/lib/services/ranking";
 
 /**
  * Leaderboards and the score page (PRD 5.17). Everything comes from the last nightly run, so
@@ -37,26 +44,31 @@ export interface BoardRow {
   isMe: boolean;
 }
 
+function boardRequest(f: BoardFilters) {
+  return {
+    scope: f.scope,
+    department: f.scope === "university" ? (f.department ?? undefined) : undefined,
+    batch: f.scope === "university" ? (f.batch ?? undefined) : undefined,
+  };
+}
+
 export async function getLeaderboard(f: BoardFilters): Promise<BoardRow[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("leaderboard", {
-    p_scope: f.scope,
-    p_department: f.scope === "university" ? (f.department ?? undefined) : undefined,
-    p_batch: f.scope === "university" ? (f.batch ?? undefined) : undefined,
-    p_after: f.after,
+  const r = await (await ranking()).leaderboard({ ...boardRequest(f), after: f.after });
+  const cards = await cardsFor(r.rows.map((x) => x.userId));
+  return r.rows.map((x) => {
+    const c = cards.get(x.userId);
+    return {
+      position: Number(x.place),
+      rank: Number(x.rank),
+      weeklyChange: x.weeklyChange === undefined ? null : Number(x.weeklyChange),
+      username: c?.username ?? null,
+      name: c?.name ?? "A student",
+      university: c?.university ?? null,
+      avatarUrl: c?.avatarUrl ?? null,
+      tier: asTier(x.tier),
+      isMe: x.isMe,
+    };
   });
-  if (error) throw new Error(`leaderboard failed: ${error.code}`);
-  return (data ?? []).map((r) => ({
-    position: Number(r.place),
-    rank: Number(r.rank),
-    weeklyChange: r.weekly_change === null ? null : Number(r.weekly_change),
-    username: r.username,
-    name: r.full_name,
-    university: r.university_name,
-    avatarUrl: publicImageUrl("avatars", r.avatar_path),
-    tier: asTier(r.tier),
-    isMe: r.is_me ?? false,
-  }));
 }
 
 export interface BoardMe {
@@ -72,33 +84,32 @@ export interface BoardMe {
 }
 
 export async function getLeaderboardMe(f: BoardFilters): Promise<BoardMe> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("leaderboard_me", {
-    p_scope: f.scope,
-    p_department: f.scope === "university" ? (f.department ?? undefined) : undefined,
-    p_batch: f.scope === "university" ? (f.batch ?? undefined) : undefined,
-  });
-  if (error) throw new Error(`leaderboard_me failed: ${error.code}`);
-  const m = (data ?? {}) as Record<string, unknown>;
+  const m = await (await ranking()).leaderboardMe(boardRequest(f));
   return {
-    optedOut: m.opted_out === true,
-    scored: m.scored === true,
-    ranked: m.ranked === true,
-    held: m.held === true,
-    total: m.total === null || m.total === undefined ? null : Number(m.total),
-    tier: asTier(m.tier as string | null),
-    rank: m.rank === null || m.rank === undefined ? null : Number(m.rank),
-    weeklyChange: m.weekly_change === null || m.weekly_change === undefined ? null : Number(m.weekly_change),
-    size: Number(m.size ?? 0),
+    optedOut: m.optedOut,
+    scored: m.scored,
+    ranked: m.ranked,
+    held: m.held,
+    total: m.total === undefined ? null : Number(m.total),
+    tier: asTier(m.tier),
+    rank: m.rank === undefined ? null : Number(m.rank),
+    weeklyChange: m.weeklyChange === undefined ? null : Number(m.weeklyChange),
+    size: Number(m.size),
   };
 }
 
+/**
+ * The department and batch filters of the reader's university. Ranking answers with people's department
+ * hashes (sha256 of the trimmed text); the names come from people's UniversityFacts, matched by that hash.
+ */
 export async function getLeaderboardFilters(): Promise<{ departments: string[]; batches: number[] }> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("leaderboard_filters");
-  if (error) throw new Error(`leaderboard_filters failed: ${error.code}`);
-  const f = (data ?? {}) as { departments?: string[]; batches?: number[] };
-  return { departments: f.departments ?? [], batches: f.batches ?? [] };
+  const [f, me] = await Promise.all([(await ranking()).leaderboardFilters({}), getCurrentUser()]);
+  if (!f.departmentHashes.length || !me?.universityId) return { departments: [], batches: [...f.batches] };
+  const facts = await (await people()).universityFacts({ universityIds: [me.universityId] });
+  const names = (facts.universities[0]?.departments ?? []).map((d) => d.name.trim()).filter(Boolean);
+  const byHash = new Map(names.map((n) => [createHash("sha256").update(n, "utf8").digest("hex"), n]));
+  const departments = f.departmentHashes.map((h) => byHash.get(h)).filter((n): n is string => Boolean(n)).sort((a, b) => a.localeCompare(b));
+  return { departments, batches: [...f.batches] };
 }
 
 // ---------------------------------------------------------------------------
@@ -153,11 +164,40 @@ type Json = Record<string, unknown>;
 const arr = (v: unknown): Json[] => (Array.isArray(v) ? (v as Json[]) : []);
 const num = (v: unknown): number => (v === null || v === undefined ? 0 : Number(v));
 
+/**
+ * The names behind the score's evidence ids, read from their owners in parallel (ranking returns the ids):
+ * venture titles (work), endorsers (people), the student's credentials (work), Record entries (credentials)
+ * and the first words of the scored posts (content).
+ */
+async function evidenceNames(s: Json): Promise<Record<string, Record<string, unknown>>> {
+  const ev = (s.evidence ?? {}) as Record<string, string[] | undefined>;
+  const skills = ((s.names ?? {}) as Json).skills as Record<string, unknown> | undefined;
+  const ventures = ev.ventures ?? [];
+  const peopleIds = ev.people ?? [];
+  const credentialIds = ev.credentials ?? [];
+  const recordIds = ev.record ?? [];
+  const postIds = (ev.posts ?? []).slice(0, 50);
+  const [vt, cards, creds, rec, posts] = await Promise.all([
+    ventures.length ? (await work()).ventureTitles({ ventureIds: ventures }).catch(() => null) : null,
+    peopleIds.length ? cardsFor(peopleIds) : null,
+    credentialIds.length ? (await work()).myCredentials({}).catch(() => null) : null,
+    recordIds.length ? (await credentials()).myRecord({}).catch(() => null) : null,
+    postIds.length ? (await svc(ContentService)).postCards({ postIds }).catch(() => null) : null,
+  ]);
+  const out: Record<string, Record<string, unknown>> = { skills: skills ?? {}, ventures: {}, people: {}, credentials: {}, record: {}, posts: {} };
+  for (const v of vt?.ventures ?? []) out.ventures![v.ventureId] = v.title;
+  for (const [id, c] of cards ?? []) out.people![id] = { name: c.name, username: c.username };
+  for (const k of creds?.credentials ?? []) out.credentials![k.id] = k.title;
+  if (rec?.json) {
+    const doc = JSON.parse(rec.json) as { entries?: { id: string; title: string; issuer_name: string; line: string | null }[] };
+    for (const e of doc.entries ?? []) out.record![e.id] = { title: e.title, issuer: e.issuer_name, line: e.line ?? undefined };
+  }
+  for (const c of posts?.cards ?? []) out.posts![c.id] = c.body.slice(0, 80);
+  return out;
+}
+
 export async function getMyScore(): Promise<ScoreView> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("my_score");
-  if (error) throw new Error(`my_score failed: ${error.code}`);
-  const s = (data ?? {}) as Json;
+  const s = (JSON.parse((await (await ranking()).myScore({})).scoreJson || "{}") ?? {}) as Json;
   const next = (s.next ?? {}) as Json;
   const needs = arr(next.needs).map((n) => {
     const f = REQUIREMENT_LABELS[String(n.key)];
@@ -173,7 +213,7 @@ export async function getMyScore(): Promise<ScoreView> {
   }
 
   const c = (s.components ?? {}) as Json;
-  const names = (s.names ?? {}) as Record<string, Record<string, unknown>>;
+  const names = await evidenceNames(s);
   const nameOf = (kind: string, id: unknown) => names[kind]?.[String(id)];
   const lastWeek = (s.last_week ?? null) as Json | null;
   const lastPoints = (lastWeek?.components ?? {}) as Json;

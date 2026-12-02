@@ -1,9 +1,8 @@
 import "server-only";
 
 import { dayLabel } from "@/lib/format/time";
-import { publicImageUrl } from "@/lib/storage";
-import { createClient } from "@/lib/supabase/server";
-import type { Database } from "@/types/database";
+import { cardsFor } from "@/lib/data/person-cards";
+import { work } from "@/lib/services/work";
 
 /**
  * Endorsement reads (PRD 5.16). endorsements_for() decides who sees a profile's
@@ -34,29 +33,29 @@ export interface SkillEndorsements {
 }
 
 export async function getEndorsements(userId: string): Promise<SkillEndorsements[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("endorsements_for", { p_user: userId });
-  if (error) throw new Error(`endorsements: ${error.code}`);
+  const r = await (await work()).endorsementsFor({ userId });
+  const cards = await cardsFor(r.endorsements.map((e) => e.endorserId));
   const bySkill = new Map<string, SkillEndorsements>();
-  for (const e of data ?? []) {
-    const group = bySkill.get(e.skill_id) ?? { skillId: e.skill_id, skillName: e.skill_name, endorsers: 0, faculty: false, items: [] };
+  for (const e of r.endorsements) {
+    const group = bySkill.get(e.skillId) ?? { skillId: e.skillId, skillName: e.skillName, endorsers: 0, faculty: false, items: [] };
+    const c = cards.get(e.endorserId);
     group.items.push({
       id: e.id,
       endorser: {
-        id: e.endorser_id,
-        name: e.endorser_name,
-        username: e.endorser_username,
-        avatarUrl: publicImageUrl("avatars", e.endorser_avatar_path),
+        id: e.endorserId,
+        name: c?.name ?? "A teammate",
+        username: e.endorserVisible ? (c?.username ?? null) : null,
+        avatarUrl: e.endorserVisible ? (c?.avatarUrl ?? null) : null,
       },
-      venture: e.venture_id && e.venture_title ? { id: e.venture_id, title: e.venture_title } : null,
-      note: e.note,
-      hasEvidence: e.has_evidence,
+      venture: e.ventureId && e.ventureTitle ? { id: e.ventureId, title: e.ventureTitle } : null,
+      note: e.note || null,
+      hasEvidence: e.hasEvidence,
       hidden: e.hidden,
-      dateLabel: dayLabel(e.created_at),
-      faculty: e.endorser_kind === "teacher",
-      formerFaculty: e.former_faculty,
+      dateLabel: dayLabel(e.createdAt),
+      faculty: e.endorserKind === "teacher",
+      formerFaculty: false,
     });
-    bySkill.set(e.skill_id, group);
+    bySkill.set(e.skillId, group);
   }
   for (const group of bySkill.values()) {
     group.endorsers = new Set(group.items.filter((i) => !i.hidden).map((i) => i.endorser.id)).size;
@@ -65,7 +64,7 @@ export async function getEndorsements(userId: string): Promise<SkillEndorsements
   return [...bySkill.values()].sort((a, b) => b.endorsers - a.endorsers || a.skillName.localeCompare(b.skillName));
 }
 
-type Kind = Database["public"]["Enums"]["contribution_kind"];
+type Kind = "code" | "design" | "research" | "docs" | "management" | "other";
 
 export interface EndorseTeammate {
   userId: string;
@@ -83,25 +82,24 @@ export interface EndorseOptions {
 }
 
 export async function getEndorseOptions(ventureId: string): Promise<EndorseOptions> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("endorse_options", { p_venture: ventureId });
-  if (error) throw new Error(`endorse options: ${error.code}`);
-  const rows = data ?? [];
+  const r = await (await work()).endorseOptions({ ventureId });
+  const rows = (JSON.parse(r.teammatesJson || "[]") as {
+    user_id: string;
+    profile_visible: boolean;
+    skills: { id: string; name: string; from_venture: boolean }[] | null;
+    given: string[] | null;
+    evidence: { id: string; description: string; kind: Kind; source: string; peer_verified: boolean; skills: string[] | null }[] | null;
+  }[]);
+  const cards = await cardsFor(rows.map((t) => t.user_id));
   return {
-    monthLeft: rows[0]?.month_left ?? 0,
-    teammates: rows.map((r) => ({
-      userId: r.user_id,
-      name: r.full_name,
-      avatarUrl: publicImageUrl("avatars", r.avatar_path),
-      skills: ((r.skills ?? []) as { id: string; name: string; from_venture: boolean }[]).map((s) => ({
-        id: s.id,
-        name: s.name,
-        fromVenture: s.from_venture,
-      })),
-      given: r.given ?? [],
-      evidence: (
-        (r.evidence ?? []) as { id: string; description: string; kind: Kind; source: string; peer_verified: boolean; skills: string[] | null }[]
-      ).map((e) => ({
+    monthLeft: r.monthLeft,
+    teammates: rows.map((t) => ({
+      userId: t.user_id,
+      name: cards.get(t.user_id)?.name ?? "A teammate",
+      avatarUrl: t.profile_visible ? (cards.get(t.user_id)?.avatarUrl ?? null) : null,
+      skills: (t.skills ?? []).map((s) => ({ id: s.id, name: s.name, fromVenture: s.from_venture })),
+      given: t.given ?? [],
+      evidence: (t.evidence ?? []).map((e) => ({
         id: e.id,
         description: e.description,
         kind: e.kind,

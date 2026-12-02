@@ -1,67 +1,72 @@
 "use server";
 
-import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { actionContext } from "@/lib/actions/context";
-import { rpcAction } from "@/lib/actions/recruit-run";
-import { fail, ok, type ActionResult } from "@/lib/actions/result";
-import { call, NO_SESSION, signedIn } from "@/lib/actions/rpc";
+import { proofAction } from "@/lib/actions/proof-run";
+import { fail, type ActionResult } from "@/lib/actions/result";
+import { getCurrentUser } from "@/lib/auth/current-user";
 import { siteUrl } from "@/lib/cv/site";
 import { REVOKE_CATEGORIES } from "@/lib/record/constants";
-import { sha256Hex } from "@/lib/security/hash";
+import { serviceAction } from "@/lib/services/action";
+import { credentials } from "@/lib/services/credentials";
 
 /**
- * The Record (PRD 5.30). Every action: Zod input, getUser(), one SQL function that re-checks the
- * caller (owner, officer of the issuing society, staff), a typed result and a JSON log line with
- * the request id. Entries are never written here: SQL issues them and cv-sign seals them.
+ * The Record (PRD 5.30). Every action: Zod input, the user from the token, one credentials method that
+ * re-checks the caller (owner, officer of the issuing society, staff), a typed result and a JSON log line with
+ * the request id. Entries are never written here: credentials issues and seals them.
  */
 
 const uuid = z.uuid();
 const RECORD = ["/me/record"];
 
 export async function setRecordDisplay(input: unknown) {
-  return rpcAction({
+  return proofAction({
     name: "record.display",
     schema: z.object({ entryId: uuid, pinned: z.boolean(), hidden: z.boolean() }),
     input,
-    fn: "set_record_display",
-    args: (v) => ({ p_entry: v.entryId, p_pinned: v.pinned, p_hidden: v.hidden }),
+    run: async (v) => {
+      await (await credentials()).setRecordDisplay({ entryId: v.entryId, pinned: v.pinned, hidden: v.hidden });
+      return null;
+    },
     revalidate: RECORD,
   });
 }
 
 export async function reportRecordMistake(input: unknown) {
-  return rpcAction({
+  return proofAction({
     name: "record.report_mistake",
     schema: z.object({
       entryId: uuid,
       note: z.string().trim().min(10, "Say what is wrong in at least 10 characters.").max(1000, "Keep it under 1,000 characters."),
     }),
     input,
-    fn: "report_record_mistake",
-    args: (v) => ({ p_entry: v.entryId, p_note: v.note }),
+    run: async (v) => {
+      await (await credentials()).reportRecordMistake({ entryId: v.entryId, note: v.note });
+      return null;
+    },
     revalidate: RECORD,
   });
 }
 
 export async function claimRecordEntries(input: unknown = {}) {
-  return rpcAction<z.ZodObject<Record<string, never>>, number>({
+  return proofAction<z.ZodObject<Record<string, never>>, number>({
     name: "record.claim",
     schema: z.object({}),
     input,
-    fn: "claim_record_entries",
-    args: () => ({}),
+    run: async () => (await (await credentials()).claimRecordEntries({})).claimed,
     revalidate: RECORD,
   });
 }
 
 export async function saveCvActivities(input: unknown) {
-  return rpcAction({
+  return proofAction({
     name: "record.cv_activities",
     schema: z.object({ entryIds: z.array(uuid).max(20, "Pick at most 8 entries.") }),
     input,
-    fn: "save_cv_activities",
-    args: (v) => ({ p_entries: v.entryIds }),
+    run: async (v) => {
+      await (await credentials()).saveCvActivities({ entryIds: v.entryIds });
+      return null;
+    },
     revalidate: ["/me/cv", ...RECORD],
   });
 }
@@ -78,27 +83,26 @@ export async function createRecordShareLink(input: z.input<typeof linkSchema>): 
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", parsed.error.issues[0]?.message ?? "Choose how long the link lasts.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  // The token is shown once; only its hash is stored.
-  const token = randomBytes(32).toString("base64url");
-  const created = await call<string>(ctx, session.supabase, session.userId, "create_record_share_link", {
-    p_token_hash: sha256Hex(token),
-    p_label: parsed.data.label ?? "",
-    p_days: parsed.data.days,
-  }, RECORD);
-  if (!created.ok) return created;
-  const { data: profile } = await session.supabase.from("profiles").select("username").eq("user_id", session.userId).single();
-  return ok({ url: `${siteUrl()}/record/${profile?.username ?? "me"}?t=${token}` });
+  // The token is made and kept by credentials (only its hash is stored), so the link is shown once.
+  return serviceAction(
+    ctx,
+    async () => {
+      const [r, me] = await Promise.all([(await credentials()).createRecordShareLink({ label: parsed.data.label ?? "", days: parsed.data.days }), getCurrentUser()]);
+      return { url: `${siteUrl()}/record/${me?.username ?? "me"}?t=${r.token}` };
+    },
+    { revalidate: RECORD },
+  );
 }
 
 export async function revokeRecordShareLink(input: unknown) {
-  return rpcAction({
+  return proofAction({
     name: "record.share_link_revoke",
     schema: z.object({ id: uuid }),
     input,
-    fn: "revoke_record_share_link",
-    args: (v) => ({ p_id: v.id }),
+    run: async (v) => {
+      await (await credentials()).revokeRecordShareLink({ linkId: v.id });
+      return null;
+    },
     revalidate: RECORD,
   });
 }
@@ -106,17 +110,19 @@ export async function revokeRecordShareLink(input: unknown) {
 // Officers of the issuing society (and staff for revocation).
 
 export async function confirmRecordEntry(input: unknown) {
-  return rpcAction({
+  return proofAction({
     name: "record.confirm",
     schema: z.object({ entryId: uuid }),
     input,
-    fn: "confirm_record_entry",
-    args: (v) => ({ p_entry: v.entryId }),
+    run: async (v) => {
+      await (await credentials()).confirmRecordEntry({ entryId: v.entryId });
+      return null;
+    },
   });
 }
 
 export async function correctRecordEntry(input: unknown) {
-  return rpcAction({
+  return proofAction({
     name: "record.correct",
     schema: z.object({
       entryId: uuid,
@@ -127,27 +133,34 @@ export async function correctRecordEntry(input: unknown) {
       note: z.string().trim().max(500).optional(),
     }),
     input,
-    fn: "correct_record_entry",
-    args: (v) => ({
-      p_entry: v.entryId,
-      p: Object.fromEntries(Object.entries({ title: v.title, line: v.line, place: v.place, hours: v.hours }).filter(([, x]) => x !== undefined && x !== "")),
-      p_note: v.note ?? "",
-    }),
+    run: async (v) => {
+      await (await credentials()).correctRecordEntry({
+        entryId: v.entryId,
+        title: v.title ?? "",
+        line: v.line ?? "",
+        place: v.place,
+        hours: v.hours,
+        note: v.note ?? "",
+      });
+      return null;
+    },
   });
 }
 
 export async function declineRecordMistake(input: unknown) {
-  return rpcAction({
+  return proofAction({
     name: "record.decline_mistake",
     schema: z.object({ correctionId: uuid, note: z.string().trim().min(3, "Say why the entry stays as it is.").max(500) }),
     input,
-    fn: "decline_record_mistake",
-    args: (v) => ({ p_correction: v.correctionId, p_note: v.note }),
+    run: async (v) => {
+      await (await credentials()).declineRecordMistake({ correctionId: v.correctionId, note: v.note });
+      return null;
+    },
   });
 }
 
 export async function revokeRecordEntry(input: unknown) {
-  return rpcAction({
+  return proofAction({
     name: "record.revoke",
     schema: z.object({
       entryId: uuid,
@@ -155,7 +168,9 @@ export async function revokeRecordEntry(input: unknown) {
       reason: z.string().trim().min(3, "Give the reason the student will see.").max(500, "Keep the reason under 500 characters."),
     }),
     input,
-    fn: "revoke_record_entry",
-    args: (v) => ({ p_entry: v.entryId, p_category: v.category, p_reason: v.reason }),
+    run: async (v) => {
+      await (await credentials()).revokeRecordEntry({ entryId: v.entryId, category: v.category, reason: v.reason });
+      return null;
+    },
   });
 }

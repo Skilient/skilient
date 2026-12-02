@@ -1,19 +1,19 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { actionContext } from "@/lib/actions/context";
-import { rpcAction } from "@/lib/actions/recruit-run";
+import { proofAction } from "@/lib/actions/proof-run";
 import { fail, type ActionResult } from "@/lib/actions/result";
-import { call, NO_SESSION, signedIn } from "@/lib/actions/rpc";
 import { prepareProof, PROOF_MESSAGES, ProofRejected } from "@/lib/images/proof-file";
+import { serviceAction } from "@/lib/services/action";
+import { community } from "@/lib/services/community";
+import { uploadFile } from "@/lib/services/media";
 
 /**
- * Paid tickets, paid directly to the society (PRD 5.31). Skilient never holds money: the student pays
- * the society's account with a reference code, uploads the receipt, and an officer checks it. Payment
- * details need a second officer's confirmation. Receipts sit in the private event-receipts bucket,
- * readable by the student, the event's officers and (once reported) moderators, and are deleted 90 days
- * after the event.
+ * Paid tickets, paid directly to the society (PRD 5.31). Skilient never holds money: the student pays the
+ * society's account with a reference code, uploads the receipt, and an officer checks it. Payment details need
+ * a second officer's confirmation. Receipts sit in the private event-receipts bucket, readable by the student,
+ * the event's officers and (once reported) moderators, and are deleted 90 days after the event.
  */
 
 const uuid = z.uuid();
@@ -42,37 +42,39 @@ const methodSchema = z
   .refine((v) => v.action === "remove" || v.kind !== "bank" || v.bankName.length >= 2, { message: "Name the bank.", path: ["bankName"] });
 
 export async function proposePaymentMethod(input: unknown) {
-  return rpcAction<typeof methodSchema, string>({
+  return proofAction<typeof methodSchema, string>({
     name: "payments.propose_method",
     schema: methodSchema,
     input,
-    fn: "propose_payment_method",
-    args: (v) => ({
-      p_society: v.societyId,
-      p: {
-        action: v.action,
-        replaces_id: v.replacesId,
-        kind: v.kind,
-        bank_name: v.kind === "bank" ? v.bankName : null,
-        account_title: v.accountTitle || null,
-        account_number: v.accountNumber || null,
-      },
-    }),
+    run: async (v) =>
+      (
+        await (await community()).proposePaymentMethod({
+          societyId: v.societyId,
+          action: v.action,
+          replacesId: v.replacesId ?? "",
+          kind: v.kind,
+          bankName: v.kind === "bank" ? v.bankName : "",
+          accountTitle: v.accountTitle,
+          accountNumber: v.accountNumber,
+        })
+      ).methodId,
   });
 }
 
-/** A second officer confirms (or rejects) a change; the proposer can't (SQL refuses). */
+/** A second officer confirms (or rejects) a change; the proposer can't (community refuses). */
 export async function confirmPaymentMethod(input: unknown) {
-  return rpcAction({
+  return proofAction({
     name: "payments.confirm_method",
     schema: z.object({ methodId: uuid, accept: z.boolean() }),
     input,
-    fn: "confirm_payment_method",
-    args: (v) => ({ p_method: v.methodId, p_accept: v.accept }),
+    run: async (v) => {
+      await (await community()).confirmPaymentMethod({ methodId: v.methodId, accept: v.accept });
+      return null;
+    },
   });
 }
 
-/** The student's receipt: checked and re-encoded here, stored at {event}/{registration}/{uuid}, then submitted. */
+/** The student's receipt: checked and re-encoded here, stored through media at {event}/{registration}/{uuid}, then submitted. */
 export async function submitReceipt(form: FormData): Promise<ActionResult> {
   const ctx = await actionContext("payments.receipt");
   const parsed = z
@@ -87,72 +89,80 @@ export async function submitReceipt(form: FormData): Promise<ActionResult> {
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "Choose the receipt (a screenshot or a PDF).", { fields: { receipt: "Choose the receipt (a screenshot or a PDF)." } });
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
   let proof;
   try {
     proof = await prepareProof(file);
   } catch (err) {
     const message = err instanceof ProofRejected ? PROOF_MESSAGES[err.reason] : PROOF_MESSAGES.unreadable;
-    ctx.done("refused", { error_code: "invalid_file", user_id: session.userId });
+    ctx.done("refused", { error_code: "invalid_file" });
     return fail("invalid_file", message, { fields: { receipt: message } });
   }
-  const path = `${parsed.data.eventId}/${parsed.data.registrationId}/${randomUUID()}.${proof.ext}`;
-  const upload = await session.supabase.storage.from("event-receipts").upload(path, proof.data, { contentType: proof.contentType, upsert: false });
-  if (upload.error) {
-    ctx.done("refused", { error_code: "upload_refused", user_id: session.userId });
+  let path: string;
+  try {
+    path = await uploadFile("event-receipts", proof.data, proof.contentType as "image/webp" | "application/pdf", `${parsed.data.eventId}/${parsed.data.registrationId}`);
+  } catch {
+    ctx.done("refused", { error_code: "upload_refused" });
     return fail("not_now", "This ticket isn't waiting for a receipt any more. Reload the page.");
   }
-  const result = await call(ctx, session.supabase, session.userId, "submit_receipt", {
-    p_registration: parsed.data.registrationId,
-    p_path: path,
-    p_hash: proof.sha256,
-    p_phash: proof.phash,
-    p_transaction_id: parsed.data.transactionId || null,
+  return serviceAction(ctx, async () => {
+    await (await community()).submitReceipt({
+      registrationId: parsed.data.registrationId,
+      path,
+      hash: proof.sha256,
+      phash: proof.phash ?? "",
+      transactionId: parsed.data.transactionId,
+    });
+    return null;
   });
-  if (!result.ok) await session.supabase.storage.from("event-receipts").remove([path]);
-  return result;
 }
 
 export async function reviewPayment(input: unknown) {
-  return rpcAction({
+  return proofAction({
     name: "payments.review",
     schema: z
       .object({ paymentId: uuid, approve: z.boolean(), reason: z.string().trim().max(300).default("") })
       .refine((v) => v.approve || v.reason.length >= 5, { message: "Tell the student what's wrong with the receipt.", path: ["reason"] }),
     input,
-    fn: "review_payment",
-    args: (v) => ({ p_payment: v.paymentId, p_approve: v.approve, p_reason: v.reason || null }),
+    run: async (v) => {
+      await (await community()).reviewPayment({ paymentId: v.paymentId, approve: v.approve, reason: v.reason });
+      return null;
+    },
   });
 }
 
 /** No decision after 72 hours: the student raises it; it reaches Skilient as a report. */
 export async function raisePaymentIssue(input: unknown) {
-  return rpcAction({
+  return proofAction({
     name: "payments.raise",
     schema: z.object({ registrationId: uuid }),
     input,
-    fn: "raise_payment_issue",
-    args: (v) => ({ p_registration: v.registrationId }),
+    run: async (v) => {
+      await (await community()).raisePaymentIssue({ registrationId: v.registrationId });
+      return null;
+    },
   });
 }
 
 export async function markRefundSent(input: unknown) {
-  return rpcAction({
+  return proofAction({
     name: "payments.refund_sent",
     schema: z.object({ paymentId: uuid, note: z.string().trim().max(300).default("") }),
     input,
-    fn: "mark_refund_sent",
-    args: (v) => ({ p_payment: v.paymentId, p_note: v.note || null }),
+    run: async (v) => {
+      await (await community()).markRefundSent({ paymentId: v.paymentId, note: v.note });
+      return null;
+    },
   });
 }
 
 export async function confirmRefund(input: unknown) {
-  return rpcAction({
+  return proofAction({
     name: "payments.refund_confirm",
     schema: z.object({ paymentId: uuid, received: z.boolean() }),
     input,
-    fn: "confirm_refund",
-    args: (v) => ({ p_payment: v.paymentId, p_received: v.received }),
+    run: async (v) => {
+      await (await community()).confirmRefund({ paymentId: v.paymentId, received: v.received });
+      return null;
+    },
   });
 }

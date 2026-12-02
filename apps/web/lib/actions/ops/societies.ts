@@ -1,29 +1,32 @@
 "use server";
 
 import { z } from "zod";
-import { rpcAction } from "@/lib/actions/recruit-run";
+import { proofAction } from "@/lib/actions/proof-run";
+import { community } from "@/lib/services/community";
 
 /**
- * Society verification in /ops (PRD 5.31, the decide_org pattern): trust reviewers claim a request,
- * then approve, ask for more information, reject, suspend, reinstate, or pause paid tickets. Each SQL
- * function re-checks the role and the two-factor session and audits before and after.
+ * Society verification in /ops (PRD 5.31, the decide_org pattern): trust reviewers claim a request, then
+ * approve, ask for more information, reject, suspend, reinstate, or pause paid tickets. Each community method
+ * re-checks the role and the two-factor level and audits before and after.
  */
 
 const uuid = z.uuid();
 
 export async function claimSociety(input: unknown) {
-  return rpcAction({
+  return proofAction({
     name: "ops.society_claim",
     schema: z.object({ societyId: uuid, claim: z.boolean().default(true) }),
     input,
-    fn: "claim_society",
-    args: (v) => ({ p_society: v.societyId, p_claim: v.claim }),
+    run: async (v) => {
+      await (await community()).claimSociety({ societyId: v.societyId, claim: v.claim });
+      return null;
+    },
     revalidate: ["/ops/societies"],
   });
 }
 
 export async function decideSociety(input: unknown) {
-  return rpcAction({
+  return proofAction({
     name: "ops.society_decide",
     schema: z
       .object({
@@ -36,8 +39,10 @@ export async function decideSociety(input: unknown) {
         path: ["reason"],
       }),
     input,
-    fn: "decide_society",
-    args: (v) => ({ p_society: v.societyId, p_action: v.action, p_reason: v.reason || null }),
+    run: async (v) => {
+      await (await community()).decideSociety({ societyId: v.societyId, action: v.action, reason: v.reason });
+      return null;
+    },
     revalidate: ["/ops/societies"],
   });
 }

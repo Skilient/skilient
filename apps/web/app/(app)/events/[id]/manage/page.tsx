@@ -10,7 +10,7 @@ import { RpcForm } from "@/components/uni/rpc-form";
 import { Badge, buttonClass, StatTile } from "@/components/ui";
 import { addEventStaff, cancelSocietyEvent, decideRegistration, messageRegistrants, publishEvent, removeEventStaff } from "@/lib/actions/events";
 import { getCloseout, getEventManage, getPaymentsReview, type ManageData } from "@/lib/data/events";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/data/service-errors";
 import { cn } from "@/lib/cn";
 import { EVENT_STATUS, REGISTRATION_STATUS } from "@/lib/societies/constants";
 
@@ -54,7 +54,7 @@ export default async function ManageEventPage({ params, searchParams }: PageProp
   try {
     m = await getEventManage(id);
   } catch (err) {
-    if (isRefusal(err, "P0002", "42501")) notFound();
+    if (isRefusal(err, "not_found", "forbidden")) notFound();
     throw err;
   }
   const [payments, closeout] = await Promise.all([

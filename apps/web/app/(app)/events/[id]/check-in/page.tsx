@@ -6,7 +6,7 @@ import { CheckInConsole } from "@/components/events/check-in-console";
 import { CheckinScreen } from "@/components/uni/checkin-screen";
 import { PageTitle } from "@/components/uni/page-parts";
 import { getEventPage, getHeadcount, type EventPageData } from "@/lib/data/events";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/data/service-errors";
 import { getEvent, type EventCard as UniCard } from "@/lib/data/uni";
 
 export const metadata: Metadata = { title: "Check-in" };
@@ -20,12 +20,12 @@ async function loadEvent(id: string): Promise<{ kind: "society"; e: EventPageDat
   try {
     return { kind: "society", e: await getEventPage(id) };
   } catch (err) {
-    if (!isRefusal(err, "P0002", "42501")) throw err;
+    if (!isRefusal(err, "not_found", "forbidden")) throw err;
   }
   try {
     return { kind: "uni", uni: await getEvent(id) };
   } catch (err) {
-    if (isRefusal(err, "P0002", "42501")) return null;
+    if (isRefusal(err, "not_found", "forbidden")) return null;
     throw err;
   }
 }

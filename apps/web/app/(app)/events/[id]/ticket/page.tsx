@@ -10,7 +10,7 @@ import { confirmRefund, raisePaymentIssue } from "@/lib/actions/event-payments";
 import { cancelRegistration } from "@/lib/actions/events";
 import { qrDataUri } from "@/lib/cv/qr";
 import { getTicket, getTicketPayment, type TicketData } from "@/lib/data/events";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/data/service-errors";
 import { PAYMENT_STATUS, paymentKindLabel, pkr, REFUND_STATUS, REGISTRATION_STATUS } from "@/lib/societies/constants";
 
 export const metadata: Metadata = { title: "Ticket" };
@@ -28,7 +28,7 @@ export default async function TicketPage({ params }: PageProps<"/events/[id]/tic
   try {
     t = await getTicket(id);
   } catch (err) {
-    if (isRefusal(err, "P0002", "42501")) notFound();
+    if (isRefusal(err, "not_found", "forbidden")) notFound();
     throw err;
   }
   const payment = await getTicketPayment(id);

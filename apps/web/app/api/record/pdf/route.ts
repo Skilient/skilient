@@ -79,7 +79,8 @@ export async function POST(request: Request) {
     const [rec, cards] = await Promise.all([c.myRecord({}), cardsFor([userId])]);
     const doc = JSON.parse(rec.json || "{}") as { entries?: Row[] };
     const all = (doc.entries ?? []).filter((e) => e.status === "sealed" && e.code);
-    const rows = parsed.data.kind === "certificate" ? all.filter((e) => e.id === parsed.data.entryId) : all.filter((e) => !e.hidden);
+    const body = parsed.data;
+    const rows = body.kind === "certificate" ? all.filter((e) => e.id === body.entryId) : all.filter((e) => !e.hidden);
     if (!rows.length) {
       log("refused", { error_code: "not_found", user_id: userId });
       return json(404, { error: "not_found", message: parsed.data.kind === "certificate" ? "That entry isn't sealed on your Record." : "Your Record has no sealed entries to print yet." });

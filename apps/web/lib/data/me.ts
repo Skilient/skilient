@@ -36,11 +36,10 @@ export interface MyContribution {
 
 export async function getMyContributions(_userId?: string): Promise<MyContribution[]> {
   const r = await (await work()).myContributions({});
-  const titles = new Map(r.ventures.map((v) => [v.ventureId, v.title]));
   return r.contributions.map((c) => ({
     id: c.id,
     ventureId: c.ventureId,
-    ventureTitle: titles.get(c.ventureId) ?? "A venture",
+    ventureTitle: r.ventureTitles[c.ventureId] ?? "A venture",
     kind: c.kind || "other",
     description: c.description,
     peerVerified: c.verified,

@@ -160,6 +160,11 @@ service PeopleService {
   rpc ListUniversities(ListUniversitiesRequest) returns (ListUniversitiesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // DomainDirectory lists every email domain that admits students with its universities (the signup page's fast
+  // feedback; signed-out web).
+  rpc DomainDirectory(DomainDirectoryRequest) returns (DomainDirectoryResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // RequestUniversity asks to be emailed when a university joins (signed out; the email stays in people).
   rpc RequestUniversity(RequestUniversityRequest) returns (RequestUniversityResponse);
   rpc ConfirmUniversityRequest(ConfirmUniversityRequestRequest) returns (ConfirmUniversityRequestResponse);
@@ -818,6 +823,16 @@ message ListUniversitiesRequest {
 
 message ListUniversitiesResponse {
   repeated University universities = 1;
+}
+message DomainDirectoryRequest {}
+
+message DomainDirectoryResponse {
+  message Entry {
+    string domain = 1;
+    University university = 2;
+  }
+  // Ordered by domain, then university name.
+  repeated Entry entries = 1;
 }
 
 message RequestUniversityRequest {

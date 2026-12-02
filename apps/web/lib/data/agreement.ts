@@ -1,6 +1,8 @@
 import "server-only";
 
-import { createPublicClient } from "@/lib/supabase/public";
+import { IdentityService } from "@skilient/contracts/identity/v1/identity_pb";
+import { unstable_cache } from "next/cache";
+import { bind } from "@/lib/services/transport";
 
 export interface Agreement {
   version: number;
@@ -9,14 +11,15 @@ export interface Agreement {
   summary: string;
 }
 
-/** The current published agreement (highest published version), or null if none is published. */
-export async function getCurrentAgreement(): Promise<Agreement | null> {
-  const { data, error } = await createPublicClient()
-    .from("agreement_versions")
-    .select("version, title, body_md, summary_md")
-    .order("version", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (error) throw new Error(`agreement_versions: ${error.message}`);
-  return data ? { version: data.version, title: data.title, body: data.body_md, summary: data.summary_md } : null;
-}
+/**
+ * The current published agreement (identity's newest published version), or null if none is published. Public
+ * text: read without the visitor's session and cached for five minutes; a failed read throws and is not cached.
+ */
+export const getCurrentAgreement = unstable_cache(
+  async (): Promise<Agreement | null> => {
+    const a = await bind(IdentityService, {}).currentAgreementVersion({ withText: true });
+    return a.version ? { version: a.version, title: a.title, body: a.bodyMd, summary: a.summaryMd } : null;
+  },
+  ["agreement-v2"],
+  { revalidate: 300 },
+);

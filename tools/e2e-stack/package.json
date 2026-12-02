@@ -22,6 +22,7 @@
     "@skilient/media": "workspace:*",
     "@skilient/people": "workspace:*",
     "@skilient/platform": "workspace:*",
+    "@skilient/trust": "workspace:*",
     "jose": "6.2.18",
     "postgres": "3.4.9"
   }

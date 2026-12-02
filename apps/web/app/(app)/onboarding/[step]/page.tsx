@@ -4,7 +4,6 @@ import { ProfilePreview, type PreviewData } from "@/components/onboarding/profil
 import { WizardFrame } from "@/components/onboarding/wizard-frame";
 import { onboardingStepNumber } from "@/lib/auth/gate";
 import type { UniversityRef } from "@/lib/auth/email-domain";
-import { emailDomain } from "@/lib/auth/email-domain";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { getGithubOverview, GITHUB_OUTCOMES } from "@/lib/data/github";
 import { getClassmates } from "@/lib/data/profiles";
@@ -12,7 +11,7 @@ import { getPortals } from "@/lib/data/portals";
 import { githubApp } from "@/lib/github/config";
 import { getGithubLogin, getProfileSkills } from "@/lib/data/skills";
 import { LOOKING_FOR, type LookingFor } from "@/lib/profile/options";
-import { createClient } from "@/lib/supabase/server";
+import { people } from "@/lib/services/people";
 import { GithubStep, LookingForStep, PeopleStep, ProfileStep, SkillsStep, UniversityStep } from "./steps";
 
 export const metadata: Metadata = { title: "Set up your profile" };
@@ -39,12 +38,22 @@ export default async function OnboardingStepPage({ params, searchParams }: PageP
 
   const user = await getCurrentUser();
   if (!user) notFound();
-  const supabase = await createClient();
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("university_id, department, programme, graduation_year, campus, username, bio, looking_for, recruiter_visible")
-    .eq("user_id", user.id)
-    .single();
+  // People's onboarding read: the profile so far, the universities that own the email domain, their departments.
+  const ob = await (await people()).getOnboarding({});
+  const p = ob.profile;
+  const profile = p
+    ? {
+        university_id: p.universityId || null,
+        department: p.department || null,
+        programme: p.programme || null,
+        graduation_year: p.graduationYear || null,
+        campus: p.campus || null,
+        username: p.username || null,
+        bio: p.bio || null,
+        looking_for: p.lookingFor,
+        recruiter_visible: p.recruiterVisible,
+      }
+    : null;
 
   // The profile so far, shown beside every step (and the skills step lists what GitHub found).
   const [githubLogin, skills] = await Promise.all([getGithubLogin(user.id), getProfileSkills(user.id, true).catch(() => [])]);
@@ -52,16 +61,9 @@ export default async function OnboardingStepPage({ params, searchParams }: PageP
   let body: React.ReactNode = null;
   if (step === 1) {
     // Universities that own this student's email domain (usually one; a shared domain gives a choice).
-    const { data: owners } = await supabase
-      .from("university_domains")
-      .select("universities!inner(id, name)")
-      .eq("domain", emailDomain(user.email) ?? "")
-      .in("kind", ["student", "both"]);
-    const choices: UniversityRef[] = (owners ?? [])
-      .map((o) => ({ id: o.universities.id, name: o.universities.name }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+    const choices: UniversityRef[] = ob.universities.map((u) => ({ id: u.id, name: u.name })).sort((a, b) => a.name.localeCompare(b.name));
     const current = choices.find((c) => c.id === profile?.university_id) ?? null;
-    const { data: own } = await supabase.from("departments").select("name").eq("university_id", current?.id ?? profile?.university_id ?? "").order("name");
+    const own = ob.ownList ? ob.departments.map((d) => ({ name: d.name })) : [];
     body = (
       <UniversityStep
         university={current}

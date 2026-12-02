@@ -1,131 +1,48 @@
-import { createHmac, randomBytes } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createHmac } from "node:crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { currentAgreementVersion as agreementVersion, hasStack, type TestAccount } from "@skilient/e2e-stack/fixtures";
 
 /**
- * E2E fixtures against the local Supabase stack (CI exports these from `supabase status`).
- * The secret key is the local stack's development key and is used only by the tests,
- * to create accounts through the Auth admin API (PRD 10: seeded test users).
+ * E2E fixtures against the W13 stack (tools/e2e-stack: every service on Postgres, Mailpit, three hosts over
+ * HTTP/2), never Supabase. Accounts are made through identity and people; arrange anything else with a service
+ * call (`client`) or, where no method exists, the owner's connection (`serviceSql`), as the services' own test
+ * worlds do. Start the stack with `pnpm --filter @skilient/e2e-stack up`.
+ *
+ * Slices (W13): each spec file names its slice in a `@slice-<a|b|c|d>` tag on its describe blocks.
  */
-const SUPABASE_URL = process.env.E2E_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-const SECRET_KEY = process.env.E2E_SUPABASE_SECRET_KEY ?? "";
-const MAILPIT_URL = process.env.E2E_MAILPIT_URL ?? "http://127.0.0.1:54324";
+export {
+  client,
+  codeFrom,
+  createAccount,
+  createStudent,
+  grantStaff,
+  latestEmail,
+  PASSWORD,
+  serviceSql,
+  setPortals,
+  sql,
+  tokenFor,
+  uniqueEmail,
+} from "@skilient/e2e-stack/fixtures";
 
-export const hasBackend = Boolean(SUPABASE_URL && SECRET_KEY);
+export type TestStudent = Omit<TestAccount, "token"> & { token?: string };
 
-let admin: SupabaseClient | null = null;
+/** The newest published agreement version (identity). The argument is the old Supabase client, ignored. */
+export async function currentAgreementVersion(_db?: unknown): Promise<number> {
+  return agreementVersion();
+}
+
+/**
+ * The old Supabase admin client, kept only so specs not yet ported in W13 still type-check: any use fails at
+ * run time and names what replaces it. Removed in W13 phase D, when every spec is on the stack.
+ */
 export function adminClient(): SupabaseClient {
-  admin ??= createClient(SUPABASE_URL, SECRET_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
-  return admin;
+  throw new Error("adminClient is Supabase's: arrange this through a service call (client) or the owner's connection (serviceSql) (W13)");
 }
 
-/** The version a new account must accept: the highest published agreement version. */
-export async function currentAgreementVersion(db: SupabaseClient = adminClient()): Promise<number> {
-  const { data, error } = await db
-    .from("agreement_versions")
-    .select("version")
-    .not("published_at", "is", null)
-    .order("version", { ascending: false })
-    .limit(1)
-    .single();
-  if (error || !data) throw new Error(`agreement_versions: ${error?.message ?? "no published version"}`);
-  return data.version;
-}
-
-export function uniqueEmail(domain: "nutech.edu.pk" | "nu.edu.pk", tag = "e2e"): string {
-  return `${tag}-${Date.now().toString(36)}-${randomBytes(3).toString("hex")}@${domain}`;
-}
-
-export const PASSWORD = "Skilient-e2e-Passw0rd!";
-
-export interface TestStudent {
-  id: string;
-  email: string;
-  password: string;
-  fullName: string;
-  username: string;
-}
-
-/** A confirmed student, optionally onboarded and with the agreement accepted. */
-export async function createStudent(opts: {
-  domain: "nutech.edu.pk" | "nu.edu.pk";
-  fullName: string;
-  onboarded?: boolean;
-  agreement?: boolean;
-  /** Leave the guided tour to start by itself (it is skipped by default so it doesn't cover other tests). */
-  tour?: boolean;
-}): Promise<TestStudent> {
-  const email = uniqueEmail(opts.domain);
-  const db = adminClient();
-  const { data, error } = await db.auth.admin.createUser({
-    email,
-    password: PASSWORD,
-    email_confirm: true,
-    user_metadata: { full_name: opts.fullName },
-  });
-  if (error || !data.user) throw new Error(`createUser: ${error?.message}`);
-  const id = data.user.id;
-  const username = `e2e_${randomBytes(5).toString("hex")}`;
-  if (opts.agreement ?? true) {
-    const { error: e } = await db.from("agreement_acceptances").insert({ user_id: id, version: await currentAgreementVersion(db) });
-    if (e) throw new Error(`agreement: ${e.message}`);
-  }
-  if (opts.onboarded ?? true) {
-    const { error: e } = await db
-      .from("profiles")
-      .update({ username, department: "Computer Science", graduation_year: 2027, onboarding_complete: true })
-      .eq("user_id", id);
-    if (e) throw new Error(`profile: ${e.message}`);
-    if (!opts.tour) {
-      const { error: t } = await db.from("tour_progress").insert({ user_id: id, tour_id: "student", step: 0, skipped_at: new Date().toISOString() });
-      if (t) throw new Error(`tour: ${t.message}`);
-    }
-  }
-  return { id, email, password: PASSWORD, fullName: opts.fullName, username };
-}
-
-interface MailpitMessage {
-  ID: string;
-  Subject: string;
-  To: { Address: string }[];
-  Created: string;
-}
-
-/** Newest email to `address` (after `since`), polling Mailpit for up to 20 s. */
-export async function latestEmail(address: string, since = 0): Promise<{ subject: string; html: string; text: string }> {
-  const deadline = Date.now() + 20_000;
-  while (Date.now() < deadline) {
-    const res = await fetch(`${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:"${address}"`)}`);
-    if (res.ok) {
-      const { messages } = (await res.json()) as { messages: MailpitMessage[] };
-      const fresh = messages.filter((m) => new Date(m.Created).getTime() >= since);
-      if (fresh.length) {
-        const newest = fresh.sort((a, b) => b.Created.localeCompare(a.Created))[0];
-        const detail = (await (await fetch(`${MAILPIT_URL}/api/v1/message/${newest.ID}`)).json()) as {
-          Subject: string;
-          HTML: string;
-          Text: string;
-        };
-        return { subject: detail.Subject, html: detail.HTML, text: detail.Text };
-      }
-    }
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  throw new Error(`No email for ${address}`);
-}
-
-export function codeFrom(subject: string): string {
-  const code = /(\d{6})/.exec(subject)?.[1];
-  if (!code) throw new Error(`No code in "${subject}"`);
-  return code;
-}
-
-/** The token_hash link in an email body (HTML-escaped ampersands undone). */
-export function linkFrom(html: string, type: string): string {
-  const match = new RegExp(`href="([^"]*token_hash=[^"]*type=${type})"`).exec(html);
-  if (!match) throw new Error(`No ${type} link in email`);
-  return match[1].replace(/&amp;/g, "&");
-}
+/** True when the stack is running (specs skip otherwise). */
+export const hasBackend = hasStack();
 
 // --- RFC 6238 TOTP for the two-factor flow -------------------------------------------
 
@@ -140,6 +57,13 @@ function base32Decode(input: string): Buffer {
   const bytes = [];
   for (let i = 0; i + 8 <= bits.length; i += 8) bytes.push(parseInt(bits.slice(i, i + 8), 2));
   return Buffer.from(bytes);
+}
+
+/** The token_hash link in an email body (Supabase's links; identity's emails carry codes and plain links). */
+export function linkFrom(html: string, type: string): string {
+  const match = new RegExp(`href="([^"]*token_hash=[^"]*type=${type})"`).exec(html);
+  if (!match) throw new Error(`No ${type} link in email`);
+  return match[1].replace(/&amp;/g, "&");
 }
 
 export function totp(secret: string, now = Date.now()): string {

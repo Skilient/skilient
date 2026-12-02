@@ -3,7 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { NO_BADGES, type NavBadges } from "@/lib/nav";
-import { createClient } from "@/lib/supabase/client";
+import { subscribe as listen } from "@/lib/realtime/client";
 
 /**
  * The counts on every nav item (PRD 5.25). They live in a tiny external store, not in a
@@ -28,38 +28,33 @@ export function useNavBadges(): NavBadges {
   return useSyncExternalStore(subscribe, () => current, () => NO_BADGES);
 }
 
-/** One nav_badges() call, refreshed on each navigation, on focus, and live over Realtime. */
+/** One shell read (/api/shell/badges), refreshed on each navigation and on focus, and live over the realtime socket. */
 export function NavBadgesSync({ userId }: { userId: string }) {
   const pathname = usePathname();
 
   useEffect(() => {
-    const supabase = createClient();
     let alive = true;
-    let channel: ReturnType<typeof supabase.channel> | null = null;
     const refresh = () =>
-      supabase.rpc("nav_badges").then(({ data }) => {
-        if (alive && data && typeof data === "object") publish({ ...NO_BADGES, ...(data as Partial<NavBadges>) });
-      });
+      fetch("/api/shell/badges", { cache: "no-store" })
+        .then((r) => (r.ok ? (r.json() as Promise<Partial<NavBadges>>) : null))
+        .then((data) => {
+          if (alive && data) publish({ ...NO_BADGES, ...data });
+        })
+        .catch(() => undefined);
     void refresh();
-    // Realtime applies RLS with the socket's token: load the signed-in JWT before joining.
-    void supabase.realtime.setAuth().then(() => {
-      if (!alive) return;
-      channel = supabase
-        .channel(`nav-badges:${userId}`)
-        .on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${userId}` }, () => {
-          void refresh();
-        })
-        .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_messages" }, (payload) => {
-          if ((payload.new as { sender_id?: string }).sender_id !== userId) setTimeout(() => void refresh(), 1500);
-        })
-        .subscribe();
+    // Each owner publishes `badge {key, count}` on user:{id} when a count changes (people, messaging, notify).
+    const stop = listen(`user:${userId}`, (m) => {
+      if (m.event === "badge" && typeof m.payload["key"] === "string" && typeof m.payload["count"] === "number") {
+        const key = m.payload["key"] as keyof NavBadges;
+        if (key in current) publish({ ...current, [key]: m.payload["count"] as number });
+      } else if (m.event === "notification") void refresh();
     });
     const onFocus = () => void refresh();
     window.addEventListener("focus", onFocus);
     return () => {
       alive = false;
       window.removeEventListener("focus", onFocus);
-      if (channel) void supabase.removeChannel(channel);
+      stop();
     };
   }, [userId, pathname]);
 

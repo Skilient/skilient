@@ -176,3 +176,49 @@ export async function tokenFor(email: string, password = PASSWORD): Promise<stri
   const s = await client(IdentityService).signInPassword({ email, password, deviceHash: FIXTURE_DEVICE, ipHash: "", userAgent: "e2e" });
   return s.session!.accessToken;
 }
+
+// --- Owners' connections and flags -------------------------------------------------------------------------
+
+const owners = new Map<string, postgres.Sql>();
+/** A service's own connection (test helpers that must write as the owner, so consumers accept its events). */
+export function serviceSql(service: string): postgres.Sql {
+  let c = owners.get(service);
+  if (!c) {
+    const url = stack().serviceDbUrls[service];
+    if (!url) throw new Error(`no connection for ${service}`);
+    c = postgres(url, { max: 2, onnotice: () => {} });
+    owners.set(service, c);
+  }
+  return c;
+}
+
+/**
+ * Switches the recruiter and university portals (the `portals.enabled` flag) through trust's own config write,
+ * so identity and market receive `config.portals_changed`/`config.changed` as from trust. Waits until market's
+ * PortalsState agrees.
+ */
+export async function setPortals(open: boolean): Promise<void> {
+  const { setConfig } = await import("@skilient/trust/store/config");
+  const { MarketService } = await import("@skilient/contracts/market/v1/market_pb");
+  const trust = serviceSql("trust");
+  const [cur] = await trust<{ version: number; value: { recruiter?: boolean; university?: boolean } }[]>`
+    select version, value from trust.config where key = 'portals.enabled' order by version desc limit 1`;
+  const value = { recruiter: open, university: open, faculty: true };
+  if (!(cur && cur.value.recruiter === open && cur.value.university === open)) {
+    await trust.begin((tx) =>
+      setConfig(tx, { me: "00000000-0000-4000-8000-00000000e2e0", key: "portals.enabled", value, reason: open ? "E2E: @portals pass" : "E2E: @portals pass finished", expected: cur?.version ?? (null as unknown as number) }),
+    );
+  }
+  for (let i = 0; i < 80; i++) {
+    const p = await client(MarketService).portalsState({});
+    if (p.recruiter === open && p.university === open) return;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error("market never saw the portals flag change");
+}
+
+/** Gives an account staff roles (identity's own table, as identity's test world does); sign in again to use them. */
+export async function grantStaff(userId: string, roles: readonly string[]): Promise<void> {
+  const identity = serviceSql("identity");
+  for (const role of roles) await identity`insert into identity.staff_roles (user_id, role) values (${userId}, ${role}) on conflict do nothing`;
+}

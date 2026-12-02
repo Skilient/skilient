@@ -194,6 +194,7 @@ async function main() {
       jwksUrl: env["USER_TOKEN_JWKS_URL"]!,
       serviceTokenKey,
       mediaUrl: files.url,
+      serviceDbUrls: Object.fromEntries([...SERVICES, "realtime"].map((n) => [n, env[`DB_URL_${n.toUpperCase()}`]!])),
       webEnv: {
         CORE_A_URL: env["CORE_A_URL"]!,
         CORE_B_URL: env["CORE_B_URL"]!,

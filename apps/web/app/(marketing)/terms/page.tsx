@@ -8,6 +8,9 @@ import { splitAgreement } from "@/lib/legal/parts";
 
 const copy = legalPages.terms;
 
+// The agreement comes from identity at request time (cached five minutes), never from the build.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = { title: copy.title, description: copy.description };
 
 /** /terms (PRD 5.1): the user agreement from the current published version, the first part of the text people accept at signup. */

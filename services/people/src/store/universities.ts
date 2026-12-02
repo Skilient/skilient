@@ -58,6 +58,16 @@ export async function listUniversities(db: Db, domain: string | null) {
      order by u.name`;
 }
 
+/** DomainDirectory: every domain that admits students, with its universities (web's signup directory). One trip. */
+export async function domainDirectory(db: Db) {
+  return db<{ domain: string; id: string; name: string; slug: string; live: boolean }[]>`
+    select d.domain, u.id::text, u.name, u.slug, (u.live_at is not null and u.live_at <= now()) as live
+      from people.university_domains d join people.universities u on u.id = d.university_id
+     where d.kind in ('student', 'both')
+     order by d.domain, u.name
+     limit 5000`;
+}
+
 /** `private.university_live` */
 export async function universityLive(db: Db, id: string): Promise<boolean> {
   const [row] = await db`select 1 from people.universities where id = ${id} and live_at is not null and live_at <= now()`;

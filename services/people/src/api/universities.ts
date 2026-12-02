@@ -40,6 +40,7 @@ import {
   deleteDepartment,
   deleteProgramme,
   listUniversities,
+  domainDirectory,
   opsAddUniDomain,
   opsBatches,
   opsOpenAllUniversities,
@@ -95,6 +96,11 @@ export function universitiesApi(deps: ApiDeps): Partial<ServiceImpl<typeof Peopl
     async listUniversities(req) {
       const domain = parse(z.string().trim().toLowerCase().max(253), req.domain);
       return { universities: await listUniversities(sql, domain || null) };
+    },
+
+    async domainDirectory() {
+      const rows = await domainDirectory(sql);
+      return { entries: rows.map((r) => ({ domain: r.domain, university: { id: r.id, name: r.name, slug: r.slug, live: r.live } })) };
     },
 
     async requestUniversity(req, ctx) {

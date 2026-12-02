@@ -19,6 +19,8 @@ export interface StackState {
   serviceTokenKey: string;
   /** Public files and signed links (media's local store). */
   mediaUrl: string;
+  /** Each service's own connection (test helpers that must write as the owner, so consumers accept its events). */
+  serviceDbUrls: Record<string, string>;
   /** Env for the web server (next start). */
   webEnv: Record<string, string>;
 }

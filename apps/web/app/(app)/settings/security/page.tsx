@@ -3,7 +3,7 @@ import { ChangePasswordForm } from "./change-password-form";
 import Link from "next/link";
 import { FormAlert } from "@/components/auth/form-alert";
 import { describeDevice } from "@/lib/security/request-meta";
-import { createClient } from "@/lib/supabase/server";
+import { identity } from "@/lib/services/identity";
 import { SignOutEverywhere } from "./sign-out-everywhere";
 import { TwoFactorPanel } from "./two-factor-panel";
 
@@ -31,15 +31,17 @@ const when = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: 
 
 export default async function SecurityPage({ searchParams }: PageProps<"/settings/security">) {
   const params = await searchParams;
-  const supabase = await createClient();
-  const [{ data: factors }, { data: backupCodesLeft }, { data: events, error: eventsError }] = await Promise.all([
-    supabase.auth.mfa.listFactors(),
-    supabase.rpc("mfa_backup_codes_remaining"),
-    supabase.from("security_events").select("id, kind, user_agent, created_at").order("created_at", { ascending: false }).limit(10),
+  const id = await identity();
+  const [factors, backup, activity] = await Promise.all([
+    id.listAuthenticators({}).catch(() => null),
+    id.backupCodesRemaining({}).catch(() => null),
+    id.listSecurityEvents({}).catch(() => null),
   ]);
-  const authenticators = (factors?.totp ?? [])
-    .filter((f) => f.status === "verified")
-    .map((f) => ({ id: f.id, name: f.friendly_name || "Authenticator app", addedAt: f.created_at }));
+  // Named in the order they were added, as Supabase's friendly names were ("Authenticator app 2").
+  const authenticators = (factors?.authenticators ?? []).map((f, i) => ({ id: f.factorId, name: i === 0 ? "Authenticator app" : `Authenticator app ${i + 1}`, addedAt: f.createdAt }));
+  const backupCodesLeft = backup?.remaining ?? 0;
+  const eventsError = activity === null;
+  const events = (activity?.events ?? []).slice(0, 10).map((e, i) => ({ id: `${e.at}-${i}`, kind: e.kind, user_agent: e.userAgent, created_at: e.at }));
 
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-8 px-[var(--page-gutter)] py-8">
@@ -82,7 +84,7 @@ export default async function SecurityPage({ searchParams }: PageProps<"/setting
           can&apos;t reach any of them. Optional for students.
         </p>
         <div className="mt-5">
-          <TwoFactorPanel authenticators={authenticators} backupCodesLeft={backupCodesLeft ?? 0} />
+          <TwoFactorPanel authenticators={authenticators} backupCodesLeft={backupCodesLeft} />
         </div>
       </section>
 

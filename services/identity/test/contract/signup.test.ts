@@ -194,6 +194,17 @@ describeTransports(
       const sent = memoryOutbox.length;
       expect(await signUp(pending)).toMatchObject({ userId: pid, verificationSent: true });
       expect(memoryOutbox.slice(sent).filter((m) => m.to === pending).map((m) => m.kind)).toEqual(["signup_code"]);
+
+      // "Resend code" on the verify page (W13): a sign-up code to an unconfirmed address, 3 an hour; nothing for a
+      // confirmed one, and the same answer either way.
+      const resend = (to: string) => id().requestEmailCode({ email: to, captchaToken: "", verify: true }, env().call());
+      const again = memoryOutbox.length;
+      await resend(pending);
+      await resend(email);
+      expect(memoryOutbox.slice(again).map((m) => [m.to, m.kind])).toEqual([[pending, "signup_code"]]);
+      await resend(pending);
+      await resend(pending);
+      await expect(resend(pending)).rejects.toSatisfy((e) => reason(e) === "rate_limited");
     });
 
     it("a code stops working after five wrong tries", async () => {

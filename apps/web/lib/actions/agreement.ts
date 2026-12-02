@@ -5,8 +5,11 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { actionContext } from "@/lib/actions/context";
 import { fail, type ActionResult } from "@/lib/actions/result";
-import { homeFor, safeNext, type GateState } from "@/lib/auth/gate";
-import { createClient } from "@/lib/supabase/server";
+import { homeFor, safeNext } from "@/lib/auth/gate";
+import { identity } from "@/lib/services/identity";
+import { reasonOf } from "@/lib/services/refusals";
+import { viewerId } from "@/lib/services/server";
+import { refreshGate } from "@/lib/services/session-actions";
 
 /** Accept the current agreement version (PRD 5.27 re-accept gate, and first accept after Google). */
 export async function acceptAgreement(formData: FormData): Promise<ActionResult> {
@@ -18,31 +21,23 @@ export async function acceptAgreement(formData: FormData): Promise<ActionResult>
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "Refresh the page and try again.");
   }
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
+  const userId = await viewerId();
+  if (!userId) {
     ctx.done("refused", { error_code: "no_session" });
     return fail("no_session", "Sign in again to continue.");
   }
-
-  // RLS allows only your own row for the current published version; count confirms the write.
-  const { error, count } = await supabase
-    .from("agreement_acceptances")
-    .insert({ user_id: user.id, version: parsed.data.version, ip_hash: ctx.ipHash }, { count: "exact" });
-  if (error && error.code !== "23505") {
-    ctx.done("refused", { error_code: error.code ?? "insert_failed", user_id: user.id });
-    return fail("stale_version", "A newer version was just published. Refresh the page to read it.");
-  }
-  if (!error && count !== 1) {
-    ctx.done("error", { error_code: "no_row_written", user_id: user.id });
+  try {
+    await (await identity()).acceptAgreement({ version: parsed.data.version, ipHash: ctx.ipHash ?? "" });
+  } catch (error) {
+    const reason = reasonOf(error, "identity");
+    ctx.done(reason ? "refused" : "error", { error_code: reason ?? "accept_failed", user_id: userId });
+    if (reason) return fail("stale_version", "A newer version was just published. Refresh the page to read it.");
     return fail("unavailable", "Couldn't save your acceptance. Try again.", { requestId: ctx.requestId });
   }
-
-  const { data: state } = await supabase.rpc("my_gate_state");
-  const home = state ? homeFor(state as unknown as GateState) : "/feed";
+  // The gate flags in the token change now, not at the next refresh.
+  const claims = await refreshGate((g) => g.agreement_accepted === true);
+  const home = claims?.gate ? homeFor({ ...claims.gate, agreement_accepted: true, username: null }) : "/feed";
   const next = safeNext(parsed.data.next);
-  ctx.done("ok", { user_id: user.id });
+  ctx.done("ok", { user_id: userId });
   redirect((home === "/feed" && next ? next : home) as Route);
 }

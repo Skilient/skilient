@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { AgreementText } from "@/components/agreement/agreement-text";
 import { getCurrentAgreement } from "@/lib/data/agreement";
 import { safeNext } from "@/lib/auth/gate";
-import { createClient } from "@/lib/supabase/server";
+import { viewerClaims } from "@/lib/services/server";
 import { AcceptAgreementForm } from "./accept-form";
 
 export const metadata: Metadata = { title: "User Agreement" };
@@ -15,9 +15,9 @@ export default async function AgreementPage({ searchParams }: PageProps<"/agreem
   const params = await searchParams;
   const next = safeNext(typeof params.next === "string" ? params.next : null);
   const agreement = await getCurrentAgreement();
-  const supabase = await createClient();
-  const { data: previous } = await supabase.from("agreement_acceptances").select("version").limit(1);
-  const isUpdate = (previous?.length ?? 0) > 0;
+  // An account that finished onboarding accepted an earlier version: show "What changed" (W13 reading of
+  // "has an earlier acceptance"; identity keeps acceptances, and a Google sign-up accepts here first).
+  const isUpdate = (await viewerClaims())?.gate?.onboarding_complete === true;
 
   if (!agreement) {
     return (

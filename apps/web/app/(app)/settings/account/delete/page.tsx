@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { CancelDeletionButton, RequestDeletionForm } from "@/components/account/delete-account-form";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { createClient } from "@/lib/supabase/server";
+import { people } from "@/lib/services/people";
 
 export const metadata: Metadata = { title: "Delete account" };
 
@@ -17,8 +17,8 @@ const long = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric",
 export default async function DeleteAccountPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/signin?next=/settings/account/delete");
-  const supabase = await createClient();
-  const { data: profile } = await supabase.from("profiles").select("status, delete_after").eq("user_id", user.id).maybeSingle();
+  const mine = await (await people()).getMyProfile({}).catch(() => null);
+  const profile = mine ? { status: mine.status, delete_after: mine.deleteAfter || null } : null;
   const pending = profile?.status === "deleting" && profile.delete_after;
 
   return (

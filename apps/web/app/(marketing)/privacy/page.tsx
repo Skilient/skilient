@@ -7,6 +7,9 @@ import { splitAgreement } from "@/lib/legal/parts";
 
 const copy = legalPages.privacy;
 
+// The agreement comes from identity at request time (cached five minutes), never from the build.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = { title: copy.title, description: copy.description };
 
 /** /privacy (PRD 5.1): the privacy notice from the current agreement, on its own URL for Google's policy requirements. */

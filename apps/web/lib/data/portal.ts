@@ -5,13 +5,12 @@ import type { Portals } from "@/lib/auth/gate";
 import type { Tier } from "@/components/ui/tier-badge";
 import { pktDate } from "@/lib/format/time";
 import type { TipId } from "@/lib/tips";
-import { createClient } from "@/lib/supabase/server";
 import { getMyScore } from "@/lib/data/ranking";
+import { people } from "@/lib/services/people";
 
 /**
- * Student portal reads (PRD 5.25, 5.27): the tour and tip state, the Home progress card
- * (next step, to-do count, getting-started checklist) and the Opportunities hub. Each is
- * one SQL function that answers only for the signed-in student.
+ * Student portal reads (PRD 5.25, 5.27): the tour and tip state and the Home progress card (next step, to-do
+ * count, getting-started checklist), from people (W13), answering only for the signed-in student.
  */
 
 export interface TourState {
@@ -21,18 +20,15 @@ export interface TourState {
   skipped: boolean;
 }
 
+/** One people call per request: UI state, tips seen and the tour's progress. */
+const learnState = cache(async (tour: string) => (await people()).learnState({ tour }));
+
 export const getTourState = cache(async (tour: "student" | "faculty" | "recruiter" | "uni_admin"): Promise<TourState> => {
-  const supabase = await createClient();
-  const { data } = await supabase.rpc("tour_state", { p_tour: tour });
-  const s = (data ?? {}) as Partial<TourState>;
-  return { started: s.started === true, step: Number(s.step ?? 0), completed: s.completed === true, skipped: s.skipped === true };
+  const t = (await learnState(tour).catch(() => null))?.tour;
+  return { started: t?.started === true, step: t?.step ?? 0, completed: t?.completed === true, skipped: t?.skipped === true };
 });
 
-export const getSeenTips = cache(async (): Promise<Set<string>> => {
-  const supabase = await createClient();
-  const { data } = await supabase.from("tips_seen").select("tip_id");
-  return new Set((data ?? []).map((t) => t.tip_id));
-});
+export const getSeenTips = cache(async (): Promise<Set<string>> => new Set((await learnState("student").catch(() => null))?.tipsSeen ?? []));
 
 export async function tipSeen(id: TipId): Promise<boolean> {
   return (await getSeenTips()).has(id);
@@ -77,25 +73,23 @@ export interface ProgressCard {
 const NO_TODO: TodoCounts = { total: 0, requests: 0, applications: 0, invites: 0, confirm: 0, endorse: 0 };
 
 export const getProgressCard = cache(async (userId: string): Promise<ProgressCard> => {
-  const supabase = await createClient();
-  const [action, todo, checklist, state, score] = await Promise.all([
-    supabase.rpc("next_best_action"),
-    supabase.rpc("todo_counts"),
-    supabase.rpc("getting_started"),
-    supabase.from("ui_state").select("key, value").eq("user_id", userId),
-    getMyScore(),
-  ]);
-  if (action.error) throw new Error(`next_best_action: ${action.error.code}`);
-  const ui = new Map((state.data ?? []).map((r) => [r.key, r.value]));
-  const a = action.data as unknown as NextAction;
-  const c = (checklist.data ?? { items: [], done: 0, total: 0 }) as unknown as { items: ChecklistItem[]; done: number; total: number };
+  void userId;
+  const p = await people();
+  const [a, todo, list, state, score] = await Promise.all([p.nextBestAction({}), p.todoCounts({}).catch(() => null), p.gettingStarted({}).catch(() => null), learnState("student").catch(() => null), getMyScore()]);
+  const ui = new Map((state?.ui ?? []).map((r) => [r.key, JSON.parse(r.valueJson || "null") as unknown]));
+  const c = {
+    items: (list?.items ?? []).map((i) => ({ key: i.key, label: i.label, href: i.href, done: i.done, points: i.hasPoints ? i.points : null, note: i.note || null })),
+    done: list?.done ?? 0,
+    total: list?.total ?? 0,
+  };
+  const t = todo ? { total: todo.total, requests: todo.requests, applications: todo.applications, invites: todo.invites, confirm: todo.confirm, endorse: todo.endorse } : {};
   return {
     dismissed: ui.get("progress_card_dismissed_on") === pktDate(),
     scored: score.scored,
     tier: score.scored ? score.tier : null,
     points: score.scored ? score.total : 0,
-    action: a,
-    todo: { ...NO_TODO, ...((todo.data ?? {}) as Partial<TodoCounts>) },
+    action: { key: a.key, title: a.title, body: a.body, href: a.href },
+    todo: { ...NO_TODO, ...t },
     checklist: { ...c, dismissed: ui.get("checklist_dismissed") === true },
   };
 });
@@ -138,20 +132,4 @@ export interface Opportunity {
   startsAt: string | null;
   /** Labelled "Sponsored" on the Jobs tab only. */
   sponsored: boolean;
-}
-
-export async function getOpportunities(tab: OpportunityTab): Promise<Opportunity[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("opportunities", { p_tab: tab });
-  if (error) throw new Error(`opportunities: ${error.code}`);
-  return (data ?? []).map((r) => ({
-    id: r.id,
-    kind: r.kind,
-    title: r.title,
-    orgName: r.org_name,
-    detail: r.detail,
-    href: r.href,
-    startsAt: r.starts_at,
-    sponsored: r.sponsored === true,
-  }));
 }

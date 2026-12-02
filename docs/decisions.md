@@ -2587,3 +2587,24 @@ One PR: the chat crash, Openings cards, the sidebar's second tier, Your progress
 - **2026-12-02 (W12, Ahmed): market spends contact credits through billing's `ConsumeQuota` and gives them back with `ReleaseQuota` (billing-status.md Q1); this replaces the 2026-12-01 reading for contact credits (market's own counter stays unused). Licence-year allowances still use the published period.** Why: exact top-up accounting and the stack's overdue-fee wording; market's tests now host billing.
 - **2026-12-02 (W12, Ahmed): market applies a lower plan's limits (members, posts, API tokens) on entitlement.changed, with `ChooseSeats` and `ReopenPausedJob`; billing publishes `job.sponsored` for the label; market's `StaleOffers` feeds billing's offer follow-ups; people's `StudentsByName` serves billing's staff search (billing-status.md Q4, Q5, Q7, Q8).** Why: the stack's behaviour, each owned by the service whose tables it touches.
 
+
+## W13 web re-point (2026-12-02)
+
+### W13 slice A (foundation)
+
+- **2026-12-02 (W13 A): web keeps identity's session in two HttpOnly cookies, `__Secure-skl-at` (access, 10 minutes) and `__Secure-skl-rt` (refresh, 30 days), plain `skl-at`/`skl-rt` outside production; proxy.ts verifies the access token against identity's public keys (`USER_TOKEN_JWKS_URL`) with no call, and refreshes it when it is expired or within 30 s of expiry.** Why: prd.md "How one page load travels" step 2 and "Sign-in and sessions"; HttpOnly is now possible because no browser code reads the session (the realtime socket gets its token from `/api/session/token`).
+- **2026-12-02 (W13 A): web shares one identity `Refresh` per refresh token per replica for 30 s (`lib/services/refresh.ts`).** Why: identity rotates refresh tokens with no reuse grace and ends the session on reuse; a browser sends several requests at once when its access token runs out (prefetches, RSC), which would sign students out. The production reading closest to Supabase's 10-second reuse interval without storing tokens in the clear.
+- **2026-12-02 (W13 A): the gate reads the token's `gate` claim; actions that change the gate (agreement, onboarding, deletion) wait up to 3 s for identity's copy (`GetGateState`) and refresh the session at once (`refreshGate`).** Why: decision 2026-11-25 Q1 put the flags in the token; identity-status "Left for later" asked web to refresh after agreement and onboarding.
+- **2026-12-02 (W13 A): identity's token gate flags carry `has_factor` (a verified authenticator).** Why: the gate sends an aal1 session with two-factor to `/signin/mfa`; Supabase's `user.factors` gave web this before, and a call per page would break step 2.
+- **2026-12-02 (W13 A): identity's emails keep web's existing URLs: the new-device link is `/auth/not-me?token=` (was `/security/not-me`); the sign-up link `/auth/confirm?email=&code=` and the reset link `/reset-password?token=` are served by the existing pages.** Why: the brief keeps callback and email-link URLs unchanged.
+- **2026-12-02 (W13 A): `RequestEmailCode` gains `verify` (resend the sign-up code to an unconfirmed address, 3 an hour, PRD 5.27).** Why: the verify page's "Resend code" had no method; a non-breaking field on the owner's command.
+- **2026-12-02 (W13 A): new reads `people.DomainDirectory` and `identity.PersonalEmailDomains` (signed-out web) feed the signup page's domain directory.** Why: web read `university_domains` and `personal_email_domains` tables directly; each owner serves its own half.
+- **2026-12-02 (W13 A): web drops its own per-network sign-in limit (`auth_ip`, 100 per 10 minutes) and the breached-password and new-device steps; identity does each (its Postgres token buckets per address, HIBP, device records and alerts).** Why: prd.md "Rate limits are token buckets in Postgres for sign-in and signup" in identity; no business rule in web.
+- **2026-12-02 (W13 A): the E2E stack is `tools/e2e-stack` (one process: Postgres 17 and Mailpit containers, every service in its own schema and role, core-a, core-b and realtime as three hosts calling over HTTP/2, media's memory store served over HTTP); specs seed through service calls and, where no method exists, the admin connection as the services' own test worlds do.** Why: the brief's "two-container setup of pnpm services:smoke" without building an image per run on a 7 GB machine; the hosts are the image's code.
+- **2026-12-02 (W13 A): `perf/budgets.json` and this file carry one section per W13 slice (`$w13-a` … `$w13-d` markers); each slice inserts its lines under its own marker.** Why: three slice branches merge without touching each other's lines.
+
+### W13 slice B (social and real-time)
+
+### W13 slice C (proof and record)
+
+### W13 slice D (portals, staff and money)

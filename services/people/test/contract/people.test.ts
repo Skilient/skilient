@@ -189,6 +189,15 @@ describeTransports(
       await people().opsSetUniversityLive({ universityId: CLOSED.id, live: false, reason: "pause" }, asUser(staff.token, crypto.randomUUID()));
     });
 
+    it("the signed-out domain directory lists each student domain with its universities (W13), and identity the personal ones", async () => {
+      const dir = await people().domainDirectory({}, env().call());
+      const nutech = dir.entries.filter((e) => e.domain === NUTECH.domain);
+      expect(nutech.map((e) => [e.university?.id, e.university?.name, e.university?.live])).toEqual([[NUTECH.id, NUTECH.name, true]]);
+      expect(dir.entries.map((e) => e.domain)).toEqual([...dir.entries.map((e) => e.domain)].sort());
+      const personal = await env().client(IdentityService).personalEmailDomains({}, env().call());
+      expect(personal.domains).toContain(PERSONAL_DOMAIN);
+    });
+
     it("signed-out university requests: personal domains refused via identity, emails never in events", async () => {
       const token = "t".repeat(40) + Date.now().toString(36);
       await expect(

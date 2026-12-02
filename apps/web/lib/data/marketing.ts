@@ -6,12 +6,12 @@ import { cache } from "react";
 import { homeFor, type GateState } from "@/lib/auth/gate";
 import { logger } from "@/lib/log";
 import { createPublicClient } from "@/lib/supabase/public";
-import { createClient } from "@/lib/supabase/server";
+import { viewerClaims } from "@/lib/services/server";
 
 /**
  * Reads for the marketing pages (PRD 5.1). Public data is cached for an hour (decisions
  * 2026-10-02: pages render per request for the nonce CSP, their data doesn't); the viewer is
- * read per request with getUser() so signed-in visitors see "Open Skilient".
+ * read per request from the verified session so signed-in visitors see "Open Skilient".
  */
 
 export interface Viewer {
@@ -22,11 +22,10 @@ export interface Viewer {
 
 export const getViewer = cache(async (): Promise<Viewer | null> => {
   try {
-    const supabase = await createClient();
-    const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) return null;
-    const { data: state } = await supabase.rpc("my_gate_state");
-    const gate = (state as GateState | null) ?? null;
+    // The verified session's gate flags: no call (W13).
+    const claims = await viewerClaims();
+    if (!claims) return null;
+    const gate: GateState | null = claims.gate ? { ...claims.gate, username: null } : null;
     return { home: gate ? homeFor(gate) : "/feed", role: gate?.role ?? null };
   } catch (err) {
     // Next's own signals (dynamic rendering, redirects) pass through untouched.

@@ -1,12 +1,13 @@
 import "server-only";
 
 import { cache } from "react";
+import type { PersonCard } from "@skilient/contracts/people/v1/people_pb";
+import { people } from "@/lib/services/people";
 import { publicImageUrl } from "@/lib/storage";
-import { createClient } from "@/lib/supabase/server";
 
 /**
- * Friends, requests and blocks for /friends and profile buttons (PRD 5.8). The read
- * functions work from auth.uid() and only ever return the caller's own relationships.
+ * Friends, requests and blocks for /friends and profile buttons (PRD 5.8), from people (W13). Every read works
+ * from the token's user and only ever returns the caller's own relationships.
  */
 
 export interface PersonRow {
@@ -32,57 +33,38 @@ export interface BlockRow {
 
 export type FriendshipState = "self" | "friends" | "sent" | "received" | "blocked" | "none";
 
+const row = (p: PersonCard | undefined): PersonRow => ({
+  username: p?.username ?? "",
+  fullName: p?.fullName ?? "",
+  department: p?.department || null,
+  graduationYear: p?.graduationYear || null,
+  avatarUrl: publicImageUrl("avatars", p?.avatarPath || null),
+});
+
 export async function getFriends(): Promise<PersonRow[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("my_friends");
-  if (error) throw new Error(`my_friends failed: ${error.code}`);
-  return (data ?? []).map((r) => ({
-    username: r.username,
-    fullName: r.full_name,
-    department: r.department,
-    graduationYear: r.graduation_year,
-    avatarUrl: publicImageUrl("avatars", r.avatar_path),
-  }));
+  const r = await (await people()).listFriends({});
+  return r.friends.map((f) => row(f.person));
 }
 
 export async function getFriendRequests(): Promise<FriendRequestRow[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("my_friend_requests");
-  if (error) throw new Error(`my_friend_requests failed: ${error.code}`);
-  return (data ?? []).map((r) => ({
-    id: r.id,
-    direction: r.direction === "received" ? "received" : "sent",
-    username: r.username,
-    fullName: r.full_name,
-    department: r.department,
-    graduationYear: r.graduation_year,
-    avatarUrl: publicImageUrl("avatars", r.avatar_path),
-    createdAt: r.created_at,
-  }));
+  const r = await (await people()).listFriendRequests({});
+  return r.requests.map((q) => ({ ...row(q.person), id: q.id, direction: q.direction === "received" ? "received" : "sent", createdAt: q.createdAt }));
 }
 
 export async function getBlocks(): Promise<BlockRow[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("my_blocks");
-  if (error) throw new Error(`my_blocks failed: ${error.code}`);
-  return (data ?? []).map((r) => ({ username: r.username, fullName: r.full_name, createdAt: r.created_at }));
+  const r = await (await people()).listBlocks({});
+  return r.blocked.map((b) => ({ username: b.username, fullName: b.fullName, createdAt: b.createdAt }));
 }
 
 /** The caller's relationship with one person, or null when that person can't be found. */
-export const getFriendshipState = cache(
-  async (username: string): Promise<{ state: FriendshipState; requestId: string | null } | null> => {
-    const supabase = await createClient();
-    const { data } = await supabase.rpc("friendship_state", { p_username: username });
-    const row = data?.[0];
-    if (!row) return null;
-    return { state: row.state as FriendshipState, requestId: row.request_id };
-  },
-);
+export const getFriendshipState = cache(async (username: string): Promise<{ state: FriendshipState; requestId: string | null } | null> => {
+  const r = await (await people()).friendshipState({ username });
+  if (!r.state) return null;
+  return { state: r.state as FriendshipState, requestId: r.requestId || null };
+});
 
 export async function getPendingFriendRequestCount(): Promise<number> {
-  const supabase = await createClient();
-  const { data } = await supabase.rpc("pending_friend_request_count");
-  return data ?? 0;
+  return (await (await people()).pendingFriendRequestCount({}).catch(() => ({ count: 0 }))).count;
 }
 
 export interface Suggestion {
@@ -93,16 +75,14 @@ export interface Suggestion {
   reason: string;
 }
 
-/** People you may know (PRD 5.34): one SQL call; reasons come from the sources that matched. */
+/** People you may know (PRD 5.34): one people call; reasons come from the sources that matched. */
 export async function getPeopleYouMayKnow(limit = 6): Promise<Suggestion[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("people_you_may_know", { p_limit: limit });
-  if (error) throw new Error(`people_you_may_know failed: ${error.code}`);
-  return ((data ?? []) as unknown as { username: string; name: string; avatar_path: string | null; department: string | null; graduation_year: number | null; reason: string }[]).map((s) => ({
+  const r = await (await people()).peopleYouMayKnow({ limit });
+  return r.suggestions.map((s) => ({
     username: s.username,
-    name: s.name,
-    avatarUrl: publicImageUrl("avatars", s.avatar_path),
-    meta: [s.department, s.graduation_year ? `Batch of ${s.graduation_year}` : null].filter(Boolean).join(" · "),
+    name: s.fullName,
+    avatarUrl: publicImageUrl("avatars", s.avatarPath || null),
+    meta: [s.department || null, s.graduationYear ? `Batch of ${s.graduationYear}` : null].filter(Boolean).join(" · "),
     reason: s.reason,
   }));
 }

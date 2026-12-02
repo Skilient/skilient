@@ -11,7 +11,7 @@ import {
 import { callOf, refuse, withWrite } from "@skilient/platform";
 import { z } from "zod";
 import type { ApiDeps } from "../deps";
-import { backupCodesRemaining, currentAgreementVersion, personalDomains, recentSecurityEvents, resolveEmails, emailsOf, staffRolesOf, verifiedAuthenticators } from "../store/reads";
+import { allPersonalDomains, currentAgreement, myAccount, backupCodesRemaining, currentAgreementVersion, personalDomains, recentSecurityEvents, resolveEmails, emailsOf, staffRolesOf, verifiedAuthenticators } from "../store/reads";
 import { logSecurityEvent, securityNotMe, signinStatus } from "../store/signin";
 
 
@@ -47,8 +47,20 @@ export function coreApi({ sql }: ApiDeps): Partial<ServiceImpl<typeof IdentitySe
       return { failures: s.failures, captchaRequired: s.captcha_required, retryAfterSeconds: s.retry_after_seconds };
     },
 
-    async currentAgreementVersion() {
-      return { version: await currentAgreementVersion(sql) };
+    async myAccount(_req, ctx) {
+      const user = callOf(ctx).user;
+      if (!user) throw refuse("not_signed_in", "not signed in");
+      const row = await myAccount(sql, user.id);
+      if (!row) throw refuse("not_found", "account not found");
+      return { userId: user.id, email: row.email, hasPassword: row.has_password };
+    },
+    async personalEmailDomains() {
+      return { domains: await allPersonalDomains(sql) };
+    },
+    async currentAgreementVersion(req) {
+      if (!req.withText) return { version: await currentAgreementVersion(sql) };
+      const a = await currentAgreement(sql);
+      return a ? { version: a.version, title: a.title, summaryMd: a.summary_md, bodyMd: a.body_md } : { version: 0 };
     },
 
     async staffRolesOf(req) {

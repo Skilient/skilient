@@ -10,6 +10,8 @@ import { universityRequestEmail } from "@/lib/email/templates";
 import { rateLimit } from "@/lib/security/rate-limit";
 import { verifyTurnstile } from "@/lib/security/turnstile";
 import { createClient } from "@/lib/supabase/server";
+import { people } from "@/lib/services/people";
+import { reasonOf, refusalText, sentence } from "@/lib/services/refusals";
 
 /**
  * "Request it" from the landing email field (PRD 5.1). Signed out: Zod, a honeypot,
@@ -57,33 +59,28 @@ export async function requestUniversity(_prev: ActionResult<RequestUniversityRes
     return fail("captcha", "Complete the check that you're human, then try again.", { requestId: ctx.requestId });
   }
 
-  const supabase = await createClient();
-  const [ipOk, allOk] = await Promise.all([
-    rateLimit(supabase, "uni_request", ctx.ip ?? "unknown", PER_IP, 3600),
-    rateLimit(supabase, "uni_request_all", "all", ALL, 3600),
-  ]);
-  if (!ipOk || !allOk) {
-    ctx.done("refused", { error_code: "rate_limited" });
-    return fail("rate_limited", copy.rateLimited);
-  }
-
+  // People limits requests per network and overall, and keeps the address; web mails the link (W13).
   const token = randomBytes(32).toString("base64url");
-  const { data, error } = await supabase.rpc("request_university", {
-    p_email: input.email,
-    p_university_name: input.universityName ?? "",
-    p_consent: true,
-    p_token: token,
-  });
-  if (error) {
-    if (error.code === "22023" || error.code === "55000") {
-      ctx.done("refused", { error_code: error.code === "55000" ? "already_live" : "refused" });
-      const field = /name/i.test(error.message) ? "universityName" : "email";
-      return fail(error.code === "55000" ? "already_live" : "refused", error.message, { fields: { [field]: error.message } });
+  let result: RequestUniversityResult;
+  try {
+    const r = await (await people()).requestUniversity({ email: input.email, universityName: input.universityName ?? "", consent: true, token, ipHash: ctx.ipHash ?? "" });
+    result = { status: r.status === "exists" ? "exists" : "created", university: r.university || null } as RequestUniversityResult;
+  } catch (error) {
+    const reason = reasonOf(error, "people");
+    if (reason && /rate_limited|too_many/.test(reason)) {
+      ctx.done("refused", { error_code: "rate_limited" });
+      return fail("rate_limited", copy.rateLimited);
     }
-    ctx.done("error", { error_code: error.code ?? "unknown" });
+    if (reason) {
+      const message = sentence(refusalText("people", reason) ?? reason);
+      const live = reason === "university_already_live";
+      ctx.done("refused", { error_code: live ? "already_live" : "refused" });
+      const field = /name/i.test(message) ? "universityName" : "email";
+      return fail(live ? "already_live" : "refused", message, { fields: { [field]: message } });
+    }
+    ctx.done("error", { error_code: "unavailable" });
     return fail("unavailable", "We couldn't send your request. Try again in a minute.", { requestId: ctx.requestId });
   }
-  const result = data as unknown as RequestUniversityResult;
   if (result.status === "created") {
     const link = (path: string) => `${ctx.origin}${path}?token=${encodeURIComponent(token)}`;
     await sendEmail(
@@ -109,13 +106,14 @@ export async function unsubscribeUniversityRequest(_prev: ActionResult | null, f
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", copy.badLink);
   }
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("unsubscribe_university_request", { p_token: parsed.data });
-  if (error) {
-    ctx.done("error", { error_code: error.code ?? "unknown" });
+  let done = false;
+  try {
+    done = (await (await people()).unsubscribeUniversityRequest({ token: parsed.data })).unsubscribed;
+  } catch {
+    ctx.done("error", { error_code: "unavailable" });
     return fail("unavailable", "We couldn't update your request. Try again in a minute.", { requestId: ctx.requestId });
   }
-  if (!data) {
+  if (!done) {
     ctx.done("refused", { error_code: "unknown_token" });
     return fail("not_found", copy.badLink);
   }

@@ -78,6 +78,8 @@ const LIMITS = {
   signup: { limit: 5, window: 3600 },
   signinCode: { limit: 5, window: 3600 },
   verify: { limit: 5, window: 15 * 60 },
+  // PRD 5.27: the sign-up code can be resent 3 times an hour.
+  resend: { limit: 3, window: 3600 },
 };
 
 // Subjects carry the code, as today's Supabase templates do (apps/web/supabase/config.toml), so it shows in
@@ -213,6 +215,13 @@ export function signupApi(deps: ApiDeps): Partial<ServiceImpl<typeof IdentitySer
       await requireCaptcha(deps.turnstileSecret, parse(z.string().max(4096), req.captchaToken), null);
       const outbox: Email[] = [];
       const reply = await withWrite(ctx, sql, { input: RequestEmailCodeRequestSchema, output: RequestEmailCodeResponseSchema }, req, async (tx) => {
+        if (req.verify) {
+          // A fresh sign-up code for an account still waiting for its confirmation; nothing for any other.
+          if (!(await rateLimit(tx, `signup_resend:${emailKey(email)}`, LIMITS.resend.limit, LIMITS.resend.window))) throw refuse("too_many", "rate_limited");
+          const [pending] = await tx<{ id: string }[]>`select id from identity.users where email = ${email} and email_confirmed_at is null`;
+          if (pending) outbox.push(codeEmail(email, "signup", await issueCode(tx, refreshPepper, pending.id, "signup")));
+          return create(RequestEmailCodeResponseSchema);
+        }
         // Limited per address whether or not it has an account, so the answer says nothing either way.
         if (!(await rateLimit(tx, `signin_code:${emailKey(email)}`, LIMITS.signinCode.limit, LIMITS.signinCode.window))) throw refuse("too_many", "rate_limited");
         const [user] = await tx<{ id: string; banned: boolean }[]>`
@@ -335,6 +344,6 @@ function newDeviceEmail(to: string, token: string): Email {
     to,
     kind: "new_device",
     subject: "New sign-in to your Skilient account",
-    text: `Your account was just signed in on a new device. If this wasn't you, end every session now: ${appUrl()}/security/not-me?token=${token}`,
+    text: `Your account was just signed in on a new device. If this wasn't you, end every session now: ${appUrl()}/auth/not-me?token=${token}`,
   };
 }

@@ -2883,5 +2883,22 @@
   "skilient.market.v1.MarketService/StaleOffers": {
     "p95Ms": 40,
     "dbTrips": 1
-  }
+  },
+  "$w13-a": "W13 slice A (foundation: identity, people): add this slice's lines below this marker",
+  "skilient.people.v1.PeopleService/DomainDirectory": {
+    "p95Ms": 40,
+    "dbTrips": 1
+  },
+  "skilient.identity.v1.IdentityService/MyAccount": {
+    "p95Ms": 20,
+    "dbTrips": 1
+  },
+  "skilient.identity.v1.IdentityService/PersonalEmailDomains": {
+    "p95Ms": 20,
+    "dbTrips": 1
+  },
+  "$w13-b": "W13 slice B (content, messaging, realtime, media, notify): add this slice's lines below this marker",
+  "$w13-c": "W13 slice C (work, ranking, community, credentials): add this slice's lines below this marker",
+  "$w13-d": "W13 slice D (market, trust, billing): add this slice's lines below this marker",
+  "$w13-end": "end of the W13 sections"
 }

@@ -18,6 +18,7 @@ import { getBlockedCompanies, getProfileViewers, getRecruiterPrefs } from "@/lib
 import { getPortals } from "@/lib/data/portals";
 import { VISIBILITY } from "@/lib/profile/options";
 import { createClient } from "@/lib/supabase/server";
+import { people } from "@/lib/services/people";
 
 export const metadata: Metadata = { title: "Privacy" };
 
@@ -47,8 +48,8 @@ export default async function PrivacyCentrePage() {
   const supabase = await createClient();
   // Recruiter and university parts wait for their portals (phase 14); nothing of theirs is read meanwhile.
   const portals = await getPortals();
-  const [{ data: profile }, { data: cv }, { count: links }, views, blocks, companies, viewers, prefs, recordViewers] = await Promise.all([
-    supabase.from("profiles").select("leaderboard_opt_out, visibility, recruiter_visible, looking_for").eq("user_id", user.id).maybeSingle(),
+  const [mine, { data: cv }, { count: links }, views, blocks, companies, viewers, prefs, recordViewers] = await Promise.all([
+    (await people()).getMyProfile({}).catch(() => null),
     supabase.from("cv_settings").select("visibility").eq("user_id", user.id).maybeSingle(),
     supabase.from("cv_share_links").select("id", { count: "exact", head: true }).eq("user_id", user.id).is("revoked_at", null),
     getCvViewsLast30Days(user.id),
@@ -58,6 +59,7 @@ export default async function PrivacyCentrePage() {
     portals.recruiter ? getRecruiterPrefs() : null,
     portals.university ? getMyRecordViewers().catch(() => ({ locked: true as const })) : null,
   ]);
+  const profile = mine ? { leaderboard_opt_out: mine.leaderboardOptOut, visibility: mine.visibility, recruiter_visible: mine.recruiterVisible, looking_for: mine.lookingFor } : null;
   const visibility = VISIBILITY.find((o) => o.value === profile?.visibility) ?? VISIBILITY[0];
   const looking = (profile?.looking_for ?? []) as string[];
 

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import type { LookingFor, Visibility } from "@/lib/profile/options";
 import { publicImageUrl } from "@/lib/storage";
-import { createClient } from "@/lib/supabase/server";
+import { people } from "@/lib/services/people";
 import { ProfileSettingsForm } from "./profile-settings-form";
 import { getPortals } from "@/lib/data/portals";
 
@@ -13,16 +13,28 @@ export const metadata: Metadata = { title: "Edit profile" };
 export default async function ProfileSettingsPage() {
   const user = await getCurrentUser();
   if (!user) notFound();
-  const supabase = await createClient();
-  const { data: p, error } = await supabase
-    .from("profiles")
-    .select("full_name, username, bio, department, programme, graduation_year, campus, visibility, recruiter_visible, looking_for, avatar_path, cover_path")
-    .eq("user_id", user.id)
-    .single();
+  const client = await people();
+  const [mine, options] = await Promise.all([client.getMyProfile({}).catch(() => null), client.departmentOptions({}).catch(() => null)]);
+  const error = mine === null;
+  const p = mine
+    ? {
+        full_name: mine.fullName,
+        username: mine.username || null,
+        bio: mine.bio || null,
+        department: mine.department || null,
+        programme: mine.programme || null,
+        graduation_year: mine.graduationYear || null,
+        campus: mine.campus || null,
+        visibility: mine.visibility as "friends" | "university" | "global",
+        recruiter_visible: mine.recruiterVisible,
+        looking_for: mine.lookingFor,
+        avatar_path: mine.avatarPath || null,
+        cover_path: mine.coverPath || null,
+      }
+    : null;
 
   // The university's own department list when it has one (PRD 5.23).
-  const { data: options } = await supabase.from("departments").select("name").eq("university_id", user.universityId ?? "").order("name");
-  const departments = (options ?? []).map((d) => d.name);
+  const departments = options?.ownList ? options.departments.map((d) => d.name) : [];
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-6 px-[var(--page-gutter)] py-8">
       <div>

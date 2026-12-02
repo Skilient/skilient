@@ -3,12 +3,11 @@
 import { createContext, useContext, useEffect, type ReactNode } from "react";
 import type { CurrentUser } from "@/lib/auth/current-user-types";
 import { clearClientState, hardNavigate, onAuthMessage } from "@/lib/auth/channel";
-import { createClient } from "@/lib/supabase/client";
 
 const CurrentUserContext = createContext<CurrentUser | null>(null);
 
 /**
- * Identity for client components (PRD 5.2). Seeded by the server from getUser(); remounted
+ * Identity for client components (PRD 5.2). Seeded by the server from the verified session; remounted
  * (by key) when the user changes. Any sign-out, here or in another tab, clears client state
  * and hard-navigates to "/" so nothing of the previous user survives.
  */
@@ -21,17 +20,13 @@ export function CurrentUserProvider({ initialUser, children }: { initialUser: Cu
     const stopChannel = onAuthMessage((message) => {
       if (message === "signed-out") leave();
     });
-    const supabase = createClient();
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_OUT" && initialUser) leave();
-      // A different account signed in from another tab: reload so the server re-seeds.
-      if (event === "SIGNED_IN" && session && session.user.id !== initialUser?.id) window.location.reload();
+    // A sign-in in another tab is announced on the same channel: reload so the server re-seeds.
+    const stopSignedIn = onAuthMessage((message) => {
+      if (message === "signed-in") window.location.reload();
     });
     return () => {
       stopChannel();
-      subscription.unsubscribe();
+      stopSignedIn();
     };
   }, [initialUser]);
 

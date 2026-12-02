@@ -31,6 +31,15 @@ service IdentityService {
   rpc CurrentAgreementVersion(CurrentAgreementVersionRequest) returns (CurrentAgreementVersionResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // MyAccount is the signed-in user's own address (the account menu, Settings), never anyone else's.
+  rpc MyAccount(MyAccountRequest) returns (MyAccountResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // PersonalEmailDomains lists the public email providers' domains refused as university emails (the signup
+  // page's fast feedback; signed-out web).
+  rpc PersonalEmailDomains(PersonalEmailDomainsRequest) returns (PersonalEmailDomainsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // OpsStaff lists every staff member (super admins, with two-factor).
   rpc OpsStaff(OpsStaffRequest) returns (OpsStaffResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -170,6 +179,19 @@ message Session {
   string aal = 5;
 }
 
+message MyAccountRequest {}
+
+message MyAccountResponse {
+  string user_id = 1;
+  string email = 2;
+  // True once a password is set (accounts made with Google may have none).
+  bool has_password = 3;
+}
+message PersonalEmailDomainsRequest {}
+
+message PersonalEmailDomainsResponse {
+  repeated string domains = 1;
+}
 message GetGateStateRequest {}
 
 message GetGateStateResponse {
@@ -216,10 +238,17 @@ message StaffRolesOfResponse {
   repeated Entry users = 1;
 }
 
-message CurrentAgreementVersionRequest {}
+message CurrentAgreementVersionRequest {
+  // True to return the agreement's title, summary and text too (the agreement and terms pages).
+  bool with_text = 1;
+}
 
 message CurrentAgreementVersionResponse {
   uint32 version = 1;
+  // Only with with_text.
+  string title = 2;
+  string summary_md = 3;
+  string body_md = 4;
 }
 
 message OpsStaffRequest {}
@@ -357,6 +386,8 @@ message VerifyEmailResponse {
 message RequestEmailCodeRequest {
   string email = 1;
   string captcha_token = 2;
+  // True to resend the sign-up confirmation code to an unconfirmed account (3 an hour), instead of a sign-in code.
+  bool verify = 3;
 }
 
 message RequestEmailCodeResponse {}

@@ -2,36 +2,32 @@ import "server-only";
 
 import { cache } from "react";
 import type { CurrentUser } from "@/lib/auth/current-user-types";
+import { identity } from "@/lib/services/identity";
+import { people } from "@/lib/services/people";
+import { viewerClaims } from "@/lib/services/server";
 import { publicImageUrl } from "@/lib/storage";
-import { createClient } from "@/lib/supabase/server";
 
 /**
- * The signed-in user for this request, verified with the Auth server (getUser(), never
- * getSession()), plus the profile fields the chrome needs. Cached per request.
+ * The signed-in user for this request: the verified access token (web checks it itself), people's shell for
+ * the fields the chrome needs and identity's own-address read, in parallel. Cached per request.
  */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("full_name, username, avatar_path, onboarding_complete, university_id, role, status, universities(name)")
-    .eq("user_id", user.id)
-    .maybeSingle();
-
+  const claims = await viewerClaims();
+  if (!claims) return null;
+  const [p, i] = await Promise.all([people(), identity()]);
+  const [shell, account] = await Promise.all([p.getShell({}).catch(() => null), i.myAccount({}).catch(() => null)]);
+  const me = shell?.me;
+  const email = account?.email ?? "";
   return {
-    id: user.id,
-    email: user.email ?? "",
-    fullName: profile?.full_name ?? user.email ?? "",
-    username: profile?.username ?? null,
-    avatarUrl: publicImageUrl("avatars", profile?.avatar_path),
-    universityId: profile?.university_id ?? null,
-    universityName: profile?.universities?.name ?? null,
-    onboardingComplete: profile?.onboarding_complete ?? false,
-    role: profile?.role ?? "student",
-    status: profile?.status ?? "active",
+    id: claims.sub,
+    email,
+    fullName: me?.fullName || email,
+    username: me?.username || null,
+    avatarUrl: publicImageUrl("avatars", me?.avatarPath || null),
+    universityId: me?.universityId || null,
+    universityName: me?.universityName || null,
+    onboardingComplete: me?.onboardingComplete ?? claims.gate?.onboarding_complete ?? false,
+    role: ((me?.role || claims.gate?.role || "student") as CurrentUser["role"]),
+    status: ((me?.status || claims.gate?.status || "active") as CurrentUser["status"]),
   };
 });

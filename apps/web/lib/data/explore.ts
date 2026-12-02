@@ -4,12 +4,14 @@ import { cache } from "react";
 import type { Tier } from "@/components/ui/tier-badge";
 import { publicImageUrl } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
+import { people } from "@/lib/services/people";
+import { reasonOf } from "@/lib/services/refusals";
 import { getTiers } from "@/lib/data/tiers";
 import { skillNames, type VentureRow, type VentureType } from "@/lib/data/ventures";
 
 /**
- * Explore (PRD 5.10). Both searches run in SQL: blocks, visibility, the 2-character
- * minimum and the rate limit are applied there; 20 results a page.
+ * Explore (PRD 5.10). Both searches run in their owning services (people; work for ventures, slice C): blocks,
+ * visibility, the 2-character minimum and the rate limit are applied there; 20 results a page.
  */
 
 export const EXPLORE_PAGE = 20;
@@ -41,32 +43,29 @@ export interface ExploreFilters {
 
 export type SearchOutcome<T> = { ok: true; rows: T[] } | { ok: false; reason: "rate_limited" };
 
+/** Explore's people tab through people's SearchPeople (W13): blocks, visibility, the minimum and the rate limit are people's. */
 export async function searchPeople(f: ExploreFilters): Promise<SearchOutcome<PersonResult>> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("search_people", {
-    p_q: f.q,
-    p_department: f.department ?? undefined,
-    p_skill: f.skill ?? undefined,
-    p_university: f.university ?? undefined,
-    p_offset: f.from,
-    p_batch: f.batch ?? undefined,
-  });
-  if (error?.code === "54000") return { ok: false, reason: "rate_limited" };
-  if (error) throw new Error(`search_people failed: ${error.code}`);
-  const tiers = await getTiers((data ?? []).map((p) => p.user_id));
+  let reply;
+  try {
+    reply = await (await people()).searchPeople({ q: f.q, department: f.department ?? "", skill: f.skill ?? "", university: f.university ?? "", offset: f.from, batch: f.batch ?? 0 });
+  } catch (error) {
+    if (reasonOf(error, "people") === "search_rate_limited") return { ok: false, reason: "rate_limited" };
+    throw error;
+  }
+  const tiers = await getTiers(reply.results.map((r) => r.person?.userId ?? ""));
   return {
     ok: true,
-    rows: (data ?? []).map((p) => ({
-      userId: p.user_id,
-      username: p.username,
-      name: p.full_name,
-      department: p.department,
-      batch: p.graduation_year,
-      university: p.university,
-      avatarUrl: publicImageUrl("avatars", p.avatar_path),
-      skills: p.skills ?? [],
-      friendship: p.friendship as Friendship,
-      tier: tiers.get(p.user_id) ?? null,
+    rows: reply.results.map((r) => ({
+      userId: r.person?.userId ?? "",
+      username: r.person?.username ?? "",
+      name: r.person?.fullName ?? "",
+      department: r.person?.department || null,
+      batch: r.person?.graduationYear || null,
+      university: r.university || null,
+      avatarUrl: publicImageUrl("avatars", r.person?.avatarPath || null),
+      skills: r.skills,
+      friendship: r.friendship as Friendship,
+      tier: tiers.get(r.person?.userId ?? "") ?? null,
     })),
   };
 }
@@ -104,10 +103,8 @@ export async function searchVentures(type: VentureType, f: ExploreFilters): Prom
   };
 }
 
-/** Universities for the filter. */
+/** Universities for the filter (people's ListUniversities). */
 export const listUniversities = cache(async (): Promise<{ slug: string; name: string }[]> => {
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("universities").select("slug, name").order("name");
-  if (error) throw new Error(`universities: ${error.code}`);
-  return data ?? [];
+  const r = await (await people()).listUniversities({ domain: "" });
+  return r.universities.map((u) => ({ slug: u.slug, name: u.name }));
 });

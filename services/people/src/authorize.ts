@@ -62,6 +62,7 @@ export const callers: CallerPolicy<typeof PeopleService> = {
   restartTour: WEB,
   seeTip: WEB,
   listUniversities: ["web", "community", "credentials", "market"],
+  domainDirectory: ["web"],
   universityFacts: ["market", "billing"],
   requestUniversity: WEB,
   confirmUniversityRequest: WEB,

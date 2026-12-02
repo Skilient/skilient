@@ -7,33 +7,27 @@ import { Button } from "@/components/ui";
 import { resendVerificationCode, verifyEmailCode } from "@/lib/actions/auth";
 import type { ActionError } from "@/lib/actions/result";
 import { hardNavigate, onAuthMessage } from "@/lib/auth/channel";
-import { createClient } from "@/lib/supabase/client";
 
 const RESEND_COOLDOWN = 60;
 
 /**
  * "Check your inbox" (PRD 5.2): the code works here; the link works in any tab or device.
- * If the link is opened in another tab of this browser, this tab notices (auth events,
- * a broadcast from /auth/confirmed, focus, and a light poll) and moves on by itself.
+ * If the link is opened in another tab of this browser, this tab notices (a broadcast from
+ * /auth/confirmed, focus, and a light poll of the session) and moves on by itself.
  */
 function useAdvanceWhenConfirmed() {
   useEffect(() => {
-    const supabase = createClient();
     let done = false;
     const go = () => {
       if (done) return;
       done = true;
       hardNavigate("/feed");
     };
+    // Confirming opens a session (HttpOnly cookies), so a signed-in answer means the address is confirmed.
     const check = async () => {
-      const { data } = await supabase.auth.getUser();
-      if (data.user?.email_confirmed_at) go();
+      const res = await fetch("/api/session/token", { cache: "no-store" }).catch(() => null);
+      if (res?.ok) go();
     };
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user.email_confirmed_at) go();
-    });
     const stopChannel = onAuthMessage((m) => {
       if (m === "confirmed") void check();
     });
@@ -41,7 +35,6 @@ function useAdvanceWhenConfirmed() {
     window.addEventListener("focus", onFocus);
     const timer = window.setInterval(() => void check(), 4000);
     return () => {
-      subscription.unsubscribe();
       stopChannel();
       window.removeEventListener("focus", onFocus);
       window.clearInterval(timer);

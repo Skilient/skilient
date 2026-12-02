@@ -73,6 +73,13 @@ describeTransports(
       const email = `totp-${t()}@golden-uni.test`;
       await createUser(world.sql, email, PASSWORD);
       const s = await signIn(email);
+      // The agreement and terms pages read the current text (W13).
+      const agreement = await id().currentAgreementVersion({ withText: true }, env().call());
+      expect(agreement.version).toBe((await id().currentAgreementVersion({}, env().call())).version);
+      if (agreement.version) expect(agreement.title.length).toBeGreaterThan(0);
+      // MyAccount: the caller's own address only (web's account menu, W13); signed out is refused.
+      expect(await id().myAccount({}, as(s.accessToken))).toMatchObject({ email, hasPassword: true });
+      await expect(id().myAccount({}, env().call())).rejects.toSatisfy((e) => reason(e) === "not signed in" || ConnectError.from(e).code === Code.Unauthenticated);
       // The token's gate flags say whether a verified authenticator exists (web's two-factor step, W13).
       expect((decodeJwt(s.accessToken)["gate"] as Record<string, unknown>)["has_factor"]).toBe(false);
       const first = await id().enrollTotp({}, withKey(s.accessToken, "enrol-1"));

@@ -2,11 +2,11 @@ import { resetAnalytics } from "@/lib/analytics/client";
 import { clearAppCaches } from "@/lib/pwa/client";
 
 /**
- * Cross-tab auth messages. Supabase broadcasts its own client-side events; these cover
+ * Cross-tab auth messages (the session cookies are HttpOnly, so tabs learn of changes here): these cover
  * what happens server-side: an email link confirmed in another tab, or a sign-out.
  */
 export const AUTH_CHANNEL = "skilient-auth";
-export type AuthMessage = "confirmed" | "signed-out";
+export type AuthMessage = "confirmed" | "signed-out" | "signed-in";
 
 export function postAuthMessage(message: AuthMessage) {
   if (typeof BroadcastChannel === "undefined") return;
@@ -19,7 +19,7 @@ export function onAuthMessage(handler: (message: AuthMessage) => void): () => vo
   if (typeof BroadcastChannel === "undefined") return () => {};
   const channel = new BroadcastChannel(AUTH_CHANNEL);
   channel.onmessage = (event) => {
-    if (event.data === "confirmed" || event.data === "signed-out") handler(event.data);
+    if (event.data === "confirmed" || event.data === "signed-out" || event.data === "signed-in") handler(event.data);
   };
   return () => channel.close();
 }

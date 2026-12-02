@@ -1,4 +1,10 @@
 import { defineConfig, devices } from "@playwright/test";
+import { readState } from "@skilient/e2e-stack/state";
+
+// W13: the web server runs against the E2E stack (tools/e2e-stack), whose run state gives the services'
+// addresses and this run's throwaway keys.
+const stack = readState();
+const stackEnv = stack?.webEnv ?? {};
 
 const PORT = Number(process.env.PORT ?? 3100);
 const baseURL = process.env.E2E_BASE_URL ?? `http://127.0.0.1:${PORT}`;
@@ -46,14 +52,14 @@ export default defineConfig({
           url: `${baseURL}/ui`,
           reuseExistingServer: false,
           timeout: 120_000,
-          env: { ENABLE_UI_GALLERY: "1" },
+          env: { ...stackEnv, ENABLE_UI_GALLERY: "1" },
         },
         {
           command: `pnpm start --port ${PORT + 1}`,
           url: `http://127.0.0.1:${PORT + 1}/`,
           reuseExistingServer: false,
           timeout: 120_000,
-          env: { NEXT_PUBLIC_POSTHOG_KEY: "phc_e2e" },
+          env: { ...stackEnv, NEXT_PUBLIC_POSTHOG_KEY: "phc_e2e" },
         },
       ],
 });

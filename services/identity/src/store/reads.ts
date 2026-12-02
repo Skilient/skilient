@@ -7,6 +7,14 @@ export async function currentAgreementVersion(db: postgres.Sql | postgres.Transa
   return row?.v ?? 0;
 }
 
+/** The newest published agreement with its text (the agreement and terms pages). One trip. */
+export async function currentAgreement(db: postgres.Sql | postgres.TransactionSql): Promise<{ version: number; title: string; summary_md: string; body_md: string } | null> {
+  const [row] = await db<{ version: number; title: string; summary_md: string; body_md: string }[]>`
+    select version, title, summary_md, body_md from identity.agreement_versions
+     where published_at is not null and published_at <= now() order by version desc limit 1`;
+  return row ?? null;
+}
+
 /** Staff roles for many users in one round trip (`private.staff_roles_of`, batched). */
 export async function staffRolesOf(db: postgres.Sql, userIds: readonly string[]): Promise<Map<string, string[]>> {
   const rows = await db<{ user_id: string; roles: string[] }[]>`
@@ -34,6 +42,20 @@ export async function verifiedAuthenticators(db: postgres.Sql, userId: string) {
   return db<{ id: string; created_at: string; verified_at: string | null }[]>`
     select id::text, created_at::text, verified_at::text from identity.totp_factors
      where user_id = ${userId} and status = 'verified' order by created_at`;
+}
+
+/** MyAccount: the caller's own address and whether a password is set. One trip. */
+export async function myAccount(db: postgres.Sql | postgres.TransactionSql, userId: string): Promise<{ email: string; has_password: boolean } | null> {
+  const [row] = await db<{ email: string; has_password: boolean }[]>`
+    select u.email, exists (select 1 from identity.password_credentials p where p.user_id = u.id) as has_password
+      from identity.users u where u.id = ${userId}`;
+  return row ?? null;
+}
+
+/** Every public email provider's domain (PersonalEmailDomains: web's signup directory): one trip. */
+export async function allPersonalDomains(db: postgres.Sql | postgres.TransactionSql): Promise<string[]> {
+  const rows = await db<{ domain: string }[]>`select domain from identity.personal_email_domains order by domain limit 1000`;
+  return rows.map((r) => r.domain);
 }
 
 /** Which of these domains are public email providers' (CheckEmailDomains, decision 2026-11-25 W2 Q7): one trip. */

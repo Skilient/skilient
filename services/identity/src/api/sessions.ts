@@ -92,7 +92,7 @@ export function sessionsApi(deps: ApiDeps): Partial<ServiceImpl<typeof IdentityS
               to: input.email,
               kind: "new_device",
               subject: "New sign-in to your Skilient account",
-              text: `Your account was just signed in on a new device. If this wasn't you, end every session now: ${appUrl()}/security/not-me?token=${seen.alert_token}`,
+              text: `Your account was just signed in on a new device. If this wasn't you, end every session now: ${appUrl()}/auth/not-me?token=${seen.alert_token}`,
             });
           const [factor] = await tx`select 1 from identity.totp_factors where user_id = ${user.id} and status = 'verified'`;
           const session = await issueSession(tx, ctxOf(), { userId: user.id, aal: "aal1", userAgent: input.userAgent, ipHash: ip });

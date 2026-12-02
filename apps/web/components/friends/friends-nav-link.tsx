@@ -3,41 +3,30 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { subscribe } from "@/lib/realtime/client";
 
 /**
- * Header "Friends" link with the number of unanswered requests (PRD 5.8 Realtime badge).
- * The count comes from pending_friend_request_count(); a Realtime subscription on the
- * receiver's own friend_requests (RLS applies to the stream) and each navigation re-read it.
+ * Header "Friends" link with the number of unanswered requests (PRD 5.8 live badge): the shell's count
+ * (/api/shell/badges), re-read on each navigation, and live from people's `badge {key: friends}` on user:{id}.
  */
 export function FriendsNavLink({ userId }: { userId: string }) {
   const pathname = usePathname();
   const [count, setCount] = useState(0);
 
   useEffect(() => {
-    const supabase = createClient();
     let alive = true;
-    const refresh = () =>
-      supabase.rpc("pending_friend_request_count").then(({ data }) => {
-        if (alive && typeof data === "number") setCount(data);
-      });
-    void refresh();
-    let channel: ReturnType<typeof supabase.channel> | null = null;
-    // Realtime applies RLS with the socket's token, so load the signed-in JWT before joining
-    // (setAuth() without an argument asks the client for it); otherwise the channel can join
-    // as anon and never receive a row.
-    void supabase.realtime.setAuth().then(() => {
-      if (!alive) return;
-      channel = supabase
-        .channel(`friend-requests:${userId}`)
-        .on("postgres_changes", { event: "*", schema: "public", table: "friend_requests", filter: `receiver_id=eq.${userId}` }, () => {
-          void refresh();
-        })
-        .subscribe();
+    fetch("/api/shell/badges", { cache: "no-store" })
+      .then((r) => (r.ok ? (r.json() as Promise<{ friends?: number }>) : null))
+      .then((d) => {
+        if (alive && typeof d?.friends === "number") setCount(d.friends);
+      })
+      .catch(() => undefined);
+    const stop = subscribe(`user:${userId}`, (m) => {
+      if (m.event === "badge" && m.payload["key"] === "friends" && typeof m.payload["count"] === "number") setCount(m.payload["count"] as number);
     });
     return () => {
       alive = false;
-      if (channel) void supabase.removeChannel(channel);
+      stop();
     };
   }, [userId, pathname]);
 

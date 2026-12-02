@@ -4,7 +4,9 @@ import { cache } from "react";
 import { CREDENTIAL_BUCKET, type CredentialStatus } from "@/lib/credentials/constants";
 import { ageLabel, dayLabel } from "@/lib/format/time";
 import type { StaffRole } from "@/lib/ops/nav";
-import { createClient } from "@/lib/supabase/server";
+import { identity } from "@/lib/services/identity";
+import { viewerClaims } from "@/lib/services/server";
+import { StaffRole as WireStaffRole } from "@skilient/contracts/identity/v1/identity_pb";
 
 /**
  * /ops trust reads (PRD 5.19, 5.26): credentials and GitHub review flags. Every read goes
@@ -13,17 +15,24 @@ import { createClient } from "@/lib/supabase/server";
 
 export type { StaffRole };
 
+/** The wire enum as the names /ops has always used. */
+export const STAFF_ROLE_NAMES: Partial<Record<WireStaffRole, StaffRole>> = {
+  [WireStaffRole.MODERATOR]: "moderator",
+  [WireStaffRole.TRUST_REVIEWER]: "trust_reviewer",
+  [WireStaffRole.ACCOUNTS]: "accounts",
+  [WireStaffRole.SUPER_ADMIN]: "super_admin",
+};
+
 /** The staff roles that count right now (two-factor on); super_admin implies every role. */
 export const staffRoles = cache(async (): Promise<Set<StaffRole>> => {
-  const supabase = await createClient();
-  const { data: isStaff } = await supabase.rpc("is_staff");
-  if (isStaff !== true) return new Set();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return new Set();
-  const { data } = await supabase.from("staff_roles").select("role").eq("user_id", user.id);
-  const roles = new Set((data ?? []).map((r) => r.role as StaffRole));
+  const claims = await viewerClaims();
+  if (!claims || claims.aal !== "aal2") return new Set();
+  const r = await (await identity()).staffRolesOf({ userIds: [claims.sub] });
+  const roles = new Set<StaffRole>();
+  for (const role of r.users[0]?.roles ?? []) {
+    const name = STAFF_ROLE_NAMES[role];
+    if (name) roles.add(name);
+  }
   if (roles.has("super_admin")) return new Set<StaffRole>(["moderator", "trust_reviewer", "accounts", "super_admin"]);
   return roles;
 });

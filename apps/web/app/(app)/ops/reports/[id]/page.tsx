@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ClaimButton } from "@/components/ops/claim-button";
 import { ResolveForm } from "@/components/ops/resolve-form";
 import { SanctionUserForm } from "@/components/ops/sanction-forms";
-import { rpcJson } from "@/lib/data/rpc-json";
+import { trust } from "@/lib/services/trust";
 import { getCase } from "@/lib/data/ops";
 import { staffRoles } from "@/lib/data/ops-trust";
 import { REASON_LABELS, STATUS_LABELS, TARGET_LABELS } from "@/lib/ops/labels";
@@ -23,7 +23,7 @@ export default async function OpsCasePage({ params }: PageProps<"/ops/reports/[i
   if (!roles.has("moderator")) notFound();
   const c = await getCase(id);
   if (!c) notFound();
-  const ownerId = c.owner ? await rpcJson<string | null>("ops_case_owner", { p_case: c.id }) : null;
+  const ownerId = c.owner ? (await (await trust()).opsCaseOwner({ caseId: c.id })).ownerId || null : null;
   const s = c.snapshot;
   const author = text(s.author);
   const body = text(s.body) ?? text(s.bio);

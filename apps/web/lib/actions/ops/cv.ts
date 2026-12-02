@@ -3,7 +3,8 @@
 import { z } from "zod";
 import { actionContext } from "@/lib/actions/context";
 import { fail, type ActionResult } from "@/lib/actions/result";
-import { call, NO_SESSION, signedIn } from "@/lib/actions/rpc";
+import { serviceAction } from "@/lib/services/action";
+import { credentials } from "@/lib/services/owners";
 
 /**
  * /ops CV revocation (PRD 5.26; decisions.md 2026-10-01): trust reviewers on two-factor
@@ -19,11 +20,7 @@ export async function opsRevokeCv(id: string, all: boolean, why: string): Promis
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", parsed.error.issues[0]?.message ?? "Give a reason.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call<number>(ctx, session.supabase, session.userId, "ops_revoke_cv", {
-    p_record: parsed.data.id,
-    p_all: parsed.data.all,
-    p_reason: parsed.data.why,
-  }, ["/ops/evidence"]);
+  return serviceAction(ctx, async () => (await (await credentials()).opsRevokeCv({ recordId: parsed.data.id, all: parsed.data.all, reason: parsed.data.why })).revoked, {
+    revalidate: ["/ops/evidence"],
+  });
 }

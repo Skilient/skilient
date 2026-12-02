@@ -3,11 +3,12 @@
 import { z } from "zod";
 import { actionContext } from "@/lib/actions/context";
 import { fail, type ActionResult } from "@/lib/actions/result";
-import { call, NO_SESSION, signedIn } from "@/lib/actions/rpc";
+import { serviceAction } from "@/lib/services/action";
+import { trust } from "@/lib/services/trust";
 
 /**
  * Reports (PRD 5.12). Visibility, ownership, one report per person and target, the 60 s
- * cooldown and the attached-message rules are all checked in SQL (`submit_report`).
+ * cooldown and the attached-message rules are all checked by trust (`SubmitReport`).
  */
 
 const TARGETS = ["post", "comment", "message", "profile", "venture", "society", "event", "record_entry", "swap"] as const;
@@ -34,14 +35,9 @@ export async function submitReport(input: {
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", parsed.error.issues[0]?.message ?? "Choose a reason.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
   const d = parsed.data;
-  return call(ctx, session.supabase, session.userId, "submit_report", {
-    p_type: d.targetType,
-    p_target: d.targetId,
-    p_reason: d.reason,
-    p_detail: d.detail || undefined,
-    p_messages: d.messageIds ?? [],
+  return serviceAction(ctx, async () => {
+    await (await trust()).submitReport({ targetType: d.targetType, targetId: d.targetId, reason: d.reason, detail: d.detail ?? "", messageIds: d.messageIds ?? [] });
+    return null;
   });
 }

@@ -1,14 +1,13 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { actionContext } from "@/lib/actions/context";
-import { fail, ok, type ActionResult } from "@/lib/actions/result";
-import { call, NO_SESSION, REFUSALS, sentence, signedIn } from "@/lib/actions/rpc";
-import { sendEmail } from "@/lib/email/send";
-import { mfaResetEmail } from "@/lib/email/templates";
+import { fail, type ActionResult } from "@/lib/actions/result";
+import { serviceAction } from "@/lib/services/action";
+import { identity } from "@/lib/services/identity";
+import { trust } from "@/lib/services/trust";
+import { work } from "@/lib/services/owners";
 
 /**
  * Staff actions on one account (PRD 5.26). SQL checks each role on a two-factor session and writes
@@ -24,9 +23,7 @@ export async function forceGithubResync(userId: string, why: string): Promise<Ac
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", parsed.error.issues[0]?.message ?? "Check the form.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call<number>(ctx, session.supabase, session.userId, "ops_github_resync", { p_user: userId, p_reason: parsed.data.why }, [`/ops/users/${userId}`]);
+  return serviceAction(ctx, async () => (await (await work()).opsGithubResync({ userId, reason: parsed.data.why })).queued, { revalidate: [`/ops/users/${userId}`] });
 }
 
 export async function recomputeSkills(userId: string, why: string): Promise<ActionResult> {
@@ -36,9 +33,10 @@ export async function recomputeSkills(userId: string, why: string): Promise<Acti
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", parsed.error.issues[0]?.message ?? "Check the form.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call(ctx, session.supabase, session.userId, "ops_recompute_skills", { p_user: userId, p_reason: parsed.data.why }, [`/ops/users/${userId}`]);
+  return serviceAction(ctx, async () => {
+    await (await work()).opsRecomputeSkills({ userId, reason: parsed.data.why });
+    return null;
+  }, { revalidate: [`/ops/users/${userId}`] });
 }
 
 /** Starts a logged, read-only view (the user is told) and opens its first page. */
@@ -49,9 +47,7 @@ export async function startViewAs(userId: string, why: string): Promise<ActionRe
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", parsed.error.issues[0]?.message ?? "Check the form.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  const result = await call<string>(ctx, session.supabase, session.userId, "ops_view_as_start", { p_user: userId, p_reason: parsed.data.why });
+  const result = await serviceAction(ctx, async () => (await (await trust()).opsViewAsStart({ userId, reason: parsed.data.why })).sessionId);
   if (!result.ok) return result;
   redirect(`/ops/users/${userId}/view/profile`);
 }
@@ -69,19 +65,9 @@ export async function resetTwoFactor(userId: string, note: string): Promise<Acti
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", parsed.error.issues[0]?.message ?? "Check the form.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  const { data, error } = await session.supabase.rpc("ops_reset_mfa", { p_user: userId, p_identity_note: parsed.data.note });
-  if (error || typeof data !== "string") {
-    const code = error?.code && REFUSALS[error.code] ? REFUSALS[error.code] : "unavailable";
-    ctx.done(code === "unavailable" ? "error" : "refused", { error_code: error?.code ?? "no_email", user_id: session.userId });
-    return code === "unavailable"
-      ? fail("unavailable", "Couldn't reset two-factor. Try again.", { requestId: ctx.requestId })
-      : fail(code, sentence(error?.message ?? ""));
-  }
-  const email = mfaResetEmail(data, `${ctx.origin}/settings/security`);
-  after(() => sendEmail(email, ctx.requestId));
-  revalidatePath(`/ops/users/${userId}`);
-  ctx.done("ok", { user_id: session.userId });
-  return ok(null);
+  // Identity removes the factors, signs the account out and tells the user (notify's mfa_reset notice).
+  return serviceAction(ctx, async () => {
+    await (await identity()).opsResetMfa({ userId, identityNote: parsed.data.note });
+    return null;
+  }, { revalidate: [`/ops/users/${userId}`] });
 }

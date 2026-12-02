@@ -3,7 +3,8 @@
 import { z } from "zod";
 import { actionContext } from "@/lib/actions/context";
 import { fail, type ActionResult } from "@/lib/actions/result";
-import { call, NO_SESSION, signedIn } from "@/lib/actions/rpc";
+import { serviceAction } from "@/lib/services/action";
+import { people } from "@/lib/services/people";
 
 /**
  * An optional exception to the graduation rule (PRD 5.25): a university's own final-year batch
@@ -23,14 +24,8 @@ export async function setFinalYearBatch(universityId: string, batch: number | nu
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", parsed.error.issues[0]?.message ?? "Check the year and the reason.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call(
-    ctx,
-    session.supabase,
-    session.userId,
-    "ops_set_final_year_batch",
-    { p_university: parsed.data.universityId, p_batch: parsed.data.batch, p_reason: parsed.data.why },
-    ["/ops/graduation"],
-  );
+  return serviceAction(ctx, async () => {
+    await (await people()).opsSetFinalYearBatch({ universityId: parsed.data.universityId, batch: parsed.data.batch ?? 0, reason: parsed.data.why });
+    return null;
+  }, { revalidate: ["/ops/graduation"] });
 }

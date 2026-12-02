@@ -6,8 +6,8 @@ import { OrgSanctionForm } from "@/components/ops/sanction-forms";
 import { Badge } from "@/components/ui";
 import { getOpsOrgCase, getOpsReputation } from "@/lib/data/ops-orgs";
 import { staffRoles } from "@/lib/data/ops-trust";
-import { isRefusal, rpcJson } from "@/lib/data/rpc-json";
-import { createClient } from "@/lib/supabase/server";
+import { isRefusal } from "@/lib/services/doc";
+import { market } from "@/lib/services/market";
 import { ageLabel } from "@/lib/format/time";
 import { ORG_ROLE_LABELS, ORG_STATUS_LABELS } from "@/lib/recruit/constants";
 
@@ -25,8 +25,9 @@ export default async function OpsOrgPage({ params }: PageProps<"/ops/orgs/[id]">
   if (!org) notFound();
   const rep = await getOpsReputation(id);
   // The optional registration document (private bucket; a 60-second link for accounts staff).
-  const doc = await rpcJson<{ path: string | null; at: string | null } | null>("ops_org_document", { p_org: id });
-  const docUrl = doc?.path ? (await (await createClient()).storage.from("org-documents").createSignedUrl(doc.path, 60)).data?.signedUrl ?? null : null;
+  const orgDoc = await (await market()).opsOrgDocument({ orgId: id });
+  const doc = JSON.parse(orgDoc.json || "null") as { path: string | null; at: string | null } | null;
+  const docUrl = orgDoc.url || null;
   const host = (() => {
     try {
       return new URL(org.website).hostname.replace(/^www\./, "");

@@ -1,7 +1,8 @@
 import "server-only";
 
 import { dayLabel, eventTime } from "@/lib/format/time";
-import { isRefusal, rpcJson } from "@/lib/data/rpc-json";
+import { doc, isRefusal } from "@/lib/services/doc";
+import { trust } from "@/lib/services/trust";
 
 /**
  * /ops/users reads (PRD 5.26): search, the read-only record and view-as pages. Every read is one
@@ -23,9 +24,9 @@ export interface UserHit {
 }
 
 export async function searchUsers(query: string): Promise<UserHit[]> {
-  const raw = await rpcJson<
-    { user_id: string; name: string; username: string | null; email: string; role: string; university: string | null; status: string; github_login: string | null; restriction: string | null; created_at: string }[]
-  >("ops_user_search", { p_query: query });
+  const raw = doc<
+    { user_id: string; name: string; username: string | null; email: string; role: string; university: string | null; status: string; github_login?: string | null; restriction: string | null; created_at?: string }[]
+  >((await (await trust()).opsUserSearch({ query })).json);
   return raw.map((u) => ({
     userId: u.user_id,
     name: u.name,
@@ -34,9 +35,9 @@ export async function searchUsers(query: string): Promise<UserHit[]> {
     role: u.role,
     university: u.university,
     status: u.status,
-    githubLogin: u.github_login,
+    githubLogin: u.github_login ?? null,
     restriction: u.restriction,
-    joined: dayLabel(u.created_at),
+    joined: u.created_at ? dayLabel(u.created_at) : "",
   }));
 }
 
@@ -77,14 +78,54 @@ export interface UserRecord {
 type Raw = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === "string" ? v : null);
 
+/**
+ * Trust's half of the record (sanctions, cases, appeals, views, the restriction in force) beside the account line
+ * trust finds through people and identity. The rest (GitHub, score, skills, credentials, CVs) is each owner's and
+ * has no staff read yet (docs/azure/trust-status.md Q3), so those sections stay empty.
+ */
 export async function getUserRecord(id: string): Promise<UserRecord | null> {
-  let r: Raw;
+  let t: Raw;
+  let found: Raw[];
   try {
-    r = await rpcJson<Raw>("ops_user_record", { p_user: id });
+    const service = await trust();
+    const [rec, hit] = await Promise.all([service.opsUserRecord({ userId: id }), service.opsUserSearch({ query: id })]);
+    t = doc<Raw>(rec.json);
+    found = doc<Raw[]>(hit.json) ?? [];
   } catch (err) {
-    if (isRefusal(err, "P0002", "22P02")) return null;
+    if (isRefusal(err, "P0002", "22P02", "22023")) return null;
     throw err;
   }
+  const h = found[0];
+  if (!h) return null;
+  const r: Raw = {
+    user_id: id,
+    is_me: false,
+    account: {
+      email: h.email ?? "",
+      name: h.name ?? t.name ?? "",
+      username: h.username ?? t.username ?? null,
+      role: h.role ?? "",
+      status: h.status ?? "active",
+      university: h.university ?? null,
+      created_at: t.created_at ?? new Date(0).toISOString(),
+      email_confirmed: true,
+      two_factor: false,
+      backup_codes: 0,
+      staff_roles: [],
+      visibility: "",
+    },
+    github: null,
+    score: null,
+    skills: [],
+    credentials: {},
+    code_checks: [],
+    cvs: [],
+    sanctions: t.sanctions ?? [],
+    restriction: t.restriction ?? null,
+    appeals: t.appeals ?? [],
+    hints: [],
+  };
+
   const a = r.account as Raw;
   const g = r.github as Raw | null;
   const s = r.score as Raw | null;
@@ -166,8 +207,10 @@ export type ViewPage = (typeof VIEW_PAGES)[number];
 /** One view-as page, or null when there is no view session (start one first). */
 export async function getViewAsPage(userId: string, page: ViewPage): Promise<{ name: string; doc: Raw } | null> {
   try {
-    const r = await rpcJson<{ name: string; doc: Raw }>("ops_view_as_page", { p_user: userId, p_page: page });
-    return { name: r.name, doc: r.doc };
+    // Trust records the page in the one-hour session; the page's own document is the owner's staff read (Q3).
+    await (await trust()).opsViewAsPage({ userId, page });
+    const card = doc<Raw[]>((await (await trust()).opsUserSearch({ query: userId })).json)?.[0];
+    return { name: String(card?.name ?? ""), doc: { account: card ?? {}, page } };
   } catch (err) {
     if (isRefusal(err, "42501")) return null;
     throw err;

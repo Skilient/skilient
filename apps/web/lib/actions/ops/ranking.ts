@@ -3,7 +3,8 @@
 import { z } from "zod";
 import { actionContext } from "@/lib/actions/context";
 import { fail, type ActionResult } from "@/lib/actions/result";
-import { call, NO_SESSION, signedIn } from "@/lib/actions/rpc";
+import { serviceAction } from "@/lib/services/action";
+import { ranking } from "@/lib/services/owners";
 
 /**
  * /ops ranking actions (PRD 5.13, 5.26). Ranking flags: trust reviewers claim, then clear or
@@ -22,12 +23,10 @@ export async function claimRankingFlag(id: string, claim: boolean): Promise<Acti
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "That flag doesn't exist.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call(ctx, session.supabase, session.userId, "claim_ranking_flag", { p_id: parsed.data.id, p_claim: parsed.data.claim }, [
-    `/ops/evidence/ranking/${parsed.data.id}`,
-    "/ops/evidence",
-  ]);
+  return serviceAction(ctx, async () => {
+    await (await ranking()).claimRankingFlag({ id: parsed.data.id, claim: parsed.data.claim });
+    return null;
+  }, { revalidate: [`/ops/evidence/ranking/${parsed.data.id}`, "/ops/evidence"] });
 }
 
 export async function reviewRankingFlag(id: string, uphold: boolean, why: string): Promise<ActionResult> {
@@ -37,16 +36,10 @@ export async function reviewRankingFlag(id: string, uphold: boolean, why: string
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", parsed.error.issues[0]?.message ?? "Choose a decision and give a reason.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call(
-    ctx,
-    session.supabase,
-    session.userId,
-    "review_ranking_flag",
-    { p_id: parsed.data.id, p_uphold: parsed.data.uphold, p_reason: parsed.data.why },
-    [`/ops/evidence/ranking/${parsed.data.id}`, "/ops/evidence"],
-  );
+  return serviceAction(ctx, async () => {
+    await (await ranking()).reviewRankingFlag({ id: parsed.data.id, uphold: parsed.data.uphold, reason: parsed.data.why });
+    return null;
+  }, { revalidate: [`/ops/evidence/ranking/${parsed.data.id}`, "/ops/evidence"] });
 }
 
 export async function addExamPeriod(input: { university: string; starts: string; ends: string; why: string }): Promise<ActionResult<string>> {
@@ -59,15 +52,10 @@ export async function addExamPeriod(input: { university: string; starts: string;
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", parsed.error.issues[0]?.message ?? "Check the dates and give a reason.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call<string>(
+  return serviceAction(
     ctx,
-    session.supabase,
-    session.userId,
-    "add_exam_period",
-    { p_university: parsed.data.university, p_starts: parsed.data.starts, p_ends: parsed.data.ends, p_reason: parsed.data.why },
-    ["/ops/exam-periods"],
+    async () => (await (await ranking()).addExamPeriod({ universityId: parsed.data.university, startsOn: parsed.data.starts, endsOn: parsed.data.ends, reason: parsed.data.why })).id,
+    { revalidate: ["/ops/exam-periods"] },
   );
 }
 
@@ -78,9 +66,8 @@ export async function removeExamPeriod(id: string, why: string): Promise<ActionR
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", parsed.error.issues[0]?.message ?? "Give a reason.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  return call(ctx, session.supabase, session.userId, "remove_exam_period", { p_id: parsed.data.id, p_reason: parsed.data.why }, [
-    "/ops/exam-periods",
-  ]);
+  return serviceAction(ctx, async () => {
+    await (await ranking()).removeExamPeriod({ id: parsed.data.id, reason: parsed.data.why });
+    return null;
+  }, { revalidate: ["/ops/exam-periods"] });
 }

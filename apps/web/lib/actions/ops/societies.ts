@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { rpcAction } from "@/lib/actions/recruit-run";
+import { community } from "@/lib/services/owners";
 
 /**
  * Society verification in /ops (PRD 5.31, the decide_org pattern): trust reviewers claim a request,
@@ -16,8 +17,9 @@ export async function claimSociety(input: unknown) {
     name: "ops.society_claim",
     schema: z.object({ societyId: uuid, claim: z.boolean().default(true) }),
     input,
-    fn: "claim_society",
-    args: (v) => ({ p_society: v.societyId, p_claim: v.claim }),
+    run: async (v) => {
+      await (await community()).claimSociety({ societyId: v.societyId, claim: v.claim });
+    },
     revalidate: ["/ops/societies"],
   });
 }
@@ -36,8 +38,9 @@ export async function decideSociety(input: unknown) {
         path: ["reason"],
       }),
     input,
-    fn: "decide_society",
-    args: (v) => ({ p_society: v.societyId, p_action: v.action, p_reason: v.reason || null }),
+    run: async (v) => {
+      await (await community()).decideSociety({ societyId: v.societyId, action: v.action, reason: v.reason });
+    },
     revalidate: ["/ops/societies"],
   });
 }

@@ -2,7 +2,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { logger, requestIdFrom } from "@/lib/log";
 import { pktDayRange } from "@/lib/ops/diff";
-import { createClient } from "@/lib/supabase/server";
+import { doc } from "@/lib/services/doc";
+import { refusalState } from "@/lib/services/doc";
+import { viewerId } from "@/lib/services/server";
+import { trust } from "@/lib/services/trust";
 import { toCsv } from "@/lib/uni/csv";
 
 export const runtime = "nodejs";
@@ -19,7 +22,7 @@ const Form = z.object({
 
 /**
  * POST /api/ops/audit/export (PRD 5.26): super admins download the filtered audit log as CSV.
- * ops_audit_export checks the role on two-factor and records the export before returning rows.
+ * trust's OpsAuditExport checks the role on two-factor and records the export before returning rows.
  * A POST form, so a prefetch or a link can't trigger it; auth cookies are SameSite=Lax.
  */
 export async function POST(req: NextRequest) {
@@ -28,22 +31,22 @@ export async function POST(req: NextRequest) {
   const entries = Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === "string" && v.trim() !== ""));
   const parsed = Form.safeParse(entries);
   if (!parsed.success) return NextResponse.json({ error: "Give a reason for the export." }, { status: 400 });
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "sign in" }, { status: 401 });
+  const userId = await viewerId();
+  if (!userId) return NextResponse.json({ error: "sign in" }, { status: 401 });
   const range = pktDayRange(parsed.data.from, parsed.data.to);
-  const { data, error } = await supabase.rpc("ops_audit_export", {
-    p_reason: parsed.data.reason,
-    p_staff: parsed.data.staff ?? undefined,
-    p_action: parsed.data.action ?? undefined,
-    p_target_type: parsed.data.target_type ?? undefined,
-    p_from: range.from ?? undefined,
-    p_to: range.to ?? undefined,
-  });
-  if (error) {
-    logger.info("ops.audit_export", { request_id: requestId, user_id: user.id, outcome: "refused", error_code: error.code });
+  let data: unknown;
+  try {
+    const r = await (await trust()).opsAuditExport({
+      reason: parsed.data.reason,
+      staffId: parsed.data.staff ?? "",
+      action: parsed.data.action ?? "",
+      targetType: parsed.data.target_type ?? "",
+      from: range.from ?? "",
+      to: range.to ?? "",
+    });
+    data = doc<unknown>(r.json);
+  } catch (error) {
+    logger.info("ops.audit_export", { request_id: requestId, user_id: userId, outcome: "refused", error_code: refusalState(error) ?? "unavailable" });
     return NextResponse.json({ error: "Only super admins on two-factor can export the audit log." }, { status: 403 });
   }
   const rows = (data ?? []) as {
@@ -58,7 +61,7 @@ export async function POST(req: NextRequest) {
     before: unknown;
     after: unknown;
   }[];
-  logger.info("ops.audit_export", { request_id: requestId, user_id: user.id, outcome: "ok", rows: rows.length });
+  logger.info("ops.audit_export", { request_id: requestId, user_id: userId, outcome: "ok", rows: rows.length });
   const csv = toCsv([
     ["id", "created_at", "staff_id", "staff_name", "action", "target_type", "target_id", "reason", "before", "after"],
     ...rows.map((r) => [

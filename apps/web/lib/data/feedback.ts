@@ -1,8 +1,10 @@
 import "server-only";
 
 import { ageLabel, dayLabel } from "@/lib/format/time";
-import { FEEDBACK_BUCKET, type FeedbackStatus, type FeedbackType } from "@/lib/feedback/constants";
-import { createClient } from "@/lib/supabase/server";
+import type { FeedbackStatus, FeedbackType } from "@/lib/feedback/constants";
+import { doc } from "@/lib/services/doc";
+import { people } from "@/lib/services/people";
+import { trust } from "@/lib/services/trust";
 
 /** Feedback reads (PRD 5.27): the student's own list, and the staff queue and case behind /ops/feedback. */
 
@@ -18,9 +20,8 @@ export interface MyFeedback {
 }
 
 export async function getMyFeedback(): Promise<MyFeedback[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("my_feedback");
-  if (error) throw new Error(`my_feedback: ${error.code}`);
+  type Row = { id: string; type: FeedbackType; body: string; status: FeedbackStatus; staff_reply: string | null; created_at: string; replied_at: string | null; has_screenshot: boolean };
+  const data = doc<Row[]>((await (await trust()).myFeedback({})).json);
   return (data ?? []).map((f) => ({
     id: f.id,
     type: f.type,
@@ -46,9 +47,8 @@ export interface FeedbackQueueRow {
 }
 
 export async function getFeedbackQueue(open: boolean): Promise<FeedbackQueueRow[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("feedback_queue", { p_open: open });
-  if (error) throw new Error(`feedback_queue: ${error.code}`);
+  type Row = { id: string; type: FeedbackType; body: string; status: FeedbackStatus; student_name: string | null; student_username: string | null; claimed_by_name: string | null; claimed_by_me: boolean | null; created_at: string };
+  const data = doc<Row[]>((await (await trust()).feedbackQueue({ open })).json);
   return (data ?? []).map((r) => ({
     id: r.id,
     type: r.type,
@@ -71,17 +71,16 @@ export interface FeedbackCase extends FeedbackQueueRow {
 }
 
 export async function getFeedbackCase(id: string): Promise<FeedbackCase | null> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("feedback_case", { p_id: id });
-  if (error) throw new Error(`feedback_case: ${error.code}`);
+  type Row = {
+    id: string; type: FeedbackType; body: string; status: FeedbackStatus; student_name: string | null; student_username: string | null;
+    claimed_by_name: string | null; claimed_by_me: boolean | null; created_at: string; staff_reply: string | null; page: string | null;
+    device: string | null; app_version: string | null; screenshot_url?: string | null;
+  };
+  const data = doc<Row[]>((await (await trust()).feedbackCase({ feedbackId: id })).json);
   const r = data?.[0];
   if (!r) return null;
-  // Staff read the screenshot through a short-lived signed link (the bucket is private).
-  let screenshotUrl: string | null = null;
-  if (r.screenshot_path) {
-    const signed = await supabase.storage.from(FEEDBACK_BUCKET).createSignedUrl(r.screenshot_path, 300);
-    screenshotUrl = signed.data?.signedUrl ?? null;
-  }
+  // Staff read the screenshot through the short-lived link trust asked media for (the bucket is private).
+  const screenshotUrl: string | null = r.screenshot_url ?? null;
   return {
     id: r.id,
     type: r.type,
@@ -109,13 +108,11 @@ export interface BatchRow {
 }
 
 export async function getBatches(): Promise<BatchRow[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("ops_batches");
-  if (error) throw new Error(`ops_batches: ${error.code}`);
-  return (data ?? []).map((r) => ({
-    universityId: r.university_id,
+  const r0 = await (await people()).opsBatches({});
+  return r0.universities.map((r) => ({
+    universityId: r.universityId,
     name: r.name,
-    finalYearBatch: r.final_year_batch,
+    finalYearBatch: r.finalYearBatch || null,
     students: Number(r.students),
     graduates: Number(r.graduates),
   }));

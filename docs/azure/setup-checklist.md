@@ -58,6 +58,8 @@ Key Vault is created by `deploy/`. Each secret below is entered by Ahmed once, a
 - [ ] Identity signing key(s): `identity-signing-key-<kid>`, each a private Ed25519 JWK, with `IDENTITY_SIGNING_KIDS` (a plain variable, newest first) naming them. Generate one with `generateSigningKey()` in `services/identity/src/keys.ts`; never paste it into chat or a file (decision 2026-11-25, Q10).
 - [ ] `identity-totp-key`: the key that encrypts imported and new authenticator secrets (decision 2026-11-25, Q10).
 - [ ] `identity-refresh-pepper`: the secret mixed into stored refresh-token hashes (decision 2026-11-25, Q10).
+- [ ] `service-token-key` (W0, now also read by web, W13): web signs its calls to the services as caller `web` with it; `deploy/modules/apps.bicep` gives web's identity read access and maps it to `SERVICE_TOKEN_KEY`. No new secret: the same one the services hold.
+- [ ] Web's variables (W13, not secrets; in `deploy/modules/apps.bicep` unless noted): `CORE_A_URL`, `CORE_B_URL`, `REALTIME_URL`, `USER_TOKEN_JWKS_URL` (identity's keys on core-a's internal port 8081, also given to every service), `GOOGLE_CLIENT_ID` (the Bicep parameter `googleClientId`; Google's public client id; the secret stays identity's `google-oauth-client-secret`), `GITHUB_APP_SLUG`. Build-time, in the web image's build arguments: `NEXT_PUBLIC_REALTIME_URL` (the realtime container's public address) and `NEXT_PUBLIC_MEDIA_URL` (the public files' address behind Cloudflare). Web no longer reads `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` or `CV_EXPORT_SECRET` once W13 is merged.
 
 ## 5. Exports from Supabase (first rehearsal)
 

@@ -22,6 +22,12 @@ export default tseslint.config(
     rules: { "skilient/no-foreign-schema": "off" },
   },
   {
+    // The E2E harness arranges test data as each owning service's role, as the services' own test worlds do
+    // (decisions 2026-12-02, W13 A); it is never part of an image.
+    files: ["tools/e2e-stack/**"],
+    rules: { "skilient/no-foreign-schema": "off" },
+  },
+  {
     files: ["**/*.mjs"],
     languageOptions: { globals: { console: "readonly", process: "readonly" } },
   },

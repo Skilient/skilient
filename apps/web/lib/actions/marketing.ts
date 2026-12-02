@@ -33,8 +33,6 @@ const schema = z.object({
   turnstileToken: z.string().max(4096).optional(),
 });
 
-const PER_IP = 5;
-const ALL = 300;
 
 export async function requestUniversity(_prev: ActionResult<RequestUniversityResult> | null, formData: FormData): Promise<ActionResult<RequestUniversityResult>> {
   const ctx = await actionContext("marketing.request_university");

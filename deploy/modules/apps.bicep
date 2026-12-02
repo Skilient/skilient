@@ -28,6 +28,9 @@ param githubAppId string = ''
 param githubClientId string = ''
 param githubAppSlug string = ''
 
+// Google sign-in's public client id for web's PKCE redirect (W13); the secret is identity's. Empty: Google off.
+param googleClientId string = ''
+
 // work's GitHub variables, for the container that hosts work (core-b) and the harvest job.
 var workGithubEnv = empty(githubAppId) || empty(githubClientId) ? [] : [
   {
@@ -37,6 +40,20 @@ var workGithubEnv = empty(githubAppId) || empty(githubClientId) ? [] : [
   {
     name: 'WORK_GITHUB_CLIENT_ID'
     value: githubClientId
+  }
+]
+// identity's public keys (core-a's HTTP/1.1 port, internal): every service and web verify access tokens with them.
+var userTokenJwksUrl = 'http://${prefix}-core-a:8081/.well-known/jwks.json'
+var userTokenEnv = [
+  {
+    name: 'USER_TOKEN_JWKS_URL'
+    value: userTokenJwksUrl
+  }
+]
+var webGoogleEnv = empty(googleClientId) ? [] : [
+  {
+    name: 'GOOGLE_CLIENT_ID'
+    value: googleClientId
   }
 ]
 var webGithubEnv = empty(githubAppSlug) ? [] : [
@@ -135,6 +152,12 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
           name: 'ghcr-pat'
           value: ghcrToken
         }
+        {
+          // W13: web signs its calls to the services as caller "web" (prd.md "Typed calls").
+          name: 'service-token-key'
+          keyVaultUrl: '${kv.properties.vaultUri}secrets/service-token-key'
+          identity: webId.id
+        }
       ]
       registries: [
         {
@@ -174,7 +197,11 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
               name: 'REALTIME_URL'
               value: 'https://${realtime.properties.configuration.ingress.fqdn}'
             }
-          ], webGithubEnv)
+            {
+              name: 'SERVICE_TOKEN_KEY'
+              secretRef: 'service-token-key'
+            }
+          ], userTokenEnv, webGoogleEnv, webGithubEnv)
         }
       ]
       scale: {
@@ -225,6 +252,14 @@ resource coreA 'Microsoft.App/containerApps@2024-03-01' = {
         external: false
         targetPort: 8080
         transport: 'http2'
+        // identity's public keys on the HTTP/1.1 port (USER_TOKEN_JWKS_URL), inside the environment only.
+        additionalPortMappings: [
+          {
+            external: false
+            targetPort: 8081
+            exposedPort: 8081
+          }
+        ]
       }
     }
     template: {
@@ -236,7 +271,7 @@ resource coreA 'Microsoft.App/containerApps@2024-03-01' = {
             cpu: json('0.25')
             memory: '0.5Gi'
           }
-          env: [
+          env: concat([
             {
               name: 'SERVICES'
               value: 'identity,people,content,notify,trust,media'
@@ -274,7 +309,7 @@ resource coreA 'Microsoft.App/containerApps@2024-03-01' = {
               name: 'STORAGE_ACCOUNT'
               value: storage.name
             }
-          ]
+          ], userTokenEnv)
         }
       ]
       scale: {
@@ -362,7 +397,7 @@ resource coreB 'Microsoft.App/containerApps@2024-03-01' = {
               name: 'STORAGE_ACCOUNT'
               value: storage.name
             }
-          ], workGithubEnv)
+          ], workGithubEnv, userTokenEnv)
         }
       ]
       scale: {
@@ -426,7 +461,7 @@ resource realtime 'Microsoft.App/containerApps@2024-03-01' = {
             cpu: json('0.25')
             memory: '0.5Gi'
           }
-          env: [
+          env: concat([
             {
               name: 'SERVICES'
               value: 'realtime'
@@ -443,7 +478,7 @@ resource realtime 'Microsoft.App/containerApps@2024-03-01' = {
               name: 'KEY_VAULT_URL'
               value: kv.properties.vaultUri
             }
-          ]
+          ], userTokenEnv)
         }
       ]
       scale: {
@@ -717,7 +752,17 @@ resource migrateJob 'Microsoft.App/jobs@2024-03-01' = {
   }
 }
 
-// Key Vault: the four service identities read secrets. web holds none.
+// Key Vault: the four service identities read secrets; web reads only service-token-key (W13).
+resource kvWeb 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(kv.id, webId.id, keyVaultSecretsUser)
+  scope: kv
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', keyVaultSecretsUser)
+    principalId: webId.properties.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
 resource kvCoreA 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   name: guid(kv.id, coreAId.id, keyVaultSecretsUser)
   scope: kv

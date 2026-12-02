@@ -2606,6 +2606,8 @@ One PR: the chat crash, Openings cards, the sidebar's second tier, Your progress
 - **2026-12-02 (W13 A): web still sends the university-request email through Brevo and verifies Turnstile on marketing forms (web-status Q2, Q3).** Why: people's `RequestUniversity` takes web's token by design and no notify method sends a transactional email; recommended: notify `SendTransactional`, owners verify captchas.
 - **2026-12-02 (W13 A): the agreement page shows the update wording to accounts that finished onboarding (web-status Q4).** Why: identity keeps acceptances but serves no read of past ones; an onboarded account accepted an earlier version.
 - **2026-12-02 (W13 A): the restriction banner reads the access token's `rst` claim; last-active time goes through notify's `TouchActivity` after the response.** Why: the token already carries the restriction (W2 Q10); no call per page.
+- **2026-12-02 (W13 A): the three slice agents start from phase A's commit (9b1a6ad) while phase A's checks, push and CI run, not after.** Why: the slices are most of W13's work and need only phase A's code, not its CI run; any fix phase A's checks need lands on `w13` and merges with the slices in phase C. Heavy commands (web typecheck, builds, container tests, E2E passes) run one at a time across the lead and the agents under one `flock`.
+- **2026-12-02 (W13 A): `tools/e2e-stack` is exempt from the no-foreign-schema lint rule.** Why: it is a test harness that arranges rows as each owner's role (staff roles, the portals flag, the seed), as the services' test worlds do; it never ships in an image, and the database roles still confine each connection to its owner's schema.
 
 ### W13 slice B (social and real-time)
 

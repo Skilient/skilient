@@ -29,7 +29,8 @@ export {
 export type TestStudent = Omit<TestAccount, "token"> & { token?: string };
 
 /** The newest published agreement version (identity). The argument is the old Supabase client, ignored. */
-export async function currentAgreementVersion(_db?: unknown): Promise<number> {
+export async function currentAgreementVersion(db?: unknown): Promise<number> {
+  void db;
   return agreementVersion();
 }
 

@@ -36,7 +36,6 @@ export default async function ThreadPage({ params }: PageProps<"/chat/[threadId]
       meId={user.id}
       initialPins={view.pins}
       initialReceipt={view.receipt}
-      readReceipts={view.readReceipts}
       canPin={view.canPin}
     />
   );

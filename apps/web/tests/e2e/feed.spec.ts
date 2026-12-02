@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { adminClient, createStudent, hasBackend, signInWithPassword, watchConsole } from "./support";
+import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
+import { WorkService } from "@skilient/contracts/work/v1/work_pb";
+import { client, createStudent, hasBackend, serviceSql, signInWithPassword, watchConsole } from "./support";
 
 /**
  * Phase 3 slice 6 (PRD 5.28 feed algorithm): paging a ranked feed shows every post once,
@@ -8,7 +10,7 @@ import { adminClient, createStudent, hasBackend, signInWithPassword, watchConsol
  * after the ranked posts.
  */
 test.describe("Ranked feed", () => {
-  test.skip(!hasBackend, "needs the local Supabase stack");
+  test.skip(!hasBackend, "needs the E2E stack");
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== "desktop", "account flows run once, on desktop");
   });
@@ -33,24 +35,17 @@ test.describe("Ranked feed", () => {
     test.setTimeout(180_000);
     const problems = watchConsole(page);
     // A university of its own for this test so other tests' posts don't mix in.
-    const db = adminClient();
     const reader = await createStudent({ domain: "nu.edu.pk", fullName: "Fiza Feedreader" });
     const writer = await createStudent({ domain: "nu.edu.pk", fullName: "Waqas Writer" });
-    const { data: profile } = await db.from("profiles").select("university_id").eq("user_id", writer.id).single();
+    const universityId = (await client(PeopleService, writer.token).getMyProfile({})).universityId;
     const tag = Date.now().toString(36);
 
-    // 45 posts in Full, spread over the last few hours.
-    const rows = Array.from({ length: 45 }, (_, i) => ({
-      author_id: writer.id,
-      university_id: profile!.university_id,
-      audience: "university",
-      type: "general",
-      body: `Feed post ${tag} #${i + 1}`,
-      stage: "full",
-      created_at: new Date(Date.now() - (i + 1) * 4 * 60_000).toISOString(),
-    }));
-    const { error } = await db.from("posts").insert(rows);
-    expect(error).toBeNull();
+    // 45 posts in Full, spread over the last few hours: content's own rows, as its services' test worlds write them.
+    const content = serviceSql("content");
+    await content`
+      insert into content.posts (id, author_id, university_id, audience, type, body, stage, created_at)
+      select gen_random_uuid(), ${writer.id}::uuid, ${universityId}::uuid, 'university', 'general', ${`Feed post ${tag} #`} || i, 'full', now() - (i * interval '4 minutes')
+        from generate_series(1, 45) i`;
 
     await signInWithPassword(page, reader.email, reader.password);
     await page.goto("/feed");
@@ -79,15 +74,9 @@ test.describe("Ranked feed", () => {
     await expect(page.getByTestId("new-posts-pill")).toHaveCount(0);
 
     // Updates from a followed venture come after the ranked posts.
-    const { data: ventureId } = await (async () => {
-      const { createClient } = await import("@supabase/supabase-js");
-      const url = process.env.E2E_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!;
-      const api = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } });
-      await api.auth.signInWithPassword({ email: writer.email, password: writer.password });
-      const created = await api.rpc("create_venture", { p: { type: "project", title: `Hydroponics ${tag}`, description: "Rooftop farm." } });
-      await api.rpc("post_venture_update", { p_venture: created.data, p_body: `Seedlings are up ${tag}` });
-      return created;
-    })();
+    const work = client(WorkService, writer.token);
+    const { ventureId } = await work.createVenture({ type: "project", title: `Hydroponics ${tag}`, description: "Rooftop farm." });
+    await work.postVentureUpdate({ ventureId, body: `Seedlings are up ${tag}`, media: [] });
     await page.goto(`/ventures/${ventureId}`);
     await page.getByRole("button", { name: "Follow" }).click();
     await expect(page.getByRole("button", { name: /Following|Unfollow/ })).toBeVisible();

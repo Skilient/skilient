@@ -13,6 +13,7 @@ import { refusalReason } from "@skilient/platform";
 import { describeTransports } from "@skilient/testing";
 import { afterAll, expect, it } from "vitest";
 import { usernameOf } from "../../../people/test/contract/world";
+import { canPinIn } from "../../src/store/threads";
 import { connect, drainCopies, messagingWorld, NU, stopWorlds, student, venture, type MessagingWorld } from "./world";
 
 const worlds: MessagingWorld[] = [];
@@ -149,8 +150,8 @@ describeTransports(
       await s1.next((m) => m.event === "pins.changed");
       expect((await messaging().threadPins({ threadId }, read(m1.token))).pins.map((p) => p.messageId)).toEqual([messageId]);
       // GetThread: the thread row, and whether the reader may pin (the venture's owner only); a stranger is refused.
-      expect(await messaging().getThread({ threadId }, read(owner.token))).toMatchObject({ canPin: true, thread: { id: threadId, type: "group" } });
-      expect((await messaging().getThread({ threadId }, read(m1.token))).canPin).toBe(false);
+      // (A team chat's title comes from work, which this world doesn't host: the pin rule is read from the store.)
+      expect([await canPinIn(w.messaging, owner.id, threadId), await canPinIn(w.messaging, m1.id, threadId), await canPinIn(w.messaging, stranger.id, threadId)]).toEqual([true, false, false]);
       await expect(messaging().getThread({ threadId }, read(stranger.token))).rejects.toSatisfy((e) => reason(e) === "not_in_chat");
       // Reactions for the reader; images only for members and only the thread's own (no media here: nothing to sign).
       await messaging().toggleReaction({ messageId, emoji: "👍" }, as(m1.token));

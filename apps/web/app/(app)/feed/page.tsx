@@ -16,10 +16,20 @@ import { getProgressCard } from "@/lib/data/portal";
 import { QuestionsCard } from "@/components/uni/questions-card";
 import { getMyEcosphere, getMyUniQuestions } from "@/lib/data/uni";
 import { FEED_FILTERS, getFeed, getFollowedUpdates, getInvitableVentures, getPinnedAnnouncement, getPinnedUniversityAnnouncement, type FeedFilter, type FeedScope } from "@/lib/data/posts";
-import { createClient } from "@/lib/supabase/server";
+import { identity } from "@/lib/services/identity";
+import { people } from "@/lib/services/people";
+import { viewerClaims } from "@/lib/services/server";
 import { cn } from "@/lib/cn";
 
 export const metadata: Metadata = { title: "Home" };
+
+/** Staff on a two-factor session: only they see the announcement type in the composer (content decides on create). */
+async function isStaff(): Promise<boolean> {
+  const claims = await viewerClaims();
+  if (!claims || claims.aal !== "aal2") return false;
+  const r = await (await identity()).staffRolesOf({ userIds: [claims.sub] }).catch(() => null);
+  return (r?.users[0]?.roles.length ?? 0) > 0;
+}
 
 const TABS: { key: FeedScope; label: string }[] = [
   { key: "university", label: "University Feed" },
@@ -57,17 +67,20 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
   const tab: FeedScope = sp.tab === "global" || !feedOn ? "global" : "university";
   const filter: FeedFilter = FEED_FILTERS.includes(sp.filter as FeedFilter) ? (sp.filter as FeedFilter) : "all";
 
-  const supabase = await createClient();
   const [page, pinned, updates, ventures, staff, card, uniPinned, questions, questionsDismissed, societies] = await Promise.all([
     getFeed(tab, filter),
     filter === "all" || filter === "announcements" ? getPinnedAnnouncement() : Promise.resolve(null),
     filter === "all" ? getFollowedUpdates() : Promise.resolve([]),
     getInvitableVentures(user.id),
-    supabase.rpc("is_staff").then((r) => r.data === true),
+    isStaff(),
     getProgressCard(user.id),
     filter === "all" || filter === "announcements" ? getPinnedUniversityAnnouncement() : Promise.resolve(null),
     getMyUniQuestions().catch(() => []),
-    supabase.from("ui_state").select("value").eq("user_id", user.id).eq("key", "uni_questions_dismissed").maybeSingle().then((r) => r.data?.value === true),
+    // The reader's own dismissal of the university's questions card (people's learning state).
+    (await people())
+      .learnState({ tour: "student" })
+      .then((s) => s.ui.some((u) => u.key === "uni_questions_dismissed" && u.valueJson === "true"))
+      .catch(() => false),
     getMyOfficerSocieties(),
   ]);
   const unanswered = questions.some((q) => q.answer === null);

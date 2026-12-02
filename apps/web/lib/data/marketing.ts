@@ -5,7 +5,8 @@ import { unstable_rethrow } from "next/navigation";
 import { cache } from "react";
 import { homeFor, type GateState } from "@/lib/auth/gate";
 import { logger } from "@/lib/log";
-import { createPublicClient } from "@/lib/supabase/public";
+import { billingPublic } from "@/lib/services/billing-public";
+import { marketPublic } from "@/lib/services/market-public";
 import { viewerClaims } from "@/lib/services/server";
 
 /**
@@ -54,9 +55,9 @@ const EMPTY_STATS: LandingStats = { universities: [], verified_students: null, v
  * The cache keys are versioned so entries written before this rule (possibly empty) are never read.
  */
 export async function loadLandingStats(): Promise<LandingStats> {
-  const { data, error } = await createPublicClient().rpc("landing_stats");
-  if (error) throw new Error(`landing_stats: ${error.code ?? "unknown"}`);
-  return { ...EMPTY_STATS, ...(data as Partial<LandingStats>) };
+  // Market serves the counts (live universities from people, shipped ventures from work); null below the minimum.
+  const r = await marketPublic().landingStats({});
+  return { ...EMPTY_STATS, ...(JSON.parse(r.json || "{}") as Partial<LandingStats>) };
 }
 const cachedLandingStats = unstable_cache(loadLandingStats, ["marketing-landing-stats-v2"], { revalidate: 3600 });
 export async function getLandingStats(): Promise<LandingStats> {
@@ -82,9 +83,7 @@ export interface PublicPlan {
 }
 
 export async function loadPublicPlans(): Promise<PublicPlan[]> {
-  const { data, error } = await createPublicClient().rpc("public_plans");
-  if (error) throw new Error(`public_plans: ${error.code ?? "unknown"}`);
-  return (data as PublicPlan[] | null) ?? [];
+  return (JSON.parse((await billingPublic().publicPlans({})).json || "[]") as PublicPlan[] | null) ?? [];
 }
 const cachedPublicPlans = unstable_cache(loadPublicPlans, ["marketing-public-plans-v2"], { revalidate: 3600 });
 export async function getPublicPlans(): Promise<PublicPlan[]> {
@@ -106,9 +105,7 @@ export interface PricingExtras {
 /** Add-ons, hiring fees and the trial length for /pricing, from platform_config (what billing charges). */
 const EMPTY_EXTRAS: PricingExtras = { add_ons: null, hire_fees: null, trial_days: null };
 export async function loadPricingExtras(): Promise<PricingExtras> {
-  const { data, error } = await createPublicClient().rpc("public_pricing_extras");
-  if (error) throw new Error(`public_pricing_extras: ${error.code ?? "unknown"}`);
-  return { ...EMPTY_EXTRAS, ...(data as Partial<PricingExtras> | null) };
+  return { ...EMPTY_EXTRAS, ...(JSON.parse((await billingPublic().publicPricingExtras({})).json || "null") as Partial<PricingExtras> | null) };
 }
 const cachedPricingExtras = unstable_cache(loadPricingExtras, ["marketing-pricing-extras-v2"], { revalidate: 3600 });
 export async function getPricingExtras(): Promise<PricingExtras> {

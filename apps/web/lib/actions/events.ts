@@ -1,18 +1,19 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { actionContext } from "@/lib/actions/context";
-import { rpcAction } from "@/lib/actions/recruit-run";
-import { fail, ok, type ActionResult } from "@/lib/actions/result";
-import { NO_SESSION, signedIn } from "@/lib/actions/rpc";
+import { proofAction } from "@/lib/actions/proof-run";
+import { fail, type ActionResult } from "@/lib/actions/result";
 import { ImageRejected, reencodeToFit } from "@/lib/images/reencode";
+import { serviceAction } from "@/lib/services/action";
+import { community } from "@/lib/services/community";
+import { uploadFile } from "@/lib/services/media";
 import { EVENT_TYPES, QUESTION_KINDS } from "@/lib/societies/constants";
 
 /**
- * Society events (PRD 5.31). Zod here, everything again in SQL: officers only, eligibility, seat
- * locks, prices within PKR 100–10,000, the registration window, check-in rules. The user id never
- * comes from the browser.
+ * Society events (PRD 5.31). Zod here, everything again in community: officers only, eligibility, seat locks,
+ * prices within PKR 100–10,000, the registration window, check-in rules. The user id never comes from the
+ * browser.
  */
 
 const uuid = z.uuid();
@@ -89,41 +90,42 @@ const eventSchema = z
 export type EventInput = z.input<typeof eventSchema>;
 
 export async function saveSocietyEvent(input: unknown) {
-  return rpcAction<typeof eventSchema, string>({
+  return proofAction<typeof eventSchema, string>({
     name: "events.save",
     schema: eventSchema,
     input,
-    fn: "save_society_event",
-    args: (v) => ({
-      p_society: v.societyId,
-      p: {
-        id: v.id ?? null,
-        type: v.type,
-        title: v.title,
-        description: v.description,
-        cover_path: v.coverPath,
-        location: v.location,
-        link: v.link,
-        sessions: v.sessions.map((s) => ({ title: s.title, starts_at: s.startsAt, ends_at: s.endsAt })),
-        ticket_types: v.ticketTypes.map((t) => ({ name: t.name, capacity: t.capacity, price_pkr: t.pricePkr })),
-        eligibility: v.eligibility,
-        team: v.team,
-        approval_mode: v.approvalMode,
-        registration_opens_at: v.registrationOpensAt,
-        registration_closes_at: v.registrationClosesAt,
-        questions: v.questions.map((q) => ({ label: q.label, kind: q.kind, options: q.kind === "single" || q.kind === "multi" ? q.options : [], required: q.required })),
-        record_kinds: v.recordKinds,
-        completed_min: v.recordKinds.includes("completed") ? v.completedMin : null,
-        volunteer_hours: v.volunteerHours,
-        refund_policy: v.refundPolicy,
-        refund_days: v.refundPolicy === "until" ? v.refundDays : null,
-        cohosts: v.cohosts,
-      },
-    }),
+    run: async (v) =>
+      (
+        await (await community()).saveSocietyEvent({
+          societyId: v.societyId,
+          eventId: v.id ?? "",
+          type: v.type,
+          title: v.title,
+          description: v.description,
+          coverPath: v.coverPath ?? "",
+          location: v.location,
+          link: v.link,
+          sessions: v.sessions.map((s) => ({ title: s.title, startsAt: s.startsAt, endsAt: s.endsAt })),
+          ticketTypes: v.ticketTypes.map((t) => ({ name: t.name, capacity: t.capacity, pricePkr: t.pricePkr ?? 0 })),
+          eligibility: { scope: v.eligibility.scope, departments: v.eligibility.departments, batches: v.eligibility.batches },
+          teamMin: v.team?.min ?? 0,
+          teamMax: v.team?.max ?? 0,
+          approvalMode: v.approvalMode,
+          registrationOpensAt: v.registrationOpensAt ?? "",
+          registrationClosesAt: v.registrationClosesAt ?? "",
+          questions: v.questions.map((q) => ({ label: q.label, kind: q.kind, options: q.kind === "single" || q.kind === "multi" ? q.options : [], required: q.required })),
+          recordKinds: v.recordKinds,
+          completedMin: v.recordKinds.includes("completed") ? (v.completedMin ?? 0) : 0,
+          volunteerHours: v.volunteerHours,
+          refundPolicy: v.refundPolicy,
+          refundDays: v.refundPolicy === "until" ? (v.refundDays ?? 0) : 0,
+          cohosts: v.cohosts,
+        })
+      ).eventId,
   });
 }
 
-/** A cover image, re-encoded and stored in the society's folder; the stepper saves its path with the event. */
+/** A cover image, re-encoded and stored in the society's folder through media; the stepper saves its path with the event. */
 export async function uploadEventCover(form: FormData): Promise<ActionResult<{ path: string }>> {
   const ctx = await actionContext("events.cover");
   const societyId = uuid.safeParse(form.get("societyId"));
@@ -132,48 +134,55 @@ export async function uploadEventCover(form: FormData): Promise<ActionResult<{ p
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "Choose an image up to 5 MB.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
   let image: Buffer;
   try {
     image = (await reencodeToFit(Buffer.from(await file.arrayBuffer()), 1600)).data;
   } catch (err) {
-    ctx.done("refused", { error_code: "invalid_file", user_id: session.userId });
+    ctx.done("refused", { error_code: "invalid_file" });
     return fail("invalid_file", err instanceof ImageRejected && err.reason === "too_large" ? "That image is too big (max 6,000 × 6,000 pixels)." : "Use a JPEG, PNG or WebP image.");
   }
-  const path = `${societyId.data}/${randomUUID()}.webp`;
-  const { error } = await session.supabase.storage.from("society-media").upload(path, image, { contentType: "image/webp", upsert: false });
-  if (error) {
-    ctx.done("refused", { error_code: "upload_refused", user_id: session.userId });
-    return fail("forbidden", "Only the society's officers add covers.");
-  }
-  ctx.done("ok", { user_id: session.userId });
-  return ok({ path });
+  return serviceAction(
+    ctx,
+    async () => ({ path: await uploadFile("society-media", image, "image/webp", societyId.data) }),
+    { wording: { forbidden: "Only the society's officers add covers." } },
+  );
 }
 
 const eventId = z.object({ eventId: uuid });
 
 export async function publishEvent(input: unknown) {
-  return rpcAction({ name: "events.publish", schema: eventId, input, fn: "publish_event", args: (v) => ({ p_event: v.eventId }) });
+  return proofAction({
+    name: "events.publish",
+    schema: eventId,
+    input,
+    run: async (v) => {
+      await (await community()).publishEvent({ eventId: v.eventId });
+      return null;
+    },
+  });
 }
 
 export async function cancelSocietyEvent(input: unknown) {
-  return rpcAction({
+  return proofAction({
     name: "events.cancel",
     schema: z.object({ eventId: uuid, reason: z.string().trim().min(5, "Tell registrants why.").max(500) }),
     input,
-    fn: "cancel_society_event",
-    args: (v) => ({ p_event: v.eventId, p_reason: v.reason }),
+    run: async (v) => {
+      await (await community()).cancelSocietyEvent({ eventId: v.eventId, reason: v.reason });
+      return null;
+    },
   });
 }
 
 export async function answerCohost(input: unknown) {
-  return rpcAction({
+  return proofAction({
     name: "events.answer_cohost",
     schema: z.object({ eventId: uuid, societyId: uuid, accept: z.boolean() }),
     input,
-    fn: "answer_cohost",
-    args: (v) => ({ p_event: v.eventId, p_society: v.societyId, p_accept: v.accept }),
+    run: async (v) => {
+      await (await community()).answerCohost({ eventId: v.eventId, societyId: v.societyId, accept: v.accept });
+      return null;
+    },
   });
 }
 
@@ -185,73 +194,92 @@ const registerSchema = z.object({
 });
 
 export async function registerForEvent(input: unknown) {
-  return rpcAction<typeof registerSchema, { status: string; waitlist_position: number | null; registration_id: string }>({
+  return proofAction<typeof registerSchema, { status: string; waitlist_position: number | null; registration_id: string }>({
     name: "events.register",
     schema: registerSchema,
     input,
-    fn: "register_event",
-    args: (v) => ({
-      p_event: v.eventId,
-      p: {
-        ticket_type_id: v.ticketTypeId,
-        answers: v.answers.map((a) => (Array.isArray(a) ? JSON.stringify(a) : a)),
-        team: v.team ? { create: v.team.create, code: v.team.code.toUpperCase() } : null,
-      },
-    }),
+    run: async (v) => {
+      const r = await (await community()).registerEvent({
+        eventId: v.eventId,
+        ticketTypeId: v.ticketTypeId,
+        answersJson: JSON.stringify(v.answers.map((a) => (Array.isArray(a) ? JSON.stringify(a) : a))),
+        teamCreate: v.team?.create ?? "",
+        teamCode: (v.team?.code ?? "").toUpperCase(),
+      });
+      return { status: r.status, waitlist_position: r.waitlistPosition || null, registration_id: r.registrationId };
+    },
   });
 }
 
 export async function cancelRegistration(input: unknown) {
-  return rpcAction({ name: "events.cancel_registration", schema: eventId, input, fn: "cancel_registration", args: (v) => ({ p_event: v.eventId }) });
+  return proofAction({
+    name: "events.cancel_registration",
+    schema: eventId,
+    input,
+    run: async (v) => {
+      await (await community()).cancelRegistration({ eventId: v.eventId });
+      return null;
+    },
+  });
 }
 
 export async function decideRegistration(input: unknown) {
-  return rpcAction({
+  return proofAction({
     name: "events.decide_registration",
     schema: z.object({ eventId: uuid, userId: uuid, accept: z.boolean() }),
     input,
-    fn: "decide_registration",
-    args: (v) => ({ p_event: v.eventId, p_user: v.userId, p_accept: v.accept }),
+    run: async (v) => {
+      await (await community()).decideRegistration({ eventId: v.eventId, userId: v.userId, accept: v.accept });
+      return null;
+    },
   });
 }
 
 export async function addEventStaff(input: unknown) {
-  return rpcAction({
+  return proofAction({
     name: "events.add_staff",
     schema: z.object({ eventId: uuid, username: z.string().trim().transform((v) => v.replace(/^@/, "")).pipe(z.string().min(3, "Enter their username.").max(30)) }),
     input,
-    fn: "add_event_staff",
-    args: (v) => ({ p_event: v.eventId, p_username: v.username }),
+    run: async (v) => {
+      await (await community()).addEventStaff({ eventId: v.eventId, username: v.username });
+      return null;
+    },
   });
 }
 
 export async function removeEventStaff(input: unknown) {
-  return rpcAction({
+  return proofAction({
     name: "events.remove_staff",
     schema: z.object({ eventId: uuid, userId: uuid }),
     input,
-    fn: "remove_event_staff",
-    args: (v) => ({ p_event: v.eventId, p_user: v.userId }),
+    run: async (v) => {
+      await (await community()).removeEventStaff({ eventId: v.eventId, userId: v.userId });
+      return null;
+    },
   });
 }
 
 export async function messageRegistrants(input: unknown) {
-  return rpcAction({
+  return proofAction({
     name: "events.message",
     schema: z.object({ eventId: uuid, body: z.string().trim().min(5, "Write the message.").max(1000, "Keep it under 1,000 characters.") }),
     input,
-    fn: "message_registrants",
-    args: (v) => ({ p_event: v.eventId, p_body: v.body }),
+    run: async (v) => {
+      await (await community()).messageRegistrants({ eventId: v.eventId, body: v.body });
+      return null;
+    },
   });
 }
 
 export async function submitEventFeedback(input: unknown) {
-  return rpcAction({
+  return proofAction({
     name: "events.feedback",
     schema: z.object({ eventId: uuid, rating: z.number().int().min(1, "Pick a rating.").max(5), comment: z.string().trim().max(1000).default("") }),
     input,
-    fn: "submit_event_feedback",
-    args: (v) => ({ p_event: v.eventId, p_rating: v.rating, p_comment: v.comment || null }),
+    run: async (v) => {
+      await (await community()).submitEventFeedback({ eventId: v.eventId, rating: v.rating, comment: v.comment });
+      return null;
+    },
   });
 }
 
@@ -259,78 +287,75 @@ export async function submitEventFeedback(input: unknown) {
 // Check-in (event staff)
 // ---------------------------------------------------------------------------
 type CheckinResult = { result: "green" | "amber" | "red"; name?: string; message?: string; first_at?: string; at?: string; claim?: boolean };
+const parse = <T,>(text: string) => JSON.parse(text || "null") as T;
 
 export async function checkInScan(input: unknown) {
-  return rpcAction<z.ZodObject<{ eventId: typeof uuid; sessionId: z.ZodNullable<typeof uuid>; payload: z.ZodString }>, CheckinResult>({
+  return proofAction<z.ZodObject<{ eventId: typeof uuid; sessionId: z.ZodNullable<typeof uuid>; payload: z.ZodString }>, CheckinResult>({
     name: "events.check_in_scan",
     schema: z.object({ eventId: uuid, sessionId: uuid.nullable(), payload: z.string().trim().max(200) }),
     input,
-    fn: "check_in_scan",
-    args: (v) => ({ p_event: v.eventId, p_session: v.sessionId, p_payload: v.payload }),
+    run: async (v) => parse<CheckinResult>((await (await community()).checkInScan({ eventId: v.eventId, sessionId: v.sessionId ?? "", payload: v.payload })).json),
   });
 }
 
 export async function checkInSearch(input: unknown) {
-  return rpcAction<
+  return proofAction<
     z.ZodObject<{ eventId: typeof uuid; query: z.ZodString }>,
     { user_id: string; name: string; username: string | null; status: string; checked_in: boolean }[]
   >({
     name: "events.check_in_search",
     schema: z.object({ eventId: uuid, query: z.string().trim().max(80) }),
     input,
-    fn: "check_in_search",
-    args: (v) => ({ p_event: v.eventId, p_query: v.query }),
+    run: async (v) => parse((await (await community()).checkInSearch({ eventId: v.eventId, query: v.query })).json) ?? [],
   });
 }
 
 export async function checkInPerson(input: unknown) {
-  return rpcAction<z.ZodObject<{ eventId: typeof uuid; sessionId: z.ZodNullable<typeof uuid>; userId: typeof uuid }>, CheckinResult>({
+  return proofAction<z.ZodObject<{ eventId: typeof uuid; sessionId: z.ZodNullable<typeof uuid>; userId: typeof uuid }>, CheckinResult>({
     name: "events.check_in_person",
     schema: z.object({ eventId: uuid, sessionId: uuid.nullable(), userId: uuid }),
     input,
-    fn: "check_in_person",
-    args: (v) => ({ p_event: v.eventId, p_session: v.sessionId, p_user: v.userId }),
+    run: async (v) => parse<CheckinResult>((await (await community()).checkInPerson({ eventId: v.eventId, sessionId: v.sessionId ?? "", userId: v.userId })).json),
   });
 }
 
 /** Add by university email: an account is checked in; anyone else is recorded for a claim later (phase 16). */
 export async function checkInEmail(input: unknown) {
-  return rpcAction<z.ZodObject<{ eventId: typeof uuid; sessionId: z.ZodNullable<typeof uuid>; email: z.ZodEmail }>, CheckinResult>({
+  return proofAction<z.ZodObject<{ eventId: typeof uuid; sessionId: z.ZodNullable<typeof uuid>; email: z.ZodEmail }>, CheckinResult>({
     name: "events.check_in_email",
     schema: z.object({ eventId: uuid, sessionId: uuid.nullable(), email: z.email("Enter a university email address.").max(254) }),
     input,
-    fn: "check_in_email",
-    args: (v) => ({ p_event: v.eventId, p_session: v.sessionId, p_email: v.email }),
+    run: async (v) => parse<CheckinResult>((await (await community()).checkInEmail({ eventId: v.eventId, sessionId: v.sessionId ?? "", email: v.email })).json),
   });
 }
 
 export async function eventHeadcount(input: unknown) {
-  return rpcAction<z.ZodObject<{ eventId: typeof uuid; sessionId: z.ZodNullable<typeof uuid> }>, { session_id: string; checked_in: number; expected: number }>({
+  return proofAction<z.ZodObject<{ eventId: typeof uuid; sessionId: z.ZodNullable<typeof uuid> }>, { session_id: string; checked_in: number; expected: number }>({
     name: "events.headcount",
     schema: z.object({ eventId: uuid, sessionId: uuid.nullable() }),
     input,
-    fn: "event_headcount",
-    args: (v) => ({ p_event: v.eventId, p_session: v.sessionId }),
+    run: async (v) => parse((await (await community()).eventHeadcount({ eventId: v.eventId, sessionId: v.sessionId ?? "" })).json),
   });
 }
 
 export async function selfCheckIn(input: unknown) {
-  return rpcAction<z.ZodObject<{ eventId: typeof uuid; token: z.ZodString }>, CheckinResult>({
+  return proofAction<z.ZodObject<{ eventId: typeof uuid; token: z.ZodString }>, CheckinResult>({
     name: "events.self_check_in",
     schema: z.object({ eventId: uuid, token: z.string().trim().max(200) }),
     input,
-    fn: "self_check_in",
-    args: (v) => ({ p_event: v.eventId, p_token: v.token }),
+    run: async (v) => parse<CheckinResult>((await (await community()).selfCheckIn({ eventId: v.eventId, token: v.token })).json),
   });
 }
 
 export async function societyEventCode(input: unknown) {
-  return rpcAction<typeof eventId, { token: string; changes_at: string }>({
+  return proofAction<typeof eventId, { token: string; changes_at: string }>({
     name: "events.code",
     schema: eventId,
     input,
-    fn: "society_event_code",
-    args: (v) => ({ p_event: v.eventId }),
+    run: async (v) => {
+      const r = await (await community()).societyEventCode({ eventId: v.eventId });
+      return { token: r.token, changes_at: r.changesAt };
+    },
   });
 }
 
@@ -338,17 +363,19 @@ export async function societyEventCode(input: unknown) {
 // Close-out (officers, within 72 hours of the end)
 // ---------------------------------------------------------------------------
 export async function fixAttendance(input: unknown) {
-  return rpcAction({
+  return proofAction({
     name: "events.fix_attendance",
     schema: z.object({ eventId: uuid, sessionId: uuid, userId: uuid, present: z.boolean(), reason: z.string().trim().min(5, "Give a reason.").max(300) }),
     input,
-    fn: "fix_attendance",
-    args: (v) => ({ p_event: v.eventId, p_session: v.sessionId, p_user: v.userId, p_present: v.present, p_reason: v.reason }),
+    run: async (v) => {
+      await (await community()).fixAttendance({ eventId: v.eventId, sessionId: v.sessionId, userId: v.userId, present: v.present, reason: v.reason });
+      return null;
+    },
   });
 }
 
 export async function setEventResult(input: unknown) {
-  return rpcAction({
+  return proofAction({
     name: "events.result",
     schema: z
       .object({
@@ -360,22 +387,34 @@ export async function setEventResult(input: unknown) {
       })
       .refine((v) => (v.userId === null) !== (v.teamId === null), { message: "Pick a person or a team." }),
     input,
-    fn: "set_event_result",
-    args: (v) => ({ p_event: v.eventId, p_user: v.userId, p_team: v.teamId, p_place: v.place, p_label: v.label || null }),
+    run: async (v) => {
+      await (await community()).setEventResult({ eventId: v.eventId, userId: v.userId ?? "", teamId: v.teamId ?? "", place: v.place, label: v.label });
+      return null;
+    },
   });
 }
 
 export async function logVolunteerHours(input: unknown) {
-  return rpcAction({
+  return proofAction({
     name: "events.volunteer_hours",
     schema: z.object({ eventId: uuid, userId: uuid, hours: z.number().min(0).max(100) }),
     input,
-    fn: "log_volunteer_hours",
-    args: (v) => ({ p_event: v.eventId, p_user: v.userId, p_hours: v.hours }),
+    run: async (v) => {
+      await (await community()).logVolunteerHours({ eventId: v.eventId, userId: v.userId, hours: v.hours });
+      return null;
+    },
   });
 }
 
 /** Stores the issue preview (phase 16 issues Record entries from it). */
 export async function issueEventEntries(input: unknown) {
-  return rpcAction({ name: "events.issue", schema: eventId, input, fn: "issue_event_entries", args: (v) => ({ p_event: v.eventId }) });
+  return proofAction({
+    name: "events.issue",
+    schema: eventId,
+    input,
+    run: async (v) => {
+      await (await community()).issueEventEntries({ eventId: v.eventId });
+      return null;
+    },
+  });
 }

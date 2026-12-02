@@ -1,9 +1,9 @@
 import "server-only";
 
 import { dayLabel, eventTime, futureTime } from "@/lib/format/time";
-import { rpcJson } from "@/lib/data/rpc-json";
+import { community } from "@/lib/services/community";
+import { media } from "@/lib/services/media";
 import { publicImageUrl } from "@/lib/storage";
-import { createClient } from "@/lib/supabase/server";
 
 /**
  * Societies (PRD 5.31). Every read is one SQL function (supabase/migrations/20261111000001_societies.sql)
@@ -12,6 +12,7 @@ import { createClient } from "@/lib/supabase/server";
  */
 
 type Raw = Record<string, unknown>;
+const json = <T,>(text: string): T => JSON.parse(text || "null") as T;
 const str = (v: unknown) => (v == null ? null : String(v));
 const num = (v: unknown) => Number(v ?? 0);
 
@@ -78,10 +79,7 @@ export interface Directory {
 }
 
 export async function getDirectory(query: string, category: string): Promise<Directory> {
-  const d = await rpcJson<{ university: string | null; items: Raw[]; mine: Raw[] }>("societies_directory", {
-    p_query: query || null,
-    p_category: category || null,
-  });
+  const d = json<{ university: string | null; items: Raw[]; mine: Raw[] }>((await (await community()).societiesDirectory({ query: query || "", category: category || "" })).json);
   return {
     university: d.university,
     items: d.items.map((r) => ({ ...mapSocietyCard(r), following: Boolean(r.following), member: Boolean(r.member), own: r.university === d.university })),
@@ -90,7 +88,7 @@ export async function getDirectory(query: string, category: string): Promise<Dir
 }
 
 export async function getMyRequests(): Promise<MyRequest[]> {
-  return (await rpcJson<Raw[]>("my_society_requests")).map(mapRequest);
+  return (await json<Raw[]>((await (await community()).mySocietyRequests({})).json)).map(mapRequest);
 }
 
 export interface SocietyPage extends SocietyCard {
@@ -107,7 +105,7 @@ export interface SocietyPage extends SocietyCard {
 }
 
 export async function getSocietyPage(slug: string): Promise<SocietyPage> {
-  const r = await rpcJson<Raw>("society_page", { p_slug: slug });
+  const r = await json<Raw>((await (await community()).societyPage({ slug })).json);
   return {
     ...mapSocietyCard(r),
     statusReason: str(r.status_reason),
@@ -163,7 +161,7 @@ export interface SocietyManage extends Omit<SocietyCard, "members"> {
 }
 
 export async function getSocietyManage(societyId: string): Promise<SocietyManage> {
-  const r = await rpcJson<Raw>("society_manage", { p_society: societyId });
+  const r = await json<Raw>((await (await community()).societyManage({ societyId })).json);
   const { members: memberCount, ...card } = mapSocietyCard(r);
   return {
     ...card,
@@ -226,7 +224,7 @@ export interface MyInvite {
 }
 
 export async function getMyInvites(): Promise<MyInvite[]> {
-  const rows = await rpcJson<Raw[]>("my_society_invites");
+  const rows = await json<Raw[]>((await (await community()).mySocietyInvites({})).json);
   return rows.map((r) => ({
     id: String(r.id),
     kind: String(r.kind),
@@ -238,10 +236,9 @@ export async function getMyInvites(): Promise<MyInvite[]> {
 }
 
 export async function getMyOfficerSocieties(): Promise<{ id: string; name: string; slug: string; logoUrl: string | null }[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("my_officer_societies");
-  if (error) return [];
-  return ((data ?? []) as Raw[]).map((r) => ({ id: String(r.id), name: String(r.name), slug: String(r.slug), logoUrl: publicImageUrl("society-media", str(r.logo_path)) }));
+  const data = await (await community()).myOfficerSocieties({}).then((r) => json<Raw[]>(r.json)).catch(() => null);
+  if (!data) return [];
+  return data.map((r) => ({ id: String(r.id), name: String(r.name), slug: String(r.slug), logoUrl: publicImageUrl("society-media", str(r.logo_path)) }));
 }
 
 export interface InductionRound {
@@ -263,7 +260,7 @@ export interface InductionRound {
 }
 
 export async function getInductionRound(id: string): Promise<InductionRound> {
-  const r = await rpcJson<Raw>("induction_round_page", { p_round: id });
+  const r = await json<Raw>((await (await community()).inductionRoundPage({ roundId: id })).json);
   const mine = r.mine as Raw | null;
   return {
     id: String(r.id),
@@ -313,7 +310,7 @@ export interface PaymentDetails {
 }
 
 export async function getPaymentDetails(societyId: string): Promise<PaymentDetails> {
-  const r = await rpcJson<Raw>("payment_details_page", { p_society: societyId });
+  const r = await json<Raw>((await (await community()).paymentDetailsPage({ societyId })).json);
   return {
     society: mapSocietyCard(r.society as Raw),
     paidPaused: Boolean(r.paid_paused),
@@ -359,7 +356,7 @@ export interface OpsSocietyRow {
 }
 
 export async function getOpsSocieties(status: string): Promise<OpsSocietyRow[]> {
-  const rows = await rpcJson<Raw[]>("ops_societies", { p_status: status });
+  const rows = await json<Raw[]>((await (await community()).opsSocieties({ status })).json);
   return rows.map((r) => ({
     societyId: String(r.society_id),
     name: String(r.name),
@@ -391,7 +388,7 @@ export interface OpsSocietyCase extends SocietyCard {
 }
 
 export async function getOpsSocietyCase(id: string): Promise<OpsSocietyCase> {
-  const r = await rpcJson<Raw>("ops_society_case", { p_society: id });
+  const r = await json<Raw>((await (await community()).opsSocietyCase({ societyId: id })).json);
   const q = r.requester as Raw | null;
   return {
     ...mapSocietyCard(r),
@@ -412,7 +409,6 @@ export async function getOpsSocietyCase(id: string): Promise<OpsSocietyCase> {
 /** A short-lived link to the proof document for the reviewer (the bucket is private; RLS lets trust staff read). */
 export async function proofLink(path: string | null): Promise<string | null> {
   if (!path) return null;
-  const supabase = await createClient();
-  const { data } = await supabase.storage.from("society-documents").createSignedUrl(path, 300);
-  return data?.signedUrl ?? null;
+  const r = await (await media()).downloadLinks({ bucket: "society-documents", paths: [path], ttlSeconds: 300 }).catch(() => null);
+  return r?.links[0]?.url ?? null;
 }

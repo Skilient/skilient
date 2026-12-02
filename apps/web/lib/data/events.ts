@@ -1,9 +1,10 @@
 import "server-only";
 
 import { dayLabel, eventTime, futureTime, shortTime } from "@/lib/format/time";
-import { rpcJson } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/data/service-errors";
+import { community } from "@/lib/services/community";
+import { media } from "@/lib/services/media";
 import { publicImageUrl } from "@/lib/storage";
-import { createClient } from "@/lib/supabase/server";
 
 /**
  * Society events (PRD 5.31). One SQL function per read (supabase/migrations/20261111000002_society_events.sql
@@ -11,6 +12,7 @@ import { createClient } from "@/lib/supabase/server";
  */
 
 type Raw = Record<string, unknown>;
+const json = <T,>(text: string): T => JSON.parse(text || "null") as T;
 const str = (v: unknown) => (v == null ? null : String(v));
 const num = (v: unknown) => Number(v ?? 0);
 
@@ -58,11 +60,11 @@ export function mapEventCard(r: Raw): EventCardData {
 }
 
 export async function getSocietyEvents(when: "upcoming" | "past" | "mine", type: string | null): Promise<EventCardData[]> {
-  return (await rpcJson<Raw[]>("society_events", { p_when: when, p_type: type })).map(mapEventCard);
+  return (json<Raw[]>((await (await community()).societyEvents({ when, type: type ?? "" })).json)).map(mapEventCard);
 }
 
 export async function getSocietyEventList(societyId: string): Promise<EventCardData[]> {
-  return (await rpcJson<Raw[]>("society_event_list", { p_society: societyId })).map(mapEventCard);
+  return (json<Raw[]>((await (await community()).societyEventList({ societyId })).json)).map(mapEventCard);
 }
 
 export interface Session {
@@ -107,7 +109,7 @@ export interface EventPageData extends EventCardData {
 }
 
 export async function getEventPage(id: string): Promise<EventPageData> {
-  const r = await rpcJson<Raw>("event_page", { p_event: id });
+  const r = json<Raw>((await (await community()).eventPage({ eventId: id })).json);
   const reg = r.registration as Raw | null;
   const team = r.team as Raw | null;
   return {
@@ -174,7 +176,7 @@ export interface TicketData extends EventCardData {
 }
 
 export async function getTicket(eventId: string): Promise<TicketData> {
-  const r = await rpcJson<Raw>("event_ticket", { p_event: eventId });
+  const r = json<Raw>((await (await community()).eventTicket({ eventId })).json);
   const tt = r.ticket_type as Raw | null;
   return {
     ...mapEventCard(r),
@@ -215,13 +217,13 @@ export interface TicketPaymentData {
 }
 
 export async function getTicketPayment(eventId: string): Promise<TicketPaymentData | null> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("ticket_payment" as never, { p_event: eventId } as never);
-  if (error) {
-    if (error.code === "P0002") return null;
-    throw new Error(`ticket_payment failed: ${error.code}`);
+  let r: Raw;
+  try {
+    r = json<Raw>((await (await community()).ticketPayment({ eventId })).json);
+  } catch (error) {
+    if (isRefusal(error, "not_found")) return null;
+    throw error;
   }
-  const r = data as unknown as Raw;
   const uploaded = str(r.uploaded_at);
   return {
     paymentId: String(r.payment_id),
@@ -255,7 +257,7 @@ export interface MyTickets {
 }
 
 export async function getMyTickets(): Promise<MyTickets> {
-  const r = await rpcJson<{ upcoming: Raw[]; past: Raw[] }>("my_tickets");
+  const r = json<{ upcoming: Raw[]; past: Raw[] }>((await (await community()).myTickets({})).json);
   return {
     upcoming: r.upcoming.map((x) => ({
       ...mapEventCard(x),
@@ -290,7 +292,7 @@ export interface ManageData extends EventCardData {
 }
 
 export async function getEventManage(id: string): Promise<ManageData> {
-  const r = await rpcJson<Raw>("event_manage", { p_event: id });
+  const r = json<Raw>((await (await community()).eventManage({ eventId: id })).json);
   const s = r.stats as Raw;
   const team = r.team as Raw | null;
   const now = new Date();
@@ -339,11 +341,10 @@ export interface PaymentRow {
 
 /** Officers' review list, with short-lived links to each receipt (private bucket; RLS lets the event's officers read). */
 export async function getPaymentsReview(eventId: string): Promise<PaymentRow[]> {
-  const rows = await rpcJson<Raw[]>("payments_review", { p_event: eventId });
-  const supabase = await createClient();
+  const rows = json<Raw[]>((await (await community()).paymentsReview({ eventId })).json);
   const paths = rows.map((r) => str(r.receipt_path)).filter((p): p is string => Boolean(p));
-  const signed = paths.length ? (await supabase.storage.from("event-receipts").createSignedUrls(paths, 600)).data ?? [] : [];
-  const urlFor = new Map(signed.map((s) => [s.path, s.signedUrl]));
+  const signed = paths.length ? (await (await media()).downloadLinks({ bucket: "event-receipts", paths, ttlSeconds: 600 })).links : [];
+  const urlFor = new Map(signed.map((s) => [s.path, s.url]));
   return rows.map((r) => ({
     id: String(r.id),
     name: String(r.name),
@@ -378,7 +379,7 @@ export interface CloseoutData extends EventCardData {
 }
 
 export async function getCloseout(id: string): Promise<CloseoutData> {
-  const r = await rpcJson<Raw>("closeout_page", { p_event: id });
+  const r = json<Raw>((await (await community()).closeoutPage({ eventId: id })).json);
   const issued = r.issued as Raw | null;
   const c = r.counts as Raw;
   return {
@@ -413,15 +414,15 @@ export interface HeadcountData {
 }
 
 export async function getHeadcount(eventId: string, sessionId: string | null): Promise<HeadcountData> {
-  const r = await rpcJson<Raw>("event_headcount", { p_event: eventId, p_session: sessionId });
+  const r = json<Raw>((await (await community()).eventHeadcount({ eventId, sessionId: sessionId ?? "" })).json);
   return { sessionId: String(r.session_id), checkedIn: num(r.checked_in), expected: num(r.expected), sessions: mapSessions(r.sessions) };
 }
 
 /** The stepper's saved values for editing (officers) or duplicating an event. */
 export async function getEventEditPayload(id: string): Promise<Raw> {
-  return rpcJson<Raw>("event_edit_payload", { p_event: id });
+  return json<Raw>((await (await community()).eventEditPayload({ eventId: id })).json);
 }
 
 export async function getAttendeeRows(id: string): Promise<Raw[]> {
-  return rpcJson<Raw[]>("event_attendees_rows", { p_event: id });
+  return json<Raw[]>((await (await community()).eventAttendeesRows({ eventId: id })).json);
 }

@@ -7,7 +7,7 @@ import { OpeningIcon } from "@/components/openings/opening-card";
 import { OpeningsFilters } from "@/components/openings/openings-filters";
 import { PostCard } from "@/components/posts/post-card";
 import { Badge, buttonClass, EmptyState } from "@/components/ui";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/services/doc";
 import { getOpenings, getThisWeek } from "@/lib/data/openings";
 import { CATEGORY_META, categoryFromSlug, categoryHref, parseOpeningFilters, type OpeningCategory } from "@/lib/openings/constants";
 

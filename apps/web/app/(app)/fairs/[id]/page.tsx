@@ -7,7 +7,7 @@ import { Card, PageTitle, Section } from "@/components/uni/page-parts";
 import { RpcForm, type FormAction } from "@/components/uni/rpc-form";
 import { Badge } from "@/components/ui";
 import { addSlots, answerCall, bookSlot, callNext, joinQueue, leaveBooth, markFair, saveBooth } from "@/lib/actions/uni";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/services/doc";
 import { getBoothQueue, getFairView, type BoothQueue, type FairStudent, type FairView } from "@/lib/data/uni";
 import { clockTime, eventTime } from "@/lib/format/time";
 import { TIER_LABELS } from "@/lib/recruit/constants";

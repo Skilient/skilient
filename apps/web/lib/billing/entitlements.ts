@@ -1,17 +1,15 @@
 import "server-only";
 
-import type { Supabase } from "@/lib/actions/rpc";
-import { createClient } from "@/lib/supabase/server";
-import { isPaymentRequiredCode, PaymentRequiredError } from "./errors";
+import { billing } from "@/lib/services/billing";
+import { doc, isRefusal } from "@/lib/services/doc";
 import type { SubjectKind } from "./constants";
+import { PaymentRequiredError } from "./errors";
 
 /**
- * The entitlement registry from the app (PRD 4b.1, 4b.4). Every check runs in Postgres
- * (`private.require_entitlement`, `private.effective_entitlements`); the app never decides access.
- * Metered keys are spent inside the SQL function that does the paid write (`consume_quota` in the same
- * transaction), so a failed write never spends a credit and there is no separate release call to forget.
+ * The entitlement registry from the app (PRD 4b.1, 4b.4). Every check runs in billing; the app never decides
+ * access. Metered keys are spent by the service that does the paid write, in the same transaction, so a failed
+ * write never spends a credit.
  */
-
 export interface Entitlements {
   subject_type: SubjectKind;
   subject_id: string;
@@ -20,18 +18,20 @@ export interface Entitlements {
 }
 
 /** The caller's entitlements, for showing or hiding controls only. */
-export async function getEntitlements(subject: SubjectKind = "user", supabase?: Supabase): Promise<Entitlements | null> {
-  const client = supabase ?? (await createClient());
-  const { data, error } = await client.rpc("my_entitlements", { p_subject: subject });
-  if (error) return null;
-  return data as unknown as Entitlements;
+export async function getEntitlements(subject: SubjectKind = "user"): Promise<Entitlements | null> {
+  try {
+    return doc<Entitlements>((await (await billing()).myEntitlements({ subject })).json);
+  } catch {
+    return null;
+  }
 }
 
 /** Throws PaymentRequiredError unless the caller's subject holds the key (or has some of a metered key left). */
-export async function requireEntitlement(key: string, supabase?: Supabase): Promise<void> {
-  const client = supabase ?? (await createClient());
-  const { error } = await client.rpc("require_entitlement", { p_key: key });
-  if (!error) return;
-  if (isPaymentRequiredCode(error.code)) throw new PaymentRequiredError(key, error.message);
-  throw Object.assign(new Error(error.message), { code: error.code });
+export async function requireEntitlement(key: string): Promise<void> {
+  try {
+    await (await billing()).requireEntitlement({ key });
+  } catch (error) {
+    if (isRefusal(error, "PT402")) throw new PaymentRequiredError(key, "Your plan doesn't include this.");
+    throw error;
+  }
 }

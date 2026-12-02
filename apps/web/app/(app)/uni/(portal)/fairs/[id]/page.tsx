@@ -6,7 +6,7 @@ import { BarList } from "@/components/uni/bar-list";
 import { Card, DataTable, PageTitle, Section } from "@/components/uni/page-parts";
 import { RpcForm, type FormAction } from "@/components/uni/rpc-form";
 import { inviteFairCompany, setFairStatus } from "@/lib/actions/uni";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/services/doc";
 import { getFair, type UniFair } from "@/lib/data/uni";
 import { eventTime } from "@/lib/format/time";
 

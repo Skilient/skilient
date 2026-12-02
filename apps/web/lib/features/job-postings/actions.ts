@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { market } from "@/lib/services/market";
 import { rpcAction } from "@/lib/actions/recruit-run";
 import type { ActionResult } from "@/lib/actions/result";
 import { DESCRIPTION_LIMITS, JOB_TYPES, TIERS } from "@/lib/recruit/constants";
@@ -37,10 +38,7 @@ export async function saveJob(id: string | null, input: JobInput): Promise<Actio
     unwrap: "v",
     schema: z.object({ id: uuid.nullable(), v: jobSchema }),
     input: { id, v: input },
-    fn: "save_job",
-    args: ({ id: jobId, v }) => ({
-      p_id: jobId,
-      p: {
+    run: async ({ id: jobId, v }) => (await (await market()).saveJob({ jobId: jobId ?? "", json: JSON.stringify({
         title: v.title,
         type: v.type,
         location: v.location,
@@ -54,16 +52,19 @@ export async function saveJob(id: string | null, input: JobInput): Promise<Actio
         openings: v.openings,
         deadline: v.deadline,
         description: v.description,
-      },
-    }),
+      }) })).jobId,
     revalidate: ["/recruit/jobs"],
   });
 }
 
 export async function publishJob(id: string): Promise<ActionResult> {
-  return rpcAction({ name: "recruit.publish_job", schema: uuid, input: id, fn: "publish_job", args: (v) => ({ p_id: v }), revalidate: ["/recruit/jobs", `/recruit/jobs/${id}`, "/openings/jobs"] });
+  return rpcAction({ name: "recruit.publish_job", schema: uuid, input: id, run: async (v) => {
+      await (await market()).publishJob({ jobId: v });
+    }, revalidate: ["/recruit/jobs", `/recruit/jobs/${id}`, "/openings/jobs"] });
 }
 
 export async function closeJob(id: string): Promise<ActionResult> {
-  return rpcAction({ name: "recruit.close_job", schema: uuid, input: id, fn: "close_job", args: (v) => ({ p_id: v }), revalidate: ["/recruit/jobs", `/recruit/jobs/${id}`, "/openings/jobs"] });
+  return rpcAction({ name: "recruit.close_job", schema: uuid, input: id, run: async (v) => {
+      await (await market()).closeJob({ jobId: v });
+    }, revalidate: ["/recruit/jobs", `/recruit/jobs/${id}`, "/openings/jobs"] });
 }

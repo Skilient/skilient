@@ -135,7 +135,7 @@ async function Gateways() {
     <>
       <Section title="Gateway readiness" id="gw-h">
         <p className="text-body-sm text-text-secondary">
-          {g.production ? "Production." : "Not production (preview or local)."} The simulated gateway is {g.simulatedAllowed ? "allowed here" : "refused here"}.
+          The simulated gateway is {g.simulatedAllowed ? "allowed here" : "refused here"}.
           Billing live mode (invoices without a gateway payment) is {g.activity.live_mode ? "on" : "off: hiring-fee and licence invoices are TEST"}. Company details on invoices are {g.activity.company_complete ? "complete" : "missing (invoices say DRAFT)"}.
         </p>
         <DataTable
@@ -151,7 +151,7 @@ async function Gateways() {
             a.missing.join(", "),
           ])}
         />
-        <p className="text-caption text-text-secondary">Queued: {g.activity.queue.events} events, {g.activity.queue.jobs} worker jobs. Setup steps: docs/archive/supabase-era/setup-checklist.md, &ldquo;Switching to a real gateway&rdquo;.</p>
+        <p className="text-caption text-text-secondary">Queued: {g.activity.queue.events} events, {g.activity.queue.jobs} worker jobs. Setup steps: docs/azure/setup-checklist.md, &ldquo;Switching to a real gateway&rdquo;.</p>
       </Section>
       <Section title="Sales tax rates" id="tax-h">
         <DataTable head={["Province", "Label", "Rate", "From"]} empty="No rates yet: PKR invoices to organisations say the rate is missing." rows={g.activity.tax_rates.map((t) => [t.province, t.label, `${(Number(t.rate) * 100).toFixed(2)}%`, dayLabel(t.effective_from)])} />

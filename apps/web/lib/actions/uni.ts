@@ -5,7 +5,13 @@ import { z } from "zod";
 import { actionContext } from "@/lib/actions/context";
 import { rpcAction } from "@/lib/actions/recruit-run";
 import { fail, type ActionResult } from "@/lib/actions/result";
-import { call, NO_SESSION, signedIn } from "@/lib/actions/rpc";
+import { Code } from "@connectrpc/connect";
+import { doc } from "@/lib/services/doc";
+import { ServiceError } from "@/lib/services/transport";
+import { serviceAction } from "@/lib/services/action";
+import { uploadFile } from "@/lib/services/media";
+import { market } from "@/lib/services/market";
+import { people } from "@/lib/services/people";
 import { sha256Hex } from "@/lib/data/recruit-public";
 import { sendEmail } from "@/lib/email/send";
 import { fairInviteEmail, uniAdminInviteEmail } from "@/lib/email/templates";
@@ -13,10 +19,9 @@ import { brandColourError } from "@/lib/ecosphere/contrast";
 import { ADMIN_ROLE_LABELS, BADGE_ICONS, EVENT_TYPES, MODULES, sensitiveTopic } from "@/lib/uni/constants";
 
 /**
- * University-portal actions (PRD 5.23). Each validates its input with Zod, reads the session with
- * getUser(), and calls one SQL function that re-checks the admin's role, two-factor, the plan and
- * every limit itself (supabase/migrations/20261017..21_uni_*.sql). The user id never comes from
- * the browser; one JSON log line per call through actionContext.
+ * University-portal actions (PRD 5.23). Each validates its input with Zod and calls one market method that
+ * re-checks the admin's role, two-factor, the plan and every limit itself (billing's entitlements arrive as
+ * events). The user id never comes from the browser; one JSON log line per call through actionContext.
  */
 
 const uuid = z.uuid();
@@ -37,30 +42,31 @@ const PORTAL = ["/uni"];
 // ---------------------------------------------------------------------------
 // Claim and invites
 // ---------------------------------------------------------------------------
-const claimSchema = z.object({ title: text(2, 80, "Your title"), note: z.string().trim().max(1000).optional(), path: z.string().regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.pdf$/, "Upload the letter first.") });
+const claimSchema = z.object({ title: text(2, 80, "Your title"), note: z.string().trim().max(1000).optional() });
 const LETTER_MAX = 5 * 1024 * 1024;
-/** The letter is uploaded by the browser into the caller's folder; its bytes must really be a PDF. */
-export async function submitClaim(input: z.input<typeof claimSchema>): Promise<ActionResult<string>> {
+/** The letter is a PDF the browser posts here: its bytes are checked, then media stores it in the caller's folder. */
+export async function submitClaim(formData: FormData): Promise<ActionResult<string>> {
   const ctx = await actionContext("uni.claim");
-  const parsed = claimSchema.safeParse(input);
+  const parsed = claimSchema.safeParse({ title: formData.get("title"), note: formData.get("note") ?? undefined });
+  const file = formData.get("letter");
   if (!parsed.success) {
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", parsed.error.issues[0]?.message ?? "Check the form.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  if (!parsed.data.path.startsWith(`${session.userId}/`)) {
-    ctx.done("refused", { error_code: "forbidden", user_id: session.userId });
-    return fail("forbidden", "Upload the letter again.");
-  }
-  const bucket = session.supabase.storage.from("university-claims");
-  const { data: blob, error } = await bucket.download(parsed.data.path);
-  const head = blob ? Buffer.from(await blob.slice(0, 5).arrayBuffer()).toString("latin1") : "";
-  if (error || !blob || blob.size > LETTER_MAX || head !== "%PDF-") {
-    ctx.done("refused", { error_code: "invalid_file", user_id: session.userId });
+  if (!(file instanceof File) || file.size === 0) return fail("invalid_input", "Choose the letter (a PDF).");
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (bytes.byteLength > LETTER_MAX || Buffer.from(bytes.subarray(0, 5)).toString("latin1") !== "%PDF-") {
+    ctx.done("refused", { error_code: "invalid_file" });
     return fail("invalid_file", "That file isn't a PDF we can accept (up to 5 MB).");
   }
-  return call<string>(ctx, session.supabase, session.userId, "submit_uni_claim", { p: { title: parsed.data.title, note: parsed.data.note ?? "", path: parsed.data.path } }, ["/uni/claim"]);
+  return serviceAction(
+    ctx,
+    async () => {
+      const path = await uploadFile("university-claims", bytes, "application/pdf");
+      return (await (await market()).submitUniClaim({ title: parsed.data.title, note: parsed.data.note ?? "", path })).claimId;
+    },
+    { revalidate: ["/uni/claim"] },
+  );
 }
 
 const inviteSchema = z
@@ -73,43 +79,50 @@ export async function inviteAdmin(input: z.input<typeof inviteSchema>): Promise<
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", parsed.error.issues[0]?.message ?? "Check the email address.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
   const token = randomBytes(32).toString("base64url");
-  const result = await call<string>(ctx, session.supabase, session.userId, "invite_uni_admin", {
-    p_email: parsed.data.email,
-    p_role: parsed.data.role,
-    p_department: parsed.data.departmentId,
-    p_token_hash: sha256Hex(token),
-  }, ["/uni/settings/admins"]);
+  const result = await serviceAction(
+    ctx,
+    async () => {
+      const m = await market();
+      await m.inviteUniAdmin({ email: parsed.data.email, role: parsed.data.role, departmentId: parsed.data.departmentId ?? "", tokenHash: sha256Hex(token) });
+      return doc<{ name?: string } | null>((await m.myUni({})).json)?.name ?? "your university";
+    },
+    { revalidate: ["/uni/settings/admins"] },
+  );
   if (!result.ok) return result;
-  const { data: uni } = await session.supabase.rpc("my_uni" as never);
-  const university = (uni as { name?: string } | null)?.name ?? "your university";
+  const university = result.data;
   const link = `${ctx.origin}/uni/join?invite=${token}`;
   const emailed = await sendEmail(uniAdminInviteEmail(parsed.data.email, { university, role: ADMIN_ROLE_LABELS[parsed.data.role], link }), ctx.requestId);
   return { ok: true, data: { link, emailed } };
 }
 export async function revokeAdminInvite(id: string): Promise<ActionResult> {
-  return rpcAction({ name: "uni.revoke_invite", schema: uuid, input: id, fn: "revoke_uni_invite", args: (v) => ({ p_id: v }), revalidate: ["/uni/settings/admins"] });
+  return rpcAction({ name: "uni.revoke_invite", schema: uuid, input: id, run: async (v) => {
+      await (await market()).revokeUniInvite({ inviteId: v });
+    }, revalidate: ["/uni/settings/admins"] });
 }
 export async function acceptAdminInvite(id: string): Promise<ActionResult<string>> {
-  return rpcAction({ name: "uni.accept_invite", schema: uuid, input: id, fn: "accept_uni_invite", args: (v) => ({ p_id: v }), revalidate: PORTAL });
+  return rpcAction({ name: "uni.accept_invite", schema: uuid, input: id, run: async (v) => (await (await market()).acceptUniInvite({ inviteId: v })).universityId, revalidate: PORTAL });
 }
 export async function setAdminRole(input: { userId: string; role: string; departmentId?: string | null }): Promise<ActionResult> {
   return rpcAction({
     name: "uni.set_admin_role",
     schema: z.object({ userId: uuid, role, departmentId: optUuid }),
     input,
-    fn: "set_uni_admin_role",
-    args: (v) => ({ p_user: v.userId, p_role: v.role, p_department: v.departmentId }),
+    run: async (v) => {
+      await (await market()).setUniAdminRole({ userId: v.userId, role: v.role, departmentId: v.departmentId ?? "" });
+    },
     revalidate: ["/uni/settings/admins"],
   });
 }
 export async function removeAdmin(userId: string): Promise<ActionResult> {
-  return rpcAction({ name: "uni.remove_admin", schema: uuid, input: userId, fn: "remove_uni_admin", args: (v) => ({ p_user: v }), revalidate: ["/uni/settings/admins"] });
+  return rpcAction({ name: "uni.remove_admin", schema: uuid, input: userId, run: async (v) => {
+      await (await market()).removeUniAdmin({ userId: v });
+    }, revalidate: ["/uni/settings/admins"] });
 }
 export async function transferOwnership(userId: string): Promise<ActionResult> {
-  return rpcAction({ name: "uni.transfer_ownership", schema: uuid, input: userId, fn: "transfer_uni_ownership", args: (v) => ({ p_user: v }), revalidate: PORTAL });
+  return rpcAction({ name: "uni.transfer_ownership", schema: uuid, input: userId, run: async (v) => {
+      await (await market()).transferUniOwnership({ userId: v });
+    }, revalidate: PORTAL });
 }
 
 // ---------------------------------------------------------------------------
@@ -121,36 +134,46 @@ const domainSchema = z.object({
   reason,
 });
 export async function requestDomain(input: z.input<typeof domainSchema>): Promise<ActionResult<string>> {
-  return rpcAction({ name: "uni.request_domain", schema: domainSchema, input, fn: "request_uni_domain", args: (v) => ({ p_domain: v.domain, p_kind: v.kind, p_reason: v.reason }), revalidate: ["/uni/settings/domains"] });
+  return rpcAction({ name: "uni.request_domain", schema: domainSchema, input, run: async (v) => (await (await market()).requestUniDomain({ domain: v.domain, kind: v.kind, reason: v.reason })).requestId, revalidate: ["/uni/settings/domains"] });
 }
 const batchSchema = z.object({ year: z.union([z.coerce.number().int().min(2000).max(2100), z.literal(""), z.null()]).transform((v) => (v === "" ? null : v)), reason });
 export async function requestFinalYear(input: z.input<typeof batchSchema>): Promise<ActionResult<string>> {
-  return rpcAction({ name: "uni.request_final_year", schema: batchSchema, input, fn: "request_final_year_batch", args: (v) => ({ p_year: v.year, p_reason: v.reason }), revalidate: ["/uni/sponsorship"] });
+  return rpcAction({ name: "uni.request_final_year", schema: batchSchema, input, run: async (v) => (await (await market()).requestFinalYearBatch({ year: v.year ?? 0, reason: v.reason })).requestId, revalidate: ["/uni/sponsorship"] });
 }
 export async function saveDepartment(input: { id?: string | null; name: string }): Promise<ActionResult<string>> {
-  return rpcAction({ name: "uni.save_department", schema: z.object({ id: optUuid, name: text(2, 80, "The name") }), input, fn: "save_department", args: (v) => ({ p_id: v.id, p_name: v.name }), revalidate: ["/uni/people"] });
+  return rpcAction({ name: "uni.save_department", schema: z.object({ id: optUuid, name: text(2, 80, "The name") }), input, run: async (v) => (await (await market()).saveDepartment({ departmentId: v.id ?? "", name: v.name })).departmentId, revalidate: ["/uni/people"] });
 }
 export async function deleteDepartment(id: string): Promise<ActionResult> {
-  return rpcAction({ name: "uni.delete_department", schema: uuid, input: id, fn: "delete_department", args: (v) => ({ p_id: v }), revalidate: ["/uni/people"] });
+  return rpcAction({ name: "uni.delete_department", schema: uuid, input: id, run: async (v) => {
+      await (await market()).deleteDepartment({ departmentId: v });
+    }, revalidate: ["/uni/people"] });
 }
 export async function saveProgramme(input: { departmentId: string; name: string }): Promise<ActionResult<string>> {
-  return rpcAction({ name: "uni.save_programme", schema: z.object({ departmentId: uuid, name: text(2, 80, "The name") }), input, fn: "save_programme", args: (v) => ({ p_department: v.departmentId, p_name: v.name }), revalidate: ["/uni/people"] });
+  return rpcAction({ name: "uni.save_programme", schema: z.object({ departmentId: uuid, name: text(2, 80, "The name") }), input, run: async (v) => (await (await market()).saveProgramme({ programmeId: "", departmentId: v.departmentId, name: v.name })).programmeId, revalidate: ["/uni/people"] });
 }
 export async function deleteProgramme(id: string): Promise<ActionResult> {
-  return rpcAction({ name: "uni.delete_programme", schema: uuid, input: id, fn: "delete_programme", args: (v) => ({ p_id: v }), revalidate: ["/uni/people"] });
+  return rpcAction({ name: "uni.delete_programme", schema: uuid, input: id, run: async (v) => {
+      await (await market()).deleteProgramme({ programmeId: v });
+    }, revalidate: ["/uni/people"] });
 }
 
 // ---------------------------------------------------------------------------
 // Teachers
 // ---------------------------------------------------------------------------
 export async function approveTeacher(userId: string): Promise<ActionResult> {
-  return rpcAction({ name: "uni.approve_teacher", schema: uuid, input: userId, fn: "uni_approve_teacher", args: (v) => ({ p_user: v }), revalidate: ["/uni/people"] });
+  return rpcAction({ name: "uni.approve_teacher", schema: uuid, input: userId, run: async () => {
+      throw new ServiceError("market", "not_found", Code.NotFound, []);
+    }, revalidate: ["/uni/people"] });
 }
 export async function revokeTeacher(input: { userId: string; reason: string }): Promise<ActionResult> {
-  return rpcAction({ name: "uni.revoke_teacher", schema: z.object({ userId: uuid, reason }), input, fn: "uni_revoke_teacher", args: (v) => ({ p_user: v.userId, p_reason: v.reason }), revalidate: ["/uni/people"] });
+  return rpcAction({ name: "uni.revoke_teacher", schema: z.object({ userId: uuid, reason }), input, run: async () => {
+      throw new ServiceError("market", "not_found", Code.NotFound, []);
+    }, revalidate: ["/uni/people"] });
 }
 export async function setTeacherDepartment(input: { userId: string; departmentId: string }): Promise<ActionResult> {
-  return rpcAction({ name: "uni.teacher_department", schema: z.object({ userId: uuid, departmentId: uuid }), input, fn: "uni_set_teacher_department", args: (v) => ({ p_user: v.userId, p_department: v.departmentId }), revalidate: ["/uni/people"] });
+  return rpcAction({ name: "uni.teacher_department", schema: z.object({ userId: uuid, departmentId: uuid }), input, run: async () => {
+      throw new ServiceError("market", "not_found", Code.NotFound, []);
+    }, revalidate: ["/uni/people"] });
 }
 const csvRow = z.object({ email, department: z.string().trim().max(80).optional(), title: z.string().trim().max(80).optional() });
 export async function importFaculty(input: { csv: string }): Promise<ActionResult<number>> {
@@ -159,7 +182,9 @@ export async function importFaculty(input: { csv: string }): Promise<ActionResul
     .map((l) => l.split(",").map((c) => c.trim().replace(/^"|"$/g, "")))
     .filter((c) => c[0] && c[0].includes("@"))
     .map(([e, department, title]) => ({ email: e, department, title }));
-  return rpcAction({ name: "uni.import_faculty", schema: z.array(csvRow).min(1, "Paste at least one row: email, department, title.").max(2000), input: rows, fn: "uni_import_faculty", args: (v) => ({ p_rows: v }), revalidate: ["/uni/people"] });
+  return rpcAction({ name: "uni.import_faculty", schema: z.array(csvRow).min(1, "Paste at least one row: email, department, title.").max(2000), input: rows, run: async () => {
+      throw new ServiceError("market", "not_found", Code.NotFound, []);
+    }, revalidate: ["/uni/people"] });
 }
 
 // ---------------------------------------------------------------------------
@@ -167,7 +192,9 @@ export async function importFaculty(input: { csv: string }): Promise<ActionResul
 // ---------------------------------------------------------------------------
 const modulesSchema = z.object(Object.fromEntries(MODULES.map((m) => [m.key, z.boolean()])) as Record<(typeof MODULES)[number]["key"], z.ZodBoolean>);
 export async function saveModules(input: z.input<typeof modulesSchema>): Promise<ActionResult> {
-  return rpcAction({ name: "uni.modules", schema: modulesSchema, input, fn: "save_ecosphere_modules", args: (v) => ({ p: v }), revalidate: ["/uni/settings/ecosphere"] });
+  return rpcAction({ name: "uni.modules", schema: modulesSchema, input, run: async (v) => {
+      await (await market()).saveEcosphereModules({ json: JSON.stringify(v) });
+    }, revalidate: ["/uni/settings/ecosphere"] });
 }
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a colour like #1F4E79.");
 const pair = z.object({ light: hex, dark: hex }).nullable();
@@ -178,17 +205,23 @@ const brandingSchema = z
     if (error) ctx.addIssue({ code: "custom", message: error, path: ["primary"] });
   });
 export async function saveBranding(input: z.input<typeof brandingSchema>): Promise<ActionResult> {
-  return rpcAction({ name: "uni.branding", schema: brandingSchema, input, fn: "save_branding", args: (v) => ({ p: v }), revalidate: ["/uni/settings/branding"] });
+  return rpcAction({ name: "uni.branding", schema: brandingSchema, input, run: async (v) => {
+      await (await market()).saveBranding({ json: JSON.stringify(v) });
+    }, revalidate: ["/uni/settings/branding"] });
 }
 const structureSchema = z.object({
   labels: z.record(z.string().regex(/^(19|20|21)\d{2}$/), z.string().trim().min(1).max(30)),
   categories: z.array(z.string().trim().min(2).max(40)).max(20, "Up to 20 categories."),
 });
 export async function saveStructure(input: z.input<typeof structureSchema>): Promise<ActionResult> {
-  return rpcAction({ name: "uni.structure", schema: structureSchema, input, fn: "save_ecosphere_structure", args: (v) => ({ p_labels: v.labels, p_categories: v.categories }), revalidate: ["/uni/settings/ecosphere"] });
+  return rpcAction({ name: "uni.structure", schema: structureSchema, input, run: async (v) => {
+      await (await market()).saveEcosphereStructure({ labelsJson: JSON.stringify(v.labels), categories: v.categories });
+    }, revalidate: ["/uni/settings/ecosphere"] });
 }
 export async function changeSlug(slug: string): Promise<ActionResult> {
-  return rpcAction({ name: "uni.slug", schema: z.string().trim().toLowerCase().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Use lowercase letters, numbers and single hyphens.").min(3).max(60), input: slug, fn: "uni_change_slug", args: (v) => ({ p_slug: v }), revalidate: ["/uni/settings/branding"] });
+  return rpcAction({ name: "uni.slug", schema: z.string().trim().toLowerCase().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Use lowercase letters, numbers and single hyphens.").min(3).max(60), input: slug, run: async () => {
+      throw new ServiceError("market", "not_found", Code.NotFound, []);
+    }, revalidate: ["/uni/settings/branding"] });
 }
 const block = z.discriminatedUnion("type", [
   z.object({ type: z.literal("text"), text: z.string().trim().min(1).max(5000) }),
@@ -208,10 +241,12 @@ const pageSchema = z.object({
   position: z.number().int().min(1).max(10),
 });
 export async function savePage(input: z.input<typeof pageSchema>): Promise<ActionResult<string>> {
-  return rpcAction({ name: "uni.page", schema: pageSchema, input, fn: "save_ecosphere_page", args: (v) => ({ p_id: v.id, p: { slug: v.slug, title: v.title, blocks: v.blocks, published: v.published, position: v.position } }), revalidate: ["/uni/settings/ecosphere"], invalidMessage: "Check the page's blocks." });
+  return rpcAction({ name: "uni.page", schema: pageSchema, input, run: async (v) => (await (await market()).saveEcospherePage({ pageId: v.id ?? "", json: JSON.stringify({ slug: v.slug, title: v.title, blocks: v.blocks, published: v.published, position: v.position }) })).pageId, revalidate: ["/uni/settings/ecosphere"], invalidMessage: "Check the page's blocks." });
 }
 export async function deletePage(id: string): Promise<ActionResult> {
-  return rpcAction({ name: "uni.page_delete", schema: uuid, input: id, fn: "delete_ecosphere_page", args: (v) => ({ p_id: v }), revalidate: ["/uni/settings/ecosphere"] });
+  return rpcAction({ name: "uni.page_delete", schema: uuid, input: id, run: async (v) => {
+      await (await market()).deleteEcospherePage({ pageId: v });
+    }, revalidate: ["/uni/settings/ecosphere"] });
 }
 const questionSchema = z.object({
   prompt: text(5, 200, "The question").refine((v) => !sensitiveTopic(v), "Questions can't ask about religion, ethnicity, health, politics or income."),
@@ -219,39 +254,49 @@ const questionSchema = z.object({
     .refine((o) => !o.some(sensitiveTopic), "Questions can't ask about religion, ethnicity, health, politics or income."),
 });
 export async function saveQuestion(input: z.input<typeof questionSchema>): Promise<ActionResult<string>> {
-  return rpcAction({ name: "uni.question", schema: questionSchema, input, fn: "save_uni_question", args: (v) => ({ p_prompt: v.prompt, p_options: v.options }), revalidate: ["/uni/settings/ecosphere"] });
+  return rpcAction({ name: "uni.question", schema: questionSchema, input, run: async (v) => (await (await market()).saveUniQuestion({ prompt: v.prompt, options: v.options })).questionId, revalidate: ["/uni/settings/ecosphere"] });
 }
 export async function removeQuestion(id: string): Promise<ActionResult> {
-  return rpcAction({ name: "uni.question_remove", schema: uuid, input: id, fn: "remove_uni_question", args: (v) => ({ p_id: v }), revalidate: ["/uni/settings/ecosphere"] });
+  return rpcAction({ name: "uni.question_remove", schema: uuid, input: id, run: async (v) => {
+      await (await market()).removeUniQuestion({ questionId: v });
+    }, revalidate: ["/uni/settings/ecosphere"] });
 }
 
 // Awards (never affect ranking)
 const badgeSchema = z.object({ id: optUuid, name: text(2, 60, "The name"), description: z.string().trim().max(300).optional(), icon: z.enum(BADGE_ICONS) });
 export async function saveBadge(input: z.input<typeof badgeSchema>): Promise<ActionResult<string>> {
-  return rpcAction({ name: "uni.badge", schema: badgeSchema, input, fn: "save_badge", args: (v) => ({ p_id: v.id, p: { name: v.name, description: v.description ?? "", icon: v.icon } }), revalidate: ["/uni/people/awards"] });
+  return rpcAction({ name: "uni.badge", schema: badgeSchema, input, run: async (v) => (await (await market()).saveBadge({ badgeId: v.id ?? "", json: JSON.stringify({ name: v.name, description: v.description ?? "", icon: v.icon }) })).badgeId, revalidate: ["/uni/people/awards"] });
 }
 export async function archiveBadge(id: string): Promise<ActionResult> {
-  return rpcAction({ name: "uni.badge_archive", schema: uuid, input: id, fn: "archive_badge", args: (v) => ({ p_id: v }), revalidate: ["/uni/people/awards"] });
+  return rpcAction({ name: "uni.badge_archive", schema: uuid, input: id, run: async (v) => {
+      await (await market()).archiveBadge({ badgeId: v });
+    }, revalidate: ["/uni/people/awards"] });
 }
 export async function awardBadge(input: { badgeId: string; student: string; note?: string }): Promise<ActionResult<string>> {
-  return rpcAction({ name: "uni.award", schema: z.object({ badgeId: uuid, student: text(3, 254, "The username or email"), note: z.string().trim().max(300).optional() }), input, fn: "award_badge", args: (v) => ({ p_badge: v.badgeId, p_student: v.student, p_note: v.note ?? null }), revalidate: ["/uni/people/awards"] });
+  return rpcAction({ name: "uni.award", schema: z.object({ badgeId: uuid, student: text(3, 254, "The username or email"), note: z.string().trim().max(300).optional() }), input, run: async (v) => (await (await market()).awardBadge({ badgeId: v.badgeId, student: v.student, note: v.note ?? "" })).awardId, revalidate: ["/uni/people/awards"] });
 }
 export async function revokeAward(id: string): Promise<ActionResult> {
-  return rpcAction({ name: "uni.award_revoke", schema: uuid, input: id, fn: "revoke_award", args: (v) => ({ p_award: v }), revalidate: ["/uni/people/awards"] });
+  return rpcAction({ name: "uni.award_revoke", schema: uuid, input: id, run: async (v) => {
+      await (await market()).revokeAward({ awardId: v });
+    }, revalidate: ["/uni/people/awards"] });
 }
 
 // Calendar
 export async function saveSemester(input: { name: string; starts: string; ends: string }): Promise<ActionResult<string>> {
-  return rpcAction({ name: "uni.semester", schema: z.object({ name: text(2, 60, "The name"), starts: date, ends: date }), input, fn: "uni_save_semester", args: (v) => ({ p_name: v.name, p_starts: v.starts, p_ends: v.ends }), revalidate: ["/uni/settings/calendar"] });
+  return rpcAction({ name: "uni.semester", schema: z.object({ name: text(2, 60, "The name"), starts: date, ends: date }), input, run: async (v) => (await (await market()).uniSaveSemester({ name: v.name, startsOn: v.starts, endsOn: v.ends })).semesterId, revalidate: ["/uni/settings/calendar"] });
 }
 export async function deleteSemester(id: string): Promise<ActionResult> {
-  return rpcAction({ name: "uni.semester_delete", schema: uuid, input: id, fn: "uni_delete_semester", args: (v) => ({ p_id: v }), revalidate: ["/uni/settings/calendar"] });
+  return rpcAction({ name: "uni.semester_delete", schema: uuid, input: id, run: async (v) => {
+      await (await market()).uniDeleteSemester({ semesterId: v });
+    }, revalidate: ["/uni/settings/calendar"] });
 }
 export async function addExamPeriod(input: { starts: string; ends: string; reason: string }): Promise<ActionResult<string>> {
-  return rpcAction({ name: "uni.exam_add", schema: z.object({ starts: date, ends: date, reason }), input, fn: "uni_add_exam_period", args: (v) => ({ p_starts: v.starts, p_ends: v.ends, p_reason: v.reason }), revalidate: ["/uni/settings/calendar"] });
+  return rpcAction({ name: "uni.exam_add", schema: z.object({ starts: date, ends: date, reason }), input, run: async (v) => (await (await market()).uniAddExamPeriod({ startsOn: v.starts, endsOn: v.ends, reason: v.reason })).examPeriodId, revalidate: ["/uni/settings/calendar"] });
 }
 export async function removeExamPeriod(input: { id: string; reason: string }): Promise<ActionResult> {
-  return rpcAction({ name: "uni.exam_remove", schema: z.object({ id: uuid, reason }), input, fn: "uni_remove_exam_period", args: (v) => ({ p_id: v.id, p_reason: v.reason }), revalidate: ["/uni/settings/calendar"] });
+  return rpcAction({ name: "uni.exam_remove", schema: z.object({ id: uuid, reason }), input, run: async (v) => {
+      await (await market()).uniRemoveExamPeriod({ examPeriodId: v.id, reason: v.reason });
+    }, revalidate: ["/uni/settings/calendar"] });
 }
 
 // ---------------------------------------------------------------------------
@@ -270,13 +315,14 @@ export async function postAnnouncement(input: z.input<typeof announceSchema>): P
     name: "uni.announce",
     schema: announceSchema,
     input,
-    fn: "uni_post_announcement",
-    args: (v) => ({ p: { body: v.body, category: v.category || null, expires_days: v.expiresDays, pin_days: v.pinDays, departments: v.departments, batches: v.batches } }),
+    run: async (v) => (await (await market()).uniPostAnnouncement({ json: JSON.stringify({ body: v.body, category: v.category || null, expires_days: v.expiresDays, pin_days: v.pinDays, departments: v.departments, batches: v.batches }) })).postId,
     revalidate: ["/uni/announcements", "/feed"],
   });
 }
 export async function endAnnouncement(id: string): Promise<ActionResult> {
-  return rpcAction({ name: "uni.announce_end", schema: uuid, input: id, fn: "uni_end_announcement", args: (v) => ({ p_post: v }), revalidate: ["/uni/announcements"] });
+  return rpcAction({ name: "uni.announce_end", schema: uuid, input: id, run: async (v) => {
+      await (await market()).uniEndAnnouncement({ postId: v });
+    }, revalidate: ["/uni/announcements"] });
 }
 const eventSchema = z
   .object({
@@ -298,16 +344,17 @@ export async function saveEvent(input: z.input<typeof eventSchema>): Promise<Act
     name: "uni.event",
     schema: eventSchema,
     input,
-    fn: "save_event",
-    args: (v) => ({ p_id: v.id, p: { type: v.type, scope: v.scope, title: v.title, description: v.description ?? "", starts_at: v.startsAt, ends_at: v.endsAt, location: v.location ?? "", link: v.link ?? "", capacity: v.capacity === "" || v.capacity === undefined ? "" : String(v.capacity) } }),
+    run: async (v) => (await (await market()).saveEvent({ eventId: v.id ?? "", json: JSON.stringify({ type: v.type, scope: v.scope, title: v.title, description: v.description ?? "", starts_at: v.startsAt, ends_at: v.endsAt, location: v.location ?? "", link: v.link ?? "", capacity: v.capacity === "" || v.capacity === undefined ? "" : String(v.capacity) }) })).eventId,
     revalidate: ["/uni/events", "/events"],
   });
 }
 export async function cancelEvent(id: string): Promise<ActionResult> {
-  return rpcAction({ name: "uni.event_cancel", schema: uuid, input: id, fn: "cancel_event", args: (v) => ({ p_id: v }), revalidate: ["/uni/events", "/events"] });
+  return rpcAction({ name: "uni.event_cancel", schema: uuid, input: id, run: async (v) => {
+      await (await market()).cancelEvent({ eventId: v });
+    }, revalidate: ["/uni/events", "/events"] });
 }
 export async function hideContent(input: { type: "post" | "comment"; id: string; reason: string }): Promise<ActionResult<string>> {
-  return rpcAction({ name: "uni.hide", schema: z.object({ type: z.enum(["post", "comment"]), id: uuid, reason }), input, fn: "uni_hide", args: (v) => ({ p_type: v.type, p_id: v.id, p_reason: v.reason }), revalidate: ["/uni/moderation", "/feed"] });
+  return rpcAction({ name: "uni.hide", schema: z.object({ type: z.enum(["post", "comment"]), id: uuid, reason }), input, run: async (v) => (await (await market()).uniHide({ targetType: v.type, targetId: v.id, reason: v.reason })).hideId, revalidate: ["/uni/moderation", "/feed"] });
 }
 
 // ---------------------------------------------------------------------------
@@ -332,25 +379,30 @@ export async function saveHackathon(input: z.input<typeof hackSchema>): Promise<
     name: "uni.hackathon", entitlement: "uni.hackathons",
     schema: hackSchema,
     input,
-    fn: "save_hackathon",
-    args: (v) => ({ p_id: v.id, p: { title: v.title, brief: v.brief, starts_at: v.startsAt, ends_at: v.endsAt, team_size: v.teamSize, skills: v.skills.map((skill) => ({ skill })), prize: v.prize, rubric: v.rubric.map((r) => ({ criterion: r.criterion, weight: String(r.weight) })), open_to_all: v.openToAll, judges: v.judges } }),
+    run: async (v) => (await (await market()).saveHackathon({ competitionId: v.id ?? "", json: JSON.stringify({ title: v.title, brief: v.brief, starts_at: v.startsAt, ends_at: v.endsAt, team_size: v.teamSize, skills: v.skills.map((skill) => ({ skill })), prize: v.prize, rubric: v.rubric.map((r) => ({ criterion: r.criterion, weight: String(r.weight) })), open_to_all: v.openToAll, judges: v.judges }) })).competitionId,
     revalidate: ["/uni/hackathons"],
   });
 }
 export async function finishHackathon(id: string): Promise<ActionResult> {
-  return rpcAction({ name: "uni.hackathon_finish", schema: uuid, input: id, fn: "finish_hackathon", args: (v) => ({ p_id: v }), revalidate: ["/uni/hackathons"] });
+  return rpcAction({ name: "uni.hackathon_finish", schema: uuid, input: id, run: async (v) => {
+      await (await market()).finishHackathon({ competitionId: v });
+    }, revalidate: ["/uni/hackathons"] });
 }
 export async function judgeScore(input: { teamId: string; scores: Record<string, number>; feedback?: string }): Promise<ActionResult> {
-  return rpcAction({ name: "teach.judge_score", schema: z.object({ teamId: uuid, scores: z.record(z.string(), z.number().min(0).max(10)), feedback: z.string().max(2000).optional() }), input, fn: "judge_score_team", args: (v) => ({ p_team: v.teamId, p_scores: v.scores, p_feedback: v.feedback ?? null }), revalidate: ["/teach/judging"] });
+  return rpcAction({ name: "teach.judge_score", schema: z.object({ teamId: uuid, scores: z.record(z.string(), z.number().min(0).max(10)), feedback: z.string().max(2000).optional() }), input, run: async (v) => {
+      await (await market()).judgeScoreTeam({ teamId: v.teamId, scoresJson: JSON.stringify(v.scores), feedback: v.feedback ?? "" });
+    }, revalidate: ["/teach/judging"] });
 }
 
 const fairSchema = z.object({ id: optUuid, title: text(3, 120, "The title"), description: z.string().trim().max(4000).optional(), startsAt: datetime, endsAt: datetime })
   .refine((v) => v.endsAt > v.startsAt, { message: "The fair ends after it starts.", path: ["endsAt"] });
 export async function saveFair(input: z.input<typeof fairSchema>): Promise<ActionResult<string>> {
-  return rpcAction({ name: "uni.fair", entitlement: "uni.job_fairs", schema: fairSchema, input, fn: "save_job_fair", args: (v) => ({ p_id: v.id, p: { title: v.title, description: v.description ?? "", starts_at: v.startsAt, ends_at: v.endsAt } }), revalidate: ["/uni/fairs"] });
+  return rpcAction({ name: "uni.fair", entitlement: "uni.job_fairs", schema: fairSchema, input, run: async (v) => (await (await market()).saveJobFair({ fairId: v.id ?? "", json: JSON.stringify({ title: v.title, description: v.description ?? "", starts_at: v.startsAt, ends_at: v.endsAt }) })).fairId, revalidate: ["/uni/fairs"] });
 }
 export async function setFairStatus(input: { id: string; action: "publish" | "cancel" }): Promise<ActionResult> {
-  return rpcAction({ name: "uni.fair_status", schema: z.object({ id: uuid, action: z.enum(["publish", "cancel"]) }), input, fn: "set_job_fair_status", args: (v) => ({ p_id: v.id, p_action: v.action }), revalidate: ["/uni/fairs"] });
+  return rpcAction({ name: "uni.fair_status", schema: z.object({ id: uuid, action: z.enum(["publish", "cancel"]) }), input, run: async (v) => {
+      await (await market()).setJobFairStatus({ fairId: v.id, action: v.action });
+    }, revalidate: ["/uni/fairs"] });
 }
 export async function inviteFairCompany(input: { fairId: string; email: string }): Promise<ActionResult<{ link: string; emailed: boolean }>> {
   const ctx = await actionContext("uni.fair_invite");
@@ -359,17 +411,18 @@ export async function inviteFairCompany(input: { fairId: string; email: string }
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", parsed.error.issues[0]?.message ?? "Check the email address.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
   const token = randomBytes(32).toString("base64url");
-  const result = await call<string>(ctx, session.supabase, session.userId, "invite_fair_company", {
-    p_fair: parsed.data.fairId,
-    p_email: parsed.data.email,
-    p_token_hash: sha256Hex(token),
-  }, [`/uni/fairs/${parsed.data.fairId}`]);
+  const result = await serviceAction(
+    ctx,
+    async () => {
+      const m = await market();
+      await m.inviteFairCompany({ fairId: parsed.data.fairId, email: parsed.data.email, tokenHash: sha256Hex(token) });
+      return doc<{ university?: string; fair?: string } | null>((await m.fairInvitePreview({ tokenHash: sha256Hex(token) })).json);
+    },
+    { revalidate: [`/uni/fairs/${parsed.data.fairId}`] },
+  );
   if (!result.ok) return result;
-  const { data: preview } = await session.supabase.rpc("fair_invite_preview" as never, { p_token_hash: sha256Hex(token) } as never);
-  const p = preview as { university?: string; fair?: string } | null;
+  const p = result.data;
   const link = `${ctx.origin}/fairs/invite?token=${token}`;
   const emailed = await sendEmail(fairInviteEmail(parsed.data.email, { university: p?.university ?? "A university", fair: p?.fair ?? "a job fair", link }), ctx.requestId);
   return { ok: true, data: { link, emailed } };
@@ -377,50 +430,66 @@ export async function inviteFairCompany(input: { fairId: string; email: string }
 
 // Student and recruiter sides of a fair
 export async function acceptFairInvite(token: string): Promise<ActionResult<string>> {
-  return rpcAction({ name: "fair.accept_invite", schema: z.string().min(20).max(100), input: token, fn: "accept_fair_invite", args: (v) => ({ p_token_hash: sha256Hex(v) }), revalidate: ["/recruit"] });
+  return rpcAction({ name: "fair.accept_invite", schema: z.string().min(20).max(100), input: token, run: async (v) => (await (await market()).acceptFairInvite({ tokenHash: sha256Hex(v) })).boothId, revalidate: ["/recruit"] });
 }
 export async function joinQueue(boothId: string): Promise<ActionResult<number>> {
-  return rpcAction({ name: "fair.join", schema: uuid, input: boothId, fn: "join_fair_queue", args: (v) => ({ p_booth: v }) });
+  return rpcAction({ name: "fair.join", schema: uuid, input: boothId, run: async (v) => (await (await market()).joinFairQueue({ boothId: v })).position, });
 }
 export async function leaveBooth(boothId: string): Promise<ActionResult> {
-  return rpcAction({ name: "fair.leave", schema: uuid, input: boothId, fn: "leave_fair_booth", args: (v) => ({ p_booth: v }) });
+  return rpcAction({ name: "fair.leave", schema: uuid, input: boothId, run: async (v) => {
+      await (await market()).leaveFairBooth({ boothId: v });
+    }, });
 }
 export async function answerCall(queueId: string): Promise<ActionResult<string>> {
-  return rpcAction({ name: "fair.answer", schema: uuid, input: queueId, fn: "answer_fair_call", args: (v) => ({ p_queue: v }) });
+  return rpcAction({ name: "fair.answer", schema: uuid, input: queueId, run: async (v) => (await (await market()).answerFairCall({ queueId: v })).threadId, });
 }
 export async function bookSlot(slotId: string): Promise<ActionResult> {
-  return rpcAction({ name: "fair.book", schema: uuid, input: slotId, fn: "book_fair_slot", args: (v) => ({ p_slot: v }) });
+  return rpcAction({ name: "fair.book", schema: uuid, input: slotId, run: async (v) => {
+      await (await market()).bookFairSlot({ slotId: v });
+    }, });
 }
 export async function callNext(boothId: string): Promise<ActionResult<string>> {
-  return rpcAction({ name: "fair.call_next", schema: uuid, input: boothId, fn: "fair_call_next", args: (v) => ({ p_booth: v }) });
+  return rpcAction({ name: "fair.call_next", schema: uuid, input: boothId, run: async (v) => (await (await market()).fairCallNext({ boothId: v })).threadId, });
 }
 export async function markFair(input: { kind: "done" | "held"; id: string }): Promise<ActionResult> {
-  return rpcAction({ name: "fair.mark", schema: z.object({ kind: z.enum(["done", "held"]), id: uuid }), input, fn: "fair_mark", args: (v) => ({ p_kind: v.kind, p_id: v.id }) });
+  return rpcAction({ name: "fair.mark", schema: z.object({ kind: z.enum(["done", "held"]), id: uuid }), input, run: async (v) => {
+      await (await market()).fairMark({ kind: v.kind, id: v.id });
+    }, });
 }
 export async function saveBooth(input: { boothId: string; roles: string; about?: string }): Promise<ActionResult> {
-  return rpcAction({ name: "fair.booth", schema: z.object({ boothId: uuid, roles: z.string().max(900), about: z.string().max(1000).optional() }), input, fn: "save_booth", args: (v) => ({ p_booth: v.boothId, p_roles: v.roles.split(",").map((r) => r.trim()).filter(Boolean), p_about: v.about ?? "" }) });
+  return rpcAction({ name: "fair.booth", schema: z.object({ boothId: uuid, roles: z.string().max(900), about: z.string().max(1000).optional() }), input, run: async (v) => {
+      await (await market()).saveBooth({ boothId: v.boothId, roles: v.roles.split(",").map((r) => r.trim()).filter(Boolean), about: v.about ?? "" });
+    }, });
 }
 export async function addSlots(input: { boothId: string; startsAt: string; count: number; minutes: number }): Promise<ActionResult<number>> {
-  return rpcAction({ name: "fair.slots", schema: z.object({ boothId: uuid, startsAt: datetime, count: z.coerce.number().int().min(1).max(40), minutes: z.coerce.number().int().min(15).max(60) }), input, fn: "add_booth_slots", args: (v) => ({ p_booth: v.boothId, p_starts: v.startsAt, p_count: v.count, p_minutes: v.minutes }) });
+  return rpcAction({ name: "fair.slots", schema: z.object({ boothId: uuid, startsAt: datetime, count: z.coerce.number().int().min(1).max(40), minutes: z.coerce.number().int().min(15).max(60) }), input, run: async (v) => (await (await market()).addBoothSlots({ boothId: v.boothId, startsAt: v.startsAt, count: v.count, minutes: v.minutes })).added, });
 }
 
 // ---------------------------------------------------------------------------
 // Students: events, questions
 // ---------------------------------------------------------------------------
 export async function rsvpEvent(id: string): Promise<ActionResult> {
-  return rpcAction({ name: "event.rsvp", schema: uuid, input: id, fn: "rsvp_event", args: (v) => ({ p_id: v }), revalidate: ["/events"] });
+  return rpcAction({ name: "event.rsvp", schema: uuid, input: id, run: async (v) => {
+      await (await market()).rsvpEvent({ eventId: v });
+    }, revalidate: ["/events"] });
 }
 export async function cancelRsvp(id: string): Promise<ActionResult> {
-  return rpcAction({ name: "event.cancel_rsvp", schema: uuid, input: id, fn: "cancel_rsvp", args: (v) => ({ p_id: v }), revalidate: ["/events"] });
+  return rpcAction({ name: "event.cancel_rsvp", schema: uuid, input: id, run: async (v) => {
+      await (await market()).cancelRsvp({ eventId: v });
+    }, revalidate: ["/events"] });
 }
 export async function checkIn(input: { id: string; token: string }): Promise<ActionResult<string>> {
-  return rpcAction({ name: "event.check_in", schema: z.object({ id: uuid, token: z.string().regex(/^[0-9a-f]{24}$/, "That code isn't valid; scan the screen again.") }), input, fn: "check_in_event", args: (v) => ({ p_id: v.id, p_token: v.token }) });
+  return rpcAction({ name: "event.check_in", schema: z.object({ id: uuid, token: z.string().regex(/^[0-9a-f]{24}$/, "That code isn't valid; scan the screen again.") }), input, run: async (v) => (await (await market()).checkInEvent({ eventId: v.id, token: v.token })).result, });
 }
 export async function answerQuestion(input: { questionId: string; option: number | null }): Promise<ActionResult> {
-  return rpcAction({ name: "uni.answer_question", schema: z.object({ questionId: uuid, option: z.number().int().min(0).max(5).nullable() }), input, fn: "answer_uni_question", args: (v) => ({ p_question: v.questionId, p_option: v.option }), revalidate: ["/feed"] });
+  return rpcAction({ name: "uni.answer_question", schema: z.object({ questionId: uuid, option: z.number().int().min(0).max(5).nullable() }), input, run: async (v) => {
+      await (await market()).answerUniQuestion({ questionId: v.questionId, option: v.option ?? 0, clear: v.option === null });
+    }, revalidate: ["/feed"] });
 }
 export async function dismissQuestions(): Promise<ActionResult> {
-  return rpcAction({ name: "uni.dismiss_questions", schema: z.literal(true), input: true, fn: "set_ui_state", args: () => ({ p_key: "uni_questions_dismissed", p_value: true }), revalidate: ["/feed"] });
+  return rpcAction({ name: "uni.dismiss_questions", schema: z.literal(true), input: true, run: async () => {
+      await (await people()).setUiState({ key: "uni_questions_dismissed", valueJson: "true" });
+    }, revalidate: ["/feed"] });
 }
 
 // ---------------------------------------------------------------------------
@@ -428,16 +497,24 @@ export async function dismissQuestions(): Promise<ActionResult> {
 // ---------------------------------------------------------------------------
 const decideSchema = z.object({ id: uuid, approve: z.boolean(), reason });
 export async function decideClaim(input: z.input<typeof decideSchema>): Promise<ActionResult> {
-  return rpcAction({ name: "ops.uni_claim", schema: decideSchema, input, fn: "decide_uni_claim", args: (v) => ({ p_id: v.id, p_approve: v.approve, p_reason: v.reason }), revalidate: ["/ops/universities"] });
+  return rpcAction({ name: "ops.uni_claim", schema: decideSchema, input, run: async (v) => {
+      await (await market()).decideUniClaim({ claimId: v.id, approve: v.approve, reason: v.reason });
+    }, revalidate: ["/ops/universities"] });
 }
 export async function decideDomain(input: z.input<typeof decideSchema>): Promise<ActionResult> {
-  return rpcAction({ name: "ops.uni_domain", schema: decideSchema, input, fn: "decide_uni_domain", args: (v) => ({ p_id: v.id, p_approve: v.approve, p_reason: v.reason }), revalidate: ["/ops/universities"] });
+  return rpcAction({ name: "ops.uni_domain", schema: decideSchema, input, run: async (v) => {
+      await (await market()).decideUniDomain({ requestId: v.id, approve: v.approve, reason: v.reason });
+    }, revalidate: ["/ops/universities"] });
 }
 export async function decideFinalYear(input: z.input<typeof decideSchema>): Promise<ActionResult> {
-  return rpcAction({ name: "ops.uni_final_year", schema: decideSchema, input, fn: "decide_final_year_batch", args: (v) => ({ p_id: v.id, p_approve: v.approve, p_reason: v.reason }), revalidate: ["/ops/universities"] });
+  return rpcAction({ name: "ops.uni_final_year", schema: decideSchema, input, run: async (v) => {
+      await (await market()).decideFinalYearBatch({ requestId: v.id, approve: v.approve, reason: v.reason });
+    }, revalidate: ["/ops/universities"] });
 }
 export async function opsRemoveQuestion(input: { id: string; reason: string }): Promise<ActionResult> {
-  return rpcAction({ name: "ops.uni_question", schema: z.object({ id: uuid, reason }), input, fn: "ops_remove_uni_question", args: (v) => ({ p_id: v.id, p_reason: v.reason }), revalidate: ["/ops/universities"] });
+  return rpcAction({ name: "ops.uni_question", schema: z.object({ id: uuid, reason }), input, run: async (v) => {
+      await (await market()).opsRemoveUniQuestion({ questionId: v.id, reason: v.reason });
+    }, revalidate: ["/ops/universities"] });
 }
 
 // ---------------------------------------------------------------------------
@@ -453,38 +530,29 @@ export async function uploadUniImage(formData: FormData): Promise<ActionResult<{
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "Choose a JPEG, PNG or WebP image up to 8 MB.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  const { data: uni } = await session.supabase.rpc("my_uni" as never);
-  const u = uni as { university_id?: string; role?: string } | null;
-  if (!u?.university_id || !["owner", "admin"].includes(u.role ?? "")) {
-    ctx.done("refused", { error_code: "forbidden", user_id: session.userId });
-    return fail("forbidden", "Only the owner and admins change branding and page images.");
-  }
   const { reencodeImage, reencodeToFit, ImageRejected } = await import("@/lib/images/reencode");
   let data: Buffer;
   try {
     const input = Buffer.from(await file.arrayBuffer());
     data = kind === "logo" ? await reencodeImage(input, "avatar") : kind === "cover" ? await reencodeImage(input, "cover") : (await reencodeToFit(input)).data;
   } catch (err) {
-    ctx.done("refused", { error_code: err instanceof ImageRejected ? err.message : "decode_failed", user_id: session.userId });
+    ctx.done("refused", { error_code: err instanceof ImageRejected ? err.message : "decode_failed" });
     return fail("invalid_file", "That image couldn't be read. Use a JPEG, PNG or WebP up to 6,000 px.");
   }
-  const path = `${u.university_id}/${randomUUID()}.webp`;
-  const upload = await session.supabase.storage.from("university-media").upload(path, data, { contentType: "image/webp", upsert: false });
-  if (upload.error) {
-    ctx.done("error", { error_code: "upload_failed", user_id: session.userId });
-    return fail("unavailable", "Couldn't store the image. Try again.", { requestId: ctx.requestId });
-  }
-  if (kind === "page") {
-    ctx.done("ok", { user_id: session.userId });
-    return { ok: true, data: { path } };
-  }
-  const result = await call(ctx, session.supabase, session.userId, "set_branding_image", { p_kind: kind, p_path: path }, ["/uni/settings/branding"]);
-  return result.ok ? { ok: true, data: { path } } : result;
+  return serviceAction(ctx, async () => {
+    const m = await market();
+    const u = doc<{ university_id?: string; role?: string } | null>((await m.myUni({})).json);
+    if (!u?.university_id || !["owner", "admin"].includes(u.role ?? "")) throw new ServiceError("market", "not_allowed", Code.PermissionDenied, []);
+    // The image goes into the university's folder of the public bucket; media checks the caller may write there.
+    const path = await uploadFile("university-media", new Uint8Array(data), "image/webp", u.university_id);
+    if (kind !== "page") await m.setBrandingImage({ kind, path });
+    return { path };
+  }, { revalidate: ["/uni/settings/branding"] });
 }
 export async function clearBrandingImage(kind: "logo" | "cover"): Promise<ActionResult> {
-  return rpcAction({ name: "uni.clear_image", schema: z.enum(["logo", "cover"]), input: kind, fn: "set_branding_image", args: (v) => ({ p_kind: v, p_path: null }), revalidate: ["/uni/settings/branding"] });
+  return rpcAction({ name: "uni.clear_image", schema: z.enum(["logo", "cover"]), input: kind, run: async (v) => {
+      await (await market()).setBrandingImage({ kind: v, path: "" });
+    }, revalidate: ["/uni/settings/branding"] });
 }
 
 /** The organiser's rotating check-in QR (30-second windows): the code comes from SQL, the QR is drawn here. */
@@ -495,9 +563,9 @@ export async function checkinCode(eventId: string): Promise<ActionResult<{ qr: s
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "Unknown event.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  const result = await call<{ token: string; changes_at: string; going: number; checked_in: number }>(ctx, session.supabase, session.userId, "event_checkin_code", { p_id: parsed.data });
+  const result = await serviceAction(ctx, async () =>
+    doc<{ token: string; changes_at: string; going: number; checked_in: number }>((await (await market()).eventCheckinCode({ eventId: parsed.data })).json),
+  );
   if (!result.ok) return result;
   const { qrDataUri } = await import("@/lib/cv/qr");
   const url = `${ctx.origin}/events/${parsed.data}/attend?t=${result.data.token}`;

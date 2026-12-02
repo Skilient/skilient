@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Card, DataTable, Locked, PageTitle, Section } from "@/components/uni/page-parts";
 import { Badge } from "@/components/ui";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/services/doc";
 import { getMyUni, getStudentRecord, type StudentRecord } from "@/lib/data/uni";
 import { dayLabel } from "@/lib/format/time";
 import { TIER_LABELS } from "@/lib/recruit/constants";

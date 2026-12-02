@@ -2,7 +2,9 @@ import "server-only";
 
 import { cache } from "react";
 import type { OrgRole, OrgStatus } from "@/lib/recruit/constants";
-import { rpcJson } from "@/lib/data/rpc-json";
+import { billing } from "@/lib/services/billing";
+import { doc } from "@/lib/services/doc";
+import { marketDoc } from "@/lib/services/market";
 
 export interface MyOrg {
   id: string;
@@ -23,7 +25,7 @@ export interface MyOrg {
 }
 
 /** The signed-in recruiter's organisation, or null when they haven't set one up (or joined). */
-export const getMyOrg = cache(async (): Promise<MyOrg | null> => rpcJson<MyOrg | null>("my_org"));
+export const getMyOrg = cache(async (): Promise<MyOrg | null> => marketDoc<MyOrg | null>((m) => m.myOrg({})));
 
 export interface OrgInvite {
   id: string;
@@ -31,7 +33,7 @@ export interface OrgInvite {
   role: OrgRole;
   expires_at: string;
 }
-export const getMyOrgInvites = async (): Promise<OrgInvite[]> => rpcJson<OrgInvite[]>("my_org_invites");
+export const getMyOrgInvites = async (): Promise<OrgInvite[]> => marketDoc<OrgInvite[]>((m) => m.myOrgInvites({}));
 
 export interface OrgPlan {
   seats_limit: number | null;
@@ -41,7 +43,7 @@ export interface OrgPlan {
   active_posts_limit: number | null;
   entitlements: Record<string, boolean>;
 }
-export const getOrgPlan = async (): Promise<OrgPlan> => rpcJson<OrgPlan>("org_plan");
+export const getOrgPlan = async (): Promise<OrgPlan> => billing().then(async (b) => doc<OrgPlan>((await b.orgPlan({})).json));
 
 export interface OrgMembers {
   seats_limit: number | null;
@@ -49,4 +51,4 @@ export interface OrgMembers {
   members: { user_id: string; name: string; email: string; role: OrgRole; status: "active" | "inactive"; joined_at: string }[];
   invites: { id: string; email: string; role: OrgRole; expires_at: string; state: "pending" | "accepted" | "revoked" | "expired" }[];
 }
-export const getOrgMembers = async (): Promise<OrgMembers> => rpcJson<OrgMembers>("org_members_list");
+export const getOrgMembers = async (): Promise<OrgMembers> => marketDoc<OrgMembers>((m) => m.orgMembersList({}));

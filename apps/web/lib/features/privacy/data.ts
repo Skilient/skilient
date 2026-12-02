@@ -1,9 +1,9 @@
 import "server-only";
 
 import { cache } from "react";
-import { rpcJson } from "@/lib/data/rpc-json";
+import { marketDoc } from "@/lib/services/market";
 
-export const getBlockedCompanies = cache(async (): Promise<{ id: string; name: string; slug: string }[]> => rpcJson("my_blocked_companies"));
+export const getBlockedCompanies = cache(async (): Promise<{ id: string; name: string; slug: string }[]> => marketDoc((m) => m.myBlockedCompanies({})));
 
 export interface ProfileViewers {
   companies_30d: number;
@@ -11,7 +11,7 @@ export interface ProfileViewers {
   names_visible: boolean;
   companies: { id: string; name: string; slug: string; last_at: string }[] | null;
 }
-export const getProfileViewers = async (): Promise<ProfileViewers> => rpcJson<ProfileViewers>("my_profile_viewers");
+export const getProfileViewers = async (): Promise<ProfileViewers> => marketDoc<ProfileViewers>((m) => m.myProfileViewers({}));
 
 export interface RecruiterPrefs {
   availability: string[];
@@ -20,4 +20,4 @@ export interface RecruiterPrefs {
   recruiter_visible: boolean;
   looking_for: string[];
 }
-export const getRecruiterPrefs = async (): Promise<RecruiterPrefs> => rpcJson<RecruiterPrefs>("my_recruiter_prefs");
+export const getRecruiterPrefs = async (): Promise<RecruiterPrefs> => marketDoc<RecruiterPrefs>((m) => m.myRecruiterPrefs({}));

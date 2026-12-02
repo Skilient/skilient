@@ -4,6 +4,7 @@ import { z } from "zod";
 import { rpcAction } from "@/lib/actions/recruit-run";
 import type { ActionResult } from "@/lib/actions/result";
 import { CONTACT_LIMITS } from "@/lib/recruit/constants";
+import { market } from "@/lib/services/market";
 
 // The SQL functions enforce organisation access, student ownership, limits and quotas.
 // These schemas give callers fast feedback without replacing those checks.
@@ -23,8 +24,7 @@ export async function sendContactRequest(input: SendContactRequestInput): Promis
     name: "recruit.send_contact", entitlement: "contact.credits",
     schema: contactSchema,
     input,
-    fn: "send_contact_request",
-    args: (v) => ({ p_student: v.studentId, p_role: v.role, p_message: v.message }),
+    run: async (v) => (await (await market()).sendContactRequest({ studentId: v.studentId, roleTitle: v.role, message: v.message })).contactRequestId,
     revalidate: [`/recruit/candidates/${input.studentId}`, "/recruit/contacts", "/org/plan"],
   });
 }
@@ -34,12 +34,13 @@ export async function respondContactRequest(id: string, accept: boolean, reason 
     name: "student.respond_contact",
     schema: z.object({ id: uuid, accept: z.boolean(), reason: z.string().trim().max(500, "Keep the reason under 500 characters.") }),
     input: { id, accept, reason },
-    fn: "respond_contact_request",
-    args: (v) => ({ p_id: v.id, p_accept: v.accept, p_reason: v.reason || null }),
+    run: async (v) => (await (await market()).respondContactRequest({ contactRequestId: v.id, accept: v.accept, reason: v.reason })).threadId || null,
     revalidate: ["/openings/contact-requests", "/chat"],
   });
 }
 
 export async function closeContactChat(id: string): Promise<ActionResult> {
-  return rpcAction({ name: "student.close_contact_chat", schema: uuid, input: id, fn: "close_contact_chat", args: (v) => ({ p_id: v }), revalidate: ["/chat", "/openings/contact-requests"] });
+  return rpcAction({ name: "student.close_contact_chat", schema: uuid, input: id, run: async (v) => {
+      await (await market()).closeContactChat({ contactRequestId: v });
+    }, revalidate: ["/chat", "/openings/contact-requests"] });
 }

@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { JobStatus, JobType, Stage, TierKey } from "@/lib/recruit/constants";
-import { rpcJson } from "@/lib/data/rpc-json";
+import { marketDoc } from "@/lib/services/market";
 
 export interface PublicJob {
   id: string;
@@ -24,7 +24,7 @@ export interface PublicJob {
   application: { id: string; stage: Stage } | null;
   invited: boolean;
 }
-export const getPublicJob = async (id: string): Promise<PublicJob> => rpcJson<PublicJob>("job_public", { p_id: id });
+export const getPublicJob = async (id: string): Promise<PublicJob> => marketDoc<PublicJob>((m) => m.jobPublic({ jobId: id }));
 
 export interface CompanyPage {
   id: string;
@@ -41,4 +41,4 @@ export interface CompanyPage {
   blocked: boolean;
   roles: { id: string; title: string; type: JobType; location: string | null; remote: boolean; deadline: string }[];
 }
-export const getCompanyPage = async (slug: string): Promise<CompanyPage> => rpcJson<CompanyPage>("company_page", { p_slug: slug });
+export const getCompanyPage = async (slug: string): Promise<CompanyPage> => marketDoc<CompanyPage>((m) => m.companyPage({ slug: slug }));

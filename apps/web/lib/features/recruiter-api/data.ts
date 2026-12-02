@@ -1,6 +1,6 @@
 import "server-only";
 
-import { rpcJson } from "@/lib/data/rpc-json";
+import { marketDoc } from "@/lib/services/market";
 
 export interface ApiSettings {
   entitled: boolean;
@@ -14,4 +14,4 @@ export interface ApiSettings {
     recent: { event: string; status: string; attempt: number; http: number | null; at: string }[];
   }[];
 }
-export const getApiSettings = async (): Promise<ApiSettings> => rpcJson<ApiSettings>("api_settings");
+export const getApiSettings = async (): Promise<ApiSettings> => marketDoc<ApiSettings>((m) => m.apiSettings({}));

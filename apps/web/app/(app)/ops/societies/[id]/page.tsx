@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ClaimSocietyButton, DecideSocietyForm } from "@/components/ops/society-forms";
 import { Badge } from "@/components/ui";
 import { staffRoles } from "@/lib/data/ops-trust";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/services/doc";
 import { getOpsSocietyCase, proofLink, type OpsSocietyCase } from "@/lib/data/societies";
 import { categoryLabel, REQUEST_STATUS, SOCIETY_STATUS } from "@/lib/societies/constants";
 

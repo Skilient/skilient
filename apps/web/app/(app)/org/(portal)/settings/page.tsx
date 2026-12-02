@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OrgDocumentForm } from "@/components/recruit/org-document-form";
 import { CompanyPageForm } from "@/components/recruit/org-forms";
-import { rpcJson } from "@/lib/data/rpc-json";
+import { doc as parse } from "@/lib/services/doc";
+import { market } from "@/lib/services/market";
 import { dayLabel } from "@/lib/format/time";
 import { getMyOrg } from "@/lib/features/organizations/data";
 
@@ -13,7 +14,7 @@ export const metadata: Metadata = { title: "Company page" };
 export default async function CompanySettingsPage() {
   const org = await getMyOrg();
   if (org?.role !== "admin") notFound();
-  const doc = await rpcJson<{ path: string | null; at: string | null } | null>("my_org_document");
+  const doc = parse<{ path: string | null; at: string | null } | null>((await (await market()).myOrgDocument({})).json);
   return (
     <main className="flex max-w-2xl flex-col gap-6">
       <div>

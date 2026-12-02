@@ -4,14 +4,19 @@ import { z } from "zod";
 import { rpcAction } from "@/lib/actions/recruit-run";
 import type { ActionResult } from "@/lib/actions/result";
 import { AVAILABILITY } from "@/lib/recruit/constants";
+import { market } from "@/lib/services/market";
 
 const uuid = z.uuid();
 
 export async function blockCompany(orgId: string): Promise<ActionResult> {
-  return rpcAction({ name: "student.block_company", schema: uuid, input: orgId, fn: "block_company", args: (v) => ({ p_org: v }), revalidate: ["/settings/privacy", "/openings"] });
+  return rpcAction({ name: "student.block_company", schema: uuid, input: orgId, run: async (v) => {
+      await (await market()).blockCompany({ orgId: v });
+    }, revalidate: ["/settings/privacy", "/openings"] });
 }
 export async function unblockCompany(orgId: string): Promise<ActionResult> {
-  return rpcAction({ name: "student.unblock_company", schema: uuid, input: orgId, fn: "unblock_company", args: (v) => ({ p_org: v }), revalidate: ["/settings/privacy", "/openings"] });
+  return rpcAction({ name: "student.unblock_company", schema: uuid, input: orgId, run: async (v) => {
+      await (await market()).unblockCompany({ orgId: v });
+    }, revalidate: ["/settings/privacy", "/openings"] });
 }
 
 const prefsSchema = z.object({
@@ -24,8 +29,9 @@ export async function saveRecruiterPrefs(input: z.input<typeof prefsSchema>): Pr
     name: "student.save_recruiter_prefs",
     schema: prefsSchema,
     input,
-    fn: "save_recruiter_prefs",
-    args: (v) => ({ p_availability: v.availability, p_city: v.city || null, p_remote: v.remote }),
+    run: async (v) => {
+      await (await market()).saveRecruiterPrefs({ availability: v.availability, city: v.city || "", remoteOk: v.remote });
+    },
     revalidate: ["/settings/profile", "/settings/privacy"],
   });
 }

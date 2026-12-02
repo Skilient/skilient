@@ -1,7 +1,8 @@
 import "server-only";
 
-import { isRefusal, rpcJson } from "@/lib/data/rpc-json";
-import { createClient } from "@/lib/supabase/server";
+import { marketDoc } from "@/lib/services/market";
+import { isRefusal } from "@/lib/services/doc";
+import { people } from "@/lib/services/people";
 
 /** University onboarding reads for /ops (PRD 5.26); accounts staff on two-factor, checked in SQL. */
 
@@ -17,7 +18,7 @@ export interface UniListRow {
   students: number;
 }
 
-export const getUniList = (q: string) => rpcJson<UniListRow[]>("ops_uni_list", { p_query: q || null });
+export const getUniList = (q: string) => marketDoc<UniListRow[]>((m) => m.opsUniList({ query: q || "" }));
 
 export interface UniRecord {
   id: string;
@@ -40,7 +41,7 @@ export interface UniRecord {
 
 export async function getUniRecord(id: string): Promise<UniRecord | null> {
   try {
-    return await rpcJson<UniRecord>("ops_uni_record", { p_id: id });
+    return await marketDoc<UniRecord>((m) => m.opsUniRecord({ universityId: id }));
   } catch (err) {
     if (isRefusal(err, "P0002", "22P02")) return null;
     throw err;
@@ -49,8 +50,8 @@ export async function getUniRecord(id: string): Promise<UniRecord | null> {
 
 /** Whether students and faculty can sign up at a university now (universities.live_at, phase 12). */
 export async function getUniSignup(id: string): Promise<{ liveAt: string | null; live: boolean }> {
-  const supabase = await createClient();
-  const { data } = await supabase.from("universities").select("live_at").eq("id", id).maybeSingle();
-  const liveAt = data?.live_at ?? null;
-  return { liveAt, live: liveAt !== null && Date.parse(liveAt) <= Date.now() };
+  // People owns the flag; its domain directory lists every university with its domains and whether sign-up is open.
+  const d = await (await people()).domainDirectory({});
+  const entry = d.entries.find((e) => e.university?.id === id);
+  return { liveAt: null, live: entry?.university?.live === true };
 }

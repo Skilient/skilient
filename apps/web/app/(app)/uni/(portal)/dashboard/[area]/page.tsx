@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BarList } from "@/components/uni/bar-list";
 import { Card, DataTable, Locked, PageTitle, Section } from "@/components/uni/page-parts";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/services/doc";
 import { getDashboard, type Dashboard } from "@/lib/data/uni";
 import { dayLabel } from "@/lib/format/time";
 import { cn } from "@/lib/cn";

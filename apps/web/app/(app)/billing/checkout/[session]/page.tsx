@@ -5,7 +5,7 @@ import { CreditCard, Flask } from "@phosphor-icons/react/dist/ssr";
 import { SimulatedCheckout } from "@/components/billing/simulated-checkout";
 import { money } from "@/lib/billing/constants";
 import { getCheckoutSession, type CheckoutSession } from "@/lib/data/billing";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/services/doc";
 
 export const metadata: Metadata = { title: "Checkout", robots: { index: false, follow: false } };
 

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { rpcJson } from "@/lib/data/rpc-json";
+import { marketDoc } from "@/lib/services/market";
 import type { JobStatus, JobType, TierKey } from "@/lib/recruit/constants";
 
 export interface JobSummary {
@@ -16,7 +16,7 @@ export interface JobSummary {
   hired: number;
   openings: number;
 }
-export const getOrgJobs = async (): Promise<{ slots_limit: number | null; jobs: JobSummary[] }> => rpcJson("jobs_for_org");
+export const getOrgJobs = async (): Promise<{ slots_limit: number | null; jobs: JobSummary[] }> => marketDoc((m) => m.jobsForOrg({}));
 
 export interface JobDoc {
   id: string;
@@ -35,4 +35,4 @@ export interface JobDoc {
   description: string;
   status: JobStatus;
 }
-export const getOrgJob = async (id: string): Promise<JobDoc> => rpcJson<JobDoc>("job_get", { p_id: id });
+export const getOrgJob = async (id: string): Promise<JobDoc> => marketDoc<JobDoc>((m) => m.jobGet({ jobId: id }));

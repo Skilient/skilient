@@ -2,10 +2,9 @@ import "server-only";
 
 import { cache } from "react";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { rpcJson } from "@/lib/data/rpc-json";
+import { market, marketDoc } from "@/lib/services/market";
 import type { OrgPlan } from "@/lib/features/organizations/data";
 import type { ContactStatus, TalentFilters, TierKey } from "@/lib/recruit/constants";
-import { createClient } from "@/lib/supabase/server";
 
 export interface TalentSkill {
   name: string;
@@ -36,16 +35,16 @@ export interface TalentPage {
 }
 
 export const exploreTalent = async (filters: TalentFilters, offset = 0): Promise<TalentPage> =>
-  rpcJson<TalentPage>("talent_explore", { p_filters: filters, p_offset: offset });
+  marketDoc<TalentPage>((m) => m.talentExplore({ filtersJson: JSON.stringify(p_filters), offset: offset }));
 export const searchTalent = async (filters: TalentFilters, offset = 0): Promise<TalentPage> =>
-  rpcJson<TalentPage>("search_talent", { p_filters: filters, p_offset: offset });
+  marketDoc<TalentPage>((m) => m.searchTalent({ filtersJson: JSON.stringify(p_filters), offset: offset }));
 
 export interface TalentFacets {
   universities: { id: string; name: string }[];
   departments: string[];
   skills: { id: string; name: string }[];
 }
-export const getTalentFacets = cache(async (): Promise<TalentFacets> => rpcJson<TalentFacets>("talent_facets"));
+export const getTalentFacets = cache(async (): Promise<TalentFacets> => marketDoc<TalentFacets>((m) => m.talentFacets({})));
 
 export interface Candidate {
   access: "search" | "contact" | "application";
@@ -76,7 +75,7 @@ export interface Candidate {
   } | null;
   shortlists: { id: string; name: string }[];
 }
-export const getCandidate = async (id: string): Promise<Candidate> => rpcJson<Candidate>("recruit_candidate", { p_student: id });
+export const getCandidate = async (id: string): Promise<Candidate> => marketDoc<Candidate>((m) => m.recruitCandidate({ studentId: id }));
 
 export interface ActivityItem {
   kind: "viewed" | "contact_sent" | "shortlisted" | "noted" | "invited_to_apply" | "hired";
@@ -85,7 +84,7 @@ export interface ActivityItem {
   student_id: string | null;
   student_name: string | null;
 }
-export const getOrgActivity = async (): Promise<ActivityItem[]> => rpcJson<ActivityItem[]>("org_activity", { p_limit: 30 });
+export const getOrgActivity = async (): Promise<ActivityItem[]> => marketDoc<ActivityItem[]>((m) => m.orgActivity({ limit: 30 }));
 
 export interface Analytics {
   locked: boolean;
@@ -96,13 +95,12 @@ export interface Analytics {
   median_days_to_hire?: number | null;
   skills_demand?: { skill: string; searches: number }[];
 }
-export const getAnalytics = async (days: number): Promise<Analytics> => rpcJson<Analytics>("org_analytics", { p_days: days });
+export const getAnalytics = async (days: number): Promise<Analytics> => marketDoc<Analytics>((m) => m.orgAnalytics({ days: days }));
 
 /** On /verify/[code]: the candidate's id when the signed-in recruiter's organisation may open them. */
 export async function getCandidateForCode(code: string): Promise<string | null> {
   const user = await getCurrentUser();
   if (user?.role !== "recruiter") return null;
-  const supabase = await createClient();
-  const { data } = await supabase.rpc("recruit_candidate_for_code", { p_code: code });
-  return typeof data === "string" ? data : null;
+  const r = await (await market()).candidateForCode({ code });
+  return r.studentId || null;
 }

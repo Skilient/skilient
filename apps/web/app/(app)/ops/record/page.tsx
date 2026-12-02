@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { RevokeEntryButton } from "@/components/record/officer-forms";
 import { Badge, Button, EmptyState, Input, Label } from "@/components/ui";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/services/doc";
 import { getOpsRecordEntry } from "@/lib/data/record";
 import { KIND_LABELS, revokeCategoryLabel, STATUS_LABELS } from "@/lib/record/constants";
 import { formatCode, normaliseCode } from "@/supabase/functions/_shared/cv/sign.ts";

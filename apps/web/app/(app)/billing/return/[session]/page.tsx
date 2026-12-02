@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ReturnStatus } from "@/components/billing/return-status";
 import { money } from "@/lib/billing/constants";
 import { getCheckoutSession, type CheckoutSession } from "@/lib/data/billing";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/services/doc";
 
 export const metadata: Metadata = { title: "Payment status", robots: { index: false, follow: false } };
 

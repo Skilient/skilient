@@ -5,7 +5,9 @@ import { z } from "zod";
 import { actionContext } from "@/lib/actions/context";
 import { rpcAction } from "@/lib/actions/recruit-run";
 import { fail, type ActionResult } from "@/lib/actions/result";
-import { call, NO_SESSION, signedIn } from "@/lib/actions/rpc";
+import { serviceAction } from "@/lib/services/action";
+import { doc } from "@/lib/services/doc";
+import { market } from "@/lib/services/market";
 import { sha256Hex } from "@/lib/data/recruit-public";
 import { sendEmail } from "@/lib/email/send";
 import { orgInviteEmail } from "@/lib/email/templates";
@@ -32,9 +34,7 @@ export async function createOrganization(input: OrgInput): Promise<ActionResult<
     name: "recruit.create_org",
     schema: orgSchema,
     input,
-    fn: "create_organization",
-    args: (v) => ({
-      p: {
+    run: async (v) => (await (await market()).createOrganization({ json: JSON.stringify({
         name: v.name,
         website: v.website,
         industry: v.industry,
@@ -43,8 +43,7 @@ export async function createOrganization(input: OrgInput): Promise<ActionResult<
         signer_role: v.signerRole,
         linkedin_url: v.linkedinUrl,
         registration_number: v.registrationNumber,
-      },
-    }),
+      }) })).orgId,
     revalidate: ["/recruit", "/org/join"],
   });
 }
@@ -61,8 +60,9 @@ export async function updateCompanyPage(input: z.input<typeof companySchema>): P
     name: "recruit.update_company",
     schema: companySchema,
     input,
-    fn: "update_company_page",
-    args: (v) => ({ p: { about: v.about, locations: v.locations, industry: v.industry, size: v.size, linkedin_url: v.linkedinUrl } }),
+    run: async (v) => {
+      await (await market()).updateCompanyPage({ json: JSON.stringify({ about: v.about, locations: v.locations, industry: v.industry, size: v.size, linkedin_url: v.linkedinUrl }) });
+    },
     revalidate: ["/org/settings", "/recruit"],
   });
 }
@@ -81,17 +81,18 @@ export async function inviteMember(input: z.input<typeof inviteSchema>): Promise
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", parsed.error.issues[0]?.message ?? "Check the email address.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
   const token = randomBytes(32).toString("base64url");
-  const result = await call<string>(ctx, session.supabase, session.userId, "invite_org_member", {
-    p_email: parsed.data.email,
-    p_role: parsed.data.role,
-    p_token_hash: sha256Hex(token),
-  }, ["/org/members"]);
+  const result = await serviceAction(
+    ctx,
+    async () => {
+      const m = await market();
+      await m.inviteOrgMember({ email: parsed.data.email, role: parsed.data.role, tokenHash: sha256Hex(token) });
+      return doc<{ name?: string } | null>((await m.myOrg({})).json)?.name ?? "your company";
+    },
+    { revalidate: ["/org/members"] },
+  );
   if (!result.ok) return result;
-  const { data: org } = await session.supabase.rpc("my_org");
-  const orgName = (org as { name?: string } | null)?.name ?? "your company";
+  const orgName = result.data;
   const link = `${ctx.origin}/signup/recruiter?invite=${token}`;
   const emailed = await sendEmail(orgInviteEmail(parsed.data.email, { orgName, role: parsed.data.role, link }), ctx.requestId);
   // The admin who made the invite also gets the link, to paste if the email is slow or unconfigured.
@@ -99,21 +100,28 @@ export async function inviteMember(input: z.input<typeof inviteSchema>): Promise
 }
 
 export async function revokeInvite(id: string): Promise<ActionResult> {
-  return rpcAction({ name: "recruit.revoke_invite", schema: uuid, input: id, fn: "revoke_org_invite", args: (v) => ({ p_id: v }), revalidate: ["/org/members"] });
+  return rpcAction({ name: "recruit.revoke_invite", schema: uuid, input: id, run: async (v) => {
+      await (await market()).revokeOrgInvite({ inviteId: v });
+    }, revalidate: ["/org/members"] });
 }
 export async function acceptInvite(id: string): Promise<ActionResult> {
-  return rpcAction({ name: "recruit.accept_invite", schema: uuid, input: id, fn: "accept_org_invite", args: (v) => ({ p_id: v }), revalidate: ["/recruit", "/org/join", "/org/members"] });
+  return rpcAction({ name: "recruit.accept_invite", schema: uuid, input: id, run: async (v) => {
+      await (await market()).acceptOrgInvite({ inviteId: v });
+    }, revalidate: ["/recruit", "/org/join", "/org/members"] });
 }
 export async function setMemberRole(userId: string, role: "admin" | "recruiter" | "billing"): Promise<ActionResult> {
   return rpcAction({
     name: "recruit.set_member_role",
     schema: z.object({ userId: uuid, role: z.enum(["admin", "recruiter", "billing"]) }),
     input: { userId, role },
-    fn: "set_org_member_role",
-    args: (v) => ({ p_user: v.userId, p_role: v.role }),
+    run: async (v) => {
+      await (await market()).setOrgMemberRole({ userId: v.userId, role: v.role });
+    },
     revalidate: ["/org/members"],
   });
 }
 export async function removeMember(userId: string): Promise<ActionResult> {
-  return rpcAction({ name: "recruit.remove_member", schema: uuid, input: userId, fn: "remove_org_member", args: (v) => ({ p_user: v }), revalidate: ["/org/members"] });
+  return rpcAction({ name: "recruit.remove_member", schema: uuid, input: userId, run: async (v) => {
+      await (await market()).removeOrgMember({ userId: v });
+    }, revalidate: ["/org/members"] });
 }

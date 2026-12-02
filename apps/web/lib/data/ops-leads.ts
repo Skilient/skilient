@@ -1,6 +1,7 @@
 import "server-only";
 
-import { rpcJson } from "@/lib/data/rpc-json";
+import { marketDoc } from "@/lib/services/market";
+import { people } from "@/lib/services/people";
 
 /** University requests per domain for /ops/leads (PRD 5.1); accounts staff, checked in SQL. */
 export interface UniversityRequestRow {
@@ -14,7 +15,17 @@ export interface UniversityRequestRow {
   latest: string;
 }
 
-export const getUniversityRequests = () => rpcJson<UniversityRequestRow[]>("ops_university_requests", {});
+export const getUniversityRequests = async (): Promise<UniversityRequestRow[]> =>
+  (await (await people()).opsUniversityRequests({})).groups.map((g) => ({
+    domain: g.domain,
+    university_id: g.universityId || null,
+    university: g.university || null,
+    live: g.live,
+    requests: g.requests,
+    confirmed: g.confirmed,
+    notified: g.notified,
+    latest: g.latest,
+  }));
 
 /** "Talk to us" leads from /universities (PRD 5.1); accounts staff, checked in SQL. */
 export interface SalesLeadRow {
@@ -33,4 +44,4 @@ export interface SalesLeadRow {
   created_at: string;
 }
 
-export const getSalesLeads = () => rpcJson<SalesLeadRow[]>("ops_sales_leads", {});
+export const getSalesLeads = () => marketDoc<SalesLeadRow[]>((m) => m.opsSalesLeads({}));

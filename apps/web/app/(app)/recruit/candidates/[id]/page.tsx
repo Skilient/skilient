@@ -8,7 +8,7 @@ import { getCandidate } from "@/lib/features/talent/data";
 import { getMyOrg, getOrgPlan } from "@/lib/features/organizations/data";
 import { getOrgJobs } from "@/lib/features/job-postings/data";
 import { getNotes, getShortlists } from "@/lib/features/shortlists/data";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/services/doc";
 import { ageLabel, dayLabel } from "@/lib/format/time";
 import { AVAILABILITY_LABELS, CONTACT_STATUS_LABELS, type Availability } from "@/lib/recruit/constants";
 import { publicImageUrl } from "@/lib/storage";

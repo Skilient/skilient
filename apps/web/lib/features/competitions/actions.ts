@@ -4,6 +4,7 @@ import { z } from "zod";
 import { rpcAction } from "@/lib/actions/recruit-run";
 import type { ActionResult } from "@/lib/actions/result";
 import { TIERS } from "@/lib/recruit/constants";
+import { market } from "@/lib/services/market";
 
 const uuid = z.uuid();
 const skillId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/);
@@ -36,10 +37,7 @@ export async function saveCompetition(id: string | null, input: CompetitionInput
     unwrap: "v",
     schema: z.object({ id: uuid.nullable(), v: competitionSchema }),
     input: { id, v: input },
-    fn: "save_competition",
-    args: ({ id: cid, v }) => ({
-      p_id: cid,
-      p: {
+    run: async ({ id: cid, v }) => (await (await market()).saveCompetition({ competitionId: cid ?? "", json: JSON.stringify({
         title: v.title,
         role: v.role,
         skills: v.skills,
@@ -52,26 +50,30 @@ export async function saveCompetition(id: string | null, input: CompetitionInput
         min_tier: v.minTier,
         prize: v.prize,
         rubric: v.rubric,
-      },
-    }),
+      }) })).competitionId,
     revalidate: ["/recruit/competitions"],
   });
 }
 export async function submitCompetition(id: string): Promise<ActionResult> {
-  return rpcAction({ name: "recruit.submit_competition", schema: uuid, input: id, fn: "submit_competition", args: (v) => ({ p_id: v }), revalidate: ["/recruit/competitions", `/recruit/competitions/${id}`] });
+  return rpcAction({ name: "recruit.submit_competition", schema: uuid, input: id, run: async (v) => {
+      await (await market()).submitCompetition({ competitionId: v });
+    }, revalidate: ["/recruit/competitions", `/recruit/competitions/${id}`] });
 }
 export async function scoreTeam(competitionId: string, teamId: string, scores: Record<string, number>, feedback: string): Promise<ActionResult> {
   return rpcAction({
     name: "recruit.score_team",
     schema: z.object({ teamId: uuid, scores: z.record(z.string().max(80), z.number().min(0).max(10)), feedback: z.string().trim().max(2000) }),
     input: { teamId, scores, feedback },
-    fn: "score_team",
-    args: (v) => ({ p_team: v.teamId, p_scores: v.scores, p_feedback: v.feedback }),
+    run: async (v) => {
+      await (await market()).scoreTeam({ teamId: v.teamId, scoresJson: JSON.stringify(v.scores), feedback: v.feedback });
+    },
     revalidate: [`/recruit/competitions/${competitionId}`],
   });
 }
 export async function finishCompetition(id: string): Promise<ActionResult> {
-  return rpcAction({ name: "recruit.finish_competition", schema: uuid, input: id, fn: "finish_competition", args: (v) => ({ p_id: v }), revalidate: ["/recruit/competitions", `/recruit/competitions/${id}`] });
+  return rpcAction({ name: "recruit.finish_competition", schema: uuid, input: id, run: async (v) => {
+      await (await market()).finishCompetition({ competitionId: v });
+    }, revalidate: ["/recruit/competitions", `/recruit/competitions/${id}`] });
 }
 
 const teamName = z.string().trim().min(2, "Name your team (2 to 60 characters).").max(60, "Name your team (2 to 60 characters).");
@@ -80,8 +82,7 @@ export async function createTeam(competitionId: string, name: string): Promise<A
     name: "student.create_team",
     schema: z.object({ competitionId: uuid, name: teamName }),
     input: { competitionId, name },
-    fn: "create_team",
-    args: (v) => ({ p_competition: v.competitionId, p_name: v.name }),
+    run: async (v) => (await (await market()).createTeam({ competitionId: v.competitionId, name: v.name })).teamId,
     revalidate: [`/competitions/${competitionId}`],
   });
 }
@@ -90,8 +91,9 @@ export async function inviteTeamMember(competitionId: string, teamId: string, us
     name: "student.invite_team_member",
     schema: z.object({ teamId: uuid, username: z.string().trim().toLowerCase().regex(/^[a-z0-9_]{3,30}$/, "Enter a username.") }),
     input: { teamId, username: username.replace(/^@/, "") },
-    fn: "invite_team_member",
-    args: (v) => ({ p_team: v.teamId, p_username: v.username }),
+    run: async (v) => {
+      await (await market()).inviteTeamMember({ teamId: v.teamId, username: v.username });
+    },
     revalidate: [`/competitions/${competitionId}`],
   });
 }
@@ -100,8 +102,9 @@ export async function respondTeamInvite(competitionId: string, teamId: string, a
     name: "student.respond_team_invite",
     schema: z.object({ teamId: uuid, accept: z.boolean() }),
     input: { teamId, accept },
-    fn: "respond_team_invite",
-    args: (v) => ({ p_team: v.teamId, p_accept: v.accept }),
+    run: async (v) => {
+      await (await market()).respondTeamInvite({ teamId: v.teamId, accept: v.accept });
+    },
     revalidate: [`/competitions/${competitionId}`, "/openings/competitions"],
   });
 }
@@ -110,8 +113,9 @@ export async function submitRepo(competitionId: string, teamId: string, url: str
     name: "student.submit_repo",
     schema: z.object({ teamId: uuid, url: z.string().trim().regex(/^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/?$/, "Paste the repository address, like https://github.com/team/project.") }),
     input: { teamId, url },
-    fn: "submit_repo",
-    args: (v) => ({ p_team: v.teamId, p_url: v.url }),
+    run: async (v) => {
+      await (await market()).submitRepo({ teamId: v.teamId, url: v.url });
+    },
     revalidate: [`/competitions/${competitionId}`],
   });
 }

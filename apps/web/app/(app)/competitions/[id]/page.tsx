@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { CreateTeamForm, InviteTeammateForm, SubmitRepoForm, TeamInviteResponse } from "@/components/recruit/student-controls";
 import { Badge } from "@/components/ui";
 import { getPublicCompetition } from "@/lib/features/competitions/data";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/services/doc";
 import { dayLabel } from "@/lib/format/time";
 import { COMPETITION_STATUS_LABELS, TIER_LABELS } from "@/lib/recruit/constants";
 

@@ -19,7 +19,7 @@ const PRO_KEYS = ["cv.pdf_export", "cv.refresh_on_demand", "cv.templates", "cv.i
 export default async function StudentBillingPage() {
   const user = await getCurrentUser();
   if (user?.role !== "student") notFound();
-  const [b, options] = await Promise.all([getBillingOverview("user"), Promise.resolve(paymentOptions())]);
+  const [b, options] = await Promise.all([getBillingOverview("user"), paymentOptions()]);
   const sub = b.subscription;
   const paid = sub && sub.status !== "trialing";
   const pro = b.plans.filter((p) => p.self_serve);
@@ -48,13 +48,23 @@ export default async function StudentBillingPage() {
         </PlanSummary>
         <QuotaList overview={b} keys={PRO_KEYS} />
       </Section>
+      {b.beta.free_pro ? (
+        <Section title="Student Pro is free during the beta" id="beta-h">
+          <p className="text-body" data-testid="beta-message">{b.beta.message}</p>
+          <ul className="grid gap-2 sm:grid-cols-2" data-testid="beta-features">
+            {b.beta.features.map((f) => (
+              <li key={f.key} className="rounded-md border border-border-default bg-bg-surface px-3 py-2 text-body-sm">{f.label}</li>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
       {b.trial_available ? (
         <Section title="Try Student Pro free for 7 days" id="trial-h">
           <p className="text-body-sm text-text-secondary">No card needed. It ends as Free unless you choose a plan. One trial per student.</p>
           <RpcForm action={startTrial as unknown as FormAction} fields={[]} submitLabel="Start my free trial" testId="trial-form" />
         </Section>
       ) : null}
-      {!b.sponsored || paid ? (
+      {!b.beta.free_pro && (!b.sponsored || paid) ? (
         <Section title={paid ? "Change plan" : "Get Student Pro"} id="plans-h">
           {options.pkr ? (
             <ul className="grid gap-3 sm:grid-cols-2">

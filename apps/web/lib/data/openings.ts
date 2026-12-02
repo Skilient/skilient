@@ -1,6 +1,6 @@
 import "server-only";
 
-import { rpcJson } from "@/lib/data/rpc-json";
+import { marketDoc } from "@/lib/services/market";
 import { ageLabel, dayLabel, eventTime, futureTime } from "@/lib/format/time";
 import { CATEGORY_META, OPENING_CATEGORIES, type OpeningCategory, type OpeningSort } from "@/lib/openings/constants";
 import { getPostCards } from "@/lib/data/posts";
@@ -54,7 +54,7 @@ function deadlineLabel(category: OpeningCategory, deadline: string | null): stri
 }
 
 export async function getOpeningsOverview(): Promise<OpeningsOverview> {
-  const raw = await rpcJson<{ university: string | null; cards: RawCard[] }>("openings_overview");
+  const raw = await marketDoc<{ university: string | null; cards: RawCard[] }>((m) => m.openingsOverview({}));
   return {
     university: raw.university ?? "your university",
     cards: (raw.cards ?? [])
@@ -97,13 +97,7 @@ export async function getOpenings(
   category: OpeningCategory,
   opts: { sort: OpeningSort; matched: boolean; q: string; after?: number },
 ): Promise<OpeningsPage> {
-  const raw = await rpcJson<{ total: number; items: RawItem[]; next: number | null }>("openings", {
-    p_category: category,
-    p_sort: opts.sort,
-    p_matched_only: opts.matched,
-    p_q: opts.q || null,
-    p_after: opts.after ?? 0,
-  });
+  const raw = await marketDoc<{ total: number; items: RawItem[]; next: number | null }>((m) => m.openings({ category: category, sort: opts.sort, matchedOnly: opts.matched, query: opts.q, after: opts.after ?? 0 }));
   return {
     category,
     total: raw.total ?? 0,
@@ -131,13 +125,13 @@ export interface ThisWeek {
 }
 
 export async function getThisWeek(): Promise<ThisWeek> {
-  const raw = await rpcJson<{
+  const raw = await marketDoc<{
     built_at: string | null;
     posts: { id: string; informative: number }[];
     events: { id: string; title: string; host: string; starts_at: string; href: string }[];
     inductions: { id: string; title: string; host: string; deadline: string; href: string }[];
     ventures: { id: string; title: string; type: string; href: string }[];
-  }>("openings_this_week");
+  }>((m) => m.openingsThisWeek({}));
   const informative = new Map((raw.posts ?? []).map((p) => [p.id, p.informative]));
   const cards = informative.size ? await getPostCards([...informative.keys()]) : [];
   return {

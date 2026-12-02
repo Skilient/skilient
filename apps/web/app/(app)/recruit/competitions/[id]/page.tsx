@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui";
 import { getCompetitionManage } from "@/lib/features/competitions/data";
 import { getMyOrg } from "@/lib/features/organizations/data";
 import { getTalentFacets } from "@/lib/features/talent/data";
-import { isRefusal } from "@/lib/data/rpc-json";
+import { isRefusal } from "@/lib/services/doc";
 import { dayLabel } from "@/lib/format/time";
 import { COMPETITION_STATUS_LABELS } from "@/lib/recruit/constants";
 

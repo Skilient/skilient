@@ -3,10 +3,11 @@
 import { z } from "zod";
 import { rpcAction } from "@/lib/actions/recruit-run";
 import type { ActionResult } from "@/lib/actions/result";
+import { billing } from "@/lib/services/billing";
 
 /**
- * /ops/billing (PRD 4b.11): accounts staff on a two-factor session only. Every SQL function re-checks that,
- * requires a reason and writes ops_audit_log with the before and after values (20261025_billing_ops.sql).
+ * /ops/billing (PRD 4b.11): accounts staff on a two-factor session only. Billing re-checks that, requires a
+ * reason and audits before and after.
  */
 
 const uuid = z.uuid();
@@ -23,7 +24,7 @@ const grantSchema = z.object({
   endsAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick the expiry date."),
   reason,
 });
-/** The value is typed as text: true/false, a whole number, or an enum level; SQL checks it against the key. */
+/** The value is typed as text: true/false, a whole number, or an enum level; billing checks it against the key. */
 function parseValue(v: string): unknown {
   if (v === "true" || v === "false") return v === "true";
   if (/^\d+$/.test(v)) return Number(v);
@@ -34,8 +35,9 @@ export async function opsGrant(input: z.input<typeof grantSchema>): Promise<Acti
     name: "ops.billing_grant",
     schema: grantSchema,
     input,
-    fn: "ops_grant",
-    args: (v) => ({ p_type: v.type, p_id: v.id, p_key: v.key, p_value: parseValue(v.value), p_ends_at: `${v.endsAt}T23:59:59+05:00`, p_reason: v.reason }),
+    run: async (v) => {
+      return (await (await billing()).opsGrant({ subjectType: v.type, subjectId: v.id, key: v.key, valueJson: JSON.stringify(parseValue(v.value)), endsAt: `${v.endsAt}T23:59:59+05:00`, reason: v.reason })).grantId;
+    },
     revalidate: subjectPage(input.type ?? "", input.id ?? ""),
   });
 }
@@ -45,8 +47,9 @@ export async function opsRevokeGrant(input: { id: string; reason: string; type: 
     name: "ops.billing_revoke_grant",
     schema: z.object({ id: uuid, reason, type: subject, subjectId: uuid }),
     input,
-    fn: "ops_revoke_grant",
-    args: (v) => ({ p_grant: v.id, p_reason: v.reason }),
+    run: async (v) => {
+      await (await billing()).opsRevokeGrant({ grantId: v.id, reason: v.reason });
+    },
     revalidate: subjectPage(input.type, input.subjectId),
   });
 }
@@ -57,8 +60,9 @@ export async function opsQuotaOverride(input: z.input<typeof quotaSchema>): Prom
     name: "ops.billing_quota",
     schema: quotaSchema,
     input,
-    fn: "ops_quota_override",
-    args: (v) => ({ p_type: v.type, p_id: v.id, p_key: v.key, p_used: v.used, p_reason: v.reason }),
+    run: async (v) => {
+      await (await billing()).opsQuotaOverride({ subjectType: v.type, subjectId: v.id, key: v.key, used: v.used, reason: v.reason });
+    },
     revalidate: subjectPage(input.type ?? "", input.id ?? ""),
   });
 }
@@ -69,8 +73,9 @@ export async function opsCompPlan(input: z.input<typeof compSchema>): Promise<Ac
     name: "ops.billing_comp",
     schema: compSchema,
     input,
-    fn: "ops_comp_plan",
-    args: (v) => ({ p_type: v.type, p_id: v.id, p_plan: v.planId, p_months: v.months, p_reason: v.reason, p_po: v.po ?? "" }),
+    run: async (v) => {
+      return (await (await billing()).opsCompPlan({ subjectType: v.type, subjectId: v.id, planId: v.planId, months: v.months, reason: v.reason, poNumber: v.po ?? "" })).subscriptionId;
+    },
     revalidate: subjectPage(input.type ?? "", input.id ?? ""),
   });
 }
@@ -80,8 +85,9 @@ export async function opsEndSubscription(input: { id: string; reason: string; ty
     name: "ops.billing_end_subscription",
     schema: z.object({ id: uuid, reason, type: subject, subjectId: uuid }),
     input,
-    fn: "ops_end_subscription",
-    args: (v) => ({ p_sub: v.id, p_reason: v.reason }),
+    run: async (v) => {
+      await (await billing()).opsEndSubscription({ subscriptionId: v.id, reason: v.reason });
+    },
     revalidate: subjectPage(input.type, input.subjectId),
   });
 }
@@ -98,19 +104,24 @@ export async function opsIssueLicence(input: z.input<typeof licenceSchema>): Pro
     name: "ops.billing_licence",
     schema: licenceSchema,
     input,
-    fn: "ops_issue_licence",
-    args: (v) => ({ p_university: v.universityId, p_level: v.level, p_starts: v.startsOn || null, p_po: v.po, p_reason: v.reason }),
+    run: async (v) => {
+      return (await (await billing()).opsIssueLicence({ universityId: v.universityId, level: v.level, starts: v.startsOn || "", poNumber: v.po, reason: v.reason })).invoiceId;
+    },
     revalidate: subjectPage("university", input.universityId ?? ""),
   });
 }
 
 export async function opsVoidInvoice(input: { id: string; reason: string }): Promise<ActionResult> {
-  return rpcAction({ name: "ops.billing_void", schema: z.object({ id: uuid, reason }), input, fn: "ops_void_invoice", args: (v) => ({ p_invoice: v.id, p_reason: v.reason }), revalidate: PAGES });
+  return rpcAction({ name: "ops.billing_void", schema: z.object({ id: uuid, reason }), input, run: async (v) => {
+      await (await billing()).opsVoidInvoice({ invoiceId: v.id, reason: v.reason });
+    }, revalidate: PAGES });
 }
 
 const paidSchema = z.object({ id: uuid, reference: z.string().trim().min(3, "Enter the bank reference.").max(100), reason });
 export async function opsMarkPaid(input: z.input<typeof paidSchema>): Promise<ActionResult> {
-  return rpcAction({ name: "ops.billing_mark_paid", schema: paidSchema, input, fn: "ops_mark_invoice_paid", args: (v) => ({ p_invoice: v.id, p_reference: v.reference, p_reason: v.reason }), revalidate: PAGES });
+  return rpcAction({ name: "ops.billing_mark_paid", schema: paidSchema, input, run: async (v) => {
+      await (await billing()).opsMarkInvoicePaid({ invoiceId: v.id, reference: v.reference, reason: v.reason });
+    }, revalidate: PAGES });
 }
 
 const refundSchema = z.object({ id: uuid, amount: z.union([z.coerce.number().positive(), z.literal("")]).optional(), reason });
@@ -119,15 +130,18 @@ export async function opsRefund(input: z.input<typeof refundSchema>): Promise<Ac
     name: "ops.billing_refund",
     schema: refundSchema,
     input,
-    fn: "ops_refund",
-    args: (v) => ({ p_payment: v.id, p_amount: v.amount === "" || v.amount === undefined ? null : v.amount, p_reason: v.reason }),
+    run: async (v) => {
+      await (await billing()).opsRefund({ paymentId: v.id, ...(v.amount === "" || v.amount === undefined ? {} : { amount: v.amount }), reason: v.reason });
+    },
     revalidate: PAGES,
   });
 }
 
 const feeSchema = z.object({ id: uuid, outcome: z.enum(["paid", "void", "waived"]), reason });
 export async function opsResolveHireFee(input: z.input<typeof feeSchema>): Promise<ActionResult> {
-  return rpcAction({ name: "ops.billing_hire_fee", schema: feeSchema, input, fn: "ops_resolve_hire_fee", args: (v) => ({ p_fee: v.id, p_outcome: v.outcome, p_reason: v.reason }), revalidate: PAGES });
+  return rpcAction({ name: "ops.billing_hire_fee", schema: feeSchema, input, run: async (v) => {
+      await (await billing()).opsResolveHireFee({ feeId: v.id, outcome: v.outcome, reason: v.reason });
+    }, revalidate: PAGES });
 }
 
 const taxSchema = z.object({
@@ -142,8 +156,9 @@ export async function opsSetTaxRate(input: z.input<typeof taxSchema>): Promise<A
     name: "ops.billing_tax",
     schema: taxSchema,
     input,
-    fn: "ops_set_tax_rate",
-    args: (v) => ({ p_province: v.province, p_label: v.label, p_rate: Math.round(v.ratePercent * 100) / 10000, p_from: v.from, p_reason: v.reason }),
+    run: async (v) => {
+      return (await (await billing()).opsSetTaxRate({ province: v.province, label: v.label, rate: Math.round(v.ratePercent * 100) / 10000, effectiveFrom: v.from, reason: v.reason })).taxRateId;
+    },
     revalidate: PAGES,
   });
 }
@@ -154,12 +169,15 @@ export async function opsSimulate(input: z.input<typeof simulateSchema>): Promis
     name: "ops.billing_simulate",
     schema: simulateSchema,
     input,
-    fn: "ops_simulate",
-    args: (v) => ({ p_sub: v.id, p_action: v.action, p_reason: v.reason }),
+    run: async (v) => {
+      await (await billing()).opsSimulate({ subscriptionId: v.id, action: v.action, reason: v.reason });
+    },
     revalidate: subjectPage(input.type ?? "", input.subjectId ?? ""),
   });
 }
 
 export async function opsCloseTask(input: { id: string; note: string }): Promise<ActionResult> {
-  return rpcAction({ name: "ops.billing_close_task", schema: z.object({ id: uuid, note: reason }), input, fn: "ops_close_task", args: (v) => ({ p_task: v.id, p_note: v.note }), revalidate: PAGES });
+  return rpcAction({ name: "ops.billing_close_task", schema: z.object({ id: uuid, note: reason }), input, run: async (v) => {
+      await (await billing()).opsCloseTask({ taskId: v.id, note: v.note });
+    }, revalidate: PAGES });
 }

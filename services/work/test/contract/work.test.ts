@@ -84,6 +84,25 @@ describeTransports(
       expect((await work().ventureTitles({ ventureIds: [ventureId] }, read(mate.token))).ventures).toEqual([expect.objectContaining({ ventureId, title: "Contract Robotics" })]);
     });
 
+    it("web's own pages (W13): the reader's own entries, claimed skills, given endorsements, a profile's login; the bank is staff-only", async () => {
+      const owner = await onboarded("Pages Owner");
+      const other = await onboarded("Pages Other");
+      const { ventureId } = await work().createVenture(
+        { type: "project", title: "Pages Robotics", description: "Robots.", skillIds: ["python"], roles: [], questions: [] },
+        as(owner.token),
+      );
+      await work().logContribution({ ventureId, kind: "code", description: "Wired the arm", evidenceUrl: "", hours: 2, skillIds: [] }, as(owner.token));
+      const mine = await work().myContributions({}, read(owner.token));
+      expect(mine.contributions.map((c) => [c.description, c.ventureId])).toEqual([["Wired the arm", ventureId]]);
+      expect(mine.ventureTitles[ventureId]).toBe("Pages Robotics");
+      expect((await work().myContributions({}, read(other.token))).contributions).toEqual([]);
+      expect((await work().claimedSkills({}, read(owner.token))).skillIds).toEqual([]);
+      expect((await work().endorsementsGiven({}, read(owner.token))).endorsements).toEqual([]);
+      expect((await work().githubLoginOf({ userId: owner.id }, read(other.token))).login).toBe("");
+      await expect(work().opsProofTasks({}, read(owner.token))).rejects.toSatisfy((e) => reason(e) === "trust_only");
+      await expect(work().opsSaveProofTask({ skillId: "python", title: "Build a thing", difficulty: "core", brief: "x".repeat(50), checklist: ["a1", "b2", "c3"], active: true, reason: "test" }, as(owner.token))).rejects.toSatisfy((e) => reason(e) === "trust_only");
+    });
+
     it("GitHub connect and the harvest job: the account, the repositories, the commits, the levels and their events", async () => {
       const dev = await onboarded("Harvest Dev");
       const repo = { id: 7001, full_name: "harvestdev/app", owner_id: 9001, languages: { Python: 1000 } };

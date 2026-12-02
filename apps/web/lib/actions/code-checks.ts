@@ -4,13 +4,14 @@ import type { Route } from "next";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { actionContext } from "@/lib/actions/context";
-import { fail, ok, type ActionResult } from "@/lib/actions/result";
-import { call, NO_SESSION, signedIn } from "@/lib/actions/rpc";
+import { fail, type ActionResult } from "@/lib/actions/result";
 import { ANSWER_MAX } from "@/lib/code-checks/constants";
+import { serviceAction } from "@/lib/services/action";
+import { work } from "@/lib/services/work";
 
 /**
- * Code checks (PRD 5.5). Each action checks the session and calls one SQL function that
- * re-checks ownership, the skill's level, the 30-day rule and the 10-minute window itself.
+ * Code checks (PRD 5.5). Each action calls one work method that re-checks ownership, the skill's level, the
+ * 30-day rule and the 10-minute window itself.
  */
 
 const uuid = z.uuid();
@@ -26,9 +27,7 @@ export async function requestCodeCheck(skillId: string): Promise<ActionResult> {
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "That skill isn't recognised.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  const result = await call<string>(ctx, session.supabase, session.userId, "request_code_check", { p_skill: skillId });
+  const result = await serviceAction(ctx, async () => (await (await work()).requestCodeCheck({ skillId })).checkId);
   if (!result.ok) return result;
   redirect(`/me/code-checks/${result.data}` as Route);
 }
@@ -39,10 +38,14 @@ export async function startCodeCheck(id: string): Promise<ActionResult> {
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "That code check doesn't exist.");
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  const result = await call<string>(ctx, session.supabase, session.userId, "start_code_check", { p_id: id }, [`/me/code-checks/${id}`]);
-  return result.ok ? ok(null) : result;
+  return serviceAction(
+    ctx,
+    async () => {
+      await (await work()).startCodeCheck({ checkId: id });
+      return null;
+    },
+    { revalidate: [`/me/code-checks/${id}`] },
+  );
 }
 
 /** Saves the answers as the student types; `submit` hands them in. */
@@ -53,15 +56,8 @@ export async function saveCodeCheck(id: string, input: z.input<typeof answers>, 
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", `Keep each answer under ${ANSWER_MAX.toLocaleString("en")} characters.`);
   }
-  const session = await signedIn(ctx);
-  if (!session) return NO_SESSION;
-  const result = await call<string>(
-    ctx,
-    session.supabase,
-    session.userId,
-    "save_code_check",
-    { p_id: id, p_answers: parsed.data.answers, p_submit: submit },
-    submit ? [`/me/code-checks/${id}`] : [],
-  );
-  return result.ok ? ok({ status: result.data }) : result;
+  const map = Object.fromEntries(Object.entries(parsed.data.answers).filter((e): e is [string, string] => typeof e[1] === "string"));
+  return serviceAction(ctx, async () => ({ status: (await (await work()).saveCodeCheck({ checkId: id, answers: map, submit })).status }), {
+    revalidate: submit ? [`/me/code-checks/${id}`] : [],
+  });
 }

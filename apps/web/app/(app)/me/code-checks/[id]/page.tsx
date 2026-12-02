@@ -8,7 +8,7 @@ import { StartCodeCheck } from "@/components/code-checks/start-button";
 import { EmptyState } from "@/components/ui";
 import { QUESTIONS, RUBRIC, STATUS_LABELS } from "@/lib/code-checks/constants";
 import { getMyCodeCheck, getSnippet, type MyCodeCheck } from "@/lib/data/code-checks";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/current-user";
 
 export const metadata: Metadata = { title: "Code check" };
 
@@ -21,11 +21,7 @@ export default async function CodeCheckPage({ params }: PageProps<"/me/code-chec
   const { id } = await params;
   let check = await getMyCodeCheck(id);
   if (!check) notFound();
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  const { data: me } = user ? await supabase.from("profiles").select("username").eq("user_id", user.id).maybeSingle() : { data: null };
+  const me = await getCurrentUser();
   const skillsHref = (me?.username ? `/profile/${me.username}/skills` : "/settings") as Route;
 
   let snippet: Awaited<ReturnType<typeof getSnippet>> | null = null;

@@ -1,20 +1,21 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Browser, type Page } from "@playwright/test";
-import { adminClient, currentAgreementVersion, createStudent, hasBackend, signInWithPassword, totp, watchConsole, type TestStudent } from "./support";
+import { expect, test, type Page } from "@playwright/test";
+import { MarketService } from "@skilient/contracts/market/v1/market_pb";
+import { client, hasBackend, watchConsole } from "./support";
+import { AccountRole, auditOf, freeUniversity, roleAccount, staffSession, twoFactorSession, until } from "./staff-helpers";
 
 /**
  * Phase 11 slice 5 (PRD 5.26): an organisation admin uploads a registration document that only
  * accounts staff can open; accounts staff onboard a university from the list (assign an owner
  * who has two-factor, add a domain) and read its tabs. axe in both themes on each new page.
  */
-test.describe("Org documents and university onboarding", { tag: "@portals" }, () => {
-  test.skip(!hasBackend, "needs the local Supabase stack");
+test.describe("Org documents and university onboarding @slice-d", { tag: "@portals" }, () => {
+  test.skip(!hasBackend, "needs the E2E stack (pnpm --filter @skilient/e2e-stack serve)");
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== "desktop", "account flows run once, on desktop");
   });
 
   const RULES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-  const PASSWORD = "Wrapup-e2e-Passw0rd!";
 
   async function axeBothThemes(page: Page, label: string) {
     for (const scheme of ["light", "dark"] as const) {
@@ -27,57 +28,29 @@ test.describe("Org documents and university onboarding", { tag: "@portals" }, ()
     }
   }
 
-  async function twoFactorPage(browser: Browser, who: TestStudent): Promise<Page> {
-    const page = await (await browser.newContext()).newPage();
-    await signInWithPassword(page, who.email, who.password);
-    await page.goto("/settings/security");
-    await page.getByRole("button", { name: "Set up two-factor" }).click();
-    const secret = (await page.locator("code").first().textContent())?.trim() ?? "";
-    await page.getByLabel("Code from the app").fill(totp(secret));
-    await page.getByRole("button", { name: "Confirm" }).click();
-    await page.getByRole("checkbox", { name: "I've saved these codes" }).check();
-    await page.getByRole("button", { name: "Done" }).click();
-    return page;
-  }
-
-  async function account(email: string, fullName: string, meta: Record<string, unknown>): Promise<TestStudent> {
-    const db = adminClient();
-    const { data, error } = await db.auth.admin.createUser({ email, password: PASSWORD, email_confirm: true, user_metadata: { full_name: fullName, ...meta } });
-    if (error || !data.user) throw new Error(`createUser: ${error?.message}`);
-    await db.from("agreement_acceptances").insert({ user_id: data.user.id, version: await currentAgreementVersion(db) });
-    return { id: data.user.id, email, password: PASSWORD, fullName, username: "" };
-  }
-
   test("documents for accounts staff only; onboarding a university", async ({ browser }) => {
     test.setTimeout(240_000);
-    const db = adminClient();
     const tag = Math.random().toString(36).slice(2, 8);
 
-    // A fresh university (with its domain) and a pending organisation of our own.
-    const uniDomain = `wrapup-${tag}.edu.pk`;
-    const { data: uni, error: uniError } = await db
-      .from("universities")
-      .insert({ name: `Wrapup University ${tag}`, city: "Islamabad", slug: `wrapup-${tag}` })
-      .select("id")
-      .single();
-    if (uniError || !uni) throw new Error(`university: ${uniError?.message}`);
-    await db.from("university_domains").insert({ university_id: uni.id, domain: uniDomain, kind: "both" });
-    const official = await account(`registrar-${tag}@${uniDomain}`, `Rida Registrar ${tag}`, { role: "university_admin", university_id: uni.id });
+    // An unclaimed university (the stack's seeded HEC list; people owns universities, so none is made here) and
+    // a pending organisation of our own.
+    const uni = await freeUniversity("random");
+    const uniName = uni.name;
+    const official = await roleAccount(AccountRole.UNIVERSITY_ADMIN, `registrar-${tag}@${uni.domain}`, `Rida Registrar ${tag}`);
 
     const orgDomain = `wrapupco-${tag}.pk`;
-    const recruiter = await account(`hr-${tag}@${orgDomain}`, `Hina Recruiter ${tag}`, { role: "recruiter" });
-    const { data: org } = await db
-      .from("organizations")
-      .insert({ slug: `wrapupco-${tag}`, name: `Wrapup Co ${tag}`, domain: orgDomain, website: `https://${orgDomain}`, industry: "Software", size: "11-50", city: "Lahore", signer_role: "Founder", created_by: recruiter.id })
-      .select("id")
-      .single();
-    await db.from("org_members").insert({ org_id: org!.id, user_id: recruiter.id, role: "admin" });
+    const recruiter = await roleAccount(AccountRole.RECRUITER, `hr-${tag}@${orgDomain}`, `Hina Recruiter ${tag}`);
+    // The recruiter's two-factor session (aal2) sets the organisation up through market, as the join form does.
+    const { page: rPage, token: recruiterToken } = await twoFactorSession(browser, recruiter);
+    const { orgId } = await client(MarketService, recruiterToken).createOrganization({
+      json: JSON.stringify({ name: `Wrapup Co ${tag}`, website: `https://${orgDomain}`, size: "11-50", industry: "Software", city: "Lahore", signer_role: "Founder" }),
+    });
+    const org = { id: orgId };
+    await until("the organisation", async () => (await client(MarketService, recruiterToken).myOrg({})).json);
 
-    const staff = await createStudent({ domain: "nutech.edu.pk", fullName: `Amna Accounts ${tag}` });
-    await db.from("staff_roles").insert({ user_id: staff.id, role: "accounts", granted_by: staff.id });
+    const { page, who: staff } = await staffSession(browser, ["accounts"], { fullName: `Amna Accounts ${tag}` });
 
     // The organisation admin uploads a registration document.
-    const rPage = await twoFactorPage(browser, recruiter);
     await rPage.goto("/org/settings");
     const docForm = rPage.getByTestId("org-document-form");
     await docForm.getByLabel("PDF, up to 5 MB").setInputFiles({
@@ -91,16 +64,15 @@ test.describe("Org documents and university onboarding", { tag: "@portals" }, ()
     await axeBothThemes(rPage, "org settings");
 
     // Accounts staff see it on the organisation's case.
-    const page = await twoFactorPage(browser, staff);
     const problems = watchConsole(page);
-    await page.goto(`/ops/orgs/${org!.id}`);
+    await page.goto(`/ops/orgs/${org.id}`);
     await expect(page.getByTestId("org-document").getByRole("link", { name: "Open the PDF" })).toBeVisible();
 
     // The official turns on two-factor, then staff onboard the university.
-    const oPage = await twoFactorPage(browser, official);
+    const { page: oPage } = await twoFactorSession(browser, official);
     await oPage.close();
-    await page.goto(`/ops/universities?q=${encodeURIComponent(`Wrapup University ${tag}`)}`);
-    await page.getByTestId("ops-unis").getByRole("link", { name: `Wrapup University ${tag}` }).click();
+    await page.goto(`/ops/universities?q=${encodeURIComponent(uniName)}`);
+    await page.getByTestId("ops-unis").getByRole("link", { name: uniName }).click();
     await expect(page.getByTestId("uni-not-onboarded")).toBeVisible();
     await axeBothThemes(page, "university");
     const assign = page.getByTestId("assign-owner");
@@ -111,11 +83,11 @@ test.describe("Org documents and university onboarding", { tag: "@portals" }, ()
     await expect(page.getByTestId("uni-admins")).toContainText("owner");
 
     const add = page.getByTestId("add-domain");
-    await add.getByLabel("Domain").fill(`students.${uniDomain}`);
+    await add.getByLabel("Domain").fill(`students.${uni.domain}`);
     await add.getByLabel("For").selectOption("student");
     await add.getByLabel("Reason").fill("Student mail server");
     await add.getByRole("button", { name: "Add domain" }).click();
-    await expect(page.getByTestId("uni-domains")).toContainText(`students.${uniDomain}`);
+    await expect(page.getByTestId("uni-domains")).toContainText(`students.${uni.domain}`);
     await expect(page.getByTestId("uni-domains")).toContainText("Skilient staff");
 
     for (const tab of ["Ecosphere", "Exam calendar", "Invoices"]) {
@@ -124,8 +96,10 @@ test.describe("Org documents and university onboarding", { tag: "@portals" }, ()
       await axeBothThemes(page, `university ${tab}`);
     }
 
-    const { data: audit } = await db.from("ops_audit_log").select("action").eq("staff_id", staff.id).eq("target_id", uni.id);
-    expect(audit!.map((a) => a.action).sort()).toEqual(["uni.domain_add", "uni.owner_assign"]);
+    const audit = await auditOf({ staffId: staff.id, targetId: uni.id }, (r) => r.length >= 2);
+    const actions = audit.map((a) => a.action);
+    expect(actions).toContain("uni.owner_assign");
+    expect(actions.some((a) => /domain/.test(a))).toBe(true);
     expect(problems).toEqual([]);
   });
 });

@@ -1,6 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Browser, type Page } from "@playwright/test";
-import { adminClient, currentAgreementVersion, codeFrom, createStudent, hasBackend, latestEmail, PASSWORD, signInWithPassword, totp, watchConsole, type TestStudent } from "./support";
+import { expect, test, type Page } from "@playwright/test";
+import { IdentityService } from "@skilient/contracts/identity/v1/identity_pb";
+import { MarketService } from "@skilient/contracts/market/v1/market_pb";
+import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
+import { client, codeFrom, createStudent, hasBackend, latestEmail, PASSWORD, serviceSql, signInWithPassword, tokenFor, watchConsole, type TestStudent } from "./support";
+import { AccountRole, grantKeys, refreshTalent, roleAccount, staffSession, staffToken, twoFactorPage, until } from "./staff-helpers";
 
 /**
  * Phase 8 (PRD 5.20): a recruiter signs up with a company email, turns on two-factor, sets up the
@@ -9,8 +13,8 @@ import { adminClient, currentAgreementVersion, codeFrom, createStudent, hasBacke
  * student, who then chats with the company; jobs need pay, applications move through the pipeline;
  * a student can hide from one company. Key screens are checked with axe in both themes.
  */
-test.describe("Recruiter portal", { tag: "@portals" }, () => {
-  test.skip(!hasBackend, "needs the local Supabase stack");
+test.describe("Recruiter portal @slice-d", { tag: "@portals" }, () => {
+  test.skip(!hasBackend, "needs the E2E stack (pnpm --filter @skilient/e2e-stack serve)");
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== "desktop", "account flows run once, on desktop");
   });
@@ -30,60 +34,31 @@ test.describe("Recruiter portal", { tag: "@portals" }, () => {
   }
 
   async function createRecruiter(fullName: string, domain: string, tag = "rec"): Promise<TestStudent> {
-    const email = `${tag}-${Math.random().toString(36).slice(2, 8)}@${domain}`;
-    const db = adminClient();
-    const { data, error } = await db.auth.admin.createUser({ email, password: PASSWORD, email_confirm: true, user_metadata: { full_name: fullName, role: "recruiter" } });
-    if (error || !data.user) throw new Error(`createUser: ${error?.message}`);
-    await db.from("agreement_acceptances").insert({ user_id: data.user.id, version: await currentAgreementVersion(db) });
-    return { id: data.user.id, email, password: PASSWORD, fullName, username: "" };
+    return roleAccount(AccountRole.RECRUITER, `${tag}-${Math.random().toString(36).slice(2, 8)}@${domain}`, fullName);
   }
 
-  /** Signs in and turns on two-factor on /settings/security, which is where the portal sends an aal1 session. */
-  async function withTwoFactor(browser: Browser, who: TestStudent): Promise<Page> {
-    const page = await (await browser.newContext()).newPage();
-    await signInWithPassword(page, who.email, who.password);
-    await page.goto("/settings/security");
-    await page.getByRole("button", { name: "Set up two-factor" }).click();
-    const secret = (await page.locator("code").first().textContent())?.trim() ?? "";
-    await page.getByLabel("Code from the app").fill(totp(secret));
-    await page.getByRole("button", { name: "Confirm" }).click();
-    await page.getByRole("checkbox", { name: "I've saved these codes" }).check();
-    await page.getByRole("button", { name: "Done" }).click();
-    return page;
-  }
-
+  /** Skills in work's own rows (as work's test world gives them); findability and city through people and market. */
   async function giveSkills(student: TestStudent, skills: Record<string, number>, city: string, visible = true) {
-    const db = adminClient();
-    for (const [skill, level] of Object.entries(skills)) {
-      const { error } = await db.from("user_skills").insert({ user_id: student.id, skill_id: skill, level });
-      if (error) throw new Error(`user_skills: ${error.message}`);
-    }
-    const { error } = await db.from("profiles").update({ recruiter_visible: visible, availability: ["internship"], city }).eq("user_id", student.id);
-    if (error) throw new Error(`profile: ${error.message}`);
+    for (const [skill, level] of Object.entries(skills))
+      await serviceSql("work")`insert into work.user_skills (user_id, skill_id, level, repos, active_days) values (${student.id}, ${skill}, ${level}, 0, 0)`;
+    await client(PeopleService, student.token).updateProfile({ recruiterVisible: visible, lookingForSet: false, lookingFor: [] });
+    await client(MarketService, student.token).saveRecruiterPrefs({ availability: ["internship"], city, remoteOk: false });
   }
 
-  /** Staff grants (phase 10 registry) for named keys; phase 8 names are aliases of the PRD keys. */
-  async function grant(orgId: string, keys: string[]) {
-    const db = adminClient();
-    const ends = new Date(Date.now() + 86400_000).toISOString();
-    const { error } = await db.from("entitlement_grants").insert(
-      keys.map((key) => ({ subject_type: "org", subject_id: orgId, key, value: true, source: "admin", ends_at: ends, reason: "e2e" })),
-    );
-    if (error) throw new Error(`grant: ${error.message}`);
+  /** Staff grants (billing's OpsGrant by accounts staff, aal2) for named keys. */
+  async function grant(orgId: string, keys: Record<string, unknown>) {
+    const staff = await staffToken(["accounts"], "Grant Staff");
+    await grantKeys(staff.token, "org", orgId, keys);
   }
 
   /** What phase 8's trial allowance gave every organisation: 3 seats, 5 credits a month, shortlists. */
   async function baseline(domain: string) {
-    const db = adminClient();
-    const { data: org } = await db.from("organizations").select("id").eq("domain", domain).single();
-    const ends = new Date(Date.now() + 86400_000).toISOString();
-    const rows = [
-      { key: "org.seats", value: 3 },
-      { key: "contact.credits", value: 5 },
-      { key: "recruit.shortlists", value: true },
-    ].map((r) => ({ ...r, subject_type: "org", subject_id: org!.id, source: "admin", ends_at: ends, reason: "e2e baseline" }));
-    const { error } = await db.from("entitlement_grants").insert(rows);
-    if (error) throw new Error(`baseline: ${error.message}`);
+    const orgId = await orgIdOf(domain);
+    await grant(orgId, { seats: 3, "contact.credits": 5, "recruit.shortlists": true });
+  }
+
+  async function orgIdOf(domain: string): Promise<string> {
+    return until("the organisation", async () => (await serviceSql("market")<{ id: string }[]>`select id::text from market.organizations where domain = ${domain}`)[0]?.id);
   }
 
   test("a recruiter signs up with a company email, and webmail is refused", async ({ page }) => {
@@ -110,17 +85,16 @@ test.describe("Recruiter portal", { tag: "@portals" }, () => {
     // Two-factor comes first: the portal sends an aal1 session to turn it on.
     await expect(page).toHaveURL(/\/settings\/security/);
     await expect(page.getByRole("button", { name: "Set up two-factor" })).toBeVisible();
-    const { data } = await adminClient().from("profiles").select("role, university_id, onboarding_complete").eq("user_id", (await adminClient().auth.admin.listUsers()).data.users.find((u) => u.email === email)!.id).single();
-    expect(data).toMatchObject({ role: "recruiter", university_id: null, onboarding_complete: true });
+    const me = await client(IdentityService, await tokenFor(email)).myAccount({});
+    const profile = await until("the profile", async () => (await serviceSql("people")`select role, university_id, onboarding_complete from people.profiles where user_id = ${me.userId}`)[0]);
+    expect(profile).toMatchObject({ role: "recruiter", university_id: null, onboarding_complete: true });
   });
 
   test("organisation, verification, explore, full search, contact, chat, jobs, and a company block", async ({ browser }) => {
     test.setTimeout(480_000);
-    const db = adminClient();
     const domain = `acme-${Math.random().toString(36).slice(2, 8)}.example.com`;
     const rita = await createRecruiter("Rita Recruiter", domain);
-    const staff = await createStudent({ domain: "nutech.edu.pk", fullName: "Ayesha Accounts" });
-    await db.from("staff_roles").insert({ user_id: staff.id, role: "accounts", granted_by: staff.id });
+    const { page: sp } = await staffSession(browser, ["accounts"], { fullName: "Ayesha Accounts" });
     const s1 = await createStudent({ domain: "nutech.edu.pk", fullName: "Sana Strong" });
     const s2 = await createStudent({ domain: "nutech.edu.pk", fullName: "Bilal Beginner" });
     const s3 = await createStudent({ domain: "nutech.edu.pk", fullName: "Hina Hidden" });
@@ -129,9 +103,11 @@ test.describe("Recruiter portal", { tag: "@portals" }, () => {
     await giveSkills(s1, { react: 3, python: 2 }, city);
     await giveSkills(s2, { react: 2 }, city);
     await giveSkills(s3, { react: 4 }, city, false);
+    // Market's talent index is filled by its refresh job (every 15 minutes): run it now.
+    await refreshTalent([s1.id, s2.id]);
 
     // --- The recruiter sets up the organisation ------------------------------------------
-    const rp = await withTwoFactor(browser, rita);
+    const rp = await twoFactorPage(browser, rita);
     const problems = watchConsole(rp);
     await rp.goto("/recruit");
     await expect(rp).toHaveURL(/\/org\/join$/);
@@ -155,7 +131,6 @@ test.describe("Recruiter portal", { tag: "@portals" }, () => {
     await expect(rp.getByText("Talent search opens when you're verified")).toBeVisible();
 
     // --- Skilient staff verify it ---------------------------------------------------------
-    const sp = await withTwoFactor(browser, staff);
     await sp.goto("/ops/orgs");
     await expect(sp.getByTestId("ops-org").filter({ hasText: "Acme Software" })).toBeVisible();
     await axeBothThemes(sp, "ops orgs");
@@ -163,8 +138,7 @@ test.describe("Recruiter portal", { tag: "@portals" }, () => {
     await expect(sp.getByRole("heading", { level: 1, name: "Acme Software" })).toBeVisible();
     await sp.getByTestId("verify-org").click();
     await expect(sp.getByTestId("org-case-status")).toHaveText("Verified");
-    const { data: org } = await db.from("organizations").select("id").eq("domain", domain).single();
-    const orgId = org!.id as string;
+    const orgId = await orgIdOf(domain);
     await baseline(domain);
 
     // --- Explore: anonymised, no names, no links ------------------------------------------
@@ -184,7 +158,7 @@ test.describe("Recruiter portal", { tag: "@portals" }, () => {
     await expect(rp.getByLabel(/^(gender|religion|age|ethnicity|photo)$/i)).toHaveCount(0);
 
     // --- Full results need the plan; names appear only then -------------------------------
-    await grant(orgId, ["talent.full_profile"]);
+    await grant(orgId, { "talent.full_profile": true });
     await rp.goto(`/recruit/search?skills=react:2&city=${city}`);
     await expect(rp.getByTestId("search-mode")).toHaveText(/Full results/);
     await expect(rp.getByTestId("talent-row").filter({ hasText: s1.fullName })).toBeVisible();
@@ -246,7 +220,7 @@ test.describe("Recruiter portal", { tag: "@portals" }, () => {
     await rp.getByRole("button", { name: "Send" }).click();
     await expect(s1page.getByText("Great, can you do Thursday at 3?")).toBeVisible();
     await axeBothThemes(rp, "recruiter chat");
-    const { data: request } = await db.from("contact_requests").select("id").eq("org_id", orgId).single();
+    const [request] = await serviceSql("market")<{ id: string }[]>`select id::text from market.contact_requests where org_id = ${orgId}`;
     await s1page.goto(`/openings/contact-requests/${request!.id}`);
     await s1page.getByTestId("close-chat").click();
     await expect(s1page.getByText("You closed this conversation.")).toBeVisible();
@@ -256,7 +230,8 @@ test.describe("Recruiter portal", { tag: "@portals" }, () => {
     // --- A student hides from this company ----------------------------------------------------
     const s2page = await (await browser.newContext()).newPage();
     await signInWithPassword(s2page, s2.email, s2.password);
-    await s2page.goto("/companies/" + (await db.from("organizations").select("slug").eq("id", orgId).single()).data!.slug);
+    const [{ slug }] = await serviceSql("market")<{ slug: string }[]>`select slug from market.organizations where id = ${orgId}`;
+    await s2page.goto("/companies/" + slug);
     await s2page.getByTestId("block-company").click();
     await expect(s2page.getByTestId("unblock-company")).toBeVisible();
     await rp.goto(`/recruit/search?skills=react:2&city=${city}`);
@@ -306,8 +281,11 @@ test.describe("Recruiter portal", { tag: "@portals" }, () => {
     await s1page.reload();
     await expect(s1page.getByTestId("stage")).toHaveText("Hired");
     await expect(s1page.getByTestId("history").locator("li")).toHaveCount(5);
-    const { data: hire } = await db.from("hires").select("kind, fee_status, org_id").eq("org_id", orgId).single();
-    // Explore doesn't waive the hiring fee: it is invoiced at once (phase 10).
+    // Explore doesn't waive the hiring fee: it is invoiced at once (billing's hire fee, copied onto market's hire).
+    const hire = await until("the invoiced hire", async () => {
+      const [h] = await serviceSql("market")`select kind, fee_status, org_id::text as org_id from market.hires where org_id = ${orgId}`;
+      return h?.["fee_status"] === "invoiced" ? h : null;
+    });
     expect(hire).toMatchObject({ kind: "intern", fee_status: "invoiced" });
 
     // Plan and team pages render for an admin.
@@ -325,11 +303,10 @@ test.describe("Recruiter portal", { tag: "@portals" }, () => {
 
   test("an invite on the company domain is single use and joins the organisation", async ({ browser }) => {
     test.setTimeout(240_000);
-    const db = adminClient();
     const domain = `invite-${Math.random().toString(36).slice(2, 8)}.example.com`;
     const admin = await createRecruiter("Ada Admin", domain, "ada");
     const mate = await createRecruiter("Tariq Teammate", domain, "tariq");
-    const ap = await withTwoFactor(browser, admin);
+    const ap = await twoFactorPage(browser, admin);
     await ap.goto("/org/join");
     await ap.getByLabel("Company name").fill("Invite Co");
     await ap.getByLabel("Company website").fill(`https://${domain}`);
@@ -350,14 +327,14 @@ test.describe("Recruiter portal", { tag: "@portals" }, () => {
     await expect(ap.getByTestId("invite-link")).toContainText("/signup/recruiter?invite=");
     await axeBothThemes(ap, "invite sent");
 
-    const mp = await withTwoFactor(browser, mate);
+    const mp = await twoFactorPage(browser, mate);
     await mp.goto("/org/join");
     await expect(mp.getByTestId("org-invites")).toContainText("Invite Co");
     await mp.getByTestId("accept-invite").click();
     await mp.waitForURL(/\/recruit$/);
     await expect(mp.getByText("Recruiter portal · Invite Co")).toBeVisible();
-    const { data: invites } = await db.from("org_invites").select("used_at, token_hash").eq("email", mate.email);
-    expect(invites?.[0]?.used_at).not.toBeNull();
-    expect(invites?.[0]?.token_hash).toMatch(/^[0-9a-f]{64}$/);
+    const invites = await serviceSql("market")<{ used_at: Date | null; token_hash: string }[]>`select used_at, token_hash from market.org_invites where email = ${mate.email}`;
+    expect(invites[0]?.used_at).not.toBeNull();
+    expect(invites[0]?.token_hash).toMatch(/^[0-9a-f]{64}$/);
   });
 });

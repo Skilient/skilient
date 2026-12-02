@@ -1,7 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
-import { createClient } from "@supabase/supabase-js";
+import { ContentService } from "@skilient/contracts/content/v1/content_pb";
+import { MessagingService } from "@skilient/contracts/messaging/v1/messaging_pb";
 import { expect, test, type Page } from "@playwright/test";
-import { adminClient, createStudent, hasBackend, signInWithPassword, totp, watchConsole, type TestStudent } from "./support";
+import { client, createStudent, hasBackend, serviceSql, signInWithPassword, watchConsole } from "./support";
+import { befriend, openDm } from "./social-helpers";
+import { auditOf, staffSession, until } from "./staff-helpers";
 
 /**
  * Phase 3 slice 9 (PRD 5.12, 5.26): a reader reports a post and hears only "thanks";
@@ -10,8 +13,8 @@ import { adminClient, createStudent, hasBackend, signInWithPassword, totp, watch
  * one and warns on the other; the owner is told and the removed message is gone;
  * every decision is in the audit log; students can't open /ops.
  */
-test.describe("Reports and /ops", () => {
-  test.skip(!hasBackend, "needs the local Supabase stack");
+test.describe("Reports and /ops @slice-d", () => {
+  test.skip(!hasBackend, "needs the E2E stack (pnpm --filter @skilient/e2e-stack serve)");
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== "desktop", "account flows run once, on desktop");
   });
@@ -22,12 +25,6 @@ test.describe("Reports and /ops", () => {
     expect(results.violations.map((v) => `${label} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
   }
 
-  function apiAs(student: TestStudent) {
-    const url = process.env.E2E_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!;
-    const api = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } });
-    return api.auth.signInWithPassword({ email: student.email, password: student.password }).then(() => api);
-  }
-
   test("report a post and a message; a moderator removes and warns", async ({ page, browser }) => {
     test.setTimeout(180_000);
     const problems = watchConsole(page);
@@ -35,18 +32,13 @@ test.describe("Reports and /ops", () => {
     const author = await createStudent({ domain: "nutech.edu.pk", fullName: "Rashid Reported" });
     const reader = await createStudent({ domain: "nutech.edu.pk", fullName: "Rabia Reader" });
     const friend = await createStudent({ domain: "nutech.edu.pk", fullName: "Farid Friend" });
-    const mod = await createStudent({ domain: "nutech.edu.pk", fullName: "Maryam Moderator" });
-    const db = adminClient();
-    const [x, y] = author.id < friend.id ? [author.id, friend.id] : [friend.id, author.id];
-    await db.from("friendships").insert({ user_id_a: x, user_id_b: y });
-    await db.from("staff_roles").insert({ user_id: mod.id, role: "moderator", granted_by: mod.id });
+    await befriend(author, friend);
 
-    const authorApi = await apiAs(author);
-    await authorApi.rpc("create_post", { p: { audience: "university", type: "general", body: `Buy exam leaks ${tag}` } });
-    const { data: dm } = await authorApi.rpc("get_or_create_dm", { p_username: friend.username });
-    await authorApi.rpc("send_message", { p_thread: dm, p_body: `Earlier context ${tag}` });
+    await client(ContentService, author.token).createPost({ type: "general", audience: "university", body: `Buy exam leaks ${tag}`, media: [], ventureId: "", societyId: "", pinDays: 0 });
+    const dm = await openDm(author, friend);
+    await client(MessagingService, author.token).sendMessage({ threadId: dm, body: `Earlier context ${tag}`, replyToId: "" });
     await new Promise((r) => setTimeout(r, 50));
-    await authorApi.rpc("send_message", { p_thread: dm, p_body: `Rude message ${tag}` });
+    await client(MessagingService, author.token).sendMessage({ threadId: dm, body: `Rude message ${tag}`, replyToId: "" });
 
     // A reader reports the post; only a thank-you comes back.
     await signInWithPassword(page, reader.email, reader.password);
@@ -84,16 +76,8 @@ test.describe("Reports and /ops", () => {
     await mDialog.getByRole("button", { name: "Send report" }).click();
     await expect(fPage.getByRole("dialog")).toContainText("Thanks, we'll review this.");
 
-    // The moderator turns on two-factor, then works the queue.
-    const mPage = await (await browser.newContext()).newPage();
-    await signInWithPassword(mPage, mod.email, mod.password);
-    await mPage.goto("/settings/security");
-    await mPage.getByRole("button", { name: "Set up two-factor" }).click();
-    const secret = (await mPage.locator("code").first().textContent())?.trim() ?? "";
-    await mPage.getByLabel("Code from the app").fill(totp(secret));
-    await mPage.getByRole("button", { name: "Confirm" }).click();
-    await mPage.getByRole("checkbox", { name: "I've saved these codes" }).check();
-    await mPage.getByRole("button", { name: "Done" }).click();
+    // The moderator (two-factor on through identity, a moderator role) works the queue.
+    const { page: mPage, who: mod } = await staffSession(browser, ["moderator"], { fullName: "Maryam Moderator" });
     await mPage.goto("/ops/reports");
     await expect(mPage.getByTestId("staff-marker").locator("visible=true")).toBeVisible({ timeout: 15_000 });
     const queue = mPage.getByTestId("ops-queue");
@@ -127,8 +111,12 @@ test.describe("Reports and /ops", () => {
     await mPage.getByRole("radio", { name: /^Low/ }).check();
     await mPage.getByRole("button", { name: "Confirm decision" }).click();
     await expect(mPage.getByTestId("case-outcome")).toContainText("Owner warned");
-    const { data: penalties } = await db.from("ranking_adjustments").select("severity").eq("user_id", author.id).order("severity");
-    expect(penalties!.map((p) => p.severity)).toEqual(["low", "medium"]);
+    // Ranking's penalties arrive from trust's case.resolved events.
+    const penalties = await until("both penalties", async () => {
+      const rows = await serviceSql("ranking")<{ severity: string }[]>`select severity from ranking.ranking_adjustments where user_id = ${author.id} order by severity`;
+      return rows.length >= 2 ? rows.map((r) => r.severity) : null;
+    });
+    expect(penalties).toEqual(["low", "medium"]);
     await mPage.goto("/ops/reports?status=resolved");
     await expect(mPage.getByTestId("ops-case").filter({ hasText: `Rude message ${tag}` })).toContainText("Removed");
 
@@ -145,8 +133,8 @@ test.describe("Reports and /ops", () => {
     await axe(aPage, "moderation notice");
 
     // Every decision and claim is in the audit log.
-    const { data: audit } = await db.from("ops_audit_log").select("action").eq("staff_id", mod.id);
-    expect((audit ?? []).map((a) => a.action).sort()).toEqual(["report.claim", "report.claim", "report.remove", "report.warn"]);
+    const audit = await auditOf({ staffId: mod.id }, (r) => r.length >= 4);
+    expect(audit.map((a) => a.action).sort()).toEqual(["report.claim", "report.claim", "report.remove", "report.warn"]);
 
     expect(problems).toEqual([]);
   });

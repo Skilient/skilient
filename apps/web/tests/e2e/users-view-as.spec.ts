@@ -1,14 +1,15 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Browser, type Page } from "@playwright/test";
-import { adminClient, createStudent, hasBackend, signInWithPassword, totp, watchConsole, type TestStudent } from "./support";
+import { expect, test, type Page } from "@playwright/test";
+import { createStudent, hasBackend, serviceSql, watchConsole } from "./support";
+import { auditOf, staffSession, twoFactorPage } from "./staff-helpers";
 
 /**
  * Phase 11 slice 3 (PRD 5.26): a super admin finds a student, reads the record, views the account
  * as the student (read-only, logged, the student is told), then resets the student's two-factor
  * after an identity check. axe in both themes on each new page.
  */
-test.describe("Users, view-as and two-factor reset", () => {
-  test.skip(!hasBackend, "needs the local Supabase stack");
+test.describe("Users, view-as and two-factor reset @slice-d", () => {
+  test.skip(!hasBackend, "needs the E2E stack (pnpm --filter @skilient/e2e-stack serve)");
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== "desktop", "account flows run once, on desktop");
   });
@@ -26,27 +27,11 @@ test.describe("Users, view-as and two-factor reset", () => {
     }
   }
 
-  async function twoFactorPage(browser: Browser, who: TestStudent): Promise<Page> {
-    const page = await (await browser.newContext()).newPage();
-    await signInWithPassword(page, who.email, who.password);
-    await page.goto("/settings/security");
-    await page.getByRole("button", { name: "Set up two-factor" }).click();
-    const secret = (await page.locator("code").first().textContent())?.trim() ?? "";
-    await page.getByLabel("Code from the app").fill(totp(secret));
-    await page.getByRole("button", { name: "Confirm" }).click();
-    await page.getByRole("checkbox", { name: "I've saved these codes" }).check();
-    await page.getByRole("button", { name: "Done" }).click();
-    return page;
-  }
-
   test("search, record, view-as and reset two-factor", async ({ browser }) => {
     test.setTimeout(240_000);
-    const db = adminClient();
     const tag = Math.random().toString(36).slice(2, 8);
-    const admin = await createStudent({ domain: "nutech.edu.pk", fullName: `Sana Superadmin ${tag}` });
+    const { page, who: admin } = await staffSession(browser, ["super_admin"], { fullName: `Sana Superadmin ${tag}` });
     const student = await createStudent({ domain: "nutech.edu.pk", fullName: `Zoya Lockedout ${tag}` });
-    await db.from("staff_roles").insert({ user_id: admin.id, role: "super_admin", granted_by: admin.id });
-    const page = await twoFactorPage(browser, admin);
     const sPage = await twoFactorPage(browser, student);
     const problems = watchConsole(page);
 
@@ -92,14 +77,14 @@ test.describe("Users, view-as and two-factor reset", () => {
     await reset.getByLabel(/^Identity check/).fill("Asked from her university email; confirmed on a video call with her student card");
     await reset.getByRole("button", { name: "Reset two-factor" }).click();
     await expect(reset.getByRole("status")).toContainText("Two-factor was reset");
-    const { data: factors } = await db.auth.admin.mfa.listFactors({ userId: student.id });
-    expect(factors?.factors ?? []).toEqual([]);
+    const factors = await serviceSql("identity")`select 1 from identity.totp_factors where user_id = ${student.id}`;
+    expect(factors).toHaveLength(0);
     await page.reload();
     await expect(page.getByTestId("user-account")).toContainText("Off");
 
-    const { data: audit } = await db.from("ops_audit_log").select("action, reason").eq("staff_id", admin.id).eq("target_id", student.id);
-    expect(audit!.map((a) => a.action).sort()).toEqual(["user.mfa_reset", "view_as.start"]);
-    expect(audit!.find((a) => a.action === "user.mfa_reset")?.reason).toContain("video call");
+    const audit = await auditOf({ staffId: admin.id, targetId: student.id }, (r) => r.length >= 2);
+    expect(audit.map((a) => a.action).sort()).toEqual(["user.mfa_reset", "view_as.start"]);
+    expect(audit.find((a) => a.action === "user.mfa_reset")?.reason).toContain("video call");
     expect(problems).toEqual([]);
   });
 });

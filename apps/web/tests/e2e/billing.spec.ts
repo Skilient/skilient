@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Browser, type Page } from "@playwright/test";
-import { adminClient, currentAgreementVersion, createStudent, hasBackend, PASSWORD, signInWithPassword, totp, watchConsole, type TestStudent } from "./support";
+import { expect, test, type Page } from "@playwright/test";
+import { createStudent, hasBackend, serviceSql, signInWithPassword, watchConsole } from "./support";
+import { AccountRole, freeUniversity, arrange, roleAccount, staffSession, twoFactorPage, verifiedOrg } from "./staff-helpers";
 
 /**
  * Phase 10 (PRD 4a, 4b, 5.24): the simulated gateway end to end. A student starts the free trial, then pays for
@@ -10,8 +11,8 @@ import { adminClient, currentAgreementVersion, createStudent, hasBackend, PASSWO
  * Starter and credits; Explore's refusal opens the upgrade sheet. Staff see the billing tools and gateway
  * readiness, a university owner sees the licence page. Every new screen is checked with axe in both themes.
  */
-test.describe("Billing", () => {
-  test.skip(!hasBackend, "needs the local Supabase stack");
+test.describe("Billing @slice-d", () => {
+  test.skip(!hasBackend, "needs the E2E stack (pnpm --filter @skilient/e2e-stack serve)");
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== "desktop", "account flows run once, on desktop");
   });
@@ -27,27 +28,6 @@ test.describe("Billing", () => {
       const results = await new AxeBuilder({ page }).withTags(RULES).analyze();
       expect(results.violations.map((v) => `${label} (${scheme}) ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
     }
-  }
-
-  async function withTwoFactor(browser: Browser, who: { email: string; password: string }): Promise<Page> {
-    const page = await (await browser.newContext()).newPage();
-    await signInWithPassword(page, who.email, who.password);
-    await page.goto("/settings/security");
-    await page.getByRole("button", { name: "Set up two-factor" }).click();
-    const secret = (await page.locator("code").first().textContent())?.trim() ?? "";
-    await page.getByLabel("Code from the app").fill(totp(secret));
-    await page.getByRole("button", { name: "Confirm" }).click();
-    await page.getByRole("checkbox", { name: "I've saved these codes" }).check();
-    await page.getByRole("button", { name: "Done" }).click();
-    return page;
-  }
-
-  async function createAccount(email: string, meta: Record<string, unknown>): Promise<TestStudent> {
-    const db = adminClient();
-    const { data, error } = await db.auth.admin.createUser({ email, password: PASSWORD, email_confirm: true, user_metadata: meta });
-    if (error || !data.user) throw new Error(`createUser: ${error?.message}`);
-    await db.from("agreement_acceptances").insert({ user_id: data.user.id, version: await currentAgreementVersion(db) });
-    return { id: data.user.id, email, password: PASSWORD, fullName: String(meta.full_name ?? ""), username: "" };
   }
 
   test("a student tries Pro, pays on the simulated checkout and gets a receipt", async ({ page }) => {
@@ -92,8 +72,7 @@ test.describe("Billing", () => {
     }, href!);
     expect(pdf).toEqual({ status: 200, type: "application/pdf" });
 
-    const db = adminClient();
-    const { data: sub } = await db.from("subscriptions").select("status, live, payment_method").eq("subject_id", student.id).eq("status", "active").single();
+    const [sub] = await serviceSql("billing")`select status::text, live, payment_method from billing.subscriptions where subject_id = ${student.id} and status = 'active'`;
     expect(sub).toMatchObject({ status: "active", live: false, payment_method: "card" });
     expect(problems).toEqual([]);
   });
@@ -107,23 +86,17 @@ test.describe("Billing", () => {
     await expect(page.getByTestId("checkout-amount")).toHaveText("PKR 3,499");
     await page.getByTestId("sim-pay-fail").click();
     await expect(page.getByTestId("checkout-result")).toHaveAttribute("data-status", "failed", { timeout: 60_000 });
-    const { count } = await adminClient().from("payments").select("id", { count: "exact", head: true }).eq("subject_id", student.id);
-    expect(count).toBe(0);
+    const payments = await serviceSql("billing")`select 1 from billing.payments where subject_id = ${student.id}`;
+    expect(payments).toHaveLength(0);
   });
 
   test("an organisation on Explore meets the upgrade sheet, then buys Starter and credits", { tag: "@portals" }, async ({ browser }) => {
     test.setTimeout(240_000);
-    const db = adminClient();
     const domain = `bill-${Math.random().toString(36).slice(2, 8)}.example.com`;
-    const admin = await createAccount(`ada@${domain}`, { role: "recruiter", full_name: "Ada Admin" });
-    const { data: org, error } = await db
-      .from("organizations")
-      .insert({ slug: domain.split(".")[0], name: "Bill Co", domain, website: `https://${domain}`, industry: "Software", size: "1-10", city: "Lahore", signer_role: "CEO", status: "verified", created_by: admin.id })
-      .select("id")
-      .single();
-    if (error) throw new Error(error.message);
-    await db.from("org_members").insert({ org_id: org!.id, user_id: admin.id, role: "admin" });
-    const rp = await withTwoFactor(browser, admin);
+    // A verified organisation on Explore (market's own store functions); any account id stands for the staff decision.
+    const decider = await createStudent({ domain: "nutech.edu.pk", fullName: "Dana Decider" });
+    const { admin } = await verifiedOrg(domain, "Bill Co", "Ada Admin", decider.id);
+    const rp = await twoFactorPage(browser, admin);
 
     // Explore: shortlists aren't included, and the refusal opens the upgrade sheet.
     await rp.goto("/recruit/shortlists");
@@ -162,10 +135,7 @@ test.describe("Billing", () => {
 
   test("staff see accounts, revenue and gateway readiness; a university owner sees the licence page", { tag: "@portals" }, async ({ browser }) => {
     test.setTimeout(240_000);
-    const db = adminClient();
-    const staff = await createStudent({ domain: "nutech.edu.pk", fullName: "Sana Staff" });
-    await db.from("staff_roles").insert({ user_id: staff.id, role: "accounts" });
-    const sp = await withTwoFactor(browser, staff);
+    const { page: sp, who: staff } = await staffSession(browser, ["accounts"], { fullName: "Sana Staff" });
     await sp.goto("/ops/billing?q=Bilal");
     await expect(sp.getByRole("heading", { level: 1, name: "Billing" })).toBeVisible();
     await axeBothThemes(sp, "ops billing accounts");
@@ -181,33 +151,20 @@ test.describe("Billing", () => {
     await expect(sp.getByRole("heading", { level: 1, name: "Sana Staff" })).toBeVisible();
     await axeBothThemes(sp, "ops billing account");
 
-    // A university owner (claimed earlier by staff) on the free level.
-    // An unclaimed university with one domain for students and staff, from the end of the list (uni.spec takes the start).
-    const { data: rows } = await db
-      .from("university_domains")
-      .select("university_id, domain, universities!inner(owner_id, university_admins(user_id))")
-      .eq("kind", "both")
-      .is("universities.owner_id", null)
-      .order("domain", { ascending: false })
-      .limit(80);
-    const counts = new Map<string, number>();
-    for (const r of rows ?? []) counts.set(r.university_id, (counts.get(r.university_id) ?? 0) + 1);
-    const free = (r: { universities: unknown }) => ((r.universities as { university_admins?: unknown[] }).university_admins ?? []).length === 0;
-    const pick = (rows ?? []).find((r) => counts.get(r.university_id) === 1 && free(r) && !["nutech.edu.pk", "nu.edu.pk"].includes(r.domain))!;
-    const uni = { id: pick.university_id as string };
-    const dom = { domain: pick.domain as string };
-    const owner = await createAccount(`owner-${Math.random().toString(36).slice(2, 8)}@${dom.domain}`, { role: "university_admin", full_name: "Omar Owner", university_id: uni.id });
-    const { error: adminError } = await db.from("university_admins").insert({ user_id: owner.id, university_id: uni.id, role: "owner" });
-    if (adminError) throw new Error(`university_admins: ${adminError.message}`);
-    await db.from("universities").update({ owner_id: owner.id, claimed_at: new Date().toISOString() }).eq("id", uni.id);
-    const op = await withTwoFactor(browser, owner);
+    // A university owner (claimed by staff) on the free level: an unclaimed university with one domain, from the end of the list (uni.spec takes the start).
+    const uni = await freeUniversity("end");
+    const owner = await roleAccount(AccountRole.UNIVERSITY_ADMIN, `owner-${Math.random().toString(36).slice(2, 8)}@${uni.domain}`, "Omar Owner");
+    await arrange("uni-owner", { userId: owner.id, universityId: uni.id });
+    const op = await twoFactorPage(browser, owner);
     await op.goto("/uni/billing");
     await expect(op.getByTestId("plan-name")).toHaveText("Free (every university)");
     await axeBothThemes(op, "uni billing");
     await op.getByTestId("licence-request-form").getByLabel("Note (PO number, start date, contact)").fill("PO 2026-17, from January");
     await op.getByTestId("licence-request-form").getByRole("button", { name: "Send request" }).click();
     await expect(op.getByText("Sent. The Skilient team will issue the invoice")).toBeVisible();
-    await db.from("universities").update({ owner_id: null, claimed_at: null }).eq("id", uni.id);
-    await db.from("university_admins").delete().eq("user_id", owner.id);
+    // Hand the university back (market's own rows) so other runs can claim it.
+    const market = serviceSql("market");
+    await market`delete from market.university_owners where university_id = ${uni.id}`;
+    await market`delete from market.university_admins where user_id = ${owner.id}`;
   });
 });

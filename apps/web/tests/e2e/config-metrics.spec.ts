@@ -1,14 +1,15 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Browser, type Page } from "@playwright/test";
-import { adminClient, createStudent, hasBackend, signInWithPassword, totp, watchConsole, type TestStudent } from "./support";
+import { expect, test, type Page } from "@playwright/test";
+import { hasBackend, watchConsole } from "./support";
+import { auditOf, staffSession } from "./staff-helpers";
 
 /**
  * Phase 11 slice 4 (PRD 5.26): a super admin saves a new version of a setting (diff, reason,
  * history), a value of the wrong shape is refused, plan prices and the skill dictionary are
  * edited with reasons, and /ops/metrics draws its charts with table views. axe in both themes.
  */
-test.describe("Config and metrics", () => {
-  test.skip(!hasBackend, "needs the local Supabase stack");
+test.describe("Config and metrics @slice-d", () => {
+  test.skip(!hasBackend, "needs the E2E stack (pnpm --filter @skilient/e2e-stack serve)");
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== "desktop", "account flows run once, on desktop");
   });
@@ -26,26 +27,10 @@ test.describe("Config and metrics", () => {
     }
   }
 
-  async function twoFactorPage(browser: Browser, who: TestStudent): Promise<Page> {
-    const page = await (await browser.newContext()).newPage();
-    await signInWithPassword(page, who.email, who.password);
-    await page.goto("/settings/security");
-    await page.getByRole("button", { name: "Set up two-factor" }).click();
-    const secret = (await page.locator("code").first().textContent())?.trim() ?? "";
-    await page.getByLabel("Code from the app").fill(totp(secret));
-    await page.getByRole("button", { name: "Confirm" }).click();
-    await page.getByRole("checkbox", { name: "I've saved these codes" }).check();
-    await page.getByRole("button", { name: "Done" }).click();
-    return page;
-  }
-
   test("versioned settings, prices, skills and metrics", async ({ browser }) => {
     test.setTimeout(240_000);
-    const db = adminClient();
     const tag = Math.random().toString(36).slice(2, 8);
-    const admin = await createStudent({ domain: "nutech.edu.pk", fullName: `Sana Superadmin ${tag}` });
-    await db.from("staff_roles").insert({ user_id: admin.id, role: "super_admin", granted_by: admin.id });
-    const page = await twoFactorPage(browser, admin);
+    const { page, who: admin } = await staffSession(browser, ["super_admin"], { fullName: `Sana Superadmin ${tag}` });
     const problems = watchConsole(page);
 
     // The list, then one setting.
@@ -88,8 +73,8 @@ test.describe("Config and metrics", () => {
     await page.getByRole("form", { name: "New version" }).getByLabel("Reason").fill("Back to the original after the test");
     await page.getByRole("form", { name: "New version" }).getByRole("button", { name: /^Save version/ }).click();
     await expect(page.getByRole("form", { name: "New version" }).getByRole("status")).toContainText(/Saved as version \d+/);
-    const { data: audit } = await db.from("ops_audit_log").select("action").eq("staff_id", admin.id).eq("target_id", "survey.min_latency_ms");
-    expect(audit!.map((a) => a.action)).toEqual(["config.set", "config.set"]);
+    const audit = await auditOf({ staffId: admin.id, targetId: "survey.min_latency_ms" }, (r) => r.length >= 2);
+    expect(audit.map((a) => a.action)).toEqual(["config.set", "config.set"]);
 
     // Plan prices: an unchanged price is refused with a reason.
     await page.goto("/ops/config/plans");

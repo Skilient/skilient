@@ -1,15 +1,17 @@
 import AxeBuilder from "@axe-core/playwright";
 import { readFile } from "node:fs/promises";
-import { expect, test, type Browser, type Page } from "@playwright/test";
-import { adminClient, createStudent, hasBackend, signInWithPassword, totp, watchConsole, type TestStudent } from "./support";
+import { expect, test, type Page } from "@playwright/test";
+import { TrustService } from "@skilient/contracts/trust/v1/trust_pb";
+import { client, createStudent, hasBackend, watchConsole } from "./support";
+import { auditOf, staffSession, twoFactorPage } from "./staff-helpers";
 
 /**
  * Phase 11 slice 1 (PRD 5.26, screen spec 3.11): the ops shell. A super admin works the inbox,
  * grants and removes a staff role (audited, two-factor required), filters the audit log and
  * exports it; every /ops page passes axe in both themes; a moderator sees only their areas.
  */
-test.describe("Ops shell", () => {
-  test.skip(!hasBackend, "needs the local Supabase stack");
+test.describe("Ops shell @slice-d", () => {
+  test.skip(!hasBackend, "needs the E2E stack (pnpm --filter @skilient/e2e-stack serve)");
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== "desktop", "account flows run once, on desktop");
   });
@@ -27,32 +29,15 @@ test.describe("Ops shell", () => {
     }
   }
 
-  /** Signed in with two-factor turned on, so the session is aal2. */
-  async function twoFactorPage(browser: Browser, who: TestStudent): Promise<Page> {
-    const page = await (await browser.newContext({ acceptDownloads: true })).newPage();
-    await signInWithPassword(page, who.email, who.password);
-    await page.goto("/settings/security");
-    await page.getByRole("button", { name: "Set up two-factor" }).click();
-    const secret = (await page.locator("code").first().textContent())?.trim() ?? "";
-    await page.getByLabel("Code from the app").fill(totp(secret));
-    await page.getByRole("button", { name: "Confirm" }).click();
-    await page.getByRole("checkbox", { name: "I've saved these codes" }).check();
-    await page.getByRole("button", { name: "Done" }).click();
-    return page;
-  }
-
   test("a super admin works the inbox, staff roles and the audit log", async ({ browser }) => {
     test.setTimeout(240_000);
-    const db = adminClient();
     const tag = Math.random().toString(36).slice(2, 8);
     const helperName = `Hamza Helper ${tag}`;
-    const admin = await createStudent({ domain: "nutech.edu.pk", fullName: "Sana Superadmin" });
+    const { page, who: admin } = await staffSession(browser, ["super_admin"], { fullName: "Sana Superadmin", contextOptions: { acceptDownloads: true } });
     const helper = await createStudent({ domain: "nutech.edu.pk", fullName: helperName });
     const noTwoFactor = await createStudent({ domain: "nutech.edu.pk", fullName: "Nadia Nofactor" });
-    await db.from("staff_roles").insert({ user_id: admin.id, role: "super_admin", granted_by: admin.id });
-    await db.from("feedback").insert({ user_id: noTwoFactor.id, type: "idea", body: `Inbox idea ${tag}` });
-
-    const page = await twoFactorPage(browser, admin);
+    await client(TrustService, noTwoFactor.token).submitFeedback({ type: "idea", body: `Inbox idea ${tag}`, screenshotPath: "", page: "", device: "", appVersion: "" });
+    // The helper turns on two-factor (identity refuses a staff role without it) and signs in before the grant.
     const helperPage = await twoFactorPage(browser, helper);
     const problems = watchConsole(page);
 
@@ -127,10 +112,10 @@ test.describe("Ops shell", () => {
     const csv = await readFile((await download.path())!, "utf8");
     expect(csv.split("\r\n")[0]).toBe('"id","created_at","staff_id","staff_name","action","target_type","target_id","reason","before","after"');
     expect(csv).toContain(helper.id);
-    const { data: exports } = await db.from("ops_audit_log").select("reason").eq("staff_id", admin.id).eq("action", "audit.export");
-    expect(exports!.map((e) => e.reason)).toContain("Checking the export works");
-    const { data: audit } = await db.from("ops_audit_log").select("action").eq("staff_id", admin.id).eq("target_id", helper.id);
-    expect(audit!.map((a) => a.action).sort()).toEqual(["staff.grant", "staff.revoke"]);
+    const exported = await auditOf({ staffId: admin.id }, (r) => r.some((x) => x.action === "audit.export"));
+    expect(exported.filter((e) => e.action === "audit.export").map((e) => e.reason)).toContain("Checking the export works");
+    const audit = await auditOf({ staffId: admin.id, targetId: helper.id }, (r) => r.length >= 2);
+    expect(audit.map((a) => a.action).sort()).toEqual(["staff.grant", "staff.revoke"]);
 
     // Every /ops area passes axe in both themes inside the shell.
     for (const path of [

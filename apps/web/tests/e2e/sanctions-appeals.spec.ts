@@ -1,14 +1,15 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Browser, type Page } from "@playwright/test";
-import { adminClient, createStudent, hasBackend, signInWithPassword, totp, watchConsole, type TestStudent } from "./support";
+import { expect, test, type Page } from "@playwright/test";
+import { createStudent, hasBackend, signInWithPassword, watchConsole } from "./support";
+import { auditOf, staffSession } from "./staff-helpers";
 
 /**
  * Phase 11 slice 2 (PRD 5.26): a moderator suspends a student (never beyond 7 days); the student
  * sees the banner and appeals; the moderator who decided can't take the appeal; a second
  * moderator overturns it and the suspension is gone. axe in both themes on each new page.
  */
-test.describe("Sanctions and appeals", () => {
-  test.skip(!hasBackend, "needs the local Supabase stack");
+test.describe("Sanctions and appeals @slice-d", () => {
+  test.skip(!hasBackend, "needs the E2E stack (pnpm --filter @skilient/e2e-stack serve)");
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== "desktop", "account flows run once, on desktop");
   });
@@ -26,32 +27,12 @@ test.describe("Sanctions and appeals", () => {
     }
   }
 
-  async function twoFactorPage(browser: Browser, who: TestStudent): Promise<Page> {
-    const page = await (await browser.newContext()).newPage();
-    await signInWithPassword(page, who.email, who.password);
-    await page.goto("/settings/security");
-    await page.getByRole("button", { name: "Set up two-factor" }).click();
-    const secret = (await page.locator("code").first().textContent())?.trim() ?? "";
-    await page.getByLabel("Code from the app").fill(totp(secret));
-    await page.getByRole("button", { name: "Confirm" }).click();
-    await page.getByRole("checkbox", { name: "I've saved these codes" }).check();
-    await page.getByRole("button", { name: "Done" }).click();
-    return page;
-  }
-
   test("suspend, appeal, and a different moderator overturns", async ({ browser }) => {
     test.setTimeout(240_000);
-    const db = adminClient();
     const tag = Math.random().toString(36).slice(2, 8);
-    const first = await createStudent({ domain: "nutech.edu.pk", fullName: `Maria Moderator ${tag}` });
-    const second = await createStudent({ domain: "nutech.edu.pk", fullName: `Nabeel Moderator ${tag}` });
+    const { page: mPage, who: first } = await staffSession(browser, ["moderator"], { fullName: `Maria Moderator ${tag}` });
+    const { page: nPage, who: second } = await staffSession(browser, ["moderator"], { fullName: `Nabeel Moderator ${tag}` });
     const student = await createStudent({ domain: "nutech.edu.pk", fullName: `Saad Student ${tag}` });
-    await db.from("staff_roles").insert([
-      { user_id: first.id, role: "moderator", granted_by: first.id },
-      { user_id: second.id, role: "moderator", granted_by: first.id },
-    ]);
-    const mPage = await twoFactorPage(browser, first);
-    const nPage = await twoFactorPage(browser, second);
     const problems = watchConsole(mPage);
 
     // A moderator finds the account and suspends it; nothing past 7 days is offered.
@@ -116,9 +97,10 @@ test.describe("Sanctions and appeals", () => {
     await sPage.goto("/appeals");
     await expect(sPage.getByTestId("my-appeal")).toContainText("Decision reversed");
 
-    const { data: audit } = await db.from("ops_audit_log").select("action, staff_id").in("staff_id", [first.id, second.id]);
-    const actions = audit!.map((a) => `${a.staff_id === first.id ? "first" : "second"}:${a.action}`).sort();
-    expect(actions).toEqual(["first:sanction.suspend", "second:appeal.claim", "second:appeal.overturned"]);
+    // Both services write the audit (trust's own rows and copies of identity's), so check by set, not by count.
+    const audit = await auditOf({}, (r) => r.some((x) => x.staff_id === second.id && x.action === "appeal.overturned"));
+    const actions = new Set(audit.filter((a) => a.staff_id === first.id || a.staff_id === second.id).map((a) => `${a.staff_id === first.id ? "first" : "second"}:${a.action}`));
+    for (const want of ["first:sanction.suspend", "second:appeal.claim", "second:appeal.overturned"]) expect(actions).toContain(want);
     expect(problems).toEqual([]);
   });
 });

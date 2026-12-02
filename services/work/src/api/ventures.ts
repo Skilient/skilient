@@ -9,6 +9,7 @@ import * as A from "../store/applications";
 import * as R from "../store/reads";
 import * as V from "../store/ventures";
 import { canViewVenture } from "../store/db";
+import { callOf } from "@skilient/platform";
 import { iso, meOf, onward, OptionalUuid, parse, restrictedOf, Uuid, write } from "./util";
 
 const Type = z.enum(["project", "startup"]);
@@ -373,8 +374,9 @@ export function venturesApi(deps: ApiDeps): Partial<ServiceImpl<typeof W.WorkSer
       );
     },
 
-    async ventureCards(req) {
-      const viewer = req.viewerId ? parse(Uuid, req.viewerId) : null;
+    async ventureCards(req, ctx) {
+      // Web asks for the signed-in reader's view (never a viewer id from the browser); services name theirs.
+      const viewer = callOf(ctx).caller === "web" ? meOf(ctx) : req.viewerId ? parse(Uuid, req.viewerId) : null;
       const ids = parse(z.array(Uuid).max(200), req.ventureIds);
       const rows = await R.ventureCards(sql, viewer, ids);
       return create(W.VentureCardsResponseSchema, {
@@ -393,8 +395,13 @@ export function venturesApi(deps: ApiDeps): Partial<ServiceImpl<typeof W.WorkSer
         })),
       });
     },
-    async ventureTitles(req) {
-      const rows = await R.ventureTitles(sql, parse(z.array(Uuid).max(500), req.ventureIds));
+    async ventureTitles(req, ctx) {
+      const ids = parse(z.array(Uuid).max(500), req.ventureIds);
+      // Web gets the titles of ventures the signed-in reader may see; services get every title asked.
+      const rows =
+        callOf(ctx).caller === "web"
+          ? (await R.ventureCards(sql, meOf(ctx), ids)).map((c) => ({ venture_id: c.id, title: c.title }))
+          : await R.ventureTitles(sql, ids);
       return create(W.VentureTitlesResponseSchema, { ventures: rows.map((r) => ({ ventureId: r.venture_id, title: r.title })) });
     },
     async cvFacts(req) {

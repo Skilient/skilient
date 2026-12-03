@@ -176,7 +176,30 @@ export async function createStudent(opts: {
     if (!opts.tour) await people.saveTour({ tour: "student", step: 0, outcome: "skipped" });
   }
   const token = await settle(account.token, account.email, PASSWORD, (g) => (opts.onboarded ?? true ? g.onboardingComplete : g.hasProfile));
+  if (opts.onboarded ?? true) await waitForMemberCopies(account.id);
   return { id: account.id, email: account.email, password: PASSWORD, fullName: opts.fullName, username: opts.onboarded ?? true ? username : "", token };
+}
+
+/**
+ * Waits for every downstream service's event-fed member copy (`work`, `content`, `community`, `ranking`,
+ * `messaging`) to reflect onboarding completion so specs can immediately arrange ventures, posts, events,
+ * scores and DMs without hitting `finish_onboarding` races on busy CI runners.
+ */
+async function waitForMemberCopies(userId: string): Promise<void> {
+  const checks: [string, () => Promise<boolean>][] = [
+    ["work", async () => (await serviceSql("work")<{ ok: boolean }[]>`select (onboarding_complete and university_id is not null) as ok from work.members where user_id = ${userId}`)[0]?.ok === true],
+    ["content", async () => (await serviceSql("content")<{ ok: boolean }[]>`select onboarding_complete as ok from content.members where user_id = ${userId}`)[0]?.ok === true],
+    ["community", async () => (await serviceSql("community")<{ ok: boolean }[]>`select onboarding_complete as ok from community.members where user_id = ${userId}`)[0]?.ok === true],
+    ["ranking", async () => (await serviceSql("ranking")<{ ok: boolean }[]>`select onboarding_complete as ok from ranking.members where user_id = ${userId}`)[0]?.ok === true],
+    ["messaging", async () => (await serviceSql("messaging")<{ ok: boolean }[]>`select (university_id is not null) as ok from messaging.profiles where user_id = ${userId}`)[0]?.ok === true],
+  ];
+  for (let i = 0; i < 120; i++) {
+    const ready = await Promise.all(checks.map(([, fn]) => fn()));
+    if (ready.every(Boolean)) return;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  const missing = (await Promise.all(checks.map(async ([name, fn]) => ((await fn()) ? null : name)))).filter(Boolean);
+  throw new Error(`member copies never caught up for ${userId}: ${missing.join(", ")}`);
 }
 
 /** A fresh access token for an account (signs in through identity). */

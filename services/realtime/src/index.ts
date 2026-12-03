@@ -6,7 +6,7 @@ import { RealtimeService } from "@skilient/contracts/realtime/v1/realtime_pb";
 import { defineService, startCall, type CallerPolicy } from "@skilient/platform";
 import { createHub, type Hub } from "./hub";
 
-let hub: Hub | undefined;
+const hubs: Hub[] = [];
 
 /** Stats is for /ops (trust, W10). */
 export const callers: CallerPolicy<typeof RealtimeService> = { stats: ["trust"] };
@@ -24,7 +24,7 @@ export default defineService({
   async create(deps) {
     const messaging = deps.clients.client(MessagingService);
     const content = deps.clients.client(ContentService);
-    hub = createHub({
+    const hub = createHub({
       sql: deps.database(),
       users: deps.users,
       logger: deps.logger,
@@ -33,17 +33,17 @@ export default defineService({
       // Made at call time: a host without community (and no route to it) still starts; event topics are then refused.
       canListenEvent: async (userId, eventId) => (await deps.clients.client(CommunityService).canListenEvent({ userId, eventId }, startCall() as CallOptions)).allowed,
     });
+    hubs.push(hub);
     await hub.start();
-    deps.http.upgrade("/realtime", (req, socket, head) => hub!.handleUpgrade(req, socket, head));
+    deps.http.upgrade("/realtime", (req, socket, head) => hub.handleUpgrade(req, socket, head));
     return {
       async stats() {
-        const s = hub!.stats();
+        const s = hub.stats();
         return { sockets: s.sockets, subscriptions: s.subscriptions, delivered: BigInt(s.delivered) };
       },
     };
   },
   async close() {
-    await hub?.close();
-    hub = undefined;
+    await hubs.pop()?.close();
   },
 });

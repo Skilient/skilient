@@ -67,6 +67,7 @@ beforeAll(async () => {
 }, 240_000);
 
 afterAll(async () => {
+  await w?.revocations.stop();
   await b?.close();
   await a?.close();
   await stopWorlds(worlds);

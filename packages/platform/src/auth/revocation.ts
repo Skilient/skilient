@@ -78,8 +78,17 @@ export function createRevocationCache(options: { sql: postgres.Sql; windowMs?: n
       timer.unref();
     },
     async stop() {
-      if (timer) clearInterval(timer);
-      await listener?.unlisten();
+      if (timer) {
+        clearInterval(timer);
+        timer = undefined;
+      }
+      const active = listener;
+      listener = undefined;
+      try {
+        await active?.unlisten();
+      } catch {
+        // The underlying pool may already be closed during host teardown.
+      }
       await running;
     },
   };

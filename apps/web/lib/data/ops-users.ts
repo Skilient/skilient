@@ -3,6 +3,7 @@ import "server-only";
 import { dayLabel, eventTime } from "@/lib/format/time";
 import { doc, isRefusal } from "@/lib/services/doc";
 import { identity } from "@/lib/services/identity";
+import { people } from "@/lib/services/people";
 import { trust } from "@/lib/services/trust";
 
 /**
@@ -216,10 +217,42 @@ export type ViewPage = (typeof VIEW_PAGES)[number];
 /** One view-as page, or null when there is no view session (start one first). */
 export async function getViewAsPage(userId: string, page: ViewPage): Promise<{ name: string; doc: Raw } | null> {
   try {
-    // Trust records the page in the one-hour session; the page's own document is the owner's staff read (Q3).
-    await (await trust()).opsViewAsPage({ userId, page });
-    const card = doc<Raw[]>((await (await trust()).opsUserSearch({ query: userId })).json)?.[0];
-    return { name: String(card?.name ?? ""), doc: { account: card ?? {}, page } };
+    const service = await trust();
+    await service.opsViewAsPage({ userId, page });
+    const [found, cards, rec] = await Promise.all([
+      service.opsUserSearch({ query: userId }),
+      (await people()).profileCards({ userIds: [userId] }).catch(() => null),
+      page === "notifications" ? service.opsUserRecord({ userId }).catch(() => null) : Promise.resolve(null),
+    ]);
+    const card = doc<Raw[]>(found.json)?.[0] ?? {};
+    const p = cards?.users[0];
+    const name = String(p?.fullName || card.name || "");
+    if (page === "notifications") {
+      const views = (rec ? (doc<Raw>(rec.json)?.views as Raw[] | undefined) : undefined) ?? [];
+      return {
+        name,
+        doc: {
+          items: views.map((v) => ({
+            type: "account_viewed",
+            entity_type: "view_session",
+            entity_id: v.id ?? "",
+            data: { viewed_at: v.started_at ?? "", reason: v.reason ?? "" },
+            created_at: v.started_at ?? "",
+          })),
+        },
+      };
+    }
+    return {
+      name,
+      doc: {
+        ...card,
+        name: name || null,
+        username: p?.username || card.username || null,
+        university: p?.universityName || card.university || null,
+        department: p?.department || null,
+        graduation_year: p?.graduationYear || null,
+      },
+    };
   } catch (err) {
     if (isRefusal(err, "42501")) return null;
     throw err;

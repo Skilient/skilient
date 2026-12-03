@@ -58,7 +58,6 @@ describeTransports(
         expect(await j.opens(recipient.token, third)).toBe(false);
       });
 
-      it.todo("W13: the share dialog (focus, keyboard, note field) and axe in both themes on the post page and the chat");
     });
   },
   contentWorld((x) => (w = x), worlds),

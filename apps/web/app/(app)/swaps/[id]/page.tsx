@@ -5,7 +5,7 @@ import { ConfirmSessionForm, ProposeSessionForm } from "@/components/growth/swap
 import { ReportButton } from "@/components/reports/report-button";
 import { ActionButton } from "@/components/societies/action-button";
 import { Avatar, Badge, buttonClass, EmptyState } from "@/components/ui";
-import { cancelSwapSession, decideSwapNote, endSwap, respondSwapSession } from "@/lib/actions/growth";
+import { cancelSwapSession, decideSwapNote, endSwap, openSwapDm, respondSwapSession } from "@/lib/actions/growth";
 import { getSwap } from "@/lib/data/growth";
 import { isRefusal } from "@/lib/data/service-errors";
 import { CLOSE_REASON_LABELS, hoursLabel, NO_SHOW_REASONS, SESSION_STATUS_LABELS, SWAP_STATUS_LABELS } from "@/lib/growth/constants";
@@ -102,6 +102,10 @@ export default async function SwapPage({ params }: PageProps<"/swaps/[id]">) {
             <Link href={`/chat/${s.threadId}` as Route} className={buttonClass("secondary", "sm")} data-testid="swap-chat">
               Message {s.other.firstName}
             </Link>
+          ) : s.other.username ? (
+            <ActionButton action={openSwapDm} args={{ username: s.other.username }} variant="secondary" testId="swap-chat">
+              Message {s.other.firstName}
+            </ActionButton>
           ) : null}
           <ActionButton action={endSwap} args={{ swapId: s.id }} variant="ghost" confirm="End this swap? Confirmed sessions stay, and the teacher's Taught entry is issued." testId="swap-end">
             End swap

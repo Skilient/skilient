@@ -125,7 +125,7 @@ export const callers: CallerPolicy<typeof WorkService> = {
   opsGithubResync: WEB,
   opsSaveProofTask: WEB,
   ventureCards: ["content", "market", "web"],
-  ventureTitles: ["messaging", "credentials", "web"],
+  ventureTitles: ["content", "messaging", "credentials", "web"],
   noticeFacts: ["notify"],
   reportTargets: ["trust"],
   appealSubjects: ["trust"],

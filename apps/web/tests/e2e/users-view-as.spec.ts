@@ -84,7 +84,10 @@ test.describe("Users, view-as and two-factor reset @slice-d", () => {
 
     const audit = await auditOf({ staffId: admin.id, targetId: student.id }, (r) => r.length >= 2);
     expect(audit.map((a) => a.action).sort()).toEqual(["user.mfa_reset", "view_as.start"]);
-    expect(audit.find((a) => a.action === "user.mfa_reset")?.reason).toContain("video call");
+    // Identity keeps its own free-text audit reason (events carry ids only, W10).
+    const [idAudit] = await serviceSql("identity")<{ reason: string }[]>`
+      select reason from identity.audit_log where staff_id = ${admin.id} and target_id = ${student.id} and action = 'user.mfa_reset' order by created_at desc limit 1`;
+    expect(idAudit?.reason).toContain("video call");
     expect(problems).toEqual([]);
   });
 });

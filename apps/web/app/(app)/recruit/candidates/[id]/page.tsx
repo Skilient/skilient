@@ -137,7 +137,21 @@ export default async function CandidatePage({ params }: PageProps<"/recruit/cand
             ) : null}
           </>
         ) : (
-          <p className="text-body-sm text-text-muted">This student has no signed CV yet.</p>
+          <>
+            {candidate.live_skills?.length ? (
+              <section aria-labelledby="skills-h" className="flex flex-col gap-3">
+                <h2 id="skills-h" className="text-h3">Skills with evidence</h2>
+                <ul className="flex flex-col gap-2" data-testid="candidate-skills">
+                  {candidate.live_skills.map((s) => (
+                    <li key={s.id} className="flex flex-wrap items-center gap-2">
+                      <SkillChip name={s.name} level={s.level as SkillLevel} aiAssisted={s.ai_assisted} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+            <p className="text-body-sm text-text-muted">This student has no signed CV yet.</p>
+          </>
         )}
       </article>
 

@@ -72,8 +72,6 @@ describeTransports(
         expect(rows.reduce((n, r) => n + r.ticks + r.crosses, 0)).toBe(1);
       });
 
-      it.todo("W13: the strip under every surveyable post with Yes and No and nothing to dismiss, the \"Answered\" state with Change, and axe");
-      it.todo("W13: the Insights dialog's upgrade explanation for a free author");
     });
   },
   contentWorld((x) => (w = x), worlds),

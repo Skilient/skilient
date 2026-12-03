@@ -41,11 +41,23 @@ export function studentFixtures(): Promise<{ student: TestStudent; fixtures: Par
   return cached;
 }
 
+async function untilOnboarded<T>(run: () => Promise<T>): Promise<T> {
+  for (let i = 0; i < 60; i++) {
+    try {
+      return await run();
+    } catch (e) {
+      if (!String(e).includes("finish_onboarding") || i === 59) throw e;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+  throw new Error("unreachable");
+}
+
 async function makeStudentFixtures(): Promise<{ student: TestStudent; fixtures: Partial<SweepFixtures> }> {
   const student = await createStudent({ domain: "nutech.edu.pk", fullName: "Sweep Student" });
   const [venture, post, profile] = await Promise.all([
-    client(WorkService, student.token).createVenture({ type: "project", title: "Sweep timetable", description: "A timetable planner for every batch's classes and labs." }),
-    client(ContentService, student.token).createPost({ type: "general", audience: "university", body: "Sweep post" }),
+    untilOnboarded(() => client(WorkService, student.token).createVenture({ type: "project", title: "Sweep timetable", description: "A timetable planner for every batch's classes and labs." })),
+    untilOnboarded(() => client(ContentService, student.token).createPost({ type: "general", audience: "university", body: "Sweep post" })),
     client(PeopleService, student.token).getMyProfile({}),
   ]);
   const unis = await client(PeopleService, student.token).listUniversities({ domain: "nutech.edu.pk" });

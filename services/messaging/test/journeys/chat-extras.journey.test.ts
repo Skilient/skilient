@@ -67,7 +67,6 @@ describeTransports(
         aTab.close();
       });
 
-      it.todo("W13: the typing indicator (a page-to-page ping over the thread topic) and the reply, reaction and pin controls, axe in both themes");
     });
   },
   messagingWorld((x) => (w = x), worlds),

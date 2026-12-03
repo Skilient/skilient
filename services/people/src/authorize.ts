@@ -22,7 +22,7 @@ export const callers: CallerPolicy<typeof PeopleService> = {
   profileCards: SERVICES,
   resolveUsernames: SERVICES,
   filterByName: ["community", "market"],
-  studentsByName: ["billing"],
+  studentsByName: ["billing", "trust"],
   relations: SERVICES,
   reportTargets: ["trust"],
   claimLaunchRecipients: ["notify"],

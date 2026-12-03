@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { openDm } from "@/lib/actions/chat";
 import { actionContext } from "@/lib/actions/context";
 import { proofAction } from "@/lib/actions/proof-run";
 import { fail, type ActionResult } from "@/lib/actions/result";
@@ -197,3 +198,10 @@ export const decideSwapNote = command("swaps.note_decide", z.object({ noteId: uu
   await w.decideSwapNote({ noteId: v.noteId, approve: v.approve });
   return null;
 });
+
+/** Opens (or creates) the DM for an accepted swap and redirects to /chat/[id]. */
+export async function openSwapDm(input: unknown): Promise<ActionResult> {
+  const parsed = z.object({ username: z.string().trim().toLowerCase().regex(/^[a-z0-9_]{3,30}$/) }).safeParse(input);
+  if (!parsed.success) return fail("invalid_input", "That person doesn't exist.");
+  return openDm(parsed.data.username);
+}

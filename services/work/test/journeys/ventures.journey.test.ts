@@ -53,7 +53,6 @@ describeTransports(
         expect(dm.threadId).not.toBe("");
       });
 
-      it.todo("W13: the create stepper, the Apply sheet, the requests inbox and axe in both themes");
     });
 
     describe("W5 hand-off", () => {

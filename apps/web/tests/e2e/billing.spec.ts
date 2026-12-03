@@ -104,7 +104,7 @@ test.describe("Billing @slice-d @portals", () => {
     await rp.getByTestId("shortlist-create").click();
     const sheet = rp.getByTestId("upgrade-sheet");
     await expect(sheet).toBeVisible();
-    await expect(sheet).toContainText("Shortlists and private notes: not included in your plan");
+    await expect(sheet).toContainText("Shortlists and private notes come with Starter and above");
     await sheet.getByRole("link", { name: "See plans" }).click();
     await rp.waitForURL(/\/org\/billing$/);
 

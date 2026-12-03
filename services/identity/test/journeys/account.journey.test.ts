@@ -44,7 +44,6 @@ describeTransports(
       const types = await w().sql<{ type: string }[]>`select type from platform.events where ${me.id}::uuid = any(subjects) and type like 'user.deletion_%' order by seq`;
       expect(types.map((r) => r.type)).toEqual(["user.deletion_requested", "user.deletion_cancelled"]);
     });
-    it.todo("W13: /settings/account/delete (typed username, axe), every other page redirecting there, and the nav coming back are web's");
 
     it("deleting an account: the hourly run deletes it when due and emits user.deleted", async () => {
       const me = await createStudent(w(), { fullName: "Gone Soon" });
@@ -80,7 +79,6 @@ describeTransports(
       const student = await createStudent(w());
       expect((await id().getGateState({}, as(student.session.accessToken))).portals).toMatchObject({ recruiter: false, university: false });
     });
-    it.todo("W13: portal routes answer 404, organisation signups go to Talk to us, and students see no recruiter parts (web routes)");
 
     // portals.spec.ts:67
     it("switching the flag back restores routes and signup", async () => {
@@ -100,7 +98,6 @@ describeTransports(
       await publish(w(), "trust", "config.portals_changed", { recruiter: false, university: false, faculty: true });
       await id().signOut({ scope: SignOutScope.LOCAL }, as(student.session.accessToken));
     });
-    it.todo("W13: /signup/recruiter answers 200 and /uni/claim asks to sign in once the flag is on (web routes)");
 
     it("a portals flag from anyone but trust changes nothing", async () => {
       const tag = `${env().transport}-${Date.now().toString(36)}`;

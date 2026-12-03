@@ -75,6 +75,8 @@ export async function startInvoiceCheckout(input: z.input<typeof invoiceSchema>)
 
 const simulateSchema = z.object({ sessionId: uuid, outcome: z.enum(["card", "wallet", "fail", "cancel"]) });
 
+const SIM_OUTCOME = { card: "paid", wallet: "paid", fail: "failed", cancel: "cancelled" } as const;
+
 export async function simulatePayment(input: z.input<typeof simulateSchema>): Promise<ActionResult<{ next: string }>> {
   const ctx = await actionContext("billing.simulate_payment");
   const v = simulateSchema.safeParse(input);
@@ -83,7 +85,7 @@ export async function simulatePayment(input: z.input<typeof simulateSchema>): Pr
     return fail("invalid_input", "Reload the page and try again.");
   }
   return serviceAction(ctx, async () => {
-    await (await billing()).completeSimulatedCheckout({ sessionId: v.data.sessionId, outcome: v.data.outcome });
+    await (await billing()).completeSimulatedCheckout({ sessionId: v.data.sessionId, outcome: SIM_OUTCOME[v.data.outcome] });
     return { next: `/billing/return/${v.data.sessionId}` };
   });
 }

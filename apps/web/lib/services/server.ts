@@ -9,7 +9,7 @@ import { cache } from "react";
 import { requestIdFrom } from "@/lib/log";
 import { newRequestId } from "@/lib/request-id";
 import { sessionCookieNames, verifyAccessToken, type AccessClaims } from "./session";
-import { PATH_HEADER, safeNext, STALE_COOKIE } from "./stale";
+import { PATH_HEADER, safeNext, STALE_COOKIE, tokenTag } from "./stale";
 import { bind, ServiceError, type CallIdentity } from "./transport";
 
 /**
@@ -40,7 +40,7 @@ export async function svc<S extends DescService>(service: S): Promise<Client<S>>
         try {
           return await (method as (...a: unknown[]) => Promise<unknown>).apply(target, args);
         } catch (error) {
-          if (error instanceof ServiceError && error.reason === "user_token_invalid") await staleToken();
+          if (error instanceof ServiceError && error.reason === "user_token_invalid") await staleToken(who.userToken!);
           throw error;
         }
       };
@@ -48,9 +48,9 @@ export async function svc<S extends DescService>(service: S): Promise<Client<S>>
   }) as unknown as Client<S>;
 }
 
-async function staleToken(): Promise<void> {
+async function staleToken(token: string): Promise<void> {
   const [h, jar] = await Promise.all([headers(), cookies()]);
-  if (jar.get(STALE_COOKIE)) return;
+  if (jar.get(STALE_COOKIE)?.value === tokenTag(token)) return;
   redirect(`/api/session/refresh?next=${encodeURIComponent(safeNext(h.get(PATH_HEADER)))}` as Route);
 }
 

@@ -80,7 +80,8 @@ export async function startFileServer(port: number): Promise<FileServer> {
       const bytes = store.read(url);
       if (!bytes) return void res.writeHead(404, cors).end();
       const mime = inner.files.get(`${bucket}/${u.pathname.split("/").slice(2).join("/")}`)?.mime ?? "application/octet-stream";
-      res.writeHead(200, { ...cors, "content-type": mime, "cache-control": "no-store" });
+      const extra: Record<string, string> = bucket === "cv-exports" ? { "content-disposition": 'attachment; filename="skilient-cv.pdf"' } : {};
+      res.writeHead(200, { ...cors, ...extra, "content-type": mime, "cache-control": "no-store" });
       return void res.end(req.method === "HEAD" ? undefined : Buffer.from(bytes));
     }
     res.writeHead(405, cors).end();

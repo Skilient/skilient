@@ -179,8 +179,11 @@ test.describe("Posts", () => {
     const event = page.getByTestId("post").filter({ hasText: `Hack night ${tag}` });
     await expect(event).toBeVisible();
     await expect(page.getByTestId("post").filter({ hasText: `Best study spot ${tag}?` })).toHaveCount(0);
-    await event.getByRole("button", { name: "Going" }).click();
-    await expect(event.getByText("1 going · 0 interested")).toBeVisible();
+    await expect(async () => {
+      const going = event.getByRole("button", { name: "Going" });
+      if ((await going.getAttribute("aria-pressed")) !== "true") await going.click();
+      await expect(event.getByText("1 going · 0 interested")).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 20_000 });
     await expect(event.getByRole("button", { name: "Going" })).toHaveAttribute("aria-pressed", "true");
     await axe(page, "feed (events filter)");
 
@@ -204,8 +207,10 @@ test.describe("Posts", () => {
     await voterPage.goto("/feed?tab=global&filter=ventures");
     const invite = voterPage.getByTestId("post").filter({ hasText: `Solar cart ${tag}` });
     await expect(invite.getByTestId("invite")).toContainText("Electrical engineer");
-    await invite.getByRole("link", { name: "Apply" }).click();
-    await expect(voterPage).toHaveURL(new RegExp(`/ventures/${ventureId}$`));
+    await expect(async () => {
+      if (!new RegExp(`/ventures/${ventureId}$`).test(voterPage.url())) await invite.getByRole("link", { name: "Apply" }).click();
+      await expect(voterPage).toHaveURL(new RegExp(`/ventures/${ventureId}$`), { timeout: 3_000 });
+    }).toPass({ timeout: 20_000 });
 
     // Venture updates take images too.
     await page.goto(`/ventures/${ventureId}/updates`);

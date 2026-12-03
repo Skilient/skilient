@@ -120,6 +120,15 @@ export async function verifiedSociety(president: TestStudent, officers: TestStud
     const { inviteId } = await client(CommunityService, president.token).inviteOfficer({ societyId, username: o.username, title: "General Secretary", termStart: today, termEnd: later });
     await client(CommunityService, o.token).answerSocietyInvite({ inviteId, accept: true });
   }
+  const officerIds = [president.id, ...officers.map((o) => o.id)];
+  await eventually("content's copy of the verified society and officers", async () => {
+    const content = serviceSql("content");
+    const [soc] = await content`select 1 from content.societies where society_id = ${societyId} and status = 'verified'`;
+    const rows = await content`
+      select 1 from content.group_members
+       where kind = 'society' and group_id = ${societyId} and user_id = any(${officerIds}::uuid[]) and role in ('officer', 'president')`;
+    return Boolean(soc) && rows.length === officerIds.length;
+  });
   const [s] = await serviceSql("community")<{ slug: string }[]>`select slug from community.societies where id = ${societyId}`;
   return { id: societyId, slug: s!.slug, name };
 }

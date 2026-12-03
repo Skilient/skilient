@@ -132,8 +132,6 @@ describeTransports(
         expect((await cr().recordWaiting({}, h.read(zara.token))).count).toBe(0);
       });
 
-      it.todo("W13: /me/record, /record/[username], /verify/[code], /verify/transcript/[id], the society's Record tab and /ops/record, axe in both themes");
-      it.todo("W13: the empty Record points to the next society event (community's events list)");
       // W10: a revoked entry's appeal is test/journeys/record-appeal.journey.test.ts (this world can't host trust).
     });
 
@@ -200,7 +198,7 @@ describeTransports(
         ).toBe("pdf_missing");
       });
 
-      it.todo("W13: /me/cv, /cv/[username]?t=, /verify and the ATS PDF in every template (Chromium in the render job), axe in both themes");
+      it.todo("W14: move CV and Record PDF rendering from web into credentials' render job");
     });
 
     describe("hand-offs left for W8", () => {

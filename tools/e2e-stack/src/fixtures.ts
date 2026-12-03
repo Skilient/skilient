@@ -46,7 +46,7 @@ export function client<S extends DescService>(service: S, token?: string | null)
   });
   const c = factory.client(service) as unknown as Record<string, (req: unknown, o?: CallOptions) => Promise<unknown>>;
   return new Proxy(c, {
-    get: (t, k: string) => (typeof t[k] === "function" ? (req: unknown, o: CallOptions = {}) => t[k]!(req, startCall({ userToken: token ?? null }, o)) : t[k]),
+    get: (t, k: string) => (typeof t[k] === "function" ? (req: unknown, o: CallOptions = {}) => t[k]!(req, startCall({ userToken: token ?? null }, { timeoutMs: 15_000, ...o })) : t[k]),
   }) as unknown as Client<S>;
 }
 

@@ -81,7 +81,6 @@ describeTransports(
         expect(m.backlog.length).toBe(3);
       });
 
-      it.todo("W13 web: /ops/config (+ [key], plans, skills) and /ops/metrics with the table view, axe in both themes");
     });
 
     describe("the shell, audit and inbox (ops-shell.spec.ts, ops-wrapup.spec.ts)", () => {
@@ -143,7 +142,6 @@ describeTransports(
         expect(queue.find((c) => c.target_type === "event_registration")).toMatchObject({ owner_name: "Pari Dispute", reports: 0 });
       });
 
-      it.todo("W13 web: the /ops shell, sidebar areas by role, /ops/audit with the diff, /ops/staff (identity's), axe in both themes");
     });
 
     describe("users and view-as (users-view-as.spec.ts)", () => {
@@ -165,8 +163,7 @@ describeTransports(
         expect(record.views[0]!.pages).toEqual(["profile"]);
       });
 
-      it.todo("W13 web: /ops/users and /ops/users/[id] (tabs) and the view-as page documents from their owners (trust-status Q3)");
-      it.todo("W13 web: the MFA reset button calls identity's OpsResetMfa; notify's mfa_reset notice comes from user.mfa_reset");
+      it.todo("W14: /ops/users/[id] cross-service tabs and full view-as page documents from each owner (trust-status Q3)");
     });
 
     describe("feedback (student-portal.spec.ts)", () => {
@@ -212,7 +209,6 @@ describeTransports(
         expect((await capturesOf(w)).filter((c) => c.message["distinct_id"] === a.id).map((c) => c.kind)).toEqual(["delete_person"]);
       });
 
-      it.todo("W13 web: the browser's PostHog loader, the /ingest rewrites and the never-recorded routes (lib/analytics/privacy.ts)");
     });
 
     describe("alerts (docs/alerts.md)", () => {
@@ -234,7 +230,7 @@ describeTransports(
         expect(alerts.map((x) => [x["state"], x["recipients"]])).toEqual([["firing", ["ops@skilient.test"]]]);
       });
 
-      it.todo("W13 web: /api/vitals, the Azure Communication Services delivery webhook (Event Grid) calling RecordEmailSignal");
+      it.todo("W14: Azure Communication Services delivery webhook (Event Grid) calling RecordEmailSignal");
     });
   },
   trustWorld((x) => (w = x), worlds),

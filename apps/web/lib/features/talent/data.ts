@@ -3,6 +3,7 @@ import "server-only";
 import { cache } from "react";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { market, marketDoc } from "@/lib/services/market";
+import { work } from "@/lib/services/work";
 import type { OrgPlan } from "@/lib/features/organizations/data";
 import type { ContactStatus, TalentFilters, TierKey } from "@/lib/recruit/constants";
 
@@ -74,8 +75,24 @@ export interface Candidate {
     thread_id: string | null;
   } | null;
   shortlists: { id: string; name: string }[];
+  live_skills?: { id: string; name: string; level: number; ai_assisted: boolean }[];
 }
-export const getCandidate = async (id: string): Promise<Candidate> => marketDoc<Candidate>((m) => m.recruitCandidate({ studentId: id }));
+export const getCandidate = async (id: string): Promise<Candidate> => {
+  const c = await marketDoc<Candidate>((m) => m.recruitCandidate({ studentId: id }));
+  if (c.cv) return c;
+  const w = await work();
+  const s = await w.skillsOf({ userIds: [id] }).catch(() => null);
+  const rows = (s?.skills ?? []).filter((x) => x.level >= 1);
+  if (!rows.length) return c;
+  const cat = await w.skillCatalogue({ skillIds: rows.map((x) => x.skillId) }).catch(() => null);
+  const names = new Map((cat?.skills ?? []).map((k) => [k.id, k.name]));
+  return {
+    ...c,
+    live_skills: rows
+      .map((x) => ({ id: x.skillId, name: names.get(x.skillId) ?? x.skillId, level: x.level, ai_assisted: x.aiAssisted }))
+      .sort((a, b) => b.level - a.level || a.name.localeCompare(b.name)),
+  };
+};
 
 export interface ActivityItem {
   kind: "viewed" | "contact_sent" | "shortlisted" | "noted" | "invited_to_apply" | "hired";

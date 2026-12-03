@@ -207,13 +207,16 @@ test.describe("Growth: paths, proof tasks, skill swap @slice-c", () => {
     await tPage.goto("/swaps?tab=teach");
     await tPage.getByTestId("swap-request").filter({ hasText: `Hira Learn ${tag}` }).getByTestId("swap-accept").click();
     await expect(tPage.getByTestId("swap-request").filter({ hasText: `Hira Learn ${tag}` })).toHaveCount(0);
-    // The DM is messaging's, made from work's swap event: the swap row learns its thread a moment later.
-    const swap = await eventually("the swap's DM", async () => {
-      const [r] = await work()<{ id: string; thread_id: string | null; status: string }[]>`
-        select id::text, thread_id::text, status from work.swaps where teacher_id = ${teacher.id} and learner_id = ${learner.id}`;
-      return r?.thread_id ? r : null;
+    // The DM is messaging's, allowed on demand once work's swap event lands in messaging.dm_allowances.
+    const [swap] = await work()<{ id: string; status: string }[]>`
+      select id::text, status from work.swaps where teacher_id = ${teacher.id} and learner_id = ${learner.id}`;
+    expect(swap?.status).toBe("accepted");
+    const [a, b] = [teacher.id, learner.id].sort();
+    await eventually("the swap's DM allowance", async () => {
+      const [row] = await serviceSql("messaging")<{ reason: string }[]>`
+        select reason from messaging.dm_allowances where user_id_a = ${a}::uuid and user_id_b = ${b}::uuid and reason = 'swap'`;
+      return row ?? null;
     });
-    expect(swap.status).toBe("accepted");
 
     // The learner proposes a session; the teacher accepts it.
     await lPage.goto(`/swaps/${swap.id}`);

@@ -3,7 +3,7 @@ import { defineService, type Consumer } from "@skilient/platform";
 import type postgres from "postgres";
 import { createApi } from "./api";
 import { callers } from "./authorize";
-import { contentPort, mediaPort, peoplePort, venturePort } from "./ports";
+import { contentPort, mediaPort, orgPort, peoplePort, venturePort } from "./ports";
 import { copiesConsumer } from "./store/copies";
 
 let sql: postgres.Sql | undefined;
@@ -31,6 +31,7 @@ export default defineService({
       people: peoplePort(deps.clients),
       content: contentPort(deps.clients),
       ventures: venturePort(deps.clients),
+      orgs: orgPort(deps.clients),
       // Chat images are media's (W9); MEDIA_CHECKS=off keeps the path rule for tests that don't host media.
       ...(process.env["MEDIA_CHECKS"] === "off" ? {} : { media: mediaPort(deps.clients) }),
     });

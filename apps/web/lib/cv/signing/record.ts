@@ -6,7 +6,7 @@
  * Web APIs only: shared by the Edge Function, the verify page and the Node tests.
  */
 import { canonicalBytes } from "./canonical.ts";
-import { fromBase64Url, isoSeconds, newCode, sha256, toBase64Url, type SignatureCheck } from "./sign.ts";
+import { fromBase64Url, isoSeconds, sha256, toBase64Url, type SignatureCheck } from "./sign.ts";
 
 export interface RecordEnvelope {
   v: 1;

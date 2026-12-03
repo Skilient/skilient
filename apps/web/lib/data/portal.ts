@@ -1,5 +1,6 @@
 import "server-only";
 
+import { unstable_rethrow } from "next/navigation";
 import { cache } from "react";
 import type { Portals } from "@/lib/auth/gate";
 import type { Tier } from "@/components/ui/tier-badge";
@@ -23,12 +24,17 @@ export interface TourState {
 /** One people call per request: UI state, tips seen and the tour's progress. */
 const learnState = cache(async (tour: string) => (await people()).learnState({ tour }));
 
+const orNull = (e: unknown) => {
+  unstable_rethrow(e);
+  return null;
+};
+
 export const getTourState = cache(async (tour: "student" | "faculty" | "recruiter" | "uni_admin"): Promise<TourState> => {
-  const t = (await learnState(tour).catch(() => null))?.tour;
+  const t = (await learnState(tour).catch(orNull))?.tour;
   return { started: t?.started === true, step: t?.step ?? 0, completed: t?.completed === true, skipped: t?.skipped === true };
 });
 
-export const getSeenTips = cache(async (): Promise<Set<string>> => new Set((await learnState("student").catch(() => null))?.tipsSeen ?? []));
+export const getSeenTips = cache(async (): Promise<Set<string>> => new Set((await learnState("student").catch(orNull))?.tipsSeen ?? []));
 
 export async function tipSeen(id: TipId): Promise<boolean> {
   return (await getSeenTips()).has(id);
@@ -75,7 +81,7 @@ const NO_TODO: TodoCounts = { total: 0, requests: 0, applications: 0, invites: 0
 export const getProgressCard = cache(async (userId: string): Promise<ProgressCard> => {
   void userId;
   const p = await people();
-  const [a, todo, list, state, score] = await Promise.all([p.nextBestAction({}), p.todoCounts({}).catch(() => null), p.gettingStarted({}).catch(() => null), learnState("student").catch(() => null), getMyScore()]);
+  const [a, todo, list, state, score] = await Promise.all([p.nextBestAction({}), p.todoCounts({}).catch(orNull), p.gettingStarted({}).catch(orNull), learnState("student").catch(orNull), getMyScore()]);
   const ui = new Map((state?.ui ?? []).map((r) => [r.key, JSON.parse(r.valueJson || "null") as unknown]));
   const c = {
     items: (list?.items ?? []).map((i) => ({ key: i.key, label: i.label, href: i.href, done: i.done, points: i.hasPoints ? i.points : null, note: i.note || null })),

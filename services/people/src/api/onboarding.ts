@@ -24,7 +24,7 @@ import { refused } from "../refusals";
 import {
   classmates,
   completeOnboarding,
-  departmentOptions,
+  departmentOptionsWithUsed,
   getOnboarding,
   saveGithubStep,
   saveLookingForStep,
@@ -64,8 +64,8 @@ export function onboardingApi(deps: ApiDeps): Partial<ServiceImpl<typeof PeopleS
     },
 
     async departmentOptions(_req, ctx) {
-      const v = await departmentOptions(sql, meOf(ctx));
-      return { ownList: v?.own_list ?? false, departmentId: v?.department_id ?? "", departments: v?.departments ?? [] };
+      const v = await departmentOptionsWithUsed(sql, meOf(ctx));
+      return { ownList: v?.own_list ?? false, departmentId: v?.department_id ?? "", departments: v?.departments ?? [], usedDepartments: v?.used_departments ?? [] };
     },
 
     async classmates(req, ctx) {

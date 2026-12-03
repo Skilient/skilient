@@ -139,11 +139,6 @@ describeTransports(
       });
     });
 
-    describe("web's half (W13)", () => {
-      it.todo("W13: /recruit (search filters, the candidate drawer, the contact sheet), /org (members, plan, company page, API keys shown once), /companies/[slug], Settings -> Privacy's recruiter parts, axe in both themes");
-      it.todo("W13: /api/v1 (bearer token hashed before market sees it, 60 a minute) and the reference in docs/recruiter-api.md");
-    });
-
     describe("students' recruiter settings follow the portal (people's portal journey, W11's part)", () => {
       it("who viewed my profile and blocked companies: refused while the portal is off, there when it is on", async () => {
         const boss = await h.staff("Sara Settings", ["super_admin", "accounts"]);

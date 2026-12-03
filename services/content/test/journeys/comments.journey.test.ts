@@ -83,7 +83,6 @@ describeTransports(
         expect((await j.cards(commenter.token, [postId]))[0]!.authorMuted).toBe(false);
       });
 
-      it.todo("W13: the post page's \"No comments yet\", the reply box, the Pinned by the author label, the Undo toast and the Friends -> Blocked list, axe in both themes");
     });
   },
   contentWorld((x) => (w = x), worlds),

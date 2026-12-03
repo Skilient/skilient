@@ -146,7 +146,6 @@ describeTransports(
         await drain(w);
       });
 
-      it.todo("W13: the event stepper (steps left, the date fields), the register sheet, the ticket's QR, the check-in console (camera, typed code, busy form), the close-out tab, the CSV download, axe in both themes");
     });
   },
   communityWorld((x) => (w = x), worlds),

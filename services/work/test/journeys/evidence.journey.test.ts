@@ -59,7 +59,6 @@ describeTransports(
         expect(drawer.proofs.map((p) => p.kind).sort()).toEqual(["contribution", "endorsement", "endorsement"]);
       });
 
-      it.todo("W13: the contribution sheet's skill checkboxes, the level badges and the drawer, axe in both themes");
     });
 
     describe("endorsements.spec: endorse a teammate, the endorsee sees and hides it, limits hold", () => {
@@ -87,7 +86,6 @@ describeTransports(
         expect((await work().endorsementsFor({ userId: b.id }, read(b.token))).endorsements.map((e) => e.hidden)).toEqual([true]);
       });
 
-      it.todo("W13: the endorse sheet and the profile's Endorsements list, axe in both themes");
     });
 
     describe("the credentials spec: upload, staff review in /ops, outcome on the profile", () => {
@@ -113,8 +111,6 @@ describeTransports(
         expect(audit!.action).toBe("credential.approve");
       });
 
-      it.todo("W13: the reviewer's page asks work for the PDF's signed link (stored privately, opened by the student and through work: credential-files.journey.test.ts)");
-      it.todo("W13: the upload form, /ops/evidence and the profile's credentials, axe in both themes");
     });
 
     describe("code-checks.spec: request from the drawer, answer, graded in /ops, L4", () => {
@@ -149,7 +145,6 @@ describeTransports(
         await expect(work().requestCodeCheck({ skillId: "python" }, as(s.token))).rejects.toSatisfy((e) => refusalReason(e) === "check_passed");
       });
 
-      it.todo("W13: the drawer's Code check button, the timed answer page and /ops grading, axe in both themes");
     });
   },
   workWorld((x) => (w = x), worlds),

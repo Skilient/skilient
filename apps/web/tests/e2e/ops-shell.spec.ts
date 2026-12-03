@@ -103,7 +103,7 @@ test.describe("Ops shell @slice-d", () => {
     await expect(auditRow).toHaveCount(1);
     // Staff roles are identity's: trust's view holds the row's ids, and the full row stays with identity (W10).
     await expect(auditRow).toContainText("staff.grant");
-    await auditRow.getByText("Before and after").click();
+    await auditRow.getByText("Before and after", { exact: true }).click();
     await expect(auditRow).toContainText("kept by the identity service");
     await axeBothThemes(page, "audit");
 

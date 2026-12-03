@@ -23,7 +23,13 @@ export interface MyUni {
   entitlements: Record<string, boolean>;
   limits: Record<string, number | null>;
 }
-export const getMyUni = cache(() => marketDoc<MyUni | null>((m) => m.myUni({})));
+export const getMyUni = cache(async (): Promise<MyUni | null> => {
+  const uni = await marketDoc<MyUni | null>((m) => m.myUni({}));
+  if (!uni) return null;
+  if (uni.plan) return { ...uni, limits: uni.limits ?? {} };
+  const ov = await (await billing()).billingOverview({ subject: "university" }).then((r) => doc<{ subscription?: { tier?: string } | null }>(r.json)).catch(() => null);
+  return { ...uni, plan: ov?.subscription?.tier || "free", limits: uni.limits ?? {} };
+});
 
 export interface ClaimState {
   university_id: string;

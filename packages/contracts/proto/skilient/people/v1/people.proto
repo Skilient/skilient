@@ -536,6 +536,8 @@ message DepartmentOptionsResponse {
   bool own_list = 1;
   string department_id = 2;
   repeated Department departments = 3;
+  // Distinct non-empty department names used by students at the viewer's university (leaderboard filter names).
+  repeated string used_departments = 4;
 }
 
 message ClassmatesRequest {

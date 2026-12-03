@@ -80,8 +80,6 @@ describeTransports(
         for (const t of [aTab, bTab, cTab]) t.close();
       });
 
-      it.todo("W13: the Message button on a profile, the empty state, the composer (Enter sends, sending marks), the image picker, axe in both themes");
-      it.todo("W13: web re-encodes the image before media stores it, and the chat page asks messaging for signed links (storage and the link rule: images.journey.test.ts)");
     });
 
     describe("chat.spec: a DM whose other member deleted their account still loads, read-only", () => {
@@ -107,7 +105,6 @@ describeTransports(
         expect(people.people.map((p) => [p.name, p.isMe])).toEqual([["Kiran Stays", true]]);
       });
 
-      it.todo("W13: the closed banner replaces the composer (no Message field) and axe on the thread");
     });
   },
   messagingWorld((x) => (w = x), worlds),

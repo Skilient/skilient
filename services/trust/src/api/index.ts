@@ -269,15 +269,39 @@ export function createApi(deps: ApiDeps): ServiceImpl<typeof T.TrustService> {
       await staff(deps, ctx, null);
       const q = req.query.trim().toLowerCase();
       if (Array.from(q).length < 2) return create(T.OpsUserSearchResponseSchema, { json: "[]" });
-      const found = await findAccount(deps, ctx, q);
-      if (!found) return create(T.OpsUserSearchResponseSchema, { json: "[]" });
       const call = onward(ctx);
-      const [cards, emails, active] = await Promise.all([deps.ports.cards([found], call), deps.ports.emails([found], call).catch(() => new Map<string, string>()), S.activeRestriction(sql, found)]);
-      const c = cards.get(found);
+      const [direct, byName] = await Promise.all([
+        findAccount(deps, ctx, q),
+        !q.includes("@") && !Uuid.safeParse(q).success ? deps.ports.studentsByName(q.replace(/^@/, ""), 25, call).catch(() => []) : Promise.resolve([]),
+      ]);
+      const ids = [...new Set([...(direct ? [direct] : []), ...byName])].slice(0, 25);
+      if (ids.length === 0) return create(T.OpsUserSearchResponseSchema, { json: "[]" });
+      const [cards, emails, restrictions] = await Promise.all([
+        deps.ports.cards(ids, call),
+        deps.ports.emails(ids, call).catch(() => new Map<string, string>()),
+        sql<{ user_id: string; kind: string }[]>`
+          select distinct on (user_id) user_id::text, kind
+            from trust.sanctions
+           where user_id = any(${ids}::uuid[]) and kind in ('suspend', 'ban') and lifted_at is null and (until is null or until > now())
+           order by user_id, kind = 'ban' desc, until desc nulls first`,
+      ]);
+      const activeBy = new Map(restrictions.map((r) => [r.user_id, r.kind]));
       return create(T.OpsUserSearchResponseSchema, {
-        json: JSON.stringify([
-          { user_id: found, name: c?.name ?? null, username: c?.username ?? null, email: emails.get(found) ?? null, role: c?.role ?? null, university: c?.universityName || null, status: c?.status ?? null, restriction: active?.kind ?? null },
-        ]),
+        json: JSON.stringify(
+          ids.map((uid) => {
+            const c = cards.get(uid);
+            return {
+              user_id: uid,
+              name: c?.name ?? null,
+              username: c?.username ?? null,
+              email: emails.get(uid) ?? null,
+              role: c?.role ?? null,
+              university: c?.universityName || null,
+              status: c?.status ?? null,
+              restriction: activeBy.get(uid) ?? null,
+            };
+          }),
+        ),
       });
     },
     async opsUserRecord(req, ctx) {

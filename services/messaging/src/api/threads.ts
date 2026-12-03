@@ -23,20 +23,24 @@ import { iso, meOf, onward, parse, Uuid, write } from "./util";
 /** Threads: DMs, the chat list, the badge, team chats, people, mute, read marks; and market's contact DMs. */
 export function threadsApi(deps: ApiDeps): Partial<ServiceImpl<typeof MessagingService>> {
   const { sql } = deps;
-  /** The chat-list rows as messages: names and avatars from people (one batch call), team chat titles from work (one). */
+  /** The chat-list rows as messages: names and avatars from people (one batch call), team chat titles from work (one), org labels from market (one). */
   const threadMessages = async (rows: ThreadRow[], ctx: HandlerContext) => {
     const others = [...new Set(rows.map((r) => r.other_id).filter((x): x is string => x !== null))];
     const ventures = [...new Set(rows.map((r) => r.venture_id).filter((x): x is string => x !== null))];
-    const [people, titles] = await Promise.all([
+    const orgIds = [...new Set(rows.map((r) => r.org_id).filter((x): x is string => x !== null))];
+    const [people, titles, orgs] = await Promise.all([
       others.length ? deps.people.cards(others, onward(ctx)) : Promise.resolve(new Map()),
       ventures.length ? deps.ventures.titles(ventures, onward(ctx)) : Promise.resolve(new Map<string, string>()),
+      orgIds.length && deps.orgs ? deps.orgs.names(orgIds, onward(ctx)).catch(() => new Map<string, string>()) : Promise.resolve(new Map<string, string>()),
     ]);
     return rows.map((r) => {
       const o = r.other_id ? people.get(r.other_id) : undefined;
+      const orgName = r.org_id ? orgs.get(r.org_id) : undefined;
+      const personName = o?.fullName ?? "Deleted account";
       return {
         id: r.id,
         type: r.type,
-        title: r.type === "group" ? (titles.get(r.venture_id!) ?? "Venture chat") : (o?.fullName ?? "Deleted account"),
+        title: r.type === "group" ? (titles.get(r.venture_id!) ?? "Venture chat") : orgName ? `${personName} · ${orgName}` : personName,
         username: r.other_visible ? (o?.username ?? "") : "",
         avatarPath: r.other_visible ? (o?.avatarPath ?? "") : "",
         ventureId: r.venture_id ?? "",

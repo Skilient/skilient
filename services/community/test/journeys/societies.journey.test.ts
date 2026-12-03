@@ -113,7 +113,6 @@ describeTransports(
         expect(await usernameOf(w, president.id)).toBeTruthy();
       });
 
-      it.todo("W13: the request stepper (steps left, the proof upload), the live name check while typing, /ops/societies, the setup checklist, the membership form, the round form, the composer's Post as, the Societies feed chip, axe in both themes");
     });
   },
   communityWorld((x) => (w = x), worlds),

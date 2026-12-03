@@ -74,7 +74,6 @@ describeTransports(
         expect(await onBoard(mate.token, owner.id)).toEqual([true, true, true, true]);
       });
 
-      it.todo("W13 web: the board page with its filters, the score page, tier badges on profiles, post cards and Explore, axe in both themes");
     });
 
     describe("ranking-ops.spec", () => {
@@ -135,7 +134,6 @@ describeTransports(
         ]);
       });
 
-      it.todo("W13 web: /ops evidence?tab=ranking (queue, case page, claim and decide) and /ops/exam-periods, axe in both themes");
       // W10 trust: the ranking flags in the /ops inbox and trust's case decisions are test/journeys/ranking-trust.journey.test.ts.
     });
 

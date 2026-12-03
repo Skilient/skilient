@@ -78,6 +78,7 @@ describeTransports(
       const cards = await work("content").ventureCards({ viewerId: mate.id, ventureIds: [ventureId] }, env().call());
       expect(cards.cards.map((c) => [c.title, c.isMember, c.members])).toEqual([["Contract Robotics", true, 2]]);
       expect((await work("messaging").ventureTitles({ ventureIds: [ventureId] }, env().call())).ventures).toEqual([expect.objectContaining({ ventureId, title: "Contract Robotics" })]);
+      expect((await work("content").ventureTitles({ ventureIds: [ventureId] }, env().call())).ventures).toEqual([expect.objectContaining({ ventureId, title: "Contract Robotics" })]);
       // Web asks as the signed-in reader (W13): a member sees the card and the title, and a viewer id in the request is ignored.
       const mine = await work().ventureCards({ viewerId: owner.id, ventureIds: [ventureId] }, read(mate.token));
       expect(mine.cards.map((c) => [c.title, c.isMember])).toEqual([["Contract Robotics", true]]);

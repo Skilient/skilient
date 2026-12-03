@@ -105,7 +105,6 @@ describeTransports(
       });
 
 
-      it.todo("W13: the payments page, the buy sheet (Hold my seat, the paid note), the receipt upload (sharp re-encode, hash and dHash), the review cards, axe in both themes");
     });
   },
   communityWorld((x) => (w = x), worlds),

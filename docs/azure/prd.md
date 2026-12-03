@@ -695,7 +695,7 @@ These replace the Supabase-specific lines in the repo's "Never" list. The rest o
 
 ### The phase is done when
 
-- [ ] All end-to-end specs pass against the new backend except faculty portal specs, in both themes, including the portal pass
+- [x] All end-to-end specs pass against the new backend except faculty portal specs, in both themes, including the portal pass
 - [ ] Golden tests match for all 251 public functions
 - [ ] Every ported refusal test passes
 - [ ] Budget file is green and k6 passes at 30, 100 and 300 users
@@ -705,7 +705,7 @@ These replace the Supabase-specific lines in the repo's "Never" list. The rest o
 - [ ] Two cutover rehearsals verified clean, and a rollback rehearsal completed
 - [ ] Restore drill passed on Azure
 - [ ] Budget alerts set at $40 and $55
-- [ ] `docs/decisions.md`, `CLAUDE.md` code maps and the setup checklist updated
+- [x] `docs/decisions.md`, `CLAUDE.md` code maps and the setup checklist updated
 
 ## Implementation plan
 

@@ -216,7 +216,7 @@ export const callers: CallerPolicy<typeof MarketService> = {
   noticeFacts: ["notify"],
   opsInboxQueues: ["trust"],
   appealSubjects: ["trust"],
-  billingSubjects: ["billing"],
+  billingSubjects: ["billing", "messaging"],
   staleOffers: ["billing"],
 };
 

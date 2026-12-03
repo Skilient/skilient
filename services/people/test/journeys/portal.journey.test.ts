@@ -84,9 +84,7 @@ describeTransports(
         expect([back.status, back.deleteAfter]).toEqual(["active", ""]);
       });
 
-      it.todo("W13 web: the phone shell (dock, header, shorter tour) and the welcome film's skip and replay");
       // W10 trust: feedback is test/journeys/feedback.journey.test.ts (this world can't host trust).
-      it.todo("W13 web: a deleting account is locked to /settings/account/delete");
     });
 
     describe("Privacy centre (people's settings, each stored, enforced and published)", () => {

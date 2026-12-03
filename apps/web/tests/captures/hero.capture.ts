@@ -1,9 +1,9 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { ContentService } from "@skilient/contracts/content/v1/content_pb";
 import sharp from "sharp";
-import { adminClient, createStudent, signInWithPassword, type TestStudent } from "../e2e/support";
+import { client, createStudent, serviceSql, signInWithPassword } from "../e2e/support";
 
 /**
  * Real product captures for the marketing pages (docs/marketing-design-plan.md B5). Runs the
@@ -63,24 +63,15 @@ async function shootClip(page: Page, name: string, clip: { x: number; y: number;
   return out as Shot;
 }
 
-function apiAs(student: TestStudent) {
-  const url = process.env.E2E_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const api = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } });
-  return api.auth.signInWithPassword({ email: student.email, password: student.password }).then(() => api);
-}
-
 /** n fictional readers who ticked `dimension` on a post. */
 async function ticks(postId: string, dimension: string, n: number, tag: string) {
-  const db = adminClient();
-  const { data: q } = await db.from("micro_survey_questions").select("id").eq("dimension", dimension).order("id").limit(1).single();
+  const db = serviceSql("content");
+  const [q] = await db<{ id: string }[]>`select id from content.micro_survey_questions where dimension = ${dimension} order by id limit 1`;
   for (let i = 0; i < n; i++) {
     const r = await createStudent({ domain: "nutech.edu.pk", fullName: `Sample Reader ${tag}${i}` });
-    const a = await db.from("micro_survey_assignments").insert({ post_id: postId, user_id: r.id, question_id: q!.id, dimension });
-    if (a.error) throw new Error(a.error.message);
-    const s = await db.from("micro_survey_responses").insert({
-      post_id: postId, user_id: r.id, question_id: q!.id, dimension, answer: true, latency_ms: 6000, weight: 1, locked_at: new Date().toISOString(),
-    });
-    if (s.error) throw new Error(s.error.message);
+    await db`insert into content.micro_survey_assignments (post_id, user_id, question_id, dimension) values (${postId}::uuid, ${r.id}::uuid, ${q!.id}::uuid, ${dimension})`;
+    await db`insert into content.micro_survey_responses (post_id, user_id, question_id, dimension, answer, latency_ms, weight, locked_at)
+             values (${postId}::uuid, ${r.id}::uuid, ${q!.id}::uuid, ${dimension}, true, 6000, 1, now())`;
   }
 }
 
@@ -95,23 +86,20 @@ test("hero: the University Feed on a phone, before and after the tick", async ({
   const textA = "Our React build took 4 minutes. Caching dependencies in CI and splitting out the admin pages got it to 40 seconds. Config diff is in our repo.";
   const textB = "Shipped: our lab booking app is live for second-year CS students.";
   // Earlier runs' sample posts would show up twice.
-  await adminClient().from("posts").delete().like("body", "Our React build took 4 minutes%");
-  await adminClient().from("posts").delete().like("body", "%lab booking app%");
-  const postB = (await (await apiAs(usman)).rpc("create_post", { p: { type: "general", audience: "university", body: textB, media: [] } })).data as string;
-  const postA = (await (await apiAs(hira)).rpc("create_post", { p: { type: "general", audience: "university", body: textA, media: [] } })).data as string;
+  const db = serviceSql("content");
+  await db`delete from content.posts where body like 'Our React build took 4 minutes%' or body like '%lab booking app%'`;
+  const postB = (await client(ContentService, usman.token).createPost({ type: "general", audience: "university", body: textB })).postId;
+  const postA = (await client(ContentService, hira.token).createPost({ type: "general", audience: "university", body: textA })).postId;
   expect(postA && postB).toBeTruthy();
   await ticks(postA, "informative", 11, "a");
   await ticks(postB, "interesting", 14, "b");
-  const db = adminClient();
-  const { data: q } = await db.from("micro_survey_questions").select("id").eq("text", "Was this informative?").single();
-  await db.from("micro_survey_assignments").insert({ post_id: postA, user_id: reader.id, question_id: q!.id, dimension: "informative" });
+  const [q] = await db<{ id: string }[]>`select id from content.micro_survey_questions where text = 'Was this informative?' limit 1`;
+  await db`insert into content.micro_survey_assignments (post_id, user_id, question_id, dimension) values (${postA}::uuid, ${reader.id}::uuid, ${q!.id}::uuid, 'informative')`;
   // The reader already answered post B, so only post A asks a question.
-  const { data: qb } = await db.from("micro_survey_questions").select("id").eq("dimension", "interesting").order("id").limit(1).single();
-  await db.from("micro_survey_assignments").insert({ post_id: postB, user_id: reader.id, question_id: qb!.id, dimension: "interesting" });
-  await db.from("micro_survey_responses").insert({
-    post_id: postB, user_id: reader.id, question_id: qb!.id, dimension: "interesting", answer: true, latency_ms: 6000, weight: 1,
-    locked_at: new Date().toISOString(),
-  });
+  const [qb] = await db<{ id: string }[]>`select id from content.micro_survey_questions where dimension = 'interesting' order by id limit 1`;
+  await db`insert into content.micro_survey_assignments (post_id, user_id, question_id, dimension) values (${postB}::uuid, ${reader.id}::uuid, ${qb!.id}::uuid, 'interesting')`;
+  await db`insert into content.micro_survey_responses (post_id, user_id, question_id, dimension, answer, latency_ms, weight, locked_at)
+           values (${postB}::uuid, ${reader.id}::uuid, ${qb!.id}::uuid, 'interesting', true, 6000, 1, now())`;
 
   const context = await browser.newContext({ viewport: { width: SCREEN, height: 844 }, deviceScaleFactor: DPR, reducedMotion: "reduce" });
   const page = await context.newPage();

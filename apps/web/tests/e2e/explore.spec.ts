@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
 import { WorkService } from "@skilient/contracts/work/v1/work_pb";
-import { client, createStudent, hasBackend, signInWithPassword, watchConsole, type TestStudent } from "./support";
+import { client, createStudent, hasBackend, signInWithPassword, watchConsole } from "./support";
 
 /**
  * Phase 3 slice 8 (PRD 5.10): one search box over people, projects and startups; the URL

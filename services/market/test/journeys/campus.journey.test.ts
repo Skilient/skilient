@@ -100,7 +100,6 @@ describeTransports(
         expect((await notices(cs.token)).map((n) => n.type)).toContain("content_restored");
       });
 
-      it.todo("W13: /uni (home, people, settings, ecosphere editor with the live contrast check, announcements, events, fairs, moderation), /u/[slug], /events/[id]/check-in's rotating QR, /fairs/[id], CSV and PDF exports, axe in both themes");
 
       it("a fair's queue: concurrent joins get unique positions; a call opens a DM labelled with the company", async () => {
         const boss = await h.staff("Sara Fair", ["super_admin", "accounts"]);

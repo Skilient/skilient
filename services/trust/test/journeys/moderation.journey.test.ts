@@ -143,7 +143,6 @@ describeTransports(
         expect((await noticesOf(w, owner.id)).filter((n) => n.type === "appeal_decided").map((n) => n.data)).toEqual([{ outcome: "overturned", decision_type: "report_case" }]);
       });
 
-      it.todo("W13 web: the report sheet on posts, comments, messages, profiles, ventures, societies, events and entries; /ops/reports and /moderation/[id], axe in both themes");
     });
 
     describe("sanctions and appeals (sanctions-appeals.spec.ts)", () => {
@@ -209,7 +208,6 @@ describeTransports(
         expect((await caseOn(w, postId))!.status).toBe("removed");
       });
 
-      it.todo("W13 web: /ops/sanctions, /ops/appeals and /appeals, the restriction banner, axe in both themes");
     });
   },
   trustWorld((x) => (w = x), worlds),

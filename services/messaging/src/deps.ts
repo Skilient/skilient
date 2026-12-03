@@ -11,6 +11,8 @@ export interface ApiDeps {
   people: PeoplePort;
   content: ContentPort;
   ventures: VenturePort;
+  /** Organisation names for recruiter contact DMs (market's BillingSubjects, W11). */
+  orgs?: OrgPort;
   /** Chat images (media, W9); absent where media isn't hosted (tests with MEDIA_CHECKS=off): the path rule only. */
   media?: MediaPort;
 }
@@ -54,6 +56,11 @@ export interface ContentPort {
 /** Venture titles for team chats (work's batch read, W5). */
 export interface VenturePort {
   titles(ventureIds: readonly string[], call: unknown): Promise<Map<string, string>>;
+}
+
+/** Organisation names for recruiter contact DMs (market's batch read, W11). */
+export interface OrgPort {
+  names(orgIds: readonly string[], call: unknown): Promise<Map<string, string>>;
 }
 
 /** Until work serves its batch read (W5), a team chat is titled "Venture chat". */

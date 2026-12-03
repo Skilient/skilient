@@ -76,8 +76,6 @@ describeTransports(
         expect(e!.processed).toBe(true);
       });
 
-      it.todo("W13: the OAuth state per user and the callback refusing another's state; the signature check on deliveries (web verifies, then calls RecordGithubWebhook)");
-      it.todo("W13: onboarding's Connect GitHub step and skipping it; the settings page, axe in both themes");
     });
 
     describe("growth.spec: paths", () => {
@@ -142,7 +140,6 @@ describeTransports(
         expect(json<{ status: string; verified_by: string }>(await work().myTask({ attemptId: second }, read(s.token))).verified_by).toBe("peer");
       });
 
-      it.todo("W13: /me/paths, the square drawer, /me/tasks and the review page, axe in both themes");
     });
 
     describe("growth.spec: skill swap", () => {
@@ -177,7 +174,6 @@ describeTransports(
       });
 
       // W8: the Taught entry from swap.closed is held by services/credentials/test/journeys/record-cv.journey.test.ts.
-      it.todo("W13: /swaps tabs, the swap page and the profile's notes, axe in both themes");
     });
   },
   workWorld((x) => (w = x), worlds),

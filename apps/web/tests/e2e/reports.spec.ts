@@ -44,7 +44,10 @@ test.describe("Reports and /ops @slice-d", () => {
     await signInWithPassword(page, reader.email, reader.password);
     await page.goto("/feed");
     const card = page.getByTestId("post").filter({ hasText: `Buy exam leaks ${tag}` });
-    await card.getByRole("button", { name: "More for this post" }).click();
+    await expect(async () => {
+      if (!(await card.getByRole("button", { name: "Report" }).isVisible())) await card.getByRole("button", { name: "More for this post" }).click();
+      await expect(card.getByRole("button", { name: "Report" })).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
     await card.getByRole("button", { name: "Report" }).click();
     const dialog = page.getByRole("dialog", { name: "Report this post" });
     await dialog.getByRole("radio", { name: "Spam" }).check();

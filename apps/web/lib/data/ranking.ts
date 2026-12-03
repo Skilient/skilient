@@ -106,9 +106,11 @@ export async function getLeaderboardMe(f: BoardFilters): Promise<BoardMe> {
 export async function getLeaderboardFilters(): Promise<{ departments: string[]; batches: number[] }> {
   const [f, me] = await Promise.all([(await ranking()).leaderboardFilters({}), getCurrentUser()]);
   if (!f.departmentHashes.length || !me?.universityId) return { departments: [], batches: [...f.batches] };
-  // The reader's university's own department list (people's DepartmentOptions), and the shared default list.
+  // The reader's university's own department list and free-text student departments (people's DepartmentOptions), plus the shared default list.
   const options = await (await people()).departmentOptions({}).catch(() => null);
-  const names = [...new Set([...(options?.departments ?? []).map((d) => d.name), ...DEPARTMENTS].map((n) => n.trim()).filter(Boolean))];
+  const names = [
+    ...new Set([...(options?.departments ?? []).map((d) => d.name), ...(options?.usedDepartments ?? []), ...DEPARTMENTS].map((n) => n.trim()).filter(Boolean)),
+  ];
   const byHash = new Map(names.map((n) => [createHash("sha256").update(n, "utf8").digest("hex"), n]));
   const departments = f.departmentHashes.map((h) => byHash.get(h)).filter((n): n is string => Boolean(n)).sort((a, b) => a.localeCompare(b));
   return { departments, batches: [...f.batches] };
@@ -174,19 +176,23 @@ const num = (v: unknown): number => (v === null || v === undefined ? 0 : Number(
 async function evidenceNames(s: Json): Promise<Record<string, Record<string, unknown>>> {
   const ev = (s.evidence ?? {}) as Record<string, string[] | undefined>;
   const skills = ((s.names ?? {}) as Json).skills as Record<string, unknown> | undefined;
+  const skillItems = arr((((s.components ?? {}) as Json).skills as Json | undefined)?.items);
+  const missingSkills = [...new Set(skillItems.map((k) => String(k.skill_id ?? "")).filter((id) => id && !skills?.[id]))];
   const ventures = ev.ventures ?? [];
   const peopleIds = ev.people ?? [];
   const credentialIds = ev.credentials ?? [];
   const recordIds = ev.record ?? [];
   const postIds = (ev.posts ?? []).slice(0, 50);
-  const [vt, cards, creds, rec, posts] = await Promise.all([
+  const [sk, vt, cards, creds, rec, posts] = await Promise.all([
+    missingSkills.length ? (await work()).skillCatalogue({ skillIds: missingSkills }).catch(() => null) : null,
     ventures.length ? (await work()).ventureTitles({ ventureIds: ventures }).catch(() => null) : null,
     peopleIds.length ? cardsFor(peopleIds) : null,
     credentialIds.length ? (await work()).myCredentials({}).catch(() => null) : null,
     recordIds.length ? (await credentials()).myRecord({}).catch(() => null) : null,
     postIds.length ? (await svc(ContentService)).postCards({ postIds }).catch(() => null) : null,
   ]);
-  const out: Record<string, Record<string, unknown>> = { skills: skills ?? {}, ventures: {}, people: {}, credentials: {}, record: {}, posts: {} };
+  const out: Record<string, Record<string, unknown>> = { skills: { ...(skills ?? {}) }, ventures: {}, people: {}, credentials: {}, record: {}, posts: {} };
+  for (const k of sk?.skills ?? []) out.skills![k.id] = k.name;
   for (const v of vt?.ventures ?? []) out.ventures![v.ventureId] = v.title;
   for (const [id, c] of cards ?? []) out.people![id] = { name: c.name, username: c.username };
   for (const k of creds?.credentials ?? []) out.credentials![k.id] = k.title;

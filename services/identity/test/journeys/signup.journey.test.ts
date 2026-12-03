@@ -55,7 +55,6 @@ describeTransports(
       expect(gate).toMatchObject({ hasProfile: true, role: AccountRole.STUDENT, universityId: NUTECH.id, onboardingComplete: false, onboardingStep: 1, agreementAccepted: true, emailAllowed: true, status: "active" });
       expect(gateFlagsOf(v.session!.accessToken)).toMatchObject({ has_profile: true, onboarding_complete: false, onboarding_step: 1 });
     });
-    it.todo("W13: the form names the university (\"Signing up as a student of ...\") and the browser console stays clean (web and people's university names)");
 
     // auth.spec.ts:61
     it("personal and unknown email domains are refused", async () => {
@@ -65,7 +64,6 @@ describeTransports(
       await expect(signUp(unknown)).rejects.toSatisfy(refusedWith("university_not_on_skilient")); // "Your university isn't on Skilient yet."
       expect([await accountsAt(personal), await accountsAt(unknown)]).toEqual([0, 0]);
     });
-    it.todo("W13: the signup form shows the refusal as the address is typed (web's detection, before any call)");
 
     // auth.spec.ts:70
     it("the server refuses a personal email even without the form's check", async () => {
@@ -96,7 +94,6 @@ describeTransports(
       await expect(signIn(existing.email, "Another-Passw0rd-99")).rejects.toSatisfy(refusedWith("invalid_credentials"));
       expect((await signIn(existing.email)).session?.accessToken).toBeTruthy();
     });
-    it.todo("W13: web maps the already_registered refusal to \"This email is already registered. Sign in instead.\"");
 
     // auth.spec.ts:86
     it("confirming from the email link in a second tab advances the first", async () => {
@@ -116,7 +113,6 @@ describeTransports(
       const gate = await id().getGateState({}, as(first.accessToken));
       expect(gate).toMatchObject({ hasProfile: true, onboardingComplete: false, onboardingStep: 1 });
     });
-    it.todo("W13: the first tab notices the confirmation on its own (web polls), and the email carries a link (identity's email carries the code only)");
 
     // auth.spec.ts:378
     it("a refused Google account is told to use its university account", async () => {
@@ -135,7 +131,6 @@ describeTransports(
       expect(ok.newAccount).toBe(true);
       expect((await id().getGateState({}, as(ok.session!.accessToken))).universityId).toBe(NUTECH.id);
     });
-    it.todo("W13: /auth/callback?error=access_denied redirects to /signin?error=google_domain and shows the message (web route)");
 
     // marketing.spec.ts:219
     it("live, personal, unknown and not-live domains; a request is sent once", async () => {
@@ -159,7 +154,6 @@ describeTransports(
       expect((await id().getGateState({}, as(s.accessToken))).universityId).toBe(closed.id);
     });
     // The university request sent once is people's and covered by its contract test (people.test.ts, "signed-out university requests").
-    it.todo("W13: the landing field's wording (\"X isn't on Skilient yet\", \"We don't recognise this university\")");
 
     it("sign-up refusals carry codes and create nothing (breached, short, signed-out gate)", async () => {
       const email = unique(NUTECH.domain);

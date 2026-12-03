@@ -281,12 +281,12 @@ test.describe("Recruiter portal @slice-d", { tag: "@portals" }, () => {
     await s1page.reload();
     await expect(s1page.getByTestId("stage")).toHaveText("Hired");
     await expect(s1page.getByTestId("history").locator("li")).toHaveCount(5);
-    // Explore doesn't waive the hiring fee: it is invoiced at once (billing's hire fee, copied onto market's hire).
-    const hire = await until("the invoiced hire", async () => {
-      const [h] = await serviceSql("market")`select kind, fee_status, org_id::text as org_id from market.hires where org_id = ${orgId}`;
-      return h?.["fee_status"] === "invoiced" ? h : null;
+    // Explore doesn't waive the hiring fee: billing invoices it from market's hire.recorded event.
+    const hire = await until("the invoiced hire fee", async () => {
+      const [h] = await serviceSql("billing")`select kind, status, org_id::text as org_id from billing.hire_fees where org_id = ${orgId}`;
+      return h?.["status"] === "invoiced" ? h : null;
     });
-    expect(hire).toMatchObject({ kind: "intern", fee_status: "invoiced" });
+    expect(hire).toMatchObject({ kind: "intern", status: "invoiced" });
 
     // Plan and team pages render for an admin.
     await rp.goto("/org/plan");

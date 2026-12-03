@@ -43,7 +43,6 @@ describeTransports(
       expect((await signIn(student.email, fresh)).session?.accessToken).toBeTruthy();
       await expect(id().resetPassword({ token: token!, newPassword: "Another-Passw0rd-2026" }, env().call())).rejects.toSatisfy(refusedWith("reset_link_expired"));
     });
-    it.todo("W13: a mail scanner's GET of the reset page spends nothing, and the page asks for Continue before the form (web route)");
 
     // auth.spec.ts:135
     it("change the password in settings: current password checked, other devices signed out", async () => {
@@ -65,7 +64,6 @@ describeTransports(
       expect((await signIn(student.email, fresh)).session?.accessToken).toBeTruthy();
       expect(await activity(student.id)).toContain("password_changed");
     });
-    it.todo("W13: the session cookie is __Secure- prefixed, Secure and SameSite=Lax (web sets the cookie)");
 
     // auth.spec.ts:169
     it("sign out, then sign in as another student: zero residue, other tabs follow", async () => {
@@ -84,7 +82,6 @@ describeTransports(
       expect((await id().backupCodesRemaining({}, as(bSession.accessToken))).remaining).toBe(0);
       expect(bSession.sessionId).not.toBe(aSession.sessionId);
     });
-    it.todo("W13: the composer draft, sessionStorage and localStorage are cleared and other tabs follow the sign-out (browser state)");
 
     // auth.spec.ts:202
     it("wrong passwords slow sign-in down but never lock it, and the emailed code always works", async () => {
@@ -121,7 +118,6 @@ describeTransports(
       const byCode = (await signInWithCode(code)).session!;
       expect(await id().getGateState({}, as(byCode.accessToken))).toMatchObject({ onboardingComplete: true }); // lands on the feed
     });
-    it.todo("W13: the sign-in and code pages pass axe and show the wait on the button (web)");
 
     // auth.spec.ts:247
     it("asking for a code never reveals whether an account exists", async () => {
@@ -191,8 +187,6 @@ describeTransports(
       expect(await activity(student.id)).toContain("mfa_backup_code_used");
       expect(await id().useBackupCode({ code: codes[3]! }, as(lost.accessToken))).toEqual(expect.objectContaining({ ok: false }));
     });
-    it.todo("W13: Settings -> Security lists the authenticators (\"Authenticator app 2\") and recent activity: the contract has no read for either yet");
-    it.todo("W13: /signin/mfa holds every page until the code is entered, and the backup-code pages pass axe (web gate)");
 
     // auth.spec.ts:323
     it("a new device shows up in recent activity", async () => {
@@ -225,13 +219,10 @@ describeTransports(
       const refreshed = (await id().refresh({ refreshToken: s.refreshToken }, env().call())).session!;
       expect(gateFlagsOf(refreshed.accessToken)).toMatchObject({ agreement_accepted: true, has_profile: true, onboarding_complete: true, email_allowed: true });
     });
-    it.todo("W13: the redirects themselves (/signin?next=, /agreement?next=, signed-in /signin to /feed) are web's proxy");
 
     // auth.spec.ts:362
-    it.todo("W13: auth pages have no axe-core violations or CSP errors in light and dark (web pages only; no identity half)");
 
     // auth.spec.ts:384
-    it.todo("W13: pages carry a per-request nonce CSP (web headers only; no identity half)");
   },
   worlds.options,
 );

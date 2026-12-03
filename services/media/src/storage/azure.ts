@@ -38,6 +38,7 @@ export function sasStringToSign(f: {
   resource: string;
   key: Pick<DelegationKey, "oid" | "tid" | "start" | "expiry" | "service" | "version">;
   version: string;
+  contentDisposition?: string;
 }): string {
   return [
     f.permissions,
@@ -59,11 +60,11 @@ export function sasStringToSign(f: {
     "b",
     "", // signedSnapshotTime
     "", // signedEncryptionScope
-    "",
-    "",
-    "",
-    "",
-    "",
+    "", // rscc
+    f.contentDisposition ?? "", // rscd
+    "", // rsce
+    "", // rscl
+    "", // rsct
   ].join("\n");
 }
 
@@ -118,15 +119,17 @@ export function azureStore(options: AzureOptions): Store {
     return delegation;
   }
 
-  async function sas(bucket: string, path: string, permissions: string, expiresAt: Date): Promise<string> {
+  async function sas(bucket: string, path: string, permissions: string, expiresAt: Date, contentDisposition?: string): Promise<string> {
     const k = await key();
     const start = iso(new Date(Date.now() - 5 * 60_000));
     const expiry = iso(expiresAt);
     const resource = `/blob/${account}/${bucket}/${path}`;
     const sig = createHmac("sha256", Buffer.from(k.value, "base64"))
-      .update(sasStringToSign({ permissions, start, expiry, resource, key: k, version: VERSION }), "utf8")
+      .update(sasStringToSign({ permissions, start, expiry, resource, key: k, version: VERSION, contentDisposition }), "utf8")
       .digest("base64");
-    const q = new URLSearchParams({ sp: permissions, st: start, se: expiry, skoid: k.oid, sktid: k.tid, skt: k.start, ske: k.expiry, sks: k.service, skv: k.version, sv: VERSION, sr: "b", spr: "https", sig });
+    const params: Record<string, string> = { sp: permissions, st: start, se: expiry, skoid: k.oid, sktid: k.tid, skt: k.start, ske: k.expiry, sks: k.service, skv: k.version, sv: VERSION, sr: "b", spr: "https", sig };
+    if (contentDisposition) params.rscd = contentDisposition;
+    const q = new URLSearchParams(params);
     return `${base}/${bucket}/${path}?${q.toString()}`;
   }
 
@@ -134,7 +137,8 @@ export function azureStore(options: AzureOptions): Store {
     async uploadLink(bucket, path, mime, expiresAt) {
       return { url: await sas(bucket, path, "cw", expiresAt), headers: { "x-ms-blob-type": "BlockBlob", "content-type": mime } };
     },
-    downloadLink: (bucket, path, expiresAt) => sas(bucket, path, "r", expiresAt),
+    downloadLink: (bucket, path, expiresAt) =>
+      sas(bucket, path, "r", expiresAt, bucket === "cv-exports" ? 'attachment; filename="skilient-cv.pdf"' : undefined),
     publicUrl: (bucket, path) => `${base}/${bucket}/${path}`,
     async head(bucket, path) {
       const res = await doFetch(`${base}/${bucket}/${path}`, { method: "HEAD", headers: await headers() });

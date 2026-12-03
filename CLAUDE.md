@@ -59,7 +59,7 @@ Workspace commands (root `package.json`): `pnpm dev`/`build`/`test:e2e` (apps/we
 9. Commit or push only when Ahmed asks. Never loop on a failing check more than twice; report what is failing and your best guess why.
 10. Final report: at most 15 lines. What changed, what Ahmed must do by hand, and what is failing or deferred.
 
-## Code map (Azure backend, W0 to W5)
+## Code map (Azure backend, W0 to W13)
 
 - `packages/platform/`: the shared runtime. `src/server/` (h2c on 8080, Express on 8081, the request gate), `client.ts` (call rules, idempotency keys on writes), `events.ts` (the event log: `appendEvents` refuses personal data in payloads; `createConsumer` with a (txid, seq) cursor, applied-event ids and an optional batch `prepare` hook), `jobs.ts` (job queue, UTC cron scheduler), `write.ts` (`withWrite`: idempotent writes; `storeReply: false` for replies that hold secrets or personal data), `rate-limit.ts`, `purge.ts`, `auth/` (service tokens, user tokens with `tv`/`sid`/restriction claims, the revocation cache). Migrations for schema `platform` in `packages/platform/migrations/` (event log, cursors, jobs, schedules, idempotency, rate limits, the shared `extensions` schema).
 - `packages/host/`: runs one or many services in a process (`src/registry.ts`: add each new service); `host.mjs selfcheck`, `call`, `platform-purge`.
@@ -78,23 +78,22 @@ Workspace commands (root `package.json`): `pnpm dev`/`build`/`test:e2e` (apps/we
 - Journey parts no service can check are `it.todo` naming the workstream that owes them; `docs/azure/journey-handoff.md` lists them (regenerate with `node tools/lint/src/journey-todos.mjs`).
 - Local tests need `TESTCONTAINERS_RYUK_DISABLED=true`; remove leftover containers with `docker ps -q --filter label=org.testcontainers=true | xargs -r docker rm -f` when no test is running.
 
-## Current app (until the W13 cutover)
+## Current app (Azure backend, W13)
 
-Next.js 16 App Router, React 19, TypeScript strict, Tailwind CSS v4 (CSS-first, `@theme inline`, no config file), Supabase (Postgres + RLS, Auth with PKCE via `@supabase/ssr`, Realtime, Storage, Edge Functions, pg_cron, pgmq, Vault), Vercel (`bom1`), Supabase region Mumbai (`ap-south-1`), Brevo, Sentry, PostHog (EU), Axiom, Cloudflare Turnstile. pnpm, Node 22. Fonts: Space Grotesk (every label, heading and line of body copy, phase 14), Spectral (belief moments only: the landing headline, the welcome screen, tier-up, the Record and certificates; `font-serif`), JetBrains Mono (proof: dates, ids, counts), self-hosted via `next/font`; the CV keeps Barlow, and /ops keeps PRD 9 (Barlow, Spectral headings) through `.classic`; Montserrat only inside the wordmark SVG. Icons: Phosphor. Look: the neumorphism brief in `app/(marketing)/CLAUDE.md` (one surface, raised = pressable, pressed = active, signal orange the only accent).
-Email migration (2026-10-14): `docs/email-brevo-migration.md` supersedes historical Resend notes below.
-Category selects security@ or notify@ with display name Skilient. Auth SMTP is dashboard-managed.
+Next.js 16 App Router, React 19, TypeScript strict, Tailwind CSS v4 (CSS-first, `@theme inline`, no config file), talking to the 14 Azure services (`services/<name>/`, ConnectRPC over HTTP/2 via `apps/web/lib/services/`, browser WebSocket via `lib/realtime/client.ts`, signed Blob Storage links via `media`, HttpOnly `__Secure-skl-at`/`__Secure-skl-rt` cookies verified against `identity`'s JWKS). Until the W14 cutover, production still runs on Supabase and Vercel (`supabase/` and the `db:*` scripts stay until W16). Fonts: Space Grotesk (every label, heading and line of body copy, phase 14), Spectral (belief moments only: the landing headline, the welcome screen, tier-up, the Record and certificates; `font-serif`), JetBrains Mono (proof: dates, ids, counts), self-hosted via `next/font`; the CV keeps Barlow, and /ops keeps PRD 9 (Barlow, Spectral headings) through `.classic`; Montserrat only inside the wordmark SVG. Icons: Phosphor. Look: the neumorphism brief in `app/(marketing)/CLAUDE.md` (one surface, raised = pressable, pressed = active, signal orange the only accent).
+Email: Azure Communication Services (`notify`) for service emails; web still sends four transactional emails through `lib/email/{send,brevo}.ts` until W14 (`docs/azure/web-status.md` Q2).
 
-Local setup: `cp .env.example .env.local`, then `pnpm db:start` and fill `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from `pnpm exec supabase status`. If Playwright's own browser isn't installed, set `PW_CHROMIUM_PATH` to a local Chromium.
+Local setup: start the E2E stack (`pnpm --filter @skilient/e2e-stack serve`, which starts Postgres 17 + Mailpit + `core-a`/`core-b`/`realtime` + media file server and writes `.e2e-stack.json`), then run `pnpm --filter web dev` or `pnpm test:e2e`. If Playwright's own browser isn't installed, set `PW_CHROMIUM_PATH` (and `CV_CHROMIUM_PATH` for PDFs) to a local Chromium.
 
 Next.js 16 differs from older versions (`proxy.ts`, not `middleware.ts`; async `cookies()`); its docs ship in `node_modules/next/dist/docs/` (see `AGENTS.md`). Read them before using an API you're unsure of.
 
-## Code map (phase 0)
+## Code map (phase 0 — web shell and platform)
 
 - `app/styles/tokens.css`: every PRD 9 token as CSS variables (`:root`/`.light`, `.dark`). `app/globals.css` maps them with `@theme inline`. Utilities: `bg-bg-surface`, `text-text-primary`, `text-text-error`, `border-border-default`, `bg-primary`, `text-h3`, `font-display`, `rounded-lg`, `shadow-2`.
 - `components/ui/`: primitives (import from `@/components/ui`). `app/(dev)/ui`: gallery.
-- `lib/supabase/{client,server,proxy,service}.ts`, `lib/log.ts` (JSON lines), `lib/request-id.ts`, `lib/health.ts`, `lib/sentry-scrub.ts`, `lib/security/headers.ts`, `lib/motion.ts`, `lib/hooks/`.
-- `proxy.ts`: mints `x-request-id` and refreshes the session with `getClaims()`.
-- `supabase/migrations/`, `supabase/tests/` (pgTAP; `00_rls_everywhere` fails if any public table lacks RLS), `supabase/seed.sql`.
+- `lib/services/` (ConnectRPC clients, session verification/refresh, refusal mapping, `serviceAction`), `lib/realtime/client.ts`, `lib/log.ts` (JSON lines), `lib/request-id.ts`, `lib/health.ts` (`serviceChecks` against `core-a`, `core-b`, `media`, `realtime`), `lib/sentry-scrub.ts`, `lib/security/headers.ts`, `lib/motion.ts`, `lib/hooks/`.
+- `proxy.ts`: mints `x-request-id`, verifies `__Secure-skl-at` locally against identity's JWKS, refreshes `__Secure-skl-rt` once per replica via `lib/services/proxy-session.ts`, and enforces `lib/auth/gate.ts`.
+- Feature maps below (phases 1–18): web routes, components, `lib/actions/*`, and `lib/data/*` stay at these paths and now call their owning services in `services/<name>/` via `lib/services/<service>.ts`; `supabase/migrations/` and `supabase/tests/` stay until W16.
 
 ## Code map (phase 1)
 

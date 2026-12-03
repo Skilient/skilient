@@ -145,6 +145,29 @@ export async function departmentOptions(db: Db, me: string | null) {
   return row?.v ?? null;
 }
 
+/** `DepartmentOptions` RPC read in one database trip, also returning distinct free-text department names in use at the viewer's university. */
+export async function departmentOptionsWithUsed(db: Db, me: string | null) {
+  if (!me) throw refused("not_signed_in_plain");
+  const [row] = await db<{
+    v: { own_list: boolean; department_id: string | null; departments: { id: string; name: string; programmes: string[] }[]; used_departments: string[] } | null;
+  }[]>`
+    select json_build_object(
+      'own_list', exists (select 1 from people.departments d where d.university_id = p.university_id),
+      'department_id', p.department_id,
+      'departments', coalesce((
+        select json_agg(json_build_object(
+                 'id', d.id, 'name', d.name,
+                 'programmes', coalesce((select json_agg(g.name order by g.name) from people.programmes g where g.department_id = d.id), '[]'::json))
+               order by d.name)
+          from people.departments d where d.university_id = p.university_id), '[]'::json),
+      'used_departments', coalesce((
+        select json_agg(dep order by dep)
+          from (select distinct btrim(x.department) as dep from people.profiles x
+                 where x.university_id = p.university_id and x.role = 'student' and nullif(btrim(x.department), '') is not null) u), '[]'::json)) as v
+      from people.profiles p where p.user_id = ${me}`;
+  return row?.v ?? null;
+}
+
 /**
  * GetOnboarding in one database trip: the wizard's row, the profile, the universities that own the email
  * domain, and the departments and programmes of the profile's university.

@@ -2,10 +2,11 @@ import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { AccountRole } from "@skilient/contracts/identity/v1/identity_pb";
 import postgres from "postgres";
 import { issueCv, rotateKey } from "../../supabase/functions/_shared/cv/issue.ts";
 import { dbFrom } from "../../supabase/functions/_shared/github/types.ts";
-import { adminClient, createStudent, currentAgreementVersion, PASSWORD, signInWithPassword, totp, type TestStudent } from "../e2e/support";
+import { createAccount, createStudent, PASSWORD, signInWithPassword, totp, type TestStudent } from "../e2e/support";
 
 /**
  * Pitch-deck screenshots (not part of the product): a fictional demo campus at NUTECH seeded on the
@@ -20,12 +21,17 @@ const PORTAL = { width: 1100, height: 820 };
 type Sql = ReturnType<typeof postgres>;
 const log = (...a: unknown[]) => console.log("[pitch]", ...a);
 
+const ROLE_MAP: Record<string, AccountRole> = {
+  student: AccountRole.STUDENT,
+  faculty: AccountRole.FACULTY,
+  recruiter: AccountRole.RECRUITER,
+  university_admin: AccountRole.UNIVERSITY_ADMIN,
+};
+
 async function account(email: string, fullName: string, meta: Record<string, unknown>): Promise<TestStudent> {
-  const db = adminClient();
-  const { data, error } = await db.auth.admin.createUser({ email, password: PASSWORD, email_confirm: true, user_metadata: { full_name: fullName, ...meta } });
-  if (error || !data.user) throw new Error(`createUser ${email}: ${error?.message}`);
-  await db.from("agreement_acceptances").insert({ user_id: data.user.id, version: await currentAgreementVersion(db) });
-  return { id: data.user.id, email, password: PASSWORD, fullName, username: "" };
+  const role = ROLE_MAP[String(meta.role ?? "student")] ?? AccountRole.STUDENT;
+  const a = await createAccount({ email, fullName, role });
+  return { id: a.id, email: a.email, password: PASSWORD, fullName, username: "", token: a.token };
 }
 
 async function withTwoFactor(browser: Browser, who: TestStudent): Promise<Page> {
@@ -93,7 +99,6 @@ test("pitch: demo campus and every portal", async ({ browser }) => {
   test.setTimeout(1_500_000);
   await mkdir(OUT, { recursive: true });
   const sql: Sql = postgres(DB_URL, { max: 1, onnotice: () => undefined });
-  const db = adminClient();
   try {
     const [{ id: nutech }] = await sql`select university_id as id from public.university_domains where domain = 'nutech.edu.pk'`;
     // Earlier runs of this script.
@@ -276,8 +281,10 @@ test("pitch: demo campus and every portal", async ({ browser }) => {
               'We build logistics software for Pakistani retailers. 120 engineers in Islamabad and Lahore.') returning id`;
     await sql`insert into public.org_members (org_id, user_id, role, status) values (${org.id}, ${recruiter.id}, 'admin', 'active') on conflict do nothing`;
     const ends = new Date(Date.now() + 30 * 86400_000).toISOString();
-    const { data: recPlan } = await db.from("plans").select("grants").eq("id", "recruiter_growth_monthly").single();
-    await db.from("entitlement_grants").insert(Object.entries(recPlan!.grants as Record<string, unknown>).map(([key, value]) => ({ subject_type: "org", subject_id: org.id, key, value, source: "admin", ends_at: ends, reason: "pitch demo" })));
+    const [recPlan] = await sql<{ grants: Record<string, unknown> }[]>`select grants from public.plans where id = 'recruiter_growth_monthly'`;
+    for (const [key, value] of Object.entries(recPlan!.grants)) {
+      await sql`insert into public.entitlement_grants (subject_type, subject_id, key, value, source, ends_at, reason) values ('org', ${org.id}, ${key}, ${sql.json(value as never)}, 'admin', ${ends}, 'pitch demo')`;
+    }
     await sql`insert into public.job_posts (org_id, title, type, location, remote, salary_min, salary_max, deadline, description, status, published_at) values
       (${org.id}, 'Frontend intern (React)', 'internship', 'Islamabad', false, 40000, 60000, current_date + 21, 'Work with our web team on a customer dashboard. You will ship small features every week with a mentor.', 'live', now()),
       (${org.id}, 'Junior backend engineer', 'full_time', null, true, 120000, 160000, current_date + 30, 'Build and run Postgres-backed APIs for our logistics product.', 'live', now() - interval '1 day')`;
@@ -286,8 +293,10 @@ test("pitch: demo campus and every portal", async ({ browser }) => {
     const uniAdmin = await account(`career.${Date.now().toString(36)}@nutech.edu.pk`, "Sadia Malik", { role: "university_admin", university_id: nutech });
     await sql`update public.universities set owner_id = ${uniAdmin.id} where id = ${nutech}`;
     await sql`insert into public.university_admins (user_id, university_id, role) values (${uniAdmin.id}, ${nutech}, 'owner') on conflict do nothing`;
-    const { data: uniPlan } = await db.from("plans").select("grants").eq("id", "uni_growth_yearly").single();
-    await db.from("entitlement_grants").insert(Object.entries(uniPlan!.grants as Record<string, unknown>).map(([key, value]) => ({ subject_type: "university", subject_id: nutech, key, value, source: "admin", ends_at: ends, reason: "pitch demo" })));
+    const [uniPlan] = await sql<{ grants: Record<string, unknown> }[]>`select grants from public.plans where id = 'uni_growth_yearly'`;
+    for (const [key, value] of Object.entries(uniPlan!.grants)) {
+      await sql`insert into public.entitlement_grants (subject_type, subject_id, key, value, source, ends_at, reason) values ('university', ${nutech}, ${key}, ${sql.json(value as never)}, 'admin', ${ends}, 'pitch demo')`;
+    }
     // Activity in the last 30 days and recruiter searches (skills gap demand).
     const everyone = [...people, ...background];
     for (const [i, p] of everyone.entries()) {

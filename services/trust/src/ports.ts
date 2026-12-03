@@ -84,6 +84,8 @@ export interface Ports {
   staffRoles(userIds: readonly string[], call: unknown): Promise<Map<string, Role[]>>;
   cards(userIds: readonly string[], call: unknown): Promise<Map<string, Card>>;
   usernames(names: readonly string[], call: unknown): Promise<Map<string, string>>;
+  /** Students whose name contains the query or whose username starts with it (people's StudentsByName). */
+  studentsByName(query: string, limit: number, call: unknown): Promise<string[]>;
   /** Confirmed accounts for addresses (identity's ResolveEmails). */
   accountsByEmail(emails: readonly string[], call: unknown): Promise<Map<string, string>>;
   /** Addresses of accounts (identity's EmailsOf). */
@@ -170,6 +172,11 @@ export function ports(clients: ClientFactory): Ports {
       if (names.length === 0) return new Map();
       const r = await clients.client(PeopleService).resolveUsernames({ usernames: cap(names) }, opt(call));
       return new Map(r.users.map((u) => [u.username, u.userId]));
+    },
+    async studentsByName(query, limit, call) {
+      if (!query.trim()) return [];
+      const r = await clients.client(PeopleService).studentsByName({ query, limit }, opt(call));
+      return [...r.userIds];
     },
     async accountsByEmail(emails, call) {
       if (emails.length === 0) return new Map();

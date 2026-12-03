@@ -398,16 +398,6 @@ describeTransports(
         expect(h.json<{ beta: { free_pro: boolean } }>(await b().billingOverview({ subject: "user" }, h.read(s.token))).beta.free_pro).toBe(false);
       });
     });
-
-    describe("what only the web can check (W13)", () => {
-      it.todo("W13: the pricing page, the subscription panel and the billing menu show \"Pro plans available for free during beta phase\" and the features students get free, from BillingOverview's beta block, while billing.beta.free_pro is on");
-      it.todo("W13: /billing/checkout/[session] (the simulated gateway's page) and /billing/return/[session] polling the session, never the redirect");
-      it.todo("W13: the upgrade sheet on a payment_required refusal (PT402), and no checkout link anywhere while the portals and billing are off");
-      it.todo("W13: /settings/billing, /org/billing and /uni/billing from BillingOverview (members, live and paused posts from market's pages)");
-      it.todo("W13: /ops/billing (search, subject, grants, comp plans, licences, refunds, tasks, revenue, gateway readiness) and /ops/config/plans");
-      it.todo("W13: the invoice, receipt and credit-note PDF rendered from InvoiceDocument (DRAFT while a test or while company details are missing)");
-      it.todo("W13: /api/billing/webhook/[gateway] forwarding the raw body and headers to RecordGatewayEvent and answering with its status");
-    });
   },
   billingWorld((x) => (w = x), worlds),
 );

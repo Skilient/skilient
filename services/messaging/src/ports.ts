@@ -1,10 +1,11 @@
 import type { CallOptions } from "@connectrpc/connect";
 import { ContentService } from "@skilient/contracts/content/v1/content_pb";
+import { MarketService } from "@skilient/contracts/market/v1/market_pb";
 import { MediaService } from "@skilient/contracts/media/v1/media_pb";
 import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
 import type { ClientFactory } from "@skilient/platform";
 import { WorkService } from "@skilient/contracts/work/v1/work_pb";
-import type { ContentPort, MediaPort, PeoplePort, VenturePort } from "./deps";
+import type { ContentPort, MediaPort, OrgPort, PeoplePort, VenturePort } from "./deps";
 
 /** Chat images in media (W9): who uploaded a stored file (CheckFiles), or null when it isn't stored. */
 export function mediaPort(clients: ClientFactory): MediaPort {
@@ -45,6 +46,18 @@ export function venturePort(clients: ClientFactory): VenturePort {
       if (ventureIds.length === 0) return new Map();
       const r = await clients.client(WorkService).ventureTitles({ ventureIds: [...ventureIds] }, call as CallOptions);
       return new Map(r.ventures.map((v) => [v.ventureId, v.title]));
+    },
+  };
+}
+
+/** Organisation names for recruiter contact DMs: market's BillingSubjects, one batch call. */
+export function orgPort(clients: ClientFactory): OrgPort {
+  return {
+    async names(orgIds, call) {
+      if (orgIds.length === 0) return new Map();
+      const r = await clients.client(MarketService).billingSubjects({ orgIds: [...orgIds], universityIds: [], userId: "", query: "" }, call as CallOptions);
+      const doc = JSON.parse(r.json || "{}") as { orgs?: Record<string, { name?: string }> };
+      return new Map(Object.entries(doc.orgs ?? {}).flatMap(([id, o]) => (o?.name ? [[id, o.name] as const] : [])));
     },
   };
 }

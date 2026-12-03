@@ -16,7 +16,7 @@ import { exportJWK, generateKeyPair } from "jose";
 import postgres from "postgres";
 import { createHost, type Host } from "@skilient/host";
 import { testing as mediaTesting } from "@skilient/media";
-import { createLogger, createSecrets, createUserTokenVerifier, serviceKeysFrom } from "@skilient/platform";
+import { createLogger, createRevocationCache, createSecrets, createUserTokenVerifier, serviceKeysFrom } from "@skilient/platform";
 import { migrate, PLATFORM_MIGRATIONS, readMigrations } from "@skilient/platform/db";
 import { startFileServer } from "./files";
 import { seed } from "./seed";
@@ -146,7 +146,7 @@ async function main() {
       SECRET_BILLING_SIMULATED_SECRET: env["SIMULATED_GATEWAY_SECRET"] ?? b64(32),
       BILLING_ALLOW_SIMULATED: "1",
       // The feed pool is held 60 s per audience in production; specs read their own new posts at once.
-      CONTENT_FEED_POOL_MS: "1000",
+      CONTENT_FEED_POOL_MS: "0",
       USER_TOKEN_JWKS_URL: `http://127.0.0.1:${PORTS.coreA + 1}/.well-known/jwks.json`,
       CORE_A_URL: `http://127.0.0.1:${PORTS.coreA}`,
       CORE_B_URL: `http://127.0.0.1:${PORTS.coreB}`,
@@ -163,7 +163,10 @@ async function main() {
     const logger = createLogger({ level, write: (line) => appendFileSync(LOG, line + "\n") });
     const secrets = createSecrets({ env });
     const keys = serviceKeysFrom(serviceTokenKey);
-    const users = createUserTokenVerifier(new URL(env["USER_TOKEN_JWKS_URL"]!));
+    const revSql = postgres(env["DB_URL_PEOPLE"]!, { max: 2, onnotice: () => {} });
+    const revocations = createRevocationCache({ sql: revSql, pollMs: 500, logger });
+    await revocations.start();
+    const users = createUserTokenVerifier(new URL(env["USER_TOKEN_JWKS_URL"]!), { revocations });
     const database = (service: string) => postgres(env[`DB_URL_${service.toUpperCase()}`]!, { max: 5, onnotice: () => {} });
     const resolveUrl = (name: string) => {
       const group = (Object.entries(GROUPS) as [keyof typeof GROUPS, readonly string[]][]).find(([, s]) => s.includes(name))?.[0];

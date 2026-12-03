@@ -2,7 +2,6 @@ import "server-only";
 
 import { cache } from "react";
 import { getSnippet } from "@/lib/data/code-checks";
-import { ageLabel, dayLabel } from "@/lib/format/time";
 import type { Audience, Difficulty, ReviewRequestStatus, SupervisionStatus, TeacherStatus } from "@/lib/teach/constants";
 
 /**
@@ -10,8 +9,6 @@ import type { Audience, Difficulty, ReviewRequestStatus, SupervisionStatus, Teac
  * in this phase, so every read answers empty and the portal shows its empty states (W13). The types stay for the
  * pages, which come back with the faculty portal.
  */
-
-const day = (iso: string | null | undefined) => (iso ? dayLabel(iso) : null);
 
 export interface TeacherState {
   status: TeacherStatus;
@@ -64,32 +61,6 @@ export async function getTeacherSettings(...args: unknown[]): Promise<TeacherSet
 // ---------------------------------------------------------------------------
 // Ideas
 // ---------------------------------------------------------------------------
-interface IdeaRaw {
-  id: string;
-  teacher_id: string;
-  teacher_name: string;
-  teacher_department: string;
-  teacher_title: string;
-  former_faculty: boolean;
-  university: string;
-  title: string;
-  brief: string;
-  difficulty: Difficulty;
-  team_size: number;
-  duration_weeks: number;
-  deliverables: string;
-  max_teams: number;
-  deadline: string | null;
-  course_label: string | null;
-  audience: Audience;
-  status: "open" | "closed";
-  teams: number;
-  is_open: boolean;
-  created_at: string;
-  skills: { id: string; name: string }[];
-  ventures?: { id: string; title: string; status: string; members: number }[];
-}
-
 export interface Idea {
   id: string;
   teacherId: string;
@@ -113,33 +84,6 @@ export interface Idea {
   isOpen: boolean;
   skills: { id: string; name: string }[];
   ventures: { id: string; title: string; status: string; members: number }[] | null;
-}
-
-function idea(i: IdeaRaw): Idea {
-  return {
-    id: i.id,
-    teacherId: i.teacher_id,
-    teacherName: i.teacher_name,
-    teacherLine: `${i.teacher_title}, ${i.teacher_department}`,
-    formerFaculty: i.former_faculty,
-    university: i.university,
-    title: i.title,
-    brief: i.brief,
-    difficulty: i.difficulty,
-    teamSize: i.team_size,
-    durationWeeks: i.duration_weeks,
-    deliverables: i.deliverables,
-    maxTeams: i.max_teams,
-    deadline: i.deadline,
-    deadlineLabel: day(i.deadline),
-    courseLabel: i.course_label,
-    audience: i.audience,
-    status: i.status,
-    teams: i.teams,
-    isOpen: i.is_open,
-    skills: i.skills,
-    ventures: i.ventures ?? null,
-  };
 }
 
 export async function getIdeas(...args: unknown[]): Promise<Idea[]> {

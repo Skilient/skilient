@@ -1,7 +1,10 @@
 import { randomInt } from "node:crypto";
 import type { Browser, Page } from "@playwright/test";
 import { enrolTwoFactor, totpCode } from "@skilient/e2e-stack/fixtures";
-import { client, grantStaff, serviceSql, signInWithPassword, type TestStudent } from "./support";
+import { client, createAccount, createStudent, grantStaff, PASSWORD, serviceSql, signInWithPassword, tokenFor, type TestStudent } from "./support";
+import { CommunityService } from "@skilient/contracts/community/v1/community_pb";
+import { IdentityService } from "@skilient/contracts/identity/v1/identity_pb";
+import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
 
 /**
  * Slice C's arrangements (W13): staff sessions and the rows a spec needs that no method writes (a GitHub
@@ -101,8 +104,6 @@ export async function grantEntitlement(student: Pick<TestStudent, "id">, key: st
  * invited and accepted, made through community as its own contract tests do.
  */
 export async function verifiedSociety(president: TestStudent, officers: TestStudent[], tag: string): Promise<{ id: string; slug: string; name: string }> {
-  const { CommunityService } = await import("@skilient/contracts/community/v1/community_pb");
-  const { createStudent } = await import("./support");
   const name = `Test Society ${tag}`;
   const { societyId } = await client(CommunityService, president.token).requestSociety({
     name, category: "technology", about: "A society for end-to-end tests of events and tickets.", proofPath: "", proofUrl: "https://example.org/notice", officeBearer: true,
@@ -125,9 +126,6 @@ export async function verifiedSociety(president: TestStudent, officers: TestStud
 
 /** An onboarded student with a chosen email (createStudent makes its own address): sign-up, the emailed code, the steps. */
 export async function studentWithEmail(email: string, fullName: string): Promise<TestStudent & { token: string }> {
-  const { IdentityService } = await import("@skilient/contracts/identity/v1/identity_pb");
-  const { PeopleService } = await import("@skilient/contracts/people/v1/people_pb");
-  const { createAccount, PASSWORD, tokenFor } = await import("./support");
   const account = await createAccount({ email, fullName });
   const people = client(PeopleService, account.token);
   const ob = await eventually("people's profile", async () => people.getOnboarding({}).catch(() => null));

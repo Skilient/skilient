@@ -46,6 +46,7 @@ export interface ThreadRow {
   last_sender_is_me: boolean | null;
   unread: number;
   muted: boolean;
+  can_pin: boolean;
 }
 
 /** `my_threads`: every thread the reader is in (a DM only once it has a message), newest first. */
@@ -61,7 +62,10 @@ export async function myThreads(db: Db, me: string | null, only: string | null =
            (select count(*)::int from messaging.messages cm
              where cm.thread_id = t.id and cm.created_at > me.last_read_at and cm.sender_id <> ${me}::uuid
                and cm.deleted_at is null and not ${blockedWith(db, me, "cm.sender_id")}) as unread,
-           coalesce(me.muted_until > now(), false) as muted
+           coalesce(me.muted_until > now(), false) as muted,
+           (t.type = 'group' and exists (
+             select 1 from messaging.ventures v where v.venture_id = t.venture_id and v.owner_id = ${me}::uuid
+           )) as can_pin
       from messaging.members me
       join messaging.threads t on t.id = me.thread_id
       left join lateral (select om.user_id from messaging.members om where om.thread_id = t.id and om.user_id <> me.user_id limit 1) o on t.type = 'dm'

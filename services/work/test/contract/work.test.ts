@@ -101,6 +101,10 @@ describeTransports(
       expect((await work().githubLoginOf({ userId: owner.id }, read(other.token))).login).toBe("");
       await expect(work().opsProofTasks({}, read(owner.token))).rejects.toSatisfy((e) => reason(e) === "trust_only");
       await expect(work().opsSaveProofTask({ skillId: "python", title: "Build a thing", difficulty: "core", brief: "x".repeat(50), checklist: ["a1", "b2", "c3"], active: true, reason: "test" }, as(owner.token))).rejects.toSatisfy((e) => reason(e) === "trust_only");
+      await expect(work().opsSkills({}, read(owner.token))).rejects.toSatisfy((e) => reason(e) === "trust_only");
+      await expect(work().opsEditSkill({ action: "add", id: "zig", name: "Zig", category: "language", reason: "test" }, as(owner.token))).rejects.toSatisfy((e) => reason(e) === "trust_only");
+      await expect(work().opsRecomputeSkills({ userId: owner.id, reason: "test" }, as(owner.token))).rejects.toSatisfy((e) => reason(e) === "trust_only");
+      await expect(work().opsGithubResync({ userId: owner.id, reason: "test" }, as(owner.token))).rejects.toSatisfy((e) => reason(e) === "trust_only");
     });
 
     it("GitHub connect and the harvest job: the account, the repositories, the commits, the levels and their events", async () => {

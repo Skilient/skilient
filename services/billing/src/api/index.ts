@@ -313,12 +313,17 @@ export function createApi(deps: ApiDeps): ServiceImpl<typeof B.BillingService> {
       return { json: json(await P.publicPlans(sql)) };
     },
     async publicPricingExtras() {
-      const [addOns, hireFees, lifecycle] = await Promise.all([
-        config<unknown>(sql, "billing.add_ons").catch(() => null),
-        config<unknown>(sql, "billing.hire_fees").catch(() => null),
-        config<{ trial_days?: number } | null>(sql, "billing.lifecycle").catch(() => null),
-      ]);
-      return { json: json({ add_ons: addOns, hire_fees: hireFees, trial_days: lifecycle?.trial_days ?? null }) };
+      const rows = await sql<{ key: string; value: unknown }[]>`
+        select key, value from billing.config where key in ('billing.add_ons', 'billing.hire_fees', 'billing.lifecycle')`;
+      const byKey = new Map(rows.map((r) => [r.key, r.value]));
+      const lifecycle = (byKey.get("billing.lifecycle") as { trial_days?: number } | null | undefined) ?? null;
+      return {
+        json: json({
+          add_ons: byKey.get("billing.add_ons") ?? null,
+          hire_fees: byKey.get("billing.hire_fees") ?? null,
+          trial_days: lifecycle?.trial_days ?? null,
+        }),
+      };
     },
 
     // ---- Gateway webhooks ----

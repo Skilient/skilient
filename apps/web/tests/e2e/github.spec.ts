@@ -157,6 +157,10 @@ test.describe("GitHub connection @slice-c", () => {
     const ob = await people.getOnboarding({});
     await people.saveUniversityStep({ universityId: ob.profile?.universityId || ob.universities[0]?.id || "", department: "Computer Science", graduationYear: 2027, programme: "", campus: "" });
     await people.saveProfileStep({ username: `e2e_${randomUUID().slice(0, 8)}`, bio: "" });
+    // Identity's gate copy follows people's event; sign in once it has the saved step.
+    await expect
+      .poll(async () => (await serviceSql("identity")<{ s: number }[]>`select onboarding_step as s from identity.profile_facts where user_id = ${student.id}`)[0]?.s, { timeout: 15_000 })
+      .toBe(3);
     await signInWithPassword(page, student.email, student.password);
     await expect(page).toHaveURL(/\/onboarding\/github$/);
     await expect(page.getByRole("button", { name: "Connect GitHub" })).toBeVisible();

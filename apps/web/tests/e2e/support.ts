@@ -1,6 +1,5 @@
 import { expect, type Page } from "@playwright/test";
 import { createHmac } from "node:crypto";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { currentAgreementVersion as agreementVersion, hasStack, type TestAccount } from "@skilient/e2e-stack/fixtures";
 
 /**
@@ -32,14 +31,6 @@ export type TestStudent = Omit<TestAccount, "token"> & { token?: string };
 export async function currentAgreementVersion(db?: unknown): Promise<number> {
   void db;
   return agreementVersion();
-}
-
-/**
- * The old Supabase admin client, kept only so specs not yet ported in W13 still type-check: any use fails at
- * run time and names what replaces it. Removed in W13 phase D, when every spec is on the stack.
- */
-export function adminClient(): SupabaseClient {
-  throw new Error("adminClient is Supabase's: arrange this through a service call (client) or the owner's connection (serviceSql) (W13)");
 }
 
 /** True when the stack is running (specs skip otherwise). */

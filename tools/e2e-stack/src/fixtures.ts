@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 import type { DescService } from "@bufbuild/protobuf";
 import type { CallOptions, Client } from "@connectrpc/connect";
 import { IdentityService, AccountRole } from "@skilient/contracts/identity/v1/identity_pb";
+import { MarketService } from "@skilient/contracts/market/v1/market_pb";
 import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
 import { createClientFactory, startCall, type ClientFactory } from "@skilient/platform/client";
 import { serviceKeysFrom } from "@skilient/platform/service-token";
@@ -207,12 +208,12 @@ export function serviceSql(service: string): postgres.Sql {
 export async function setPortals(open: boolean): Promise<void> {
   const { execFileSync } = await import("node:child_process");
   const { join } = await import("node:path");
-  const { MarketService } = await import("@skilient/contracts/market/v1/market_pb");
   const dir = join(stackRoot(), "tools", "e2e-stack");
   execFileSync("npx", ["tsx", "src/portals.ts", open ? "on" : "off"], { cwd: dir, stdio: "inherit" });
   for (let i = 0; i < 80; i++) {
     const p = await client(MarketService).portalsState({});
-    if (p.recruiter === open && p.university === open) return;
+    const [beta] = await serviceSql("billing")<{ on: boolean | null }[]>`select (value ->> 'free_pro')::boolean as on from billing.config where key = 'billing.beta'`;
+    if (p.recruiter === open && p.university === open && (beta?.on ?? !open) === !open) return;
     await new Promise((r) => setTimeout(r, 250));
   }
   throw new Error("market never saw the portals flag change");

@@ -92,8 +92,12 @@ test.describe("Sanctions and appeals @slice-d", () => {
     await expect(nPage.getByTestId("appeal-decision")).toContainText("Final.");
 
     // The suspension is gone for the student.
-    await sPage.goto("/feed");
-    await expect(sPage.getByTestId("restriction-banner")).toHaveCount(0);
+    // Identity lifts it from trust's `appeal.overturned` event and bumps the token version; the next page the
+    // student opens refreshes the session (web's stale-token round trip) and the banner is gone.
+    await expect(async () => {
+      await sPage.goto("/feed");
+      await expect(sPage.getByTestId("restriction-banner")).toHaveCount(0, { timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
     await sPage.goto("/appeals");
     await expect(sPage.getByTestId("my-appeal")).toContainText("Decision reversed");
 

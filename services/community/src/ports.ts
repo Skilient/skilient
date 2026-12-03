@@ -17,6 +17,11 @@ export function mediaFiles(clients: ClientFactory): Files {
       const r = await clients.client(MediaService).checkFiles({ bucket, paths: [path] }, startCall() as CallOptions);
       return r.files.some((f) => f.path === path && f.stored);
     },
+    async links(bucket, paths, ttlSeconds, call) {
+      if (paths.length === 0) return new Map();
+      const r = await clients.client(MediaService).downloadLinks({ bucket, paths: [...paths], ttlSeconds }, call as CallOptions);
+      return new Map(r.links.map((l) => [l.path, l.url]));
+    },
   };
 }
 

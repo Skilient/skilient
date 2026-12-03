@@ -28,6 +28,11 @@ import { fileReleased, inviteChanged, joinChanged, memberChanged, publish, termC
 /** Whether an uploaded file is stored in media (W9). */
 export interface Files {
   exists(bucket: "society-documents" | "society-media" | "event-receipts", path: string): Promise<boolean>;
+  /**
+   * Short-lived links to private files that community's own readers (trust staff, an event's officers) may open:
+   * media gives private files to their owner and to services only, so community asks for them (W13).
+   */
+  links?(bucket: "society-documents" | "event-receipts", paths: readonly string[], ttlSeconds: number, call: unknown): Promise<Map<string, string>>;
 }
 /** Without media (tests that don't host it, MEDIA_CHECKS=off): the path rule only. */
 export const pathRuleOnly: Files = { exists: async () => true };

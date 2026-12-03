@@ -41,6 +41,8 @@ export interface PeoplePort {
 /** Whether uploaded images exist (media, W9). */
 export interface MediaPort {
   missing(paths: readonly string[], call: unknown): Promise<string[]>;
+  /** A one-minute link to a credential file, read by work for its staff (media serves private files to owners and services only). */
+  credentialLink?(path: string, call: unknown): Promise<string | null>;
 }
 
 /** Without media (tests that don't host it, MEDIA_CHECKS=off), an image path is checked against the uploader's folder only. */
@@ -54,6 +56,10 @@ export function mediaPort(clients: ClientFactory): MediaPort {
       const r = await clients.client(MediaService).checkFiles({ bucket: "post-media", paths: [...paths] }, call as CallOptions);
       const stored = new Set(r.files.filter((f) => f.stored).map((f) => f.path));
       return paths.filter((p) => !stored.has(p));
+    },
+    async credentialLink(path, call) {
+      const r = await clients.client(MediaService).downloadLinks({ bucket: "credentials", paths: [path], ttlSeconds: 60 }, call as CallOptions);
+      return r.links.find((l) => l.path === path)?.url ?? null;
     },
   };
 }

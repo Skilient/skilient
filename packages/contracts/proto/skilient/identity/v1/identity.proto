@@ -44,6 +44,11 @@ service IdentityService {
   rpc OpsStaff(OpsStaffRequest) returns (OpsStaffResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // OpsAccountFacts is identity's line of /ops/users' record (any staff role, with two-factor): whether the
+  // email is confirmed, two-factor and the unused backup codes, the last sign-in and the staff roles (W13).
+  rpc OpsAccountFacts(OpsAccountFactsRequest) returns (OpsAccountFactsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // ListSecurityEvents is the signed-in user's recent activity (Settings → Security): sign-ins, new devices,
   // password and two-factor changes. Newest first, at most 20.
   rpc ListSecurityEvents(ListSecurityEventsRequest) returns (ListSecurityEventsResponse) {
@@ -186,6 +191,17 @@ message MyAccountResponse {
   string email = 2;
   // True once a password is set (accounts made with Google may have none).
   bool has_password = 3;
+}
+message OpsAccountFactsRequest {
+  string user_id = 1;
+}
+message OpsAccountFactsResponse {
+  bool email_confirmed = 1;
+  bool two_factor = 2;
+  int32 backup_codes = 3;
+  // RFC 3339, or "" when the account never signed in.
+  string last_sign_in_at = 4;
+  repeated string staff_roles = 5;
 }
 message PersonalEmailDomainsRequest {}
 

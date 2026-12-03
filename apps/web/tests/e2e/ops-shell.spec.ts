@@ -101,10 +101,10 @@ test.describe("Ops shell @slice-d", () => {
     await page.getByRole("button", { name: "Filter" }).click();
     const auditRow = page.getByTestId("audit-row");
     await expect(auditRow).toHaveCount(1);
-    await expect(auditRow).toContainText("New moderator for the beta");
+    // Staff roles are identity's: trust's view holds the row's ids, and the full row stays with identity (W10).
+    await expect(auditRow).toContainText("staff.grant");
     await auditRow.getByText("Before and after").click();
-    await expect(auditRow.getByTestId("audit-diff")).toContainText('["moderator"]');
-    await expect(auditRow.getByTestId("audit-diff")).toContainText("(changed)");
+    await expect(auditRow).toContainText("kept by the identity service");
     await axeBothThemes(page, "audit");
 
     await page.getByLabel("Reason", { exact: true }).fill("Checking the export works");

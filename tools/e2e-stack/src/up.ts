@@ -205,6 +205,11 @@ async function main() {
         SERVICE_TOKEN_KEY: serviceTokenKey,
         NEXT_PUBLIC_REALTIME_URL: `http://127.0.0.1:${PORTS.realtime + 1}`,
         NEXT_PUBLIC_MEDIA_URL: files.url,
+        // Web stamps exported PDFs with the MAC credentials checks (Key Vault `credentials-export-secret`).
+        CV_EXPORT_SECRET: env["SECRET_CREDENTIALS_EXPORT_SECRET"]!,
+        // The GitHub App's public half (links only); its secrets are work's, and the specs stub github.com.
+        GITHUB_APP_SLUG: "skilient-e2e",
+        GITHUB_APP_CLIENT_ID: "Iv1.e2e",
       },
     };
     writeState(state);

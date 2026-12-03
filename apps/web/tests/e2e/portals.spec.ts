@@ -1,18 +1,19 @@
-import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "@playwright/test";
-import { createStudent, hasBackend, signInWithPassword } from "./support";
+import { AccountRole, IdentityService } from "@skilient/contracts/identity/v1/identity_pb";
+import { refusalOf } from "./social-helpers";
+import { client, createStudent, currentAgreementVersion, hasBackend, PASSWORD, signInWithPassword } from "./support";
 
 /**
  * Phase 14 (decisions 2026-11-02, "Portals"): the recruiter and university portals are off by
- * platform_config `portals.enabled`. Their routes answer 404 for everyone, organisation signup and
- * claim routes go to "Talk to us", the signup hook refuses recruiter and official accounts, and
+ * config `portals.enabled`. Their routes answer 404 for everyone, organisation signup and
+ * claim routes go to "Talk to us", identity's signup gate refuses recruiter and official accounts, and
  * student pages hide the recruiter parts. The @portals test runs in the second pass with the flag
  * switched on (tests/e2e/portals-setup.ts) and checks that everything comes back.
  */
 const CLOSED = ["/recruit", "/recruit/search", "/org/settings", "/companies/acme", "/uni", "/uni/people", "/fairs/00000000-0000-4000-8000-000000000000", "/fairs/invite"];
 
 test.describe("Portals off", () => {
-  test.skip(!hasBackend, "needs the local Supabase stack");
+  test.skip(!hasBackend, "needs the E2E stack");
 
   test("portal routes answer 404 signed out, and organisation signups go to Talk to us", async ({ page, request }) => {
     for (const path of CLOSED) {
@@ -31,13 +32,20 @@ test.describe("Portals off", () => {
     await expect(page.getByTestId("talk-form")).toBeVisible();
   });
 
-  test("the signup hook refuses recruiter and official accounts", async () => {
-    const anon = createClient(process.env.E2E_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } });
+  test("the signup gate refuses recruiter and official accounts", async () => {
+    const id = client(IdentityService);
+    const version = await currentAgreementVersion();
     const tag = Math.random().toString(36).slice(2, 8);
-    const recruiter = await anon.auth.signUp({ email: `rita-${tag}@acme-${tag}.com`, password: "Skilient-e2e-Passw0rd!", options: { data: { role: "recruiter" } } });
-    expect(recruiter.error?.message).toMatch(/Recruiter accounts aren.t open yet/);
-    const official = await anon.auth.signUp({ email: `off-${tag}@nutech.edu.pk`, password: "Skilient-e2e-Passw0rd!", options: { data: { role: "university_admin" } } });
-    expect(official.error?.message).toMatch(/University accounts aren.t open yet/);
+    expect(
+      await refusalOf(
+        id.signUp({ email: `rita-${tag}@acme-${tag}.com`, password: PASSWORD, role: AccountRole.RECRUITER, fullName: "Rita Recruiter", agreementVersion: version }),
+      ),
+    ).toBe("recruiter_portal_closed");
+    expect(
+      await refusalOf(
+        id.signUp({ email: `off-${tag}@nutech.edu.pk`, password: PASSWORD, role: AccountRole.UNIVERSITY_ADMIN, fullName: "Uni Official", agreementVersion: version }),
+      ),
+    ).toBe("university_portal_closed");
   });
 
   test("a student sees 404s and no recruiter parts", async ({ page }, info) => {
@@ -62,15 +70,22 @@ test.describe("Portals off", () => {
 });
 
 test.describe("Portals on (@portals pass)", { tag: "@portals" }, () => {
-  test.skip(!hasBackend, "needs the local Supabase stack");
+  test.skip(!hasBackend, "needs the E2E stack");
 
   test("switching the flag back restores routes and signup", async ({ page, request }) => {
     expect((await request.get("/signup/recruiter", { maxRedirects: 0 })).status()).toBe(200);
     await page.goto("/uni/claim");
     await expect(page).toHaveURL(/\/signin/);
-    const anon = createClient(process.env.E2E_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } });
+    const id = client(IdentityService);
+    const version = await currentAgreementVersion();
     const tag = Math.random().toString(36).slice(2, 8);
-    const recruiter = await anon.auth.signUp({ email: `rita-${tag}@acme-${tag}.com`, password: "Skilient-e2e-Passw0rd!", options: { data: { role: "recruiter" } } });
-    expect(recruiter.error).toBeNull();
+    const recruiter = await id.signUp({
+      email: `rita-${tag}@acme-${tag}.com`,
+      password: PASSWORD,
+      role: AccountRole.RECRUITER,
+      fullName: "Rita Recruiter",
+      agreementVersion: version,
+    });
+    expect(recruiter.userId).toBeTruthy();
   });
 });

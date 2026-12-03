@@ -1,7 +1,7 @@
 import "server-only";
 
 import { cache } from "react";
-import { CREDENTIAL_BUCKET, type CredentialStatus } from "@/lib/credentials/constants";
+import { type CredentialStatus } from "@/lib/credentials/constants";
 import { ageLabel, dayLabel } from "@/lib/format/time";
 import type { StaffRole } from "@/lib/ops/nav";
 import { cardsFor } from "@/lib/data/person-cards";
@@ -139,14 +139,11 @@ export async function getCredentialCase(id: string): Promise<CredentialCase | nu
   const c = doc<{
     id: string; user_id: string; title: string; issuer: string; issued_on: string; expires_on: string | null; verify_url: string | null; file_path: string; file_type: string;
     file_bytes: number; status: CredentialStatus; suggested_issuer: string | null; recognised_issuer_id: string | null; claimed_by: string | null; claimed_by_me: boolean;
-    reviewer_id: string | null; review_reason: string | null; created_at: string; file_deleted: boolean;
+    reviewer_id: string | null; review_reason: string | null; created_at: string; file_deleted: boolean; file_url?: string | null;
   } | null>(await (await work()).opsCredentialCase({ id }));
   if (!c) return null;
-  const [cards, link] = await Promise.all([
-    cardsFor([c.user_id, c.claimed_by, c.reviewer_id]),
-    // A 60-second link, issued by media to the reviewer's own session.
-    c.file_deleted ? null : (await media()).downloadLinks({ bucket: CREDENTIAL_BUCKET, paths: [c.file_path], ttlSeconds: 60 }).catch(() => null),
-  ]);
+  // The file's 60-second link comes with the case: work reads it from media (private files go to owners and services only).
+  const cards = await cardsFor([c.user_id, c.claimed_by, c.reviewer_id]);
   return {
     id: c.id,
     student: cards.get(c.user_id)?.name ?? "A student",
@@ -159,7 +156,7 @@ export async function getCredentialCase(id: string): Promise<CredentialCase | nu
     verifyUrl: c.verify_url,
     fileType: c.file_type === "pdf" ? "pdf" : "image",
     fileKb: Math.max(1, Math.round(c.file_bytes / 1024)),
-    fileUrl: link?.links[0]?.url ?? null,
+    fileUrl: c.file_url ?? null,
     status: c.status,
     suggestedIssuer: c.suggested_issuer,
     recognisedIssuer: c.recognised_issuer_id,

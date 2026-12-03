@@ -36,6 +36,10 @@
     "p95Ms": 60,
     "dbTrips": 1
   },
+  "skilient.identity.v1.IdentityService/OpsAccountFacts": {
+    "p95Ms": 60,
+    "dbTrips": 1
+  },
   "skilient.identity.v1.IdentityService/SignUp": {
     "p95Ms": 250,
     "dbTrips": 8
@@ -2900,7 +2904,7 @@
   "$w13-b": "W13 slice B (content, messaging, realtime, media, notify): add this slice's lines below this marker",
   "skilient.messaging.v1.MessagingService/GetThread": {
     "p95Ms": 60,
-    "dbTrips": 2
+    "dbTrips": 1
   },
   "skilient.messaging.v1.MessagingService/ImageLinks": {
     "p95Ms": 50,
@@ -2966,7 +2970,7 @@
   },
   "skilient.billing.v1.BillingService/PublicPricingExtras": {
     "p95Ms": 30,
-    "dbTrips": 3
+    "dbTrips": 1
   },
   "$w13-end": "end of the W13 sections"
 }

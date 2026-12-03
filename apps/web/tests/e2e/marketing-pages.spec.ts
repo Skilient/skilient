@@ -1,8 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { randomBytes } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { createClient } from "@supabase/supabase-js";
-import { createStudent, hasBackend, signInWithPassword, watchConsole } from "./support";
+import { BillingService } from "@skilient/contracts/billing/v1/billing_pb";
+import { client, createStudent, hasBackend, signInWithPassword, watchConsole } from "./support";
 import { sql as stackSql } from "@skilient/e2e-stack/fixtures";
 
 /**
@@ -148,14 +148,10 @@ test.describe("Marketing: pricing (historic)", () => {
   test.skip(true, "phase 14: /pricing redirects to /features; prices live in the app only");
 
   test("every price equals plans, and monthly/yearly switches without JavaScript", async ({ browser }) => {
-    // The same anon RPCs the pricing page calls, so the test checks what visitors are served.
-    const anon = createClient(process.env.E2E_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } });
-    const plansRead = await anon.rpc("public_plans");
-    const extrasRead = await anon.rpc("public_pricing_extras");
-    expect(plansRead.error).toBeNull();
-    expect(extrasRead.error).toBeNull();
-    const plans = plansRead.data as { id: string; price_pkr: number | null }[];
-    const extras = extrasRead.data as { hire_fees: { intern?: number } | null };
+    // The same public calls the pricing page makes, so the test checks what visitors are served.
+    const billing = client(BillingService);
+    const plans = JSON.parse((await billing.publicPlans({})).json) as { id: string; price_pkr: number | null }[];
+    const extras = JSON.parse((await billing.publicPricingExtras({})).json) as { hire_fees: { intern?: number } | null };
     const pkr = (n: number) => `PKR ${n.toLocaleString("en-PK")}`;
     const price = (id: string) => Number(plans.find((p) => p.id === id)!.price_pkr);
 

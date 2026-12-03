@@ -17,7 +17,7 @@ import { z } from "zod";
 import type { ApiDeps } from "../deps";
 import { refused } from "../refusals";
 import { dmBlocked, isMember } from "../store/db";
-import { canPinIn, closeThread, dmReceipt, getOrCreateDm, markThreadRead, muteThread, myThreads, openContactThread, threadPeople, unreadChatCount, ventureChat, type ThreadRow } from "../store/threads";
+import { closeThread, dmReceipt, getOrCreateDm, markThreadRead, muteThread, myThreads, openContactThread, threadPeople, unreadChatCount, ventureChat, type ThreadRow } from "../store/threads";
 import { iso, meOf, onward, parse, Uuid, write } from "./util";
 
 /** Threads: DMs, the chat list, the badge, team chats, people, mute, read marks; and market's contact DMs. */
@@ -66,7 +66,7 @@ export function threadsApi(deps: ApiDeps): Partial<ServiceImpl<typeof MessagingS
       const [row] = await myThreads(sql, me, threadId);
       if (!row) throw refused("not_in_chat");
       const [thread] = await threadMessages([row], ctx);
-      return { thread, canPin: await canPinIn(sql, me, threadId) };
+      return { thread, canPin: row.can_pin };
     },
     async unreadChatCount(_req, ctx) {
       return { count: await unreadChatCount(sql, meOf(ctx)) };

@@ -2,7 +2,6 @@ import "server-only";
 
 import { dayLabel, eventTime, futureTime } from "@/lib/format/time";
 import { community } from "@/lib/services/community";
-import { media } from "@/lib/services/media";
 import { publicImageUrl } from "@/lib/storage";
 
 /**
@@ -377,6 +376,8 @@ export interface OpsSocietyCase extends SocietyCard {
   requestStatus: string;
   proofPath: string | null;
   proofUrl: string | null;
+  /** A five-minute link to the uploaded proof, from community. */
+  proofFileUrl: string | null;
   officeBearer: boolean;
   staffNote: string | null;
   createdLabel: string;
@@ -396,6 +397,7 @@ export async function getOpsSocietyCase(id: string): Promise<OpsSocietyCase> {
     requestStatus: String(r.request_status),
     proofPath: str(r.proof_path),
     proofUrl: str(r.proof_url),
+    proofFileUrl: str(r.proof_file_url),
     officeBearer: Boolean(r.office_bearer),
     staffNote: str(r.staff_note),
     createdLabel: dayLabel(String(r.created_at)),
@@ -406,9 +408,4 @@ export async function getOpsSocietyCase(id: string): Promise<OpsSocietyCase> {
   };
 }
 
-/** A short-lived link to the proof document for the reviewer (the bucket is private; RLS lets trust staff read). */
-export async function proofLink(path: string | null): Promise<string | null> {
-  if (!path) return null;
-  const r = await (await media()).downloadLinks({ bucket: "society-documents", paths: [path], ttlSeconds: 300 }).catch(() => null);
-  return r?.links[0]?.url ?? null;
-}
+

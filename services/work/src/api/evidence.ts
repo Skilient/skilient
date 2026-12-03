@@ -280,7 +280,11 @@ export function evidenceApi(deps: ApiDeps): Partial<ServiceImpl<typeof W.WorkSer
     },
     async opsCredentialCase(req, ctx) {
       const me = await staff(ctx);
-      return json(W.OpsCredentialCaseResponseSchema, await CR.credentialCase(sql, me, parse(Uuid, req.id)));
+      const c = await CR.credentialCase(sql, me, parse(Uuid, req.id));
+      // The reviewer reads the file through work: a one-minute link from media (decisions 2026-12-03, W13).
+      if (!c) return json(W.OpsCredentialCaseResponseSchema, null);
+      const file_url = c.file_deleted || !deps.media.credentialLink ? null : await deps.media.credentialLink(c.file_path, from(ctx)).catch(() => null);
+      return json(W.OpsCredentialCaseResponseSchema, { ...c, file_url });
     },
     async opsClaimCredential(req, ctx) {
       const me = await staff(ctx);

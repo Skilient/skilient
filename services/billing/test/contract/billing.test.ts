@@ -75,6 +75,8 @@ describe("every method is classified", () => {
         "mayUseSimulated",
         "myEntitlements",
         "orgPlan",
+        "publicPlans",
+        "publicPricingExtras",
         "requestLicence",
         "requireEntitlement",
         "saveBillingDetails",

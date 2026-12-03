@@ -158,6 +158,12 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
           keyVaultUrl: '${kv.properties.vaultUri}secrets/service-token-key'
           identity: webId.id
         }
+        {
+          // W13: web stamps CV and Record PDF exports with the MAC credentials checks.
+          name: 'credentials-export-secret'
+          keyVaultUrl: '${kv.properties.vaultUri}secrets/credentials-export-secret'
+          identity: webId.id
+        }
       ]
       registries: [
         {
@@ -200,6 +206,10 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
             {
               name: 'SERVICE_TOKEN_KEY'
               secretRef: 'service-token-key'
+            }
+            {
+              name: 'CV_EXPORT_SECRET'
+              secretRef: 'credentials-export-secret'
             }
           ], userTokenEnv, webGoogleEnv, webGithubEnv)
         }
@@ -752,7 +762,7 @@ resource migrateJob 'Microsoft.App/jobs@2024-03-01' = {
   }
 }
 
-// Key Vault: the four service identities read secrets; web reads only service-token-key (W13).
+// Key Vault: the four service identities read secrets; web reads only service-token-key and credentials-export-secret (W13).
 resource kvWeb 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   name: guid(kv.id, webId.id, keyVaultSecretsUser)
   scope: kv

@@ -134,6 +134,8 @@ export interface AuditRow {
   after: unknown;
   createdAt: string;
   when: string;
+  /** Another service's row: trust holds ids only, the full row (reason, before and after) stays with that service. */
+  service: string | null;
 }
 
 const stamp = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Karachi" });
@@ -150,7 +152,7 @@ export async function getAudit(filters: AuditFilters, before: string | null, lim
     limit,
   });
   const raw = doc<
-    { id: string; staff_id: string; staff_name: string | null; action: string; target_type: string; target_id: string; reason: string; before: unknown; after: unknown; created_at: string }[]
+    { id: string; staff_id: string; staff_name: string | null; action: string; target_type: string; target_id: string; reason: string; before: unknown; after: unknown; created_at: string; service?: string }[]
   >(res.json);
   return raw.map((r) => ({
     id: r.id,
@@ -162,6 +164,7 @@ export async function getAudit(filters: AuditFilters, before: string | null, lim
     reason: r.reason,
     before: r.before,
     after: r.after,
+    service: r.service ?? null,
     createdAt: r.created_at,
     when: stamp.format(new Date(r.created_at)),
   }));

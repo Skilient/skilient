@@ -150,3 +150,29 @@ export async function opsResetMfa(tx: Tx, actor: Actor, input: { userId: string;
   });
   return user.email;
 }
+
+/** Identity's line of the /ops/users record (ported from `ops_user_record`'s account part): any staff, two-factor. One DB trip. */
+export async function opsAccountFacts(db: Db, caller: User | null, userId: string) {
+  if (!caller) throw refuse("not_signed_in", "not signed in");
+  if (caller.aal !== "aal2") throw refuse("not_allowed", "staff only, with two-factor on");
+  const [row] = await db<{
+    caller_staff: boolean;
+    found: boolean;
+    email_confirmed: boolean;
+    two_factor: boolean;
+    backup_codes: number;
+    last_sign_in_at: Date | null;
+    staff_roles: string[];
+  }[]>`
+    select exists (select 1 from identity.staff_roles where user_id = ${caller.id}) as caller_staff,
+           u.id is not null as found,
+           coalesce(u.email_confirmed_at is not null, false) as email_confirmed,
+           coalesce(exists (select 1 from identity.totp_factors f where f.user_id = u.id and f.status = 'verified'), false) as two_factor,
+           coalesce((select count(*)::int from identity.mfa_backup_codes b where b.user_id = u.id and b.used_at is null), 0) as backup_codes,
+           u.last_sign_in_at,
+           coalesce((select array_agg(r.role::text order by r.role) from identity.staff_roles r where r.user_id = u.id), '{}') as staff_roles
+      from (select 1) one left join identity.users u on u.id = ${userId}`;
+  if (!row?.caller_staff) throw refuse("not_allowed", "staff only, with two-factor on");
+  if (!row.found) throw refuse("not_found", "account not found");
+  return row;
+}

@@ -17,6 +17,7 @@ export const callers: CallerPolicy<typeof IdentityService> = {
   personalEmailDomains: WEB,
   myAccount: WEB,
   opsStaff: WEB,
+  opsAccountFacts: WEB,
   getSignupDetails: ["people"],
   checkEmailDomains: ["people", "market"],
   resolveEmails: ["community", "credentials", "trust", "market"],

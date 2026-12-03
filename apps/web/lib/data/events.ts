@@ -3,7 +3,6 @@ import "server-only";
 import { dayLabel, eventTime, futureTime, shortTime } from "@/lib/format/time";
 import { isRefusal } from "@/lib/data/service-errors";
 import { community } from "@/lib/services/community";
-import { media } from "@/lib/services/media";
 import { publicImageUrl } from "@/lib/storage";
 
 /**
@@ -342,9 +341,6 @@ export interface PaymentRow {
 /** Officers' review list, with short-lived links to each receipt (private bucket; RLS lets the event's officers read). */
 export async function getPaymentsReview(eventId: string): Promise<PaymentRow[]> {
   const rows = json<Raw[]>((await (await community()).paymentsReview({ eventId })).json);
-  const paths = rows.map((r) => str(r.receipt_path)).filter((p): p is string => Boolean(p));
-  const signed = paths.length ? (await (await media()).downloadLinks({ bucket: "event-receipts", paths, ttlSeconds: 600 })).links : [];
-  const urlFor = new Map(signed.map((s) => [s.path, s.url]));
   return rows.map((r) => ({
     id: String(r.id),
     name: String(r.name),
@@ -355,7 +351,7 @@ export async function getPaymentsReview(eventId: string): Promise<PaymentRow[]> 
     status: String(r.status),
     uploadedLabel: r.uploaded_at ? futureTime(String(r.uploaded_at)) : null,
     receiptPath: str(r.receipt_path),
-    receiptUrl: r.receipt_path ? (urlFor.get(String(r.receipt_path)) ?? null) : null,
+    receiptUrl: str(r.receipt_url),
     rejectReason: str(r.reject_reason),
     refundStatus: str(r.refund_status),
     refundRequestedLabel: r.refund_requested_at ? futureTime(String(r.refund_requested_at)) : null,

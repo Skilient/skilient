@@ -191,6 +191,20 @@ describeTransports(
       const [event] = await w.sql<{ payload: Record<string, unknown> }[]>`select payload from platform.events where type = 'user.mfa_reset' and ${user.id}::uuid = any(subjects)`;
       expect(Object.keys(event!.payload)).toEqual(["reset_at"]);
     });
+
+    it("OpsAccountFacts gives staff with two-factor identity's line of the user record, and no one else", async () => {
+      const staff = await account("facts-staff", { roles: ["moderator"] });
+      const user = await account("facts-user");
+      await w.sql`insert into identity.mfa_backup_codes (user_id, code_hash, used_at) values (${user.id}, 'f1', null), (${user.id}, 'f2', null), (${user.id}, 'f3', now())`;
+      const facts = await id().opsAccountFacts({ userId: user.id }, as(await w.token(staff.id)));
+      expect(facts.backupCodes).toBe(2);
+      expect(facts.staffRoles).toEqual([]);
+      expect(typeof facts.twoFactor).toBe("boolean");
+      expect((await id().opsAccountFacts({ userId: staff.id }, as(await w.token(staff.id)))).staffRoles).toEqual(["moderator"]);
+      await expect(id().opsAccountFacts({ userId: user.id }, as(await w.token(staff.id, "aal1")))).rejects.toSatisfy((e) => reason(e) === "staff only, with two-factor on");
+      await expect(id().opsAccountFacts({ userId: staff.id }, as(await w.token(user.id)))).rejects.toSatisfy((e) => reason(e) === "staff only, with two-factor on");
+      await expect(id().opsAccountFacts({ userId: "00000000-0000-4000-8000-0000000000ff" }, as(await w.token(staff.id)))).rejects.toSatisfy((e) => reason(e) === "account not found");
+    });
   },
   staffWorld((x) => (w = x), worlds),
 );

@@ -29,7 +29,7 @@ import { cancelAccountDeletion, requestAccountDeletion } from "../store/deletion
 import { recordGithubEvent } from "../store/github";
 import { peopleNamesVia, type PeopleNames } from "../store/people-names";
 import { liftSanction, sanctionUser } from "../store/sanctions";
-import { grantStaffRole, loadActor, opsStaff, opsResetMfa, revokeStaffRole } from "../store/staff";
+import { grantStaffRole, loadActor, opsAccountFacts, opsStaff, opsResetMfa, revokeStaffRole } from "../store/staff";
 
 const ROLE_NAME: Record<number, string> = {
   [StaffRole.MODERATOR]: "moderator",
@@ -102,6 +102,16 @@ export function staffApi(deps: ApiDeps, people?: PeopleNames): Partial<ServiceIm
       });
     },
 
+    async opsAccountFacts(req, ctx) {
+      const row = await opsAccountFacts(sql, user(ctx), parse(Uuid, req.userId));
+      return {
+        emailConfirmed: row.email_confirmed,
+        twoFactor: row.two_factor,
+        backupCodes: row.backup_codes,
+        lastSignInAt: row.last_sign_in_at?.toISOString() ?? "",
+        staffRoles: row.staff_roles,
+      };
+    },
     async opsResetMfa(req, ctx) {
       const input = { userId: parse(Uuid, req.userId), identityNote: parse(Reason, req.identityNote) };
       const reset: { to?: string } = {};

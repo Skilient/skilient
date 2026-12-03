@@ -1,6 +1,6 @@
 import type { ServiceImpl } from "@connectrpc/connect";
 import * as C from "@skilient/contracts/community/v1/community_pb";
-import { callOf } from "@skilient/platform";
+import { callOf, from } from "@skilient/platform";
 import { z } from "zod";
 import * as I from "../store/inductions";
 import * as S from "../store/societies";
@@ -212,7 +212,11 @@ export function societiesApi(deps: ApiDeps): Partial<ServiceImpl<typeof C.Commun
     },
     async opsSocietyCase(req, ctx) {
       const me = await trust(deps, ctx);
-      return { json: json(await St.opsSocietyCase(sql, me, id(req.societyId), filler(deps, ctx))) };
+      const c = await St.opsSocietyCase(sql, me, id(req.societyId), filler(deps, ctx));
+      // The reviewer opens the proof through community: a five-minute link from media.
+      const path = c && typeof c["proof_path"] === "string" ? c["proof_path"] : null;
+      const urls = path && deps.files.links ? await deps.files.links("society-documents", [path], 300, from(ctx)).catch(() => new Map<string, string>()) : new Map<string, string>();
+      return { json: json(c ? { ...c, proof_file_url: path ? (urls.get(path) ?? null) : null } : c) };
     },
     async claimSociety(req, ctx) {
       const me = await trust(deps, ctx);

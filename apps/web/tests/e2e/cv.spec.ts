@@ -113,20 +113,15 @@ test.describe("Verified CV @slice-c", () => {
     expect(errors).toEqual([]);
   });
 
-  test("share links open at Spark; PDF export is Pro", async ({ page }) => {
+  test("share links open at Spark; PDF export and refresh are Pro, free in the beta", async ({ page }) => {
     const student = await createStudent({ domain: "nutech.edu.pk", fullName: "Bilal Below Spark" });
     await issue(student, "first");
     await signInWithPassword(page, student.email, student.password);
     await page.goto("/me/cv");
     await expect(page.getByTestId("share-locked")).toBeVisible();
-    await expect(page.getByTestId("export-locked")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Export ATS PDF" })).toBeDisabled();
-    await expect(page.getByTestId("refresh-locked")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Refresh now" })).toHaveCount(0);
-
-    // A staff grant of the Pro on-demand refresh shows the button instead.
-    await grantEntitlement(student, "cv.refresh_on_demand");
-    await page.reload();
+    // Beta (decisions 2026-12-02, W12): every active student holds Student Pro, so the Pro tools are open.
+    await expect(page.getByTestId("export-locked")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Export ATS PDF" })).toBeEnabled();
     await expect(page.getByRole("button", { name: "Refresh now" })).toBeVisible();
     await expect(page.getByTestId("refresh-locked")).toHaveCount(0);
   });

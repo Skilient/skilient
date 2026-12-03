@@ -2,6 +2,7 @@ import "server-only";
 
 import { dayLabel, eventTime } from "@/lib/format/time";
 import { doc, isRefusal } from "@/lib/services/doc";
+import { identity } from "@/lib/services/identity";
 import { trust } from "@/lib/services/trust";
 
 /**
@@ -80,17 +81,24 @@ const str = (v: unknown) => (typeof v === "string" ? v : null);
 
 /**
  * Trust's half of the record (sanctions, cases, appeals, views, the restriction in force) beside the account line
- * trust finds through people and identity. The rest (GitHub, score, skills, credentials, CVs) is each owner's and
- * has no staff read yet (docs/azure/trust-status.md Q3), so those sections stay empty.
+ * trust finds through people and identity, and identity's own facts (OpsAccountFacts: two-factor, backup codes,
+ * last sign-in, staff roles). The rest (GitHub, score, skills, credentials, CVs) is each owner's and has no staff
+ * read yet (docs/azure/trust-status.md Q3; web-status "Left for later"), so those sections stay empty.
  */
 export async function getUserRecord(id: string): Promise<UserRecord | null> {
   let t: Raw;
   let found: Raw[];
+  let facts: Awaited<ReturnType<Awaited<ReturnType<typeof identity>>["opsAccountFacts"]>> | null = null;
   try {
     const service = await trust();
-    const [rec, hit] = await Promise.all([service.opsUserRecord({ userId: id }), service.opsUserSearch({ query: id })]);
+    const [rec, hit, idf] = await Promise.all([
+      service.opsUserRecord({ userId: id }),
+      service.opsUserSearch({ query: id }),
+      (await identity()).opsAccountFacts({ userId: id }).catch(() => null),
+    ]);
     t = doc<Raw>(rec.json);
     found = doc<Raw[]>(hit.json) ?? [];
+    facts = idf;
   } catch (err) {
     if (isRefusal(err, "P0002", "22P02", "22023")) return null;
     throw err;
@@ -108,10 +116,11 @@ export async function getUserRecord(id: string): Promise<UserRecord | null> {
       status: h.status ?? "active",
       university: h.university ?? null,
       created_at: t.created_at ?? new Date(0).toISOString(),
-      email_confirmed: true,
-      two_factor: false,
-      backup_codes: 0,
-      staff_roles: [],
+      email_confirmed: facts?.emailConfirmed ?? true,
+      two_factor: facts?.twoFactor ?? false,
+      backup_codes: facts?.backupCodes ?? 0,
+      last_sign_in_at: facts?.lastSignInAt || null,
+      staff_roles: facts?.staffRoles ?? [],
       visibility: "",
     },
     github: null,

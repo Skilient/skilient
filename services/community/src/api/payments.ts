@@ -1,6 +1,7 @@
 import type { ServiceImpl } from "@connectrpc/connect";
 import * as C from "@skilient/contracts/community/v1/community_pb";
 import { z } from "zod";
+import { from } from "@skilient/platform";
 import * as P from "../store/payments";
 import { filler, id, json, meOf, opt, parse, restricted, Text, write, type ApiDeps } from "./util";
 
@@ -57,7 +58,11 @@ export function paymentsApi(deps: ApiDeps): Partial<ServiceImpl<typeof C.Communi
       });
     },
     async paymentsReview(req, ctx) {
-      return { json: json(await P.paymentsReview(sql, meOf(ctx), id(req.eventId), filler(deps, ctx))) };
+      const rows = await P.paymentsReview(sql, meOf(ctx), id(req.eventId), filler(deps, ctx));
+      // Officers open receipts through community: ten-minute links from media, one batch call.
+      const paths = rows.map((r) => r["receipt_path"]).filter((p): p is string => typeof p === "string" && p !== "");
+      const urls = deps.files.links ? await deps.files.links("event-receipts", paths, 600, from(ctx)).catch(() => new Map<string, string>()) : new Map<string, string>();
+      return { json: json(rows.map((r) => ({ ...r, receipt_url: typeof r["receipt_path"] === "string" ? (urls.get(r["receipt_path"]) ?? null) : null }))) };
     },
     async reviewPayment(req, ctx) {
       const p = parse(z.object({ paymentId: z.uuid(), reason: Text(300) }), req);

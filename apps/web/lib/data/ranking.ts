@@ -4,6 +4,7 @@ import { TIERS, type Tier } from "@/components/ui/tier-badge";
 import { dayLabel } from "@/lib/format/time";
 import { COMPONENT_INFO, COMPONENT_KEYS, REQUIREMENT_LABELS, type ComponentKey, type Scope } from "@/lib/ranking/labels";
 import { createHash } from "node:crypto";
+import { DEPARTMENTS } from "@/lib/profile/options";
 import { ContentService } from "@skilient/contracts/content/v1/content_pb";
 import { credentials } from "@/lib/services/credentials";
 import { svc } from "@/lib/services/server";
@@ -105,8 +106,9 @@ export async function getLeaderboardMe(f: BoardFilters): Promise<BoardMe> {
 export async function getLeaderboardFilters(): Promise<{ departments: string[]; batches: number[] }> {
   const [f, me] = await Promise.all([(await ranking()).leaderboardFilters({}), getCurrentUser()]);
   if (!f.departmentHashes.length || !me?.universityId) return { departments: [], batches: [...f.batches] };
-  const facts = await (await people()).universityFacts({ universityIds: [me.universityId] });
-  const names = (facts.universities[0]?.departments ?? []).map((d) => d.name.trim()).filter(Boolean);
+  // The reader's university's own department list (people's DepartmentOptions), and the shared default list.
+  const options = await (await people()).departmentOptions({}).catch(() => null);
+  const names = [...new Set([...(options?.departments ?? []).map((d) => d.name), ...DEPARTMENTS].map((n) => n.trim()).filter(Boolean))];
   const byHash = new Map(names.map((n) => [createHash("sha256").update(n, "utf8").digest("hex"), n]));
   const departments = f.departmentHashes.map((h) => byHash.get(h)).filter((n): n is string => Boolean(n)).sort((a, b) => a.localeCompare(b));
   return { departments, batches: [...f.batches] };

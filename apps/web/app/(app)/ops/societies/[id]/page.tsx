@@ -5,7 +5,7 @@ import { ClaimSocietyButton, DecideSocietyForm } from "@/components/ops/society-
 import { Badge } from "@/components/ui";
 import { staffRoles } from "@/lib/data/ops-trust";
 import { isRefusal } from "@/lib/data/service-errors";
-import { getOpsSocietyCase, proofLink, type OpsSocietyCase } from "@/lib/data/societies";
+import { getOpsSocietyCase, type OpsSocietyCase } from "@/lib/data/societies";
 import { categoryLabel, REQUEST_STATUS, SOCIETY_STATUS } from "@/lib/societies/constants";
 
 export const metadata: Metadata = { title: "Society request" };
@@ -23,7 +23,7 @@ export default async function OpsSocietyCasePage({ params }: PageProps<"/ops/soc
     if (isRefusal(err, "not_found", "forbidden")) notFound();
     throw err;
   }
-  const proof = await proofLink(c.proofPath);
+  const proof = c.proofFileUrl;
   const status = SOCIETY_STATUS[c.status];
   const pending = c.requestStatus === "pending";
   const actions: ("approve" | "more_info" | "reject" | "suspend" | "reinstate" | "pause_paid" | "resume_paid")[] = pending

@@ -11,7 +11,7 @@ import { AccountRole, freeUniversity, arrange, roleAccount, staffSession, twoFac
  * Starter and credits; Explore's refusal opens the upgrade sheet. Staff see the billing tools and gateway
  * readiness, a university owner sees the licence page. Every new screen is checked with axe in both themes.
  */
-test.describe("Billing @slice-d", () => {
+test.describe("Billing @slice-d @portals", () => {
   test.skip(!hasBackend, "needs the E2E stack (pnpm --filter @skilient/e2e-stack serve)");
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== "desktop", "account flows run once, on desktop");

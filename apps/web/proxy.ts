@@ -9,6 +9,7 @@ import { sessionCookieNames } from "@/lib/services/session";
 import { bind } from "@/lib/services/transport";
 import { log } from "@/lib/log";
 import { newRequestId, REQUEST_ID_HEADER } from "@/lib/request-id";
+import { PATH_HEADER } from "@/lib/services/stale";
 
 export async function proxy(request: NextRequest) {
   // next.config.ts sets skipTrailingSlashRedirect for PostHog's /ingest paths; every other path keeps
@@ -37,6 +38,8 @@ export async function proxy(request: NextRequest) {
     const headers = new Headers(request.headers);
     headers.set(REQUEST_ID_HEADER, requestId);
     headers.set(NONCE_HEADER, nonce);
+    // Where a stale-token refresh returns to (lib/services/stale.ts).
+    headers.set(PATH_HEADER, request.nextUrl.pathname + request.nextUrl.search);
     // Next.js reads the nonce for its own scripts from the request's CSP header.
     headers.set("content-security-policy", csp);
     return headers;

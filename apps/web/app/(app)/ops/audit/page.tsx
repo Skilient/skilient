@@ -120,7 +120,11 @@ export default async function OpsAuditPage({ searchParams }: PageProps<"/ops/aud
               <details className="text-body-sm">
                 <summary className="cursor-pointer text-text-secondary underline underline-offset-4">Before and after</summary>
                 <div className="mt-2 overflow-x-auto">
-                  <AuditDiff before={r.before} after={r.after} />
+                  {r.service ? (
+                    <p className="text-caption text-text-secondary">The reason and the before and after are kept by the {r.service} service.</p>
+                  ) : (
+                    <AuditDiff before={r.before} after={r.after} />
+                  )}
                 </div>
               </details>
             </li>

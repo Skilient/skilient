@@ -3,6 +3,7 @@ import { AccountRole } from "@skilient/contracts/identity/v1/identity_pb";
 import { IdentityService } from "@skilient/contracts/identity/v1/identity_pb";
 import { arrange, client, createAccount, createStudent, enrolTwoFactor, grantStaff, PASSWORD, serviceSql, totpCode } from "@skilient/e2e-stack/fixtures";
 import { signInWithPassword, type TestStudent } from "./support";
+import { BillingService } from "@skilient/contracts/billing/v1/billing_pb";
 
 /**
  * Slice D's arrangements, through the services (never Supabase): staff and portal accounts with two-factor, a
@@ -138,7 +139,6 @@ export async function refreshTalent(studentIds: readonly string[]): Promise<void
 
 /** Grants an organisation or university entitlements through billing's OpsGrant (accounts staff, aal2) and waits for market's copy. */
 export async function grantKeys(staffTokenValue: string, subjectType: "org" | "university", subjectId: string, grants: Record<string, unknown>): Promise<void> {
-  const { BillingService } = await import("@skilient/contracts/billing/v1/billing_pb");
   const market = serviceSql("market");
   const [{ now }] = await market<{ now: Date }[]>`select now()`;
   const endsAt = new Date(Date.now() + 86_400_000).toISOString();

@@ -50,7 +50,7 @@ export function databaseFrom(env: NodeJS.ProcessEnv): ((service: string) => post
       role: entraUser ? role : undefined,
       password: entraPassword(env),
       ssl: true,
-      max: 5,
+      max: 2,
     }).sql;
   };
 }

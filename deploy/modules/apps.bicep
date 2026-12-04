@@ -100,7 +100,7 @@ param ghcrUsername string
 var keyVaultSecretsUser = '4633458b-17de-408a-b874-0445c86b69e6'
 var storageBlobDataContributor = 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
 var storageBlobDelegator = 'db58b8e5-c6ad-4a2a-8342-4190687cbf4a'
-var contributor = 'b24988ac-6180-49ab-a8b6-81f8fe8b2f24'
+var commsEmailOwner = '09976791-48a7-449e-bb21-39d1a415f350'
 
 var cfRestrictions = [for (range, i) in cloudflareIpRanges: {
   name: 'cloudflare-${i}'
@@ -371,6 +371,10 @@ resource coreA 'Microsoft.App/containerApps@2024-03-01' = {
               value: coreAServices
             }
             {
+              name: 'CORE_B_URL'
+              value: 'https://skilient-core-b.internal.${env.properties.defaultDomain}'
+            }
+            {
               // Which user-assigned identity Azure's token endpoint signs in as (Key Vault, Blob Storage, email).
               name: 'AZURE_CLIENT_ID'
               value: coreAId.properties.clientId
@@ -476,6 +480,10 @@ resource coreB 'Microsoft.App/containerApps@2024-03-01' = {
               value: coreBServices
             }
             {
+              name: 'CORE_A_URL'
+              value: 'https://skilient-core-a.internal.${env.properties.defaultDomain}'
+            }
+            {
               // Billing's simulated checkout page and the gateways' return links.
               name: 'APP_URL'
               value: 'https://skilient.com'
@@ -572,6 +580,14 @@ resource realtime 'Microsoft.App/containerApps@2024-03-01' = {
             {
               name: 'SERVICES'
               value: 'realtime'
+            }
+            {
+              name: 'CORE_A_URL'
+              value: 'https://${coreA.properties.configuration.ingress.fqdn}'
+            }
+            {
+              name: 'CORE_B_URL'
+              value: 'https://${coreB.properties.configuration.ingress.fqdn}'
             }
             {
               name: 'DB_HOST'
@@ -984,10 +1000,10 @@ resource comms 'Microsoft.Communication/communicationServices@2023-04-01' existi
 }
 
 resource commsCoreA 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(comms.id, coreAId.id, contributor)
+  name: guid(comms.id, coreAId.id, commsEmailOwner)
   scope: comms
   properties: {
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', contributor)
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', commsEmailOwner)
     principalId: coreAId.properties.principalId
     principalType: 'ServicePrincipal'
   }

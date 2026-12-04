@@ -102,6 +102,16 @@ resource pgPreload 'Microsoft.DBforPostgreSQL/flexibleServers/configurations@202
   dependsOn: [pgExtensionsConfig]
 }
 
+resource pgMaxConnections 'Microsoft.DBforPostgreSQL/flexibleServers/configurations@2024-08-01' = if (deployDatabase) {
+  parent: pg
+  name: 'max_connections'
+  properties: {
+    value: '100'
+    source: 'user-override'
+  }
+  dependsOn: [pgPreload]
+}
+
 resource db 'Microsoft.DBforPostgreSQL/flexibleServers/databases@2024-08-01' = if (deployDatabase) {
   parent: pg
   name: 'skilient'

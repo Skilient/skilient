@@ -11,5 +11,8 @@ a0c22d981ac8676f23635e529353c6ac348f94aa:tests/fixtures/billing/safepay/payment.
 # False positive (decisions.md 2026-11-24): a UX pilot string id (a CV id shown in the copy deck), not a credential.
 8194925c9e05d26477aaf8f29448cf9f8abd6398:docs/ux-pilot/heuristics/strings.json:generic-api-key:825
 906895a6de6f12e1c44e91f4ec46aaa2985ec354:docs/decisions.md:generic-api-key:2292
-# False positive (decisions.md 2026-12-04): prose in a comment ("events + secrets, Ed25519-signed CVs") in the W14 rehearsal script, matched by the generic-api-key rule.
+# False positives (decisions.md 2026-12-04): a prose comment in the W14 rehearsal script, matched by the generic-api-key rule,
+# and the two notes of commit ad617b9 that quoted it.
 8809cd617840a31c0b7b8551fe976af11cb4a101:tools/cutover/scripts/local-rehearsal.ts:generic-api-key:7
+ad617b948fe9a2f233e16a3b3a2b273739efbdea:.gitleaksignore:generic-api-key:14
+ad617b948fe9a2f233e16a3b3a2b273739efbdea:docs/decisions.md:generic-api-key:2658

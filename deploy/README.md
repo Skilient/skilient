@@ -17,7 +17,22 @@ Each step needs the one before it.
 
 2. **Public build values as repository variables** (once; public values compiled into the browser bundle): `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (the public half of Key Vault's `notify-vapid-keys`), `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_SENTRY_DSN`. Example: `gh variable set NEXT_PUBLIC_TURNSTILE_SITE_KEY --body '<site key>'`. Empty values build, but signup's captcha and push stay off.
 
-3. **Images.** Push a tag on the commit to build: `git tag images-$(git rev-parse --short HEAD) && git push origin --tags` (`.github/workflows/images.yml`; a manual run from the Actions tab works only once the file is on `main`). It pushes `ghcr.io/skilient/services:<sha>` (core-a, core-b, realtime and every job) and `ghcr.io/skilient/web:<sha>`, and prints both in the run summary. The realtime address compiled into web is the repository variable `NEXT_PUBLIC_REALTIME_URL`, else `https://realtime.skilient.com` (for the cutover); to test before it, set the variable to the realtime container's own address after step 4 and push a new tag.
+3. **Images.** The first push goes from a laptop with your own token: a workflow's token may not create a new package in the organisation (the first run of `images.yml` was refused with `permission_denied` although it held `packages: write`). From a clean copy of the commit:
+
+   ```bash
+   git fetch origin && SHA=$(git rev-parse origin/azure)
+   git worktree add /tmp/skl-$SHA origin/azure && cd /tmp/skl-$SHA
+   docker build -f packages/host/Dockerfile -t ghcr.io/skilient/services:$SHA .
+   docker build -f apps/web/Dockerfile -t ghcr.io/skilient/web:$SHA \
+     --build-arg NEXT_PUBLIC_REALTIME_URL=https://realtime.skilient.com \
+     --build-arg NEXT_PUBLIC_TURNSTILE_SITE_KEY=<site key> --build-arg NEXT_PUBLIC_VAPID_PUBLIC_KEY=<public key> \
+     --build-arg NEXT_PUBLIC_POSTHOG_KEY=<phc_...> --build-arg NEXT_PUBLIC_SENTRY_DSN=<dsn> .
+   read -rs GH_PUSH && printf %s "$GH_PUSH" | docker login ghcr.io -u Ahmed-Mursileen --password-stdin; unset GH_PUSH
+   docker push ghcr.io/skilient/services:$SHA && docker push ghcr.io/skilient/web:$SHA
+   cd - && git worktree remove /tmp/skl-$SHA
+   ```
+
+   Then on GitHub, Skilient → Packages → each package → Package settings: keep it private, connect it to `Skilient/skilient`, and under Manage Actions access give the repository **Write**. From then on `.github/workflows/images.yml` can push (push a tag `images-<short sha>`); it reads the four public values from repository variables of the same names.
 
 4. **Deploy.** `ghcrToken` is a classic token with only `read:packages` (the packages are private). The same `pgAdminPassword` as the server's.
 

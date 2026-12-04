@@ -35,7 +35,8 @@ export default defineService({
       consumers = [lifecycleConsumer({ sql, details: identity.signupDetails, logger: deps.logger }), copiesConsumer({ sql, logger: deps.logger })];
       for (const c of consumers) await c.start();
     }
-    return createApi({ sql, logger: deps.logger, identity, labels: communityLabels(deps.clients) });
+    const turnstileSecret = await deps.secrets.get("turnstile-secret-key").catch(() => undefined);
+    return createApi({ sql, logger: deps.logger, identity, labels: communityLabels(deps.clients), turnstileSecret });
   },
   async ready() {
     if (!sql) return false;

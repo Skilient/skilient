@@ -52,7 +52,8 @@ export default defineService({
       worker.start();
       await scheduler.start();
     }
-    return createApi({ sql, logger: deps.logger, ports: p, keys });
+    const turnstileSecret = await deps.secrets.get("turnstile-secret-key").catch(() => undefined);
+    return createApi({ sql, logger: deps.logger, ports: p, keys, turnstileSecret });
   },
   async ready() {
     if (!sql) return false;

@@ -63,7 +63,7 @@ export default defineService({
       worker.start();
       await scheduler.start();
     }
-    return createApi({ sql, logger: deps.logger, ports: p, vapidPublicKey: vapid?.publicKey ?? "" });
+    return createApi({ sql, logger: deps.logger, ports: p, vapidPublicKey: vapid?.publicKey ?? "", emailConfigured: Boolean(email) });
   },
   async ready() {
     if (!sql) return false;

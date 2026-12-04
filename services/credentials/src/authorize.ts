@@ -50,4 +50,5 @@ export const callers: CallerPolicy<typeof CredentialsService> = {
   recruiterCv: ["market"],
   reportTargets: ["trust"],
   appealSubjects: ["trust"],
+  checkRateLimit: WEB,
 };

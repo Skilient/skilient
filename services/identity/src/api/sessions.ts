@@ -36,7 +36,7 @@ export function toSession(s: SessionTokens) {
 /** Password sign-in, refresh rotation and sign-out (step 5). */
 export function sessionsApi(deps: ApiDeps): Partial<ServiceImpl<typeof IdentityService>> {
   const { sql, mailer } = deps;
-  const ctxOf = () => ({ keys: deps.keys, refreshPepper: deps.refreshPepper, gateFlags: deps.gateFlags });
+  const ctxOf = () => ({ keys: deps.keys, refreshPepper: deps.refreshPepper, totpKey: deps.totpKey, gateFlags: deps.gateFlags });
 
   return {
     async signInPassword(req, ctx) {

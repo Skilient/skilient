@@ -206,6 +206,19 @@ describeTransports(
         const r = await env().client(RankingService, "credentials").tiersOf({ userIds: [s.id] }, env().call());
         expect(r.tiers.map((t) => [t.tier, t.percentile])).toEqual([["spark", 0.7]]);
       });
+
+      it("CheckRateLimit enforces shared DB-backed limits for verify and PDF routes (W13 Q6)", async () => {
+        const s = await h.onboarded("Rate Student");
+        const ipHash = "a".repeat(64);
+        expect((await cr().checkRateLimit({ scope: "cv_verify", subjectHash: ipHash }, env().call())).allowed).toBe(true);
+        // PDF limit is 5/min per signed-in user (never trusting a client-supplied id).
+        for (let i = 0; i < 5; i++) {
+          expect((await cr().checkRateLimit({ scope: "cv_pdf", subjectHash: "" }, h.as(s.token))).allowed).toBe(true);
+        }
+        expect((await cr().checkRateLimit({ scope: "cv_pdf", subjectHash: "" }, h.as(s.token))).allowed).toBe(false);
+        expect(await reason(cr().checkRateLimit({ scope: "cv_pdf", subjectHash: "" }, env().call()))).toBe("not_signed_in");
+        expect(await reason(cr().checkRateLimit({ scope: "bogus", subjectHash: "" }, env().call()))).toBe("invalid_input");
+      });
     });
   },
   credentialsWorld((x) => (w = x), worlds),

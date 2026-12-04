@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { transactionalEmail } from "../../src/domain/email";
 import { mailBody, sendViaAcs, senderFor } from "../../src/domain/mail";
 import { EMAIL_ENDPOINT, EMAIL_TOKEN, fakeAzureEmail } from "../fakes";
 
@@ -36,5 +37,30 @@ describe("Azure Communication Services Email transport", () => {
       throw new Error("ECONNRESET");
     }) as unknown as typeof fetch;
     expect(await sendViaAcs(cfg, down, email, "e", first)).toMatchObject({ ok: false, retry: "later", uncertain: true });
+  });
+
+  it("renders all four transactional templates with HTML escaping (W13 Q2)", () => {
+    const req = transactionalEmail("university_request", "a@uni.edu.pk", {
+      university: "Fast <Uni>",
+      confirm_url: "https://skilient.com/confirm?t=1",
+      unsubscribe_url: "https://skilient.com/unsub?t=1",
+    });
+    expect(req?.category).toBe("security");
+    expect(req?.subject).toBe("Confirm your request for Fast <Uni>");
+    expect(req?.html).toContain("Fast &lt;Uni&gt;");
+    expect(req?.html).not.toContain("Fast <Uni>");
+
+    const org = transactionalEmail("org_invite", "r@acme.com", { org_name: "Acme", role: "admin", link: "https://skilient.com/signup/recruiter?invite=1" });
+    expect(org?.subject).toBe("Acme invited you to Skilient");
+    expect(org?.text).toContain("as an admin");
+
+    const uni = transactionalEmail("uni_admin_invite", "dean@uni.edu.pk", { university: "NUTECH", role: "an administrator", link: "https://skilient.com/uni/join?invite=1" });
+    expect(uni?.subject).toBe("NUTECH invited you to its Skilient portal");
+
+    const fair = transactionalEmail("fair_invite", "hr@acme.com", { university: "NUTECH", fair: "Spring Fair", link: "https://skilient.com/fairs/invite?token=1" });
+    expect(fair?.category).toBe("notification");
+    expect(fair?.subject).toBe("NUTECH invites you to Spring Fair");
+
+    expect(transactionalEmail("unknown", "x@y.com", {})).toBeNull();
   });
 });

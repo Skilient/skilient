@@ -26,7 +26,7 @@ import { signupRefusalCode } from "../domain/gate-state";
 import { validateSignup, type AccountRole } from "../domain/signup-gate";
 import { hashPassword } from "../domain/password";
 import { CODE_PATTERN, consumeCode, emailKey, issueCode, type CodePurpose } from "../store/email-codes";
-import { loadGateData, readGateState } from "../store/gate";
+import { loadGateData, readGateState, readGateStateWithHistory } from "../store/gate";
 import { findGoogleAccount, googleVerifier, linkGoogle, touchGoogle } from "../store/google";
 import { rateLimit } from "../store/rate-limit";
 import { issueSession } from "../store/sessions";
@@ -122,7 +122,7 @@ export function signupApi(deps: ApiDeps): Partial<ServiceImpl<typeof IdentitySer
     async getGateState(_req, ctx) {
       const user = callOf(ctx).user;
       if (!user) throw refuse("not_signed_in", "not signed in");
-      const s = await readGateState(sql, user.id);
+      const s = await readGateStateWithHistory(sql, user.id);
       return {
         hasProfile: s.has_profile,
         role: s.role ? ROLE_OUT[s.role] : Role.UNSPECIFIED,
@@ -134,6 +134,7 @@ export function signupApi(deps: ApiDeps): Partial<ServiceImpl<typeof IdentitySer
         emailAllowed: s.email_allowed,
         status: s.status,
         portals: s.portals,
+        hasAcceptedBefore: s.has_accepted_before,
       };
     },
 

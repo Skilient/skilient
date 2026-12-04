@@ -13,6 +13,8 @@ export interface ApiDeps {
   logger: Logger;
   identity: IdentityPort;
   labels: GroupLabels;
+  /** Cloudflare Turnstile secret for public marketing forms (W13 Q3); skipped outside production when absent. */
+  turnstileSecret?: string;
 }
 
 /** The two identity reads people makes inside a request (one call each, never in a loop). */

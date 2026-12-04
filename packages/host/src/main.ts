@@ -20,7 +20,7 @@ import { registry } from "./registry";
  *                                 with the managed identity in Azure
  */
 async function serve() {
-  const b = await boot();
+  const b = await boot(process.env, { revocations: true });
   const services = (b.env["SERVICES"] ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   const host = await createHost({ ...b, services });
   const port = Number(b.env["PORT"] ?? 8080);
@@ -33,6 +33,7 @@ async function serve() {
     if (stopping) return;
     stopping = true;
     b.logger.info("host_stopping", { signal });
+    await b.close?.();
     await host.close();
     process.exit(0);
   };

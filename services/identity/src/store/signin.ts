@@ -135,6 +135,8 @@ export async function purgeSecurityData(tx: Tx): Promise<number> {
   rows += (await tx`delete from identity.security_events where created_at < now() - interval '1 year'`).count;
   // Reset links live an hour; expired ones go with the rest (identity-only table, so no golden row to compare).
   rows += (await tx`delete from identity.password_reset_tokens where expires_at < now() - interval '1 day'`).count;
+  // Clear sealed refresh-grace payloads once past the 10-second rotation grace window (W13 Q1).
+  await tx`update identity.refresh_tokens set grace_session = null where grace_session is not null and used_at < now() - interval '1 minute'`;
   return rows;
 }
 

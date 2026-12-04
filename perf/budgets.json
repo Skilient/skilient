@@ -2972,5 +2972,13 @@
     "p95Ms": 30,
     "dbTrips": 1
   },
+  "skilient.notify.v1.NotifyService/SendTransactional": {
+    "p95Ms": 60,
+    "dbTrips": 4
+  },
+  "skilient.credentials.v1.CredentialsService/CheckRateLimit": {
+    "p95Ms": 30,
+    "dbTrips": 3
+  },
   "$w13-end": "end of the W13 sections"
 }

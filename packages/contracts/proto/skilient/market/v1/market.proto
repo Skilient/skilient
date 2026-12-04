@@ -428,6 +428,8 @@ message SubmitSalesLeadRequest {
   string message = 6;
   // The hash of the visitor's network address (web's), for the rate limit: 5 an hour each, 200 an hour overall.
   string ip_hash = 7;
+  // Cloudflare Turnstile token verified by market (W13 Q3).
+  string captcha_token = 8;
 }
 message SubmitSalesLeadResponse {
   string lead_id = 1;

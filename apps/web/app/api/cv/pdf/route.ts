@@ -7,7 +7,6 @@ import type { CvSnapshotV1 } from "@/lib/cv/types";
 import { readMyCvDoc } from "@/lib/data/cv";
 import { logger, requestIdFrom } from "@/lib/log";
 import { newRequestId } from "@/lib/request-id";
-import { localLimit } from "@/lib/security/local-limit";
 import { credentials } from "@/lib/services/credentials";
 import { media, uploadFile } from "@/lib/services/media";
 import { translate } from "@/lib/services/refusals";
@@ -68,7 +67,7 @@ export async function POST(request: Request) {
       log("refused", { error_code: "payment_required", user_id: userId });
       return json(402, { error: "payment_required", message: template === "standard" ? "PDF export is a Student Pro feature." : "That template is a Student Pro feature." });
     }
-    if (!localLimit("cv_pdf", userId, 5, 60)) {
+    if (!(await c.checkRateLimit({ scope: "cv_pdf", subjectHash: "" })).allowed) {
       log("refused", { error_code: "rate_limited", user_id: userId });
       return json(429, { error: "rate_limited", message: "You're exporting too often. Try again in a minute." });
     }

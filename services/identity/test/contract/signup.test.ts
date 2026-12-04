@@ -242,13 +242,17 @@ describeTransports(
       const email = `agree-${t()}@contract-uni.test`;
       await signUp(email, { agreementVersion: 0 });
       const s = (await id().verifyEmail({ email, code: codeIn(email, "signup_code")! }, env().call())).session!;
-      expect((await id().getGateState({}, as(s.accessToken))).agreementAccepted).toBe(false);
+      const beforeGate = await id().getGateState({}, as(s.accessToken));
+      expect(beforeGate.agreementAccepted).toBe(false);
+      expect(beforeGate.hasAcceptedBefore).toBe(false);
       await expect(id().acceptAgreement({ version: 2, ipHash: IP }, as(s.accessToken))).rejects.toSatisfy((e) => reason(e) === "stale_version");
       await id().acceptAgreement({ version: 1, ipHash: IP }, as(s.accessToken));
       await id().acceptAgreement({ version: 1, ipHash: IP }, as(s.accessToken)); // again: done, no second row
       const [n] = await world.sql`select count(*)::int as n from identity.agreement_acceptances a join identity.users u on u.id = a.user_id where u.email = ${email}`;
       expect(n?.["n"]).toBe(1);
-      expect((await id().getGateState({}, as(s.accessToken))).agreementAccepted).toBe(true);
+      const afterGate = await id().getGateState({}, as(s.accessToken));
+      expect(afterGate.agreementAccepted).toBe(true);
+      expect(afterGate.hasAcceptedBefore).toBe(true);
       await expect(id().acceptAgreement({ version: 1, ipHash: IP }, env().call())).rejects.toSatisfy((e) => ConnectError.from(e).code === Code.Unauthenticated);
       await expect(id().getGateState({}, env().call())).rejects.toSatisfy((e) => ConnectError.from(e).code === Code.Unauthenticated);
     });

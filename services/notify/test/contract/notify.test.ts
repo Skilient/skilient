@@ -4,7 +4,7 @@
  * ScoredStudents, people's ClaimLaunchRecipients, identity's EmailsOf), a notice from a real friend request through to
  * the bell and the badge, marking read, preferences, push settings, and account deletion.
  */
-import { ConnectError } from "@connectrpc/connect";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { CommunityService } from "@skilient/contracts/community/v1/community_pb";
 import { ContentService } from "@skilient/contracts/content/v1/content_pb";
 import { CredentialsService } from "@skilient/contracts/credentials/v1/credentials_pb";
@@ -109,6 +109,35 @@ describeTransports(
         const confirmed = await w.notify<{ producer: string }[]>`
           select producer from platform.events where type = 'user.deletion_confirmed' and payload ->> 'user_id' = ${a.id}`;
         expect(confirmed.map((c) => c.producer).sort()).toEqual(expect.arrayContaining(["svc_media", "svc_notify"]));
+      });
+
+      it("SendTransactional validates templates and links, refuses non-web callers, and skips cleanly when unconfigured (W13 Q2)", async () => {
+        const res = await n().sendTransactional(
+          {
+            template: "university_request",
+            to: "student@example.edu.pk",
+            params: { university: "NUTECH", confirm_url: "https://skilient.com/request-university/confirm?token=abc", unsubscribe_url: "https://skilient.com/request-university/unsubscribe?token=abc" },
+          },
+          env().call(),
+        );
+        expect(res.queued).toBe(false);
+        expect(
+          await reason(
+            n().sendTransactional(
+              { template: "org_invite", to: "hr@acme.com", params: { org_name: "Acme", role: "admin", link: "javascript:alert(1)" } },
+              env().call(),
+            ),
+          ),
+        ).toBe("invalid_input");
+        expect(await reason(n().sendTransactional({ template: "unknown", to: "hr@acme.com", params: {} }, env().call()))).toBe("invalid_input");
+        await expect(
+          env()
+            .client(NotifyService, "people")
+            .sendTransactional(
+              { template: "org_invite", to: "hr@acme.com", params: { org_name: "Acme", role: "admin", link: "https://skilient.com/signup/recruiter?invite=1" } },
+              env().call(),
+            ),
+        ).rejects.toSatisfy((e) => ConnectError.from(e).code === Code.PermissionDenied);
       });
     });
   },

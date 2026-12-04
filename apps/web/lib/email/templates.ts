@@ -1,4 +1,10 @@
-import type { Email } from "./send";
+export interface Email {
+  category: "security" | "notification";
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+}
 
 /** Escapes text for HTML email bodies; user-controlled strings never go in raw. */
 export function escapeHtml(value: string): string {

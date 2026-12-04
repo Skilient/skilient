@@ -28,8 +28,8 @@ export interface SessionTokens {
   expiresInSeconds: number;
 }
 
-/** The gate flags identity carries in the access token: its gate state, plus whether a verified factor exists. */
-export type TokenGate = Omit<GateState, "username"> & { has_factor?: boolean };
+/** The gate flags identity carries in the access token: its gate state, plus whether a verified factor or earlier acceptance exists. */
+export type TokenGate = Omit<GateState, "username"> & { has_factor?: boolean; has_accepted_before?: boolean };
 
 export interface AccessClaims {
   sub: string;

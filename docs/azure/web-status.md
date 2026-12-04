@@ -22,21 +22,19 @@ Status values: **ticked** (evidence exists), **partial** (part ticked, the rest 
 
 ## Questions
 
-Each is decided by the reading closest to today's behaviour, logged in `docs/decisions.md` (2026-12-02 / 2026-12-03), and waits for Ahmed.
+All six W13 questions (Q1–Q6) were implemented per the recommendations on 2026-12-03 (logged in `docs/decisions.md`):
 
-- Q1: identity rotates refresh tokens with no reuse grace. Web shares one refresh per token per replica for 30 s; with three web replicas a burst can still reach two replicas and end the session. Recommendation: a 10-second grace in identity (a reused token within 10 s of its rotation returns the same next session, stored sealed), as Supabase's reuse interval did.
-- Q2: four emails are still sent by web through Brevo (`lib/email/send.ts`): the university request link (people's `RequestUniversity` takes web's token by design), and the university and organisation emails of slice D. `prd.md` "Traffic in and out" wants every call out from services. Recommendation: a notify `SendTransactional` method with these templates, before cutover (W14), so Brevo goes with Supabase.
-- Q3: Cloudflare Turnstile is still verified by web on the marketing forms (request a university, talk to us); identity verifies it for sign-in and sign-up. Recommendation: the owners (people, market) take the token and verify it, as identity does.
-- Q4: the agreement page shows "What changed" to an account that finished onboarding (it accepted an earlier version), since identity has no read of past acceptances. Recommendation: add `has_accepted_before` to `GetGateState` if a Google sign-up after onboarding ever needs the update wording.
-- Q5: an account signed out elsewhere (password change, "sign out everywhere") keeps its access token until it expires (10 minutes at most) unless revoked via the revocation cache; `packages/host/src/boot.ts` does not yet attach `createRevocationCache` to `createUserTokenVerifier` in production (`tools/e2e-stack` does). Recommendation: wire `createRevocationCache` in `packages/host/src/boot.ts` before cutover (W14).
-- Q6: public lookups web answers itself (`/verify`, CV and Record PDF routes) use an in-memory per-replica limit (`lib/security/local-limit.ts`). Recommendation: keep Cloudflare edge rate limiting in front of Azure or add a shared check in `credentials`.
+- Q1 (**closed**): 10-second refresh-token reuse grace added in `identity` (`services/identity/migrations/0007_refresh_grace.sql`, `services/identity/src/store/sessions.ts`): a rotated token stores the next session sealed (AES-256-GCM under `identity-totp-key`, AAD bound to `token_hash`), returning the same next session on reuse within 10 s and revoking the family after 10 s.
+- Q2 (**closed**): remaining 4 Brevo emails (`university_request`, `org_invite`, `uni_admin_invite`, `fair_invite`) moved into `NotifyService.SendTransactional` (`services/notify/migrations/0002_transactional_email.sql`, ACS drain bypassing the 60/day notification cap); `apps/web/lib/email/{send,brevo}.ts` deleted.
+- Q3 (**closed**): Cloudflare Turnstile verification shared in `@skilient/platform` (`requireCaptcha`) and moved into `people` (`RequestUniversity`) and `market` (`SubmitSalesLead`) using Key Vault `turnstile-secret-key`; `apps/web/lib/security/turnstile.ts` now holds only the public site key.
+- Q4 (**closed**): `bool has_accepted_before = 11` added to `IdentityService.GetGateState` (same 1-trip SQL query) and access token `gate` claim; `/agreement` reads it directly for "What changed".
+- Q5 (**closed**): `createRevocationCache` wired into `packages/host/src/boot.ts` (`boot(env, { revocations: true })` in `packages/host/src/main.ts:serve()`) and attached to `createUserTokenVerifier`, with clean teardown on `SIGTERM`/`SIGINT`.
+- Q6 (**closed**): `CredentialsService.CheckRateLimit` added over `platform.rate_limit_events` (`cv_verify` 30/min per IP hash, `cv_pdf` and `record_pdf` 5/min per signed-in user) across all web replicas; `apps/web/lib/security/local-limit.ts` deleted.
 
 ## Left for later workstreams
 
 - **W14 cutover**:
-  - Wire `createRevocationCache` into `packages/host/src/boot.ts` so production service hosts reject revoked `token_version` tokens immediately (matching `tools/e2e-stack`).
-  - Set `USER_TOKEN_JWKS_URL` on `core-a`, `core-b`, `realtime` containers in `deploy/modules/apps.bicep` (currently set on `web` via `userTokenEnv`; confirm all hosts verify user tokens) and verify `NEXT_PUBLIC_REALTIME_URL` / `NEXT_PUBLIC_MEDIA_URL` build args for `web`.
-  - Move the remaining 4 Brevo transactional emails (`lib/email/send.ts`) into `notify` and Turnstile verification on marketing forms into `people`/`market` (Q2, Q3).
+  - Verify `NEXT_PUBLIC_REALTIME_URL` / `NEXT_PUBLIC_MEDIA_URL` build args for `web` and Key Vault secrets per `docs/azure/setup-checklist.md`.
   - Add Azure Communication Services Event Grid delivery webhook calling `trust.RecordEmailSignal` (tracked in `docs/azure/journey-handoff.md`).
   - Optional: move CV/Record PDF rendering from `web` into `credentials`' render job and add cross-service owner reads for `/ops/users/[id]` tabs & full view-as documents (`docs/azure/journey-handoff.md`, trust-status Q3).
 - **W15 load & verification**: k6 load suite (`apps/web/tests/load/`) updated from PostgREST/Supabase Auth to ConnectRPC/identity cookies.

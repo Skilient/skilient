@@ -845,6 +845,8 @@ message RequestUniversityRequest {
   string token = 4;
   // The requester's network, hashed, for the rate limit.
   string ip_hash = 5;
+  // Cloudflare Turnstile token verified by people (W13 Q3).
+  string captcha_token = 6;
 }
 
 message RequestUniversityResponse {

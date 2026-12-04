@@ -1,7 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import type { ServiceImpl } from "@connectrpc/connect";
 import * as M from "@skilient/contracts/market/v1/market_pb";
-import { rateLimit } from "@skilient/platform";
+import { rateLimit, requireCaptcha } from "@skilient/platform";
 import { refused } from "../refusals";
 import * as A from "../store/api";
 import * as C from "../store/competitions";
@@ -149,6 +149,7 @@ export function recruitApi(deps: ApiDeps): Impl {
 
     // ---- Sales leads ----
     async submitSalesLead(req, ctx) {
+      await requireCaptcha(deps.turnstileSecret, parse(z.string().max(4096), req.captchaToken), req.ipHash || null);
       const domain = O.emailDomain(req.email);
       const unis = req.kind === "university" && domain ? await deps.ports.universitiesOfDomain(domain, onward(ctx)).catch(() => []) : [];
       return write(

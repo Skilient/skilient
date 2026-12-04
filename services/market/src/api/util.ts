@@ -29,6 +29,8 @@ export interface ApiDeps {
   logger: Logger;
   ports: Ports;
   keys: Keys;
+  /** Cloudflare Turnstile secret for public sales-lead submissions (W13 Q3); skipped outside production when absent. */
+  turnstileSecret?: string;
 }
 
 export function parse<T>(schema: z.ZodType<T>, value: unknown): T {

@@ -73,6 +73,9 @@ export const REFUSALS = {
   hec_not_array: { kind: "invalid_input", text: "sync_hec_universities expects a JSON array", sqlstate: "22023" },
   invalid_input: { kind: "invalid_input", text: "invalid input", sqlstate: "22023" },
   not_allowed: { kind: "not_allowed", text: "not allowed", sqlstate: "42501" },
+  captcha_required: { kind: "precondition", text: "complete the check that you're human, then try again", sqlstate: "55000" },
+  captcha_invalid: { kind: "precondition", text: "complete the check that you're human, then try again", sqlstate: "55000" },
+  captcha_unavailable: { kind: "unavailable", text: "complete the check that you're human, then try again", sqlstate: "55000" },
 } as const satisfies Record<string, { kind: RefusalKind; text: string; sqlstate: string }>;
 
 export type RefusalReason = keyof typeof REFUSALS;

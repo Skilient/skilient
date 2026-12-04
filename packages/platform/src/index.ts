@@ -37,4 +37,5 @@ export { withWrite } from "./write";
 export { createRevocationCache, TOKENS_REVOKED, type RevocationCache } from "./auth/revocation";
 export { purgePlatform } from "./purge";
 export { rateLimit } from "./rate-limit";
+export { requireCaptcha } from "./captcha";
 export { GLOBAL_FEED, publishRealtime, REALTIME_CHANNEL, REALTIME_MAX_BYTES, type RealtimeMessage } from "./realtime";

@@ -73,13 +73,20 @@ describeTransports(
       expect(mail?.text).toMatch(/not-me\?token=[0-9a-f]{64}/);
     });
 
-    it("refresh rotates; reusing an old refresh token ends the session", async () => {
+    it("refresh rotates; reuse within 10s grace returns the same session; reuse after grace ends the session", async () => {
       const email = `refresh-${t()}@golden-uni.test`;
       await createUser(world.sql, email, "Right-Passw0rd-123");
       const first = (await signIn(email, "Right-Passw0rd-123")).session!;
       const second = (await id().refresh({ refreshToken: first.refreshToken }, env().call())).session!;
       expect(second.refreshToken).not.toBe(first.refreshToken);
       expect(second.sessionId).toBe(first.sessionId);
+      // Within 10-second rotation grace (W13 Q1): concurrent refresh across web replicas receives the same next session.
+      const grace = (await id().refresh({ refreshToken: first.refreshToken }, env().call())).session!;
+      expect(grace.refreshToken).toBe(second.refreshToken);
+      expect(grace.accessToken).toBe(second.accessToken);
+      expect(grace.sessionId).toBe(second.sessionId);
+      // Once past the 10-second grace window, reusing the old token ends the entire session family.
+      await world.sql`update identity.refresh_tokens set used_at = now() - interval '15 seconds' where session_id = ${first.sessionId} and used_at is not null`;
       await expect(id().refresh({ refreshToken: first.refreshToken }, env().call())).rejects.toSatisfy((e) => reason(e) === "refresh_token_reused");
       // The theft ended the session: even the newest token no longer works.
       await expect(id().refresh({ refreshToken: second.refreshToken }, env().call())).rejects.toSatisfy((e) => reason(e) === "refresh_token_invalid");

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { startCall, type Logger } from "@skilient/platform";
 import { mailBody, notificationEmailCategory, SECURITY_NOTIFICATION_TYPES, sendViaAcs, type EmailCategory, type EmailMessage, type SendResult } from "../domain/mail";
 import { describeNotification } from "../domain/describe";
-import { digestEmail, instantEmail, opsAlertEmail, recordClaimEmail, universityLaunchEmail } from "../domain/email";
+import { digestEmail, instantEmail, opsAlertEmail, recordClaimEmail, transactionalEmail, universityLaunchEmail } from "../domain/email";
 import type { Ports } from "../ports";
 import { BLOCKED, CHANNEL, type Db, type Tx } from "./db";
 
@@ -119,7 +119,7 @@ export async function runEmailDrain(opts: { tx: Tx; cfg: EmailConfig; ports: Por
     const midnight = new Date(now());
     midnight.setUTCHours(24, 5, 0, 0);
     const wait = Math.ceil((midnight.getTime() - now().getTime()) / 1000);
-    await tx`update notify.email_queue set not_before = now() + make_interval(secs => ${wait}) where kind <> 'ops_alert'`;
+    await tx`update notify.email_queue set not_before = now() + make_interval(secs => ${wait}) where kind not in ('ops_alert', 'transactional')`;
   };
 
   // One batch read each for the run: the notices, the recipients' addresses and the actors' names.
@@ -130,6 +130,19 @@ export async function runEmailDrain(opts: { tx: Tx; cfg: EmailConfig; ports: Por
   rows: for (const row of rows) {
     if (row.kind === "ops_alert") {
       const outcome = await sendOpsAlert(tx, cfg, opts.fetch, row, logger);
+      if (outcome === "retry" && row.attempts < MAX_ATTEMPTS) {
+        await deferFor(row.id, 30 * row.attempts);
+        result.deferred++;
+      } else {
+        await done(row.id);
+        if (outcome === "sent") result.sent++;
+        else if (outcome === "skipped") result.skipped++;
+        else result.failed++;
+      }
+      continue;
+    }
+    if (row.kind === "transactional") {
+      const outcome = await sendTransactional(tx, cfg, opts.fetch, row, logger);
       if (outcome === "retry" && row.attempts < MAX_ATTEMPTS) {
         await deferFor(row.id, 30 * row.attempts);
         result.deferred++;
@@ -378,6 +391,22 @@ async function sendOpsAlert(tx: Tx, cfg: EmailConfig, fetchImpl: typeof fetch, r
   }
   logger.info(worst === "sent" ? "notify.sent" : "notify.failed", { action: "email.drain", outcome: worst === "sent" ? "ok" : "error", kind: "ops_alert", alert: m.key, recipients: recipients.length });
   return worst;
+}
+
+/** One transactional email queued by web (W13 Q2). Never held by the daily notification cap. */
+async function sendTransactional(tx: Tx, cfg: EmailConfig, fetchImpl: typeof fetch, row: QueueRow, logger: Logger): Promise<"sent" | "skipped" | "retry" | "failed"> {
+  const m = row.payload as { template?: string; to?: string; params?: Record<string, string> };
+  if (!m.template || !m.to || typeof m.params !== "object" || !m.params) return "skipped";
+  const email = transactionalEmail(m.template, m.to, m.params);
+  if (!email) return "skipped";
+  const sent = await sendQueuedEmail(tx, cfg, fetchImpl, email, `transactional-${row.id}`);
+  if (sent.ok) {
+    logger.info("notify.sent", { action: "email.drain", outcome: "ok", kind: "transactional", template: m.template });
+    return "sent";
+  }
+  if (sent.retry === "later") return "retry";
+  logger.error("notify.failed", { action: "email.drain", outcome: "error", kind: "transactional", template: m.template, error_code: sent.name, status: sent.status });
+  return "failed";
 }
 
 /** `queue_notification_digests()`: people with unread digest notices since their last digest, inactive for 24 hours. */

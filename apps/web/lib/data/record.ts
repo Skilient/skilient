@@ -7,7 +7,6 @@ import { logger, requestIdFrom } from "@/lib/log";
 import { academicYearLabel, KIND_LABELS, KIND_ORDER } from "@/lib/record/constants";
 import type { RecordEntryV1, RecordKind } from "@/lib/record/types";
 import { keyedHash } from "@/lib/security/hash";
-import { localLimit } from "@/lib/security/local-limit";
 import { clientIp, userAgent } from "@/lib/security/request-meta";
 import { community } from "@/lib/services/community";
 import { credentials } from "@/lib/services/credentials";
@@ -248,10 +247,10 @@ export async function verifyRecordCode(rawCode: string): Promise<EntryVerify | n
   };
 }
 
-/** The verify page's rate limit, shared by CVs and entries (30 a minute per IP). */
+/** The verify page's rate limit, shared by CVs and entries (30 a minute per IP across replicas, W13 Q6). */
 export async function verifyAllowed(): Promise<boolean> {
   const h = await headers();
-  return localLimit("cv_verify", clientIp(h) ?? "unknown", 30, 60);
+  return (await (await credentials()).checkRateLimit({ scope: "cv_verify", subjectHash: keyedHash(`cv_verify:${clientIp(h) ?? "unknown"}`) })).allowed;
 }
 
 export interface TranscriptVerify {

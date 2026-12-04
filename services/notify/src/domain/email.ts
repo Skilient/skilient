@@ -132,3 +132,93 @@ export function opsAlertEmail(
     text: `${subject}\n\n${alert.detail}\n${lead}\n\nOpen /ops: ${appUrl}/ops/metrics\n\n${footer}\n`,
   };
 }
+
+/** "Request it" confirmation (PRD 5.1, W13 Q2): one email per new request, with confirm and unsubscribe links. */
+export function universityRequestEmail(to: string, d: { university: string | null; confirmUrl: string; unsubscribeUrl: string }): EmailMessage {
+  const name = d.university || "your university";
+  const title = `Confirm your request for ${name}`;
+  const body = `You asked for ${name} to join Skilient. Confirm your email address and we'll email you once, on the day it joins.`;
+  const footer = "Didn't ask for this? Ignore this email and nothing else happens.";
+  return {
+    category: "security",
+    to,
+    subject: title,
+    html: layout(
+      title,
+      p(body) +
+        button(d.confirmUrl, "Confirm my request") +
+        `<p style="margin:0 0 16px 0;font-size:13px;line-height:20px;color:#5C5A55;">Don't want the launch email? <a href="${escapeHtml(d.unsubscribeUrl)}" style="color:#0E0D0B;">Unsubscribe</a>.</p>`,
+      footer,
+    ),
+    text: `${body}\n\nConfirm: ${d.confirmUrl}\n\nUnsubscribe: ${d.unsubscribeUrl}\n\n${footer}\n`,
+  };
+}
+
+/** An organisation admin invites a teammate (PRD 5.20, W13 Q2); the link works once and expires in 7 days. */
+export function orgInviteEmail(to: string, d: { orgName: string; role: string; link: string }): EmailMessage {
+  const title = `${d.orgName} invited you to Skilient`;
+  const body = `${d.orgName} added you as ${d.role === "admin" ? "an admin" : `a ${d.role}`} on their Skilient recruiter account. Create your account with this work email address to join.`;
+  return {
+    category: "security",
+    to,
+    subject: title,
+    html: layout(title, p(body) + button(d.link, "Create my account") + p("This link works once and expires in 7 days."), "If you weren't expecting this, you can ignore the email."),
+    text: `${body}\n\nCreate your account: ${d.link}\n\nThis link works once and expires in 7 days.\n`,
+  };
+}
+
+/** A university admin invites a colleague to the university portal (PRD 5.22, W13 Q2). */
+export function uniAdminInviteEmail(to: string, d: { university: string; role: string; link: string }): EmailMessage {
+  const title = `${d.university} invited you to its Skilient portal`;
+  const body = `You've been added as ${d.role} on ${d.university}'s university portal on Skilient. Sign in, or create your account with this official email address, then turn on two-factor sign-in to join.`;
+  return {
+    category: "security",
+    to,
+    subject: title,
+    html: layout(title, p(body) + button(d.link, "Open the invite") + p("This link works once and expires in 7 days."), "If you weren't expecting this, you can ignore the email."),
+    text: `${body}\n\nOpen the invite: ${d.link}\n\nThis link works once and expires in 7 days.\n`,
+  };
+}
+
+/** A university invites a company to its job fair (PRD 5.22, W13 Q2). */
+export function fairInviteEmail(to: string, d: { university: string; fair: string; link: string }): EmailMessage {
+  const title = `${d.university} invites you to ${d.fair}`;
+  const body = `${d.university} invites your company to its job fair "${d.fair}" on Skilient. Fair access is free. Sign in or create a recruiter account with this work email, then accept the invite to open your booth.`;
+  return {
+    category: "notification",
+    to,
+    subject: title,
+    html: layout(title, p(body) + button(d.link, "Open the invite"), "If you weren't expecting this, you can ignore the email."),
+    text: `${body}\n\nOpen the invite: ${d.link}\n`,
+  };
+}
+
+export type TransactionalTemplate = "university_request" | "org_invite" | "uni_admin_invite" | "fair_invite";
+
+/** Builds one of the four transactional emails web queues through notify (W13 Q2); null on malformed payload. */
+export function transactionalEmail(template: string, to: string, params: Record<string, string | null | undefined>): EmailMessage | null {
+  switch (template) {
+    case "university_request": {
+      if (!params["confirm_url"] || !params["unsubscribe_url"]) return null;
+      return universityRequestEmail(to, {
+        university: params["university"] || null,
+        confirmUrl: params["confirm_url"],
+        unsubscribeUrl: params["unsubscribe_url"],
+      });
+    }
+    case "org_invite": {
+      if (!params["org_name"] || !params["role"] || !params["link"]) return null;
+      return orgInviteEmail(to, { orgName: params["org_name"], role: params["role"], link: params["link"] });
+    }
+    case "uni_admin_invite": {
+      if (!params["university"] || !params["role"] || !params["link"]) return null;
+      return uniAdminInviteEmail(to, { university: params["university"], role: params["role"], link: params["link"] });
+    }
+    case "fair_invite": {
+      if (!params["university"] || !params["fair"] || !params["link"]) return null;
+      return fairInviteEmail(to, { university: params["university"], fair: params["fair"], link: params["link"] });
+    }
+    default:
+      return null;
+  }
+}

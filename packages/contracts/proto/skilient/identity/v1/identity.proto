@@ -94,7 +94,7 @@ service IdentityService {
   rpc SignInPassword(SignInPasswordRequest) returns (SignInPasswordResponse);
   // SignInWithGoogle completes Google sign-in for a university Google account.
   rpc SignInWithGoogle(SignInWithGoogleRequest) returns (SignInWithGoogleResponse);
-  // Refresh rotates the refresh token; reusing an old one ends the whole session family.
+  // Refresh rotates the refresh token; reuse within 10 s returns the same next session, reuse after ends the session family.
   rpc Refresh(RefreshRequest) returns (RefreshResponse);
   // SignOut ends this device's session (local), every other session (others) or every session (global).
   rpc SignOut(SignOutRequest) returns (SignOutResponse);
@@ -222,6 +222,8 @@ message GetGateStateResponse {
   // active, graduate or deleting.
   string status = 9;
   Portals portals = 10;
+  // True when the account has accepted at least one earlier version of the User Agreement (W13 Q4).
+  bool has_accepted_before = 11;
 }
 
 message SigninStatusRequest {

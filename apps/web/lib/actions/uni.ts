@@ -13,8 +13,7 @@ import { uploadFile } from "@/lib/services/media";
 import { market } from "@/lib/services/market";
 import { people } from "@/lib/services/people";
 import { sha256Hex } from "@/lib/data/recruit-public";
-import { sendEmail } from "@/lib/email/send";
-import { fairInviteEmail, uniAdminInviteEmail } from "@/lib/email/templates";
+import { sendTransactionalEmail } from "@/lib/services/notify";
 import { brandColourError } from "@/lib/ecosphere/contrast";
 import { ADMIN_ROLE_LABELS, BADGE_ICONS, EVENT_TYPES, MODULES, sensitiveTopic } from "@/lib/uni/constants";
 
@@ -92,7 +91,7 @@ export async function inviteAdmin(input: z.input<typeof inviteSchema>): Promise<
   if (!result.ok) return result;
   const university = result.data;
   const link = `${ctx.origin}/uni/join?invite=${token}`;
-  const emailed = await sendEmail(uniAdminInviteEmail(parsed.data.email, { university, role: ADMIN_ROLE_LABELS[parsed.data.role], link }), ctx.requestId);
+  const emailed = await sendTransactionalEmail("uni_admin_invite", parsed.data.email, { university, role: ADMIN_ROLE_LABELS[parsed.data.role], link }, ctx.requestId);
   return { ok: true, data: { link, emailed } };
 }
 export async function revokeAdminInvite(id: string): Promise<ActionResult> {
@@ -424,7 +423,12 @@ export async function inviteFairCompany(input: { fairId: string; email: string }
   if (!result.ok) return result;
   const p = result.data;
   const link = `${ctx.origin}/fairs/invite?token=${token}`;
-  const emailed = await sendEmail(fairInviteEmail(parsed.data.email, { university: p?.university ?? "A university", fair: p?.fair ?? "a job fair", link }), ctx.requestId);
+  const emailed = await sendTransactionalEmail(
+    "fair_invite",
+    parsed.data.email,
+    { university: p?.university ?? "A university", fair: p?.fair ?? "a job fair", link },
+    ctx.requestId,
+  );
   return { ok: true, data: { link, emailed } };
 }
 

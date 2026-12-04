@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { AgreementText } from "@/components/agreement/agreement-text";
 import { getCurrentAgreement } from "@/lib/data/agreement";
 import { safeNext } from "@/lib/auth/gate";
+import { identity } from "@/lib/services/identity";
 import { viewerClaims } from "@/lib/services/server";
 import { AcceptAgreementForm } from "./accept-form";
 
@@ -14,10 +15,14 @@ export const metadata: Metadata = { title: "User Agreement" };
 export default async function AgreementPage({ searchParams }: PageProps<"/agreement">) {
   const params = await searchParams;
   const next = safeNext(typeof params.next === "string" ? params.next : null);
-  const agreement = await getCurrentAgreement();
-  // An account that finished onboarding accepted an earlier version: show "What changed" (W13 reading of
-  // "has an earlier acceptance"; identity keeps acceptances, and a Google sign-up accepts here first).
-  const isUpdate = (await viewerClaims())?.gate?.onboarding_complete === true;
+  const [agreement, claims] = await Promise.all([getCurrentAgreement(), viewerClaims()]);
+  // Live check from identity so Google sign-ups and newly published versions get the exact "What changed" state (W13 Q4).
+  const isUpdate = claims
+    ? await (await identity())
+        .getGateState({})
+        .then((g) => g.hasAcceptedBefore)
+        .catch(() => claims.gate?.has_accepted_before === true)
+    : false;
 
   if (!agreement) {
     return (

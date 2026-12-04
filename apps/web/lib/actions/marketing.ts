@@ -5,11 +5,9 @@ import { z } from "zod";
 import { requestUniversity as copy, universitiesPage } from "@/content/marketing";
 import { actionContext } from "@/lib/actions/context";
 import { fail, fieldErrors, ok, type ActionResult } from "@/lib/actions/result";
-import { sendEmail } from "@/lib/email/send";
-import { universityRequestEmail } from "@/lib/email/templates";
-import { verifyTurnstile } from "@/lib/security/turnstile";
 import { isRefusal } from "@/lib/services/doc";
 import { market } from "@/lib/services/market";
+import { sendTransactionalEmail } from "@/lib/services/notify";
 import { people } from "@/lib/services/people";
 import { reasonOf, refusalText, sentence, translate } from "@/lib/services/refusals";
 
@@ -51,20 +49,25 @@ export async function requestUniversity(_prev: ActionResult<RequestUniversityRes
   }
   const input = parsed.data;
 
-  const turnstile = await verifyTurnstile(input.turnstileToken, ctx.ip);
-  if (!turnstile.ok) {
-    ctx.done("refused", { error_code: `turnstile_${turnstile.reason}` });
-    return fail("captcha", "Complete the check that you're human, then try again.", { requestId: ctx.requestId });
-  }
-
-  // People limits requests per network and overall, and keeps the address; web mails the link (W13).
+  // People checks Turnstile, limits requests per network and overall, and keeps the address; notify mails the link (W13 Q2/Q3).
   const token = randomBytes(32).toString("base64url");
   let result: RequestUniversityResult;
   try {
-    const r = await (await people()).requestUniversity({ email: input.email, universityName: input.universityName ?? "", consent: true, token, ipHash: ctx.ipHash ?? "" });
+    const r = await (await people()).requestUniversity({
+      email: input.email,
+      universityName: input.universityName ?? "",
+      consent: true,
+      token,
+      ipHash: ctx.ipHash ?? "",
+      captchaToken: input.turnstileToken ?? "",
+    });
     result = { status: r.status === "exists" ? "exists" : "created", university: r.university || null } as RequestUniversityResult;
   } catch (error) {
     const reason = reasonOf(error, "people");
+    if (reason && /^captcha_/.test(reason)) {
+      ctx.done("refused", { error_code: reason });
+      return fail("captcha", "Complete the check that you're human, then try again.", { requestId: ctx.requestId });
+    }
     if (reason && /rate_limited|too_many/.test(reason)) {
       ctx.done("refused", { error_code: "rate_limited" });
       return fail("rate_limited", copy.rateLimited);
@@ -81,12 +84,14 @@ export async function requestUniversity(_prev: ActionResult<RequestUniversityRes
   }
   if (result.status === "created") {
     const link = (path: string) => `${ctx.origin}${path}?token=${encodeURIComponent(token)}`;
-    await sendEmail(
-      universityRequestEmail(input.email, {
-        university: result.university,
-        confirmUrl: link("/request-university/confirm"),
-        unsubscribeUrl: link("/request-university/unsubscribe"),
-      }),
+    await sendTransactionalEmail(
+      "university_request",
+      input.email,
+      {
+        university: result.university ?? "",
+        confirm_url: link("/request-university/confirm"),
+        unsubscribe_url: link("/request-university/unsubscribe"),
+      },
       ctx.requestId,
     );
   }
@@ -150,16 +155,24 @@ export async function submitSalesLead(_prev: ActionResult | null, formData: Form
   }
   const input = parsed.data;
 
-  const turnstile = await verifyTurnstile(input.turnstileToken, ctx.ip);
-  if (!turnstile.ok) {
-    ctx.done("refused", { error_code: `turnstile_${turnstile.reason}` });
-    return fail("captcha", "Complete the check that you're human, then try again.", { requestId: ctx.requestId });
-  }
-
   try {
-    // Market keeps the address per network and overall (5 an hour, 200 an hour) from the hash of the caller's address.
-    await (await market()).submitSalesLead({ kind: input.kind, name: input.name, role: input.role, organisation: input.organisation, email: input.email, message: input.message, ipHash: ctx.ipHash ?? "" });
+    // Market checks Turnstile and limits submissions per network and overall (5 an hour, 200 an hour) (W13 Q3).
+    await (await market()).submitSalesLead({
+      kind: input.kind,
+      name: input.name,
+      role: input.role,
+      organisation: input.organisation,
+      email: input.email,
+      message: input.message,
+      ipHash: ctx.ipHash ?? "",
+      captchaToken: input.turnstileToken ?? "",
+    });
   } catch (error) {
+    const reason = reasonOf(error, "market");
+    if (reason && /^captcha_/.test(reason)) {
+      ctx.done("refused", { error_code: reason });
+      return fail("captcha", "Complete the check that you're human, then try again.", { requestId: ctx.requestId });
+    }
     // One open lead per address: the visitor already reached us, so this reads as sent.
     if (isRefusal(error, "23505")) {
       ctx.done("ok", { status: "exists" });

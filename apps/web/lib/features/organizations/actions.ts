@@ -9,8 +9,7 @@ import { serviceAction } from "@/lib/services/action";
 import { doc } from "@/lib/services/doc";
 import { market } from "@/lib/services/market";
 import { sha256Hex } from "@/lib/data/recruit-public";
-import { sendEmail } from "@/lib/email/send";
-import { orgInviteEmail } from "@/lib/email/templates";
+import { sendTransactionalEmail } from "@/lib/services/notify";
 import { ORG_SIZES } from "@/lib/recruit/constants";
 
 const uuid = z.uuid();
@@ -94,7 +93,7 @@ export async function inviteMember(input: z.input<typeof inviteSchema>): Promise
   if (!result.ok) return result;
   const orgName = result.data;
   const link = `${ctx.origin}/signup/recruiter?invite=${token}`;
-  const emailed = await sendEmail(orgInviteEmail(parsed.data.email, { orgName, role: parsed.data.role, link }), ctx.requestId);
+  const emailed = await sendTransactionalEmail("org_invite", parsed.data.email, { org_name: orgName, role: parsed.data.role, link }, ctx.requestId);
   // The admin who made the invite also gets the link, to paste if the email is slow or unconfigured.
   return { ok: true, data: { link, emailed } };
 }

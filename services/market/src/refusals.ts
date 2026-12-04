@@ -379,6 +379,9 @@ export const REFUSALS = {
   keep_the_about_text_under_1_500: { kind: "invalid_input", text: "keep the about text under 1,500 characters", sqlstate: "22023" },
   enter_a_linkedin_page_address_starting: { kind: "invalid_input", text: "enter a LinkedIn page address starting with https://www.linkedin.com/", sqlstate: "22023" },
   enter_the_industry_and_company_size: { kind: "invalid_input", text: "enter the industry and company size", sqlstate: "22023" },
+  captcha_required: { kind: "precondition", text: "complete the check that you're human, then try again", sqlstate: "55000" },
+  captcha_invalid: { kind: "precondition", text: "complete the check that you're human, then try again", sqlstate: "55000" },
+  captcha_unavailable: { kind: "unavailable", text: "complete the check that you're human, then try again", sqlstate: "55000" },
 } as const satisfies Record<string, { kind: RefusalKind; text: string; sqlstate: string }>;
 
 export type RefusalReason = keyof typeof REFUSALS;

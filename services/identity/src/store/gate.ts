@@ -50,12 +50,13 @@ interface GateRow {
   portals: unknown;
   version: number | null;
   accepted: boolean;
+  has_accepted_before: boolean;
   domains: DomainRow[] | null;
   personal: boolean;
 }
 
-/** `public.my_gate_state` over the copies, in one round trip. Side-effect free. */
-export async function readGateState(db: Db, userId: string): Promise<GateState> {
+/** `public.my_gate_state` plus `has_accepted_before`, in one round trip (W13 Q4). Side-effect free. */
+export async function readGateStateWithHistory(db: Db, userId: string): Promise<GateState & { has_accepted_before: boolean }> {
   const [row] = await db<GateRow[]>`
     with v as (
       select (select max(a.version) from identity.agreement_versions a where a.published_at is not null and a.published_at <= now()) as version,
@@ -66,6 +67,7 @@ export async function readGateState(db: Db, userId: string): Promise<GateState> 
     select me.email, me.account_status, f.has_profile, f.role, f.university_id, f.onboarding_complete, f.onboarding_step, f.status, o.org_domain,
            v.portals, v.version,
            exists (select 1 from identity.agreement_acceptances a where a.user_id = ${userId} and a.version = v.version) as accepted,
+           exists (select 1 from identity.agreement_acceptances a where a.user_id = ${userId}) as has_accepted_before,
            (select json_agg(json_build_object('domain', d.domain, 'university_id', d.university_id, 'kind', d.kind, 'live_at', d.university_live_at))
               from identity.allowed_domains d where d.domain = me.domain) as domains,
            exists (select 1 from identity.personal_email_domains p where p.domain = me.domain) as personal
@@ -87,20 +89,29 @@ export async function readGateState(db: Db, userId: string): Promise<GateState> 
     accepted: r.accepted,
   });
   // Deletion state is identity's own (decision Q1); people's copy says active or graduate.
-  return r.account_status === "deleting" ? { ...state, status: "deleting" } : state;
+  const finalState = r.account_status === "deleting" ? { ...state, status: "deleting" as const } : state;
+  return { ...finalState, has_accepted_before: r.has_accepted_before };
+}
+
+/** `public.my_gate_state` over the copies, in one round trip. Side-effect free. */
+export async function readGateState(db: Db, userId: string): Promise<GateState> {
+  const { has_accepted_before: _, ...state } = await readGateStateWithHistory(db, userId);
+  void _;
+  return state;
 }
 
 /**
- * The gate flags carried in access tokens (decision 2026-11-25, Q1): the gate state at the time of minting, and
- * `has_factor` (a verified authenticator), so web sends an aal1 session with two-factor to the code step without
- * a call (W13; Supabase's `user.factors` did this before).
+ * The gate flags carried in access tokens (decision 2026-11-25, Q1): the gate state at the time of minting,
+ * `has_accepted_before` (W13 Q4), and `has_factor` (a verified authenticator), so web sends an aal1 session
+ * with two-factor to the code step without a call (W13; Supabase's `user.factors` did this before).
  */
 export async function gateFlags(tx: postgres.TransactionSql, userId: string): Promise<Record<string, unknown>> {
   const [state, [factor]] = await Promise.all([
-    readGateState(tx, userId),
+    readGateStateWithHistory(tx, userId),
     tx<{ has_factor: boolean }[]>`select exists (select 1 from identity.totp_factors where user_id = ${userId} and status = 'verified') as has_factor`,
   ]);
-  return { ...tokenGateFlags(state), has_factor: factor?.has_factor ?? false };
+  const { has_accepted_before, ...gate } = state;
+  return { ...tokenGateFlags(gate), has_accepted_before, has_factor: factor?.has_factor ?? false };
 }
 
 /** People's facts for one account from the copy, or null when there is no profile. */

@@ -8,7 +8,6 @@ import { parseJson } from "@/lib/data/service-errors";
 import { dayLabel } from "@/lib/format/time";
 import { logger, requestIdFrom } from "@/lib/log";
 import { keyedHash } from "@/lib/security/hash";
-import { localLimit } from "@/lib/security/local-limit";
 import { clientIp, userAgent } from "@/lib/security/request-meta";
 import { credentials } from "@/lib/services/credentials";
 import { reasonOf } from "@/lib/services/refusals";
@@ -227,11 +226,13 @@ export type VerifyResult =
 export async function verifyCode(rawCode: string, pdfHash: string | null): Promise<VerifyResult> {
   const code = normaliseCode(rawCode);
   const h = await headers();
-  // PRD 5.18: 30 lookups a minute per IP.
-  if (!localLimit("cv_verify", clientIp(h) ?? "unknown", 30, 60)) return { status: "rate_limited" };
+  // PRD 5.18: 30 lookups a minute per IP (shared across replicas in credentials, W13 Q6).
+  const c = await credentials();
+  const allowed = (await c.checkRateLimit({ scope: "cv_verify", subjectHash: keyedHash(`cv_verify:${clientIp(h) ?? "unknown"}`) })).allowed;
+  if (!allowed) return { status: "rate_limited" };
   if (!code) return { status: "not_found", code: null };
   const hash = pdfHash && /^[0-9a-f]{64}$/.test(pdfHash) ? pdfHash : "";
-  const data = await (await credentials()).verifyCv({ code, pdfHash: hash });
+  const data = await c.verifyCv({ code, pdfHash: hash });
   if (!data.found) return { status: "not_found", code };
   if (data.revokedAt) {
     return { status: "revoked", code: data.code, issuedLabel: dayLabel(data.issuedAt), revokedLabel: dayLabel(data.revokedAt) };

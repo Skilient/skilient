@@ -7,7 +7,6 @@ import { logger, requestIdFrom } from "@/lib/log";
 import { certificateHtml, renderRecordPdf, transcriptHtml, type PdfEntry } from "@/lib/record/pdf";
 import type { RecordKind } from "@/lib/record/types";
 import { newRequestId } from "@/lib/request-id";
-import { localLimit } from "@/lib/security/local-limit";
 import { credentials } from "@/lib/services/credentials";
 import { translate } from "@/lib/services/refusals";
 import { viewerId } from "@/lib/services/server";
@@ -68,13 +67,12 @@ export async function POST(request: Request) {
     log("error", { error_code: "not_configured", user_id: userId });
     return json(503, { error: "not_configured", message: "PDFs aren't set up yet." });
   }
-  if (!localLimit("record_pdf", userId, 5, 60)) {
-    log("refused", { error_code: "rate_limited", user_id: userId });
-    return json(429, { error: "rate_limited", message: "You're downloading too often. Try again in a minute." });
-  }
-
   try {
     const c = await credentials();
+    if (!(await c.checkRateLimit({ scope: "record_pdf", subjectHash: "" })).allowed) {
+      log("refused", { error_code: "rate_limited", user_id: userId });
+      return json(429, { error: "rate_limited", message: "You're downloading too often. Try again in a minute." });
+    }
     // Ownership: the Record page holds only the student's own entries.
     const [rec, cards] = await Promise.all([c.myRecord({}), cardsFor([userId])]);
     const doc = JSON.parse(rec.json || "{}") as { entries?: Row[] };

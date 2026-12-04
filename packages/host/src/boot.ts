@@ -3,6 +3,7 @@ import type postgres from "postgres";
 import { createDb, entraPassword } from "@skilient/platform/db";
 import {
   createLogger,
+  createRevocationCache,
   createSecrets,
   createUserTokenVerifier,
   noUserTokens,
@@ -24,6 +25,8 @@ export interface Boot {
   logHashKey: string;
   /** Opens a service's database connection as svc_<name>; undefined when no database is configured. */
   database?: (service: string) => postgres.Sql;
+  /** Stops the revocation listener and closes its dedicated pool on host shutdown (W13 Q5). */
+  close?: () => Promise<void>;
 }
 
 /**
@@ -54,7 +57,10 @@ function parseUrl(url: string): { host: string; port: number; database: string; 
  * REALTIME_URL, KEY_VAULT_URL, DB_HOST, DB_NAME (Azure) or DB_URL_<SERVICE> (local only). Secrets (Key Vault, or SECRET_<NAME> locally):
  * service-token-key, service-token-key-previous (optional), log-hash-key.
  */
-export async function boot(env: NodeJS.ProcessEnv = process.env, options: { logTo?: "stdout" | "stderr" } = {}): Promise<Boot> {
+export async function boot(
+  env: NodeJS.ProcessEnv = process.env,
+  options: { logTo?: "stdout" | "stderr"; revocations?: boolean } = {},
+): Promise<Boot> {
   const instance = env["CONTAINER_APP_REPLICA_NAME"] ?? hostname();
   const level = (["debug", "info", "warn", "error"] as const).find((l) => l === env["LOG_LEVEL"]) ?? ("info" satisfies Level);
   const stream = options.logTo === "stderr" ? process.stderr : process.stdout;
@@ -63,8 +69,34 @@ export async function boot(env: NodeJS.ProcessEnv = process.env, options: { logT
   const previous = await secrets.get("service-token-key-previous").catch(() => undefined);
   const keys = serviceKeysFrom(await secrets.get("service-token-key"), previous);
   const logHashKey = await secrets.get("log-hash-key");
+  const database = databaseFrom(env);
   const jwks = env["USER_TOKEN_JWKS_URL"];
   if (!jwks) logger.warn("user_tokens_disabled", { reason: "USER_TOKEN_JWKS_URL is not set" });
-  const users = jwks ? createUserTokenVerifier(new URL(jwks)) : noUserTokens;
-  return { env, instance, logger, secrets, keys, users, logHashKey, database: databaseFrom(env) };
+
+  // W13 Q5: every long-running service host subscribes to platform.events `user.tokens_revoked` so
+  // sanctions, role changes and "sign out everywhere" take effect immediately instead of waiting for token expiry.
+  let close: (() => Promise<void>) | undefined;
+  let revocations: ReturnType<typeof createRevocationCache> | undefined;
+  if (jwks && options.revocations && database) {
+    const firstService = (env["REVOCATION_DB_SERVICE"] ?? env["SERVICES"] ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .find(Boolean);
+    if (firstService) {
+      const revocationSql = database(firstService);
+      try {
+        revocations = createRevocationCache({ sql: revocationSql, logger });
+        await revocations.start();
+        close = async () => {
+          await revocations?.stop();
+          await revocationSql.end({ timeout: 5 });
+        };
+      } catch (err) {
+        await revocationSql.end({ timeout: 2 }).catch(() => undefined);
+        throw err;
+      }
+    }
+  }
+  const users = jwks ? createUserTokenVerifier(new URL(jwks), revocations ? { revocations } : {}) : noUserTokens;
+  return { env, instance, logger, secrets, keys, users, logHashKey, database, close };
 }

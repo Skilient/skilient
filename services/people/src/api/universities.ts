@@ -28,7 +28,7 @@ import {
   UnsubscribeUniversityRequestRequestSchema,
   UnsubscribeUniversityRequestResponseSchema,
 } from "@skilient/contracts/people/v1/people_pb";
-import { callOf, from, withWrite } from "@skilient/platform";
+import { callOf, from, requireCaptcha, withWrite } from "@skilient/platform";
 import type postgres from "postgres";
 import { z } from "zod";
 import { requireAccounts } from "../authorize";
@@ -104,7 +104,11 @@ export function universitiesApi(deps: ApiDeps): Partial<ServiceImpl<typeof Peopl
     },
 
     async requestUniversity(req, ctx) {
-      const r = parse(z.object({ email: z.string().max(320), universityName: z.string().max(300), consent: z.boolean(), token: Token, ipHash: z.string().max(64) }), req);
+      const r = parse(
+        z.object({ email: z.string().max(320), universityName: z.string().max(300), consent: z.boolean(), token: Token, ipHash: z.string().max(64), captchaToken: z.string().max(4096) }),
+        req,
+      );
+      await requireCaptcha(deps.turnstileSecret, r.captchaToken, r.ipHash || null);
       const personal = deps.identity.personalDomains(from(ctx));
       return anon(ctx, RequestUniversityRequestSchema, RequestUniversityResponseSchema, req, async (tx) => {
         const out = await requestUniversity(tx, { email: r.email, universityName: r.universityName || null, consent: r.consent, token: r.token, ipHash: r.ipHash || null }, personal);

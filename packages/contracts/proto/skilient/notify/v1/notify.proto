@@ -58,6 +58,9 @@ service NotifyService {
 
   // QueueOpsAlert: an operational alert to the given addresses (trust's watchdog, W10). Never held by the cap.
   rpc QueueOpsAlert(QueueOpsAlertRequest) returns (QueueOpsAlertResponse);
+  // SendTransactional: queues one of web's transactional emails (university_request, org_invite,
+  // uni_admin_invite, fair_invite) through notify's Azure Communication Services drain (W13 Q2). Never held by the cap.
+  rpc SendTransactional(SendTransactionalRequest) returns (SendTransactionalResponse);
 
   // ---- Market (W11) ----
 
@@ -181,6 +184,18 @@ message QueueOpsAlertRequest {
   repeated string recipients = 6;
 }
 message QueueOpsAlertResponse {}
+
+message SendTransactionalRequest {
+  // university_request | org_invite | uni_admin_invite | fair_invite
+  string template = 1;
+  string to = 2;
+  // Template parameters, validated per template by notify.
+  map<string, string> params = 3;
+}
+message SendTransactionalResponse {
+  // True when notify's email transport is configured and the email was queued.
+  bool queued = 1;
+}
 
 message LastActiveRequest {
   // At most 500.

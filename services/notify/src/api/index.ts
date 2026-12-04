@@ -18,6 +18,8 @@ import {
   QueueOpsAlertResponseSchema,
   SavePushSubscriptionRequestSchema,
   SavePushSubscriptionResponseSchema,
+  SendTransactionalRequestSchema,
+  SendTransactionalResponseSchema,
   SetPrefRequestSchema,
   SetPrefResponseSchema,
   SetPushPrefRequestSchema,
@@ -39,6 +41,8 @@ export interface ApiDeps {
   ports: Ports;
   /** The VAPID public key, or "" until set up. */
   vapidPublicKey: string;
+  /** True when notify has NOTIFY_EMAIL_ENDPOINT configured (W13 Q2). */
+  emailConfigured?: boolean;
 }
 
 function parse<T>(schema: z.ZodType<T>, value: unknown): T {
@@ -232,6 +236,62 @@ export function createApi(deps: ApiDeps): ServiceImpl<typeof NotifyService> {
           await tx`insert into notify.email_queue (kind, payload) values ('ops_alert', ${JSON.stringify(a)}::text::jsonb)`;
           await enqueue(tx, { kind: "email-drain", dedupeKey: `email-drain:alert:${a.key}:${Date.now()}` });
           return {};
+        },
+        { storeReply: false },
+      );
+    },
+    async sendTransactional(req, ctx) {
+      const safeUrl = z
+        .string()
+        .url()
+        .max(1000)
+        .refine((u) => /^https:\/\/|^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(u), "invalid url");
+      const to = parse(z.email().trim().toLowerCase().max(254), req.to);
+      const raw = req.params ?? {};
+      let params: Record<string, string>;
+      switch (req.template) {
+        case "university_request":
+          params = parse(
+            z.object({ university: z.string().max(200).default(""), confirm_url: safeUrl, unsubscribe_url: safeUrl }),
+            { university: raw["university"] ?? "", confirm_url: raw["confirm_url"], unsubscribe_url: raw["unsubscribe_url"] },
+          );
+          break;
+        case "org_invite":
+          params = parse(
+            z.object({ org_name: z.string().min(1).max(200), role: z.string().min(1).max(40), link: safeUrl }),
+            { org_name: raw["org_name"], role: raw["role"], link: raw["link"] },
+          );
+          break;
+        case "uni_admin_invite":
+          params = parse(
+            z.object({ university: z.string().min(1).max(200), role: z.string().min(1).max(60), link: safeUrl }),
+            { university: raw["university"], role: raw["role"], link: raw["link"] },
+          );
+          break;
+        case "fair_invite":
+          params = parse(
+            z.object({ university: z.string().min(1).max(200), fair: z.string().min(1).max(200), link: safeUrl }),
+            { university: raw["university"], fair: raw["fair"], link: raw["link"] },
+          );
+          break;
+        default:
+          throw refused("invalid_input");
+      }
+      if (!deps.emailConfigured) {
+        deps.logger.warn("notify.transactional_skipped", { action: "email.transactional", outcome: "ok", error_code: "not_configured", template: req.template });
+        return create(SendTransactionalResponseSchema, { queued: false });
+      }
+      const payload = { template: req.template, to, params };
+      return write(
+        deps,
+        ctx,
+        SendTransactionalRequestSchema,
+        SendTransactionalResponseSchema,
+        req,
+        async (tx) => {
+          await tx`insert into notify.email_queue (kind, payload) values ('transactional', ${JSON.stringify(payload)}::text::jsonb)`;
+          await enqueue(tx, { kind: "email-drain", dedupeKey: `email-drain:tx:${req.template}:${crypto.randomUUID()}` });
+          return { queued: true };
         },
         { storeReply: false },
       );

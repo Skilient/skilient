@@ -72,7 +72,7 @@ test.describe("Org documents and university onboarding @slice-d", { tag: "@porta
     const { page: oPage } = await twoFactorSession(browser, official);
     await oPage.close();
     await page.goto(`/ops/universities?q=${encodeURIComponent(uniName)}`);
-    await page.getByTestId("ops-unis").getByRole("link", { name: uniName }).click();
+    await page.getByTestId("ops-unis").getByRole("link", { name: uniName, exact: true }).click();
     await expect(page.getByTestId("uni-not-onboarded")).toBeVisible();
     await axeBothThemes(page, "university");
     const assign = page.getByTestId("assign-owner");

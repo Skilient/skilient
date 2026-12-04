@@ -1,4 +1,5 @@
 import type postgres from "postgres";
+import { importServiceTables, type ImportRow, type TableImportSpec } from "@skilient/platform/import";
 import { hashAlgorithm } from "../domain/password";
 import { base32Decode, encryptTotpSecret } from "../domain/totp";
 
@@ -158,4 +159,31 @@ export async function importSanctionMarks(sql: postgres.Sql, rows: readonly Impo
     }
   });
   return { imported, skipped: rows.length - usable.length, missingAccounts };
+}
+
+
+const OWNED_SPECS: readonly TableImportSpec[] = [
+  { table: "agreement_versions", conflict: ["version"], mode: "upsert" },
+  { table: "agreement_acceptances", conflict: ["user_id", "version"] },
+  { table: "staff_roles", conflict: ["user_id", "role"] },
+  { table: "mfa_backup_codes", conflict: ["user_id", "code_hash"] },
+  { table: "security_events", conflict: ["id"] },
+  { table: "security_alert_tokens", conflict: ["token_hash"] },
+  { table: "user_devices", conflict: ["user_id", "device_hash"] },
+  { table: "auth_failures", conflict: null },
+];
+
+const COPY_SPECS: readonly TableImportSpec[] = [
+  { table: "allowed_domains", conflict: ["domain", "university_id"], mode: "upsert" },
+  { table: "gate_config", conflict: ["key"], mode: "upsert" },
+  { table: "profile_facts", conflict: ["user_id"], mode: "upsert" },
+  { table: "recruiter_org_domains", conflict: ["user_id"], mode: "upsert" },
+];
+
+export async function importOwned(sql: postgres.Sql, data: Readonly<Record<string, readonly ImportRow[] | undefined>>) {
+  return importServiceTables(sql, "identity", OWNED_SPECS, data);
+}
+
+export async function importCopies(sql: postgres.Sql, data: Readonly<Record<string, readonly ImportRow[] | undefined>>) {
+  return importServiceTables(sql, "identity", COPY_SPECS, data);
 }

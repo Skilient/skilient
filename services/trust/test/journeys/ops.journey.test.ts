@@ -163,7 +163,7 @@ describeTransports(
         expect(record.views[0]!.pages).toEqual(["profile"]);
       });
 
-      it.todo("W14: /ops/users/[id] cross-service tabs and full view-as page documents from each owner (trust-status Q3)");
+      it.todo("W15: /ops/users/[id] cross-service tabs and full view-as page documents from each owner (trust-status Q3; deferred from W14)");
     });
 
     describe("feedback (student-portal.spec.ts)", () => {
@@ -230,7 +230,6 @@ describeTransports(
         expect(alerts.map((x) => [x["state"], x["recipients"]])).toEqual([["firing", ["ops@skilient.test"]]]);
       });
 
-      it.todo("W14: Azure Communication Services delivery webhook (Event Grid) calling RecordEmailSignal");
     });
   },
   trustWorld((x) => (w = x), worlds),

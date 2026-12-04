@@ -9,11 +9,28 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@skilient/billing": "workspace:*",
+    "@skilient/community": "workspace:*",
+    "@skilient/content": "workspace:*",
+    "@skilient/credentials": "workspace:*",
     "@skilient/identity": "workspace:*",
+    "@skilient/market": "workspace:*",
+    "@skilient/media": "workspace:*",
+    "@skilient/messaging": "workspace:*",
+    "@skilient/notify": "workspace:*",
     "@skilient/people": "workspace:*",
+    "@skilient/platform": "workspace:*",
+    "@skilient/ranking": "workspace:*",
+    "@skilient/trust": "workspace:*",
+    "@skilient/work": "workspace:*",
+    "postgres": "3.4.9",
+    "yaml": "2.9.1",
     "zod": "4.6.5"
   },
   "devDependencies": {
+    "@skilient/contracts": "workspace:*",
+    "@skilient/e2e-stack": "workspace:*",
+    "@skilient/host": "workspace:*",
     "@skilient/testing": "workspace:*"
   }
 }

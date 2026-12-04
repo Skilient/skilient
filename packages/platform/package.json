@@ -8,6 +8,7 @@
     "./db": "./src/db.ts",
     "./client": "./src/client.ts",
     "./errors": "./src/errors.ts",
+    "./import": "./src/import.ts",
     "./service-token": "./src/auth/service-token.ts"
   },
   "scripts": {

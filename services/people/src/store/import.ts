@@ -1,4 +1,5 @@
 import type postgres from "postgres";
+import { importServiceTables, type ImportRow, type TableImportSpec } from "@skilient/platform/import";
 import { publishProfile } from "./publish";
 import { publishDomains } from "./universities";
 
@@ -88,4 +89,31 @@ export async function importProfiles(sql: postgres.Sql, data: { profiles: Row[];
     });
   }
   return report;
+}
+
+
+const OWNED_SPECS: readonly TableImportSpec[] = [
+  { table: "friend_requests", conflict: ["id"] },
+  { table: "friendships", conflict: ["user_id_a", "user_id_b"] },
+  { table: "blocks", conflict: ["blocker_id", "blocked_id"] },
+  { table: "user_mutes", conflict: ["user_id", "muted_id"] },
+  { table: "pymk_dismissals", conflict: ["user_id", "dismissed_id"] },
+  { table: "university_requests", conflict: ["id"] },
+  { table: "ui_state", conflict: ["user_id", "key"], mode: "upsert" },
+  { table: "tour_progress", conflict: ["user_id", "tour_id"], mode: "upsert" },
+  { table: "tips_seen", conflict: ["user_id", "tip_id"] },
+];
+
+const COPY_SPECS: readonly TableImportSpec[] = [
+  { table: "group_members", conflict: ["kind", "group_id", "user_id"], mode: "upsert" },
+  { table: "skill_levels", conflict: ["user_id", "skill_id"], mode: "upsert" },
+  { table: "shell_counts", conflict: ["user_id", "key"], mode: "upsert" },
+];
+
+export async function importOwned(sql: postgres.Sql, data: Readonly<Record<string, readonly ImportRow[] | undefined>>) {
+  return importServiceTables(sql, "people", OWNED_SPECS, data);
+}
+
+export async function importCopies(sql: postgres.Sql, data: Readonly<Record<string, readonly ImportRow[] | undefined>>) {
+  return importServiceTables(sql, "people", COPY_SPECS, data);
 }

@@ -198,7 +198,7 @@ describeTransports(
         ).toBe("pdf_missing");
       });
 
-      it.todo("W14: move CV and Record PDF rendering from web into credentials' render job");
+      it.todo("W15: move CV and Record PDF rendering from web into credentials' render job (deferred from W14)");
     });
 
     describe("hand-offs left for W8", () => {

@@ -1,0 +1,2390 @@
+# Cutover table map (W14, docs/azure/prd.md "Implementation plan" §2).
+# Maps all 263 Supabase public/private tables (plus auth.* and storage.objects) to their owning Azure service schemas,
+# column renames, explicitly justified dropped_columns, fill_columns, checksum_skip_columns, event-fed copy targets,
+# pg_cron schedule carry-overs, and pgmq queue re-queue targets.
+# Verified by tools/cutover/test/table-map.test.ts and tools/cutover/test/column-coverage.test.ts.
+
+version: 1
+summary:
+  supabase_migration_tables: 263
+  platform_source_tables: 6
+  mapped: 239
+  split: 3
+  dropped: 27
+import_order:
+  - identity
+  - people
+  - trust
+  - content
+  - messaging
+  - work
+  - community
+  - credentials
+  - ranking
+  - notify
+  - market
+  - billing
+  - media
+tables:
+  - source: auth.users
+    status: mapped
+    service: identity
+    target: identity.users
+    key_columns:
+      - id
+    extra_targets:
+      - identity.password_credentials
+    transforms:
+      - import_bcrypt_hashes
+    reversible: true
+    notes: Exported under two-person review; bcrypt hashes kept verbatim in identity.password_credentials.
+  - source: auth.identities
+    status: mapped
+    service: identity
+    target: identity.identities
+    key_columns:
+      - provider
+      - provider_user_id
+    column_renames:
+      provider_id: provider_user_id
+    transforms:
+      - import_google_identities
+    reversible: false
+    notes: Google-only and linked provider identities; identity_data dropped (no PII).
+    fill_columns:
+      provider_user_id: Renamed from auth.identities.provider_id during identity import.
+  - source: auth.mfa_factors
+    status: mapped
+    service: identity
+    target: identity.totp_factors
+    key_columns:
+      - id
+    column_renames:
+      secret: secret_ciphertext
+    transforms:
+      - seal_totp_secret
+    reversible: false
+    notes: Verified TOTP factors only; base32 secret sealed under identity-totp-key.
+    fill_columns:
+      secret_ciphertext: AES-256-GCM encrypted from base32 auth.mfa_factors.secret under identity-totp-key.
+    checksum_skip_columns:
+      - secret_ciphertext
+  - source: auth.sessions
+    status: dropped
+    reason: Sessions are dropped at cutover; everyone signs in once (PRD §2).
+  - source: auth.refresh_tokens
+    status: dropped
+    reason: Refresh tokens are dropped at cutover; everyone signs in once (PRD §2).
+  - source: storage.objects
+    status: mapped
+    service: media
+    target: media.files
+    key_columns:
+      - bucket
+      - path
+    column_renames:
+      bucket_id: bucket
+      name: path
+    transforms:
+      - storage_file_sync
+    reversible: false
+    notes: 13 Supabase Storage buckets copied to Azure Blob containers 1:1 with one media.files row per object
+      (status='stored').
+    fill_columns:
+      folder: Derived from bucket and path via media folderOf(bucket, path) during file sync.
+      mime: Read from storage.objects.metadata.mimetype (or HTTP content-type) during file sync.
+      max_bytes: Derived from BUCKETS[bucket].maxBytes during file sync.
+  - source: private.alert_state
+    status: mapped
+    service: trust
+    target: trust.alert_state
+    key_columns:
+      - key
+    reversible: false
+  - source: private.analytics_once
+    status: mapped
+    service: trust
+    target: trust.analytics_once
+    key_columns:
+      - user_id
+      - name
+    reversible: false
+  - source: private.auth_failures
+    status: mapped
+    service: identity
+    target: identity.auth_failures
+    key_columns:
+      - key
+      - created_at
+    reversible: false
+  - source: private.auth_lockouts
+    status: dropped
+    reason: Dropped in Supabase migration 20260928123000_auth_decisions.sql; replaced by identity.auth_failures.
+    dropped_in_migration: 20260928123000_auth_decisions.sql
+  - source: private.brevo_email_attempts
+    status: dropped
+    reason: Brevo replaced by Azure Communication Services in notify (decisions 2026-11-28); transient send-lease rows are
+      dropped.
+  - source: private.brevo_webhook_receipts
+    status: dropped
+    reason: Brevo replaced by Azure Communication Services Event Grid in trust.email_receipts (decisions 2026-11-28).
+  - source: private.email_sends
+    status: mapped
+    service: notify
+    target: notify.email_sends
+    key_columns:
+      - id
+    reversible: false
+    dropped_columns:
+      resend_id: Legacy Resend provider message id from before Brevo/ACS; Azure Communication Services delivery tracking lives
+        in notify.deliveries.
+  - source: private.event_secrets
+    status: split
+    splits:
+      - when: event belongs to community.events (society_id is not null)
+        status: mapped
+        service: community
+        target: community.event_secrets
+        key_columns:
+          - event_id
+        column_renames:
+          secret: sealed
+        transforms:
+          - seal_community_ticket_secret
+        reversible: false
+        checksum_skip_columns:
+          - sealed
+      - when: event belongs to market.uni_events (society_id is null)
+        status: dropped
+        reason: University event check-in codes rotate every 30s and derive from market-checkin-key (PRD §5).
+  - source: private.github_commit_blobs
+    status: mapped
+    service: work
+    target: work.github_commit_blobs
+    key_columns:
+      - blob_sha
+      - user_id
+      - repo_id
+      - sha
+    reversible: false
+  - source: private.github_link_tickets
+    status: dropped
+    reason: Short-lived OAuth link tickets (5-minute TTL); unused after cutover.
+  - source: private.github_revocations
+    status: dropped
+    reason: Supabase Vault secret ids cannot be decrypted; GitHub tokens are dropped so students reconnect after cutover
+      (decision 2026-11-26).
+  - source: private.github_tokens
+    status: dropped
+    reason: Supabase Vault tokens are not exported; students reconnect GitHub after cutover (decision 2026-11-26).
+  - source: private.github_upstream_blobs
+    status: mapped
+    service: work
+    target: work.github_upstream_blobs
+    key_columns:
+      - repo_id
+      - blob_sha
+    reversible: false
+  - source: private.github_webhook_events
+    status: mapped
+    service: work
+    target: work.github_webhook_events
+    key_columns:
+      - delivery_id
+    reversible: false
+  - source: private.mfa_backup_codes
+    status: mapped
+    service: identity
+    target: identity.mfa_backup_codes
+    key_columns:
+      - user_id
+      - code_hash
+    reversible: false
+  - source: private.ops_metric_snapshots
+    status: mapped
+    service: trust
+    target: trust.metric_snapshots
+    key_columns:
+      - metric
+      - taken_at
+      - label
+    reversible: true
+  - source: private.rate_limit_events
+    status: dropped
+    reason: Ephemeral sliding-window rate-limit counters; fresh tables start clean on Azure (platform.rate_limit_events,
+      identity.rate_limit_events).
+  - source: private.review_flag_commits
+    status: mapped
+    service: work
+    target: work.review_flag_commits
+    key_columns:
+      - flag_id
+      - user_id
+      - repo_id
+      - sha
+    reversible: false
+  - source: private.security_alert_tokens
+    status: mapped
+    service: identity
+    target: identity.security_alert_tokens
+    key_columns:
+      - token_hash
+    reversible: false
+  - source: private.service_signals
+    status: mapped
+    service: trust
+    target: trust.service_signals
+    key_columns:
+      - id
+    reversible: true
+  - source: private.user_activity
+    status: mapped
+    service: notify
+    target: notify.activity
+    key_columns:
+      - user_id
+    reversible: true
+  - source: private.web_vitals
+    status: mapped
+    service: trust
+    target: trust.web_vitals
+    key_columns:
+      - id
+    reversible: true
+  - source: public.add_on_orders
+    status: mapped
+    service: billing
+    target: billing.add_on_orders
+    key_columns:
+      - id
+    reversible: true
+  - source: public.agreement_acceptances
+    status: mapped
+    service: identity
+    target: identity.agreement_acceptances
+    key_columns:
+      - user_id
+      - version
+    reversible: true
+  - source: public.agreement_versions
+    status: mapped
+    service: identity
+    target: identity.agreement_versions
+    key_columns:
+      - version
+    reversible: true
+    dropped_columns:
+      created_at: Agreement publication timestamp is stored in published_at on identity.agreement_versions.
+  - source: public.announcement_meta
+    status: mapped
+    service: content
+    target: content.announcement_meta
+    key_columns:
+      - post_id
+    reversible: true
+  - source: public.announcement_targets
+    status: mapped
+    service: content
+    target: content.announcement_targets
+    key_columns:
+      - post_id
+      - department_id
+      - batch_year
+    reversible: true
+  - source: public.anti_gaming_flags
+    status: mapped
+    service: ranking
+    target: ranking.anti_gaming_flags
+    key_columns:
+      - id
+    copies:
+      - work.ranking_flags
+    reversible: true
+  - source: public.api_tokens
+    status: mapped
+    service: market
+    target: market.api_tokens
+    key_columns:
+      - id
+    reversible: true
+  - source: public.api_webhook_deliveries
+    status: mapped
+    service: market
+    target: market.api_webhook_deliveries
+    key_columns:
+      - id
+    reversible: true
+  - source: public.api_webhooks
+    status: mapped
+    service: market
+    target: market.api_webhooks
+    key_columns:
+      - id
+    column_renames:
+      secret: secret_sealed
+    transforms:
+      - seal_market_webhook_secret
+    reversible: true
+    checksum_skip_columns:
+      - secret_sealed
+  - source: public.appeals
+    status: mapped
+    service: trust
+    target: trust.appeals
+    key_columns:
+      - id
+    reversible: true
+  - source: public.application_events
+    status: mapped
+    service: market
+    target: market.application_events
+    key_columns:
+      - id
+    reversible: true
+  - source: public.application_messages
+    status: mapped
+    service: work
+    target: work.application_messages
+    key_columns:
+      - id
+    column_renames:
+      thread_id: application_id
+    reversible: true
+  - source: public.application_threads
+    status: mapped
+    service: work
+    target: work.applications
+    key_columns:
+      - id
+    copies:
+      - ranking.applications
+    reversible: true
+  - source: public.badge_awards
+    status: mapped
+    service: market
+    target: market.badge_awards
+    key_columns:
+      - id
+    reversible: true
+  - source: public.billing_reminders
+    status: mapped
+    service: billing
+    target: billing.reminders
+    key_columns:
+      - subscription_id
+      - period_end
+      - kind
+    reversible: true
+  - source: public.billing_tasks
+    status: mapped
+    service: billing
+    target: billing.tasks
+    key_columns:
+      - id
+    reversible: true
+  - source: public.billing_webhook_events
+    status: mapped
+    service: billing
+    target: billing.webhook_events
+    key_columns:
+      - id
+    reversible: true
+  - source: public.blocks
+    status: mapped
+    service: people
+    target: people.blocks
+    key_columns:
+      - blocker_id
+      - blocked_id
+    copies:
+      - content.blocks
+      - messaging.blocks
+      - notify.blocks
+      - work.blocks
+      - ranking.blocks
+    reversible: true
+  - source: public.chat_messages
+    status: mapped
+    service: messaging
+    target: messaging.messages
+    key_columns:
+      - id
+    reversible: true
+  - source: public.chat_pins
+    status: mapped
+    service: messaging
+    target: messaging.pins
+    key_columns:
+      - message_id
+    reversible: true
+  - source: public.chat_thread_members
+    status: mapped
+    service: messaging
+    target: messaging.members
+    key_columns:
+      - thread_id
+      - user_id
+    reversible: true
+  - source: public.chat_threads
+    status: mapped
+    service: messaging
+    target: messaging.threads
+    key_columns:
+      - id
+    reversible: true
+    dropped_columns:
+      fair_id: Job-fair chat linkage moved to market.job_fair_slots; messaging.threads keeps no cross-service reference to
+        market.
+  - source: public.checkout_sessions
+    status: mapped
+    service: billing
+    target: billing.checkout_sessions
+    key_columns:
+      - id
+    reversible: true
+  - source: public.code_check_prompts
+    status: mapped
+    service: work
+    target: work.code_check_prompts
+    key_columns:
+      - id
+    reversible: true
+  - source: public.code_checks
+    status: mapped
+    service: work
+    target: work.code_checks
+    key_columns:
+      - id
+    reversible: true
+  - source: public.company_blocks
+    status: mapped
+    service: market
+    target: market.company_blocks
+    key_columns:
+      - student_id
+      - org_id
+    reversible: true
+  - source: public.competition_awards
+    status: mapped
+    service: market
+    target: market.competition_awards
+    key_columns:
+      - student_id
+      - competition_id
+      - skill_id
+    copies:
+      - work.competition_awards
+    reversible: true
+  - source: public.competition_judge_scores
+    status: mapped
+    service: market
+    target: market.competition_judge_scores
+    key_columns:
+      - team_id
+      - judge_id
+    reversible: true
+  - source: public.competition_judges
+    status: mapped
+    service: market
+    target: market.competition_judges
+    key_columns:
+      - competition_id
+      - teacher_id
+    reversible: true
+  - source: public.competition_team_members
+    status: mapped
+    service: market
+    target: market.competition_team_members
+    key_columns:
+      - team_id
+      - student_id
+    reversible: true
+  - source: public.competition_teams
+    status: mapped
+    service: market
+    target: market.competition_teams
+    key_columns:
+      - id
+    reversible: true
+  - source: public.competitions
+    status: mapped
+    service: market
+    target: market.competitions
+    key_columns:
+      - id
+    reversible: true
+  - source: public.config_keys
+    status: mapped
+    service: trust
+    target: trust.config_keys
+    key_columns:
+      - key
+    checksum_skip_columns:
+      - updated_at
+    reversible: true
+  - source: public.contact_requests
+    status: mapped
+    service: market
+    target: market.contact_requests
+    key_columns:
+      - id
+    reversible: true
+  - source: public.contribution_confirmations
+    status: mapped
+    service: work
+    target: work.contribution_confirmations
+    key_columns:
+      - contribution_id
+      - confirmer_id
+    copies:
+      - ranking.confirmations
+    reversible: true
+  - source: public.contributions
+    status: mapped
+    service: work
+    target: work.contributions
+    key_columns:
+      - id
+    copies:
+      - ranking.contributions
+    reversible: true
+  - source: public.credentials
+    status: mapped
+    service: work
+    target: work.credentials
+    key_columns:
+      - id
+    copies:
+      - ranking.credentials
+    reversible: true
+  - source: public.cv_pdf_exports
+    status: mapped
+    service: credentials
+    target: credentials.cv_pdf_exports
+    key_columns:
+      - id
+    reversible: true
+  - source: public.cv_records
+    status: mapped
+    service: credentials
+    target: credentials.cv_records
+    key_columns:
+      - id
+    transforms:
+      - credentials_codes_cv
+    extra_targets:
+      - credentials.codes
+    reversible: true
+  - source: public.cv_settings
+    status: mapped
+    service: credentials
+    target: credentials.cv_settings
+    key_columns:
+      - user_id
+    reversible: true
+  - source: public.cv_share_links
+    status: mapped
+    service: credentials
+    target: credentials.cv_share_links
+    key_columns:
+      - id
+    reversible: true
+  - source: public.cv_views
+    status: mapped
+    service: credentials
+    target: credentials.cv_views
+    key_columns:
+      - user_id
+      - viewer_key
+      - day
+      - viewed_at
+    checksum_skip_columns:
+      - id
+    transforms:
+      - "Legacy Supabase bigint identity id is mapped deterministically to a stable UUID in credentials.cv_views"
+    reversible: false
+  - source: public.departments
+    status: mapped
+    service: people
+    target: people.departments
+    key_columns:
+      - id
+    reversible: true
+  - source: public.ecosphere_config
+    status: mapped
+    service: market
+    target: market.ecosphere_config
+    key_columns:
+      - university_id
+    reversible: true
+  - source: public.ecosphere_pages
+    status: mapped
+    service: market
+    target: market.ecosphere_pages
+    key_columns:
+      - id
+    reversible: true
+  - source: public.endorsements
+    status: mapped
+    service: work
+    target: work.endorsements
+    key_columns:
+      - id
+    copies:
+      - ranking.endorsements
+    reversible: true
+  - source: public.entitlement_grants
+    status: mapped
+    service: billing
+    target: billing.entitlement_grants
+    key_columns:
+      - id
+    transforms:
+      - billing_entitlements_backfill
+    copies:
+      - content.entitlements
+      - credentials.entitlements
+      - market.entitlements
+    reversible: true
+  - source: public.entitlement_key_aliases
+    status: mapped
+    service: billing
+    target: billing.entitlement_key_aliases
+    key_columns:
+      - alias
+    reversible: true
+  - source: public.entitlement_keys
+    status: mapped
+    service: billing
+    target: billing.entitlement_keys
+    key_columns:
+      - key
+    reversible: true
+  - source: public.event_checkins
+    status: mapped
+    service: community
+    target: community.event_checkins
+    key_columns:
+      - id
+    reversible: true
+  - source: public.event_cohosts
+    status: mapped
+    service: community
+    target: community.event_cohosts
+    key_columns:
+      - event_id
+      - society_id
+    reversible: true
+  - source: public.event_email_attendees
+    status: mapped
+    service: community
+    target: community.event_email_attendees
+    key_columns:
+      - id
+    reversible: true
+  - source: public.event_feedback
+    status: mapped
+    service: community
+    target: community.event_feedback
+    key_columns:
+      - event_id
+      - user_id
+    reversible: true
+  - source: public.event_issuances
+    status: mapped
+    service: community
+    target: community.event_issuances
+    key_columns:
+      - event_id
+    reversible: true
+  - source: public.event_messages
+    status: mapped
+    service: community
+    target: community.event_messages
+    key_columns:
+      - id
+    reversible: true
+  - source: public.event_payments
+    status: mapped
+    service: community
+    target: community.event_payments
+    key_columns:
+      - id
+    transforms:
+      - community_event_payments_disputed_at
+    reversible: true
+    dropped_columns:
+      case_id: Dispute case ownership stays in trust.report_cases; community.event_payments records disputed_at instead of a
+        foreign case id.
+    checksum_skip_columns:
+      - disputed_at
+  - source: public.event_questions
+    status: mapped
+    service: community
+    target: community.event_questions
+    key_columns:
+      - event_id
+      - position
+    reversible: true
+  - source: public.event_registrations
+    status: split
+    splits:
+      - when: event belongs to community.events (society_id is not null)
+        status: mapped
+        service: community
+        target: community.event_registrations
+        key_columns:
+          - id
+        reversible: true
+      - when: event belongs to market.uni_events (society_id is null)
+        status: mapped
+        service: market
+        target: market.uni_event_registrations
+        key_columns:
+          - event_id
+          - user_id
+        reversible: true
+        dropped_columns:
+          added_by: Team-captain registration attribution applies only to society events in community.event_registrations.
+          answers: Custom registration form answers apply only to society events in community.event_registrations.
+          decided_at: Manual registration approval timestamp applies only to society events in community.event_registrations.
+          hold_expires_at: Paid-ticket seat-hold expiry applies only to society events in community.event_registrations.
+          id: University event registrations use composite primary key (event_id, user_id) in market.uni_event_registrations.
+          reminded_1h_at: One-hour society event reminder marker applies only to community.event_registrations.
+          status: Approval/waitlist registration status applies only to society events in community.event_registrations.
+          team_id: Event team grouping applies only to society events in community.event_registrations.
+          ticket_type_id: Paid/tiered tickets exist only on society events in community.event_registrations.
+          waitlist_position: Waitlist queue ordering applies only to society events in community.event_registrations.
+  - source: public.event_results
+    status: mapped
+    service: community
+    target: community.event_results
+    key_columns:
+      - id
+    reversible: true
+  - source: public.event_rsvps
+    status: mapped
+    service: content
+    target: content.event_rsvps
+    key_columns:
+      - post_id
+      - user_id
+    reversible: true
+  - source: public.event_sessions
+    status: mapped
+    service: community
+    target: community.event_sessions
+    key_columns:
+      - id
+    reversible: true
+  - source: public.event_staff
+    status: mapped
+    service: community
+    target: community.event_staff
+    key_columns:
+      - event_id
+      - user_id
+    reversible: true
+  - source: public.event_teams
+    status: mapped
+    service: community
+    target: community.event_teams
+    key_columns:
+      - id
+    reversible: true
+  - source: public.event_ticket_types
+    status: mapped
+    service: community
+    target: community.event_ticket_types
+    key_columns:
+      - id
+    reversible: true
+  - source: public.events
+    status: split
+    splits:
+      - when: society_id is not null
+        status: mapped
+        service: community
+        target: community.events
+        key_columns:
+          - id
+        reversible: true
+        dropped_columns:
+          capacity: Society event capacity is defined per ticket tier in community.event_ticket_types; top-level capacity applies
+            only to university events (market.uni_events).
+      - when: society_id is null
+        status: mapped
+        service: market
+        target: market.uni_events
+        key_columns:
+          - id
+        reversible: true
+        dropped_columns:
+          approval_mode: Society event registration approval mode applies only to community.events.
+          cancel_reason: Society event cancellation note applies only to community.events.
+          completed_min: Multi-session completion threshold applies only to society events in community.events.
+          cover_path: Society event cover artwork path applies only to community.events.
+          eligibility: Society event audience eligibility JSON applies only to community.events.
+          post_id: Society announcement post link applies only to community.events.
+          published_at: Society event publication timestamp applies only to community.events.
+          record_kinds: Society event Record issuance rules apply only to community.events.
+          refund_days: Paid-ticket refund cutoff days apply only to society events in community.events.
+          refund_policy: Paid-ticket refund policy applies only to society events in community.events.
+          registration_closes_at: Society event registration window applies only to community.events.
+          registration_opens_at: Society event registration window applies only to community.events.
+          society_id: University events have society_id IS NULL; society-hosted events route to community.events.
+          status: Society event lifecycle status (draft/published/live/ended) is specific to community.events; market.uni_events
+            tracks cancellation via cancelled_at.
+          team_max: Society event team size bounds apply only to community.events.
+          team_min: Society event team size bounds apply only to community.events.
+          volunteer_hours: Society event volunteer hour logging applies only to community.events.
+  - source: public.exam_periods
+    status: mapped
+    service: ranking
+    target: ranking.exam_periods
+    key_columns:
+      - id
+    reversible: true
+  - source: public.faculty_csv_entries
+    status: dropped
+    reason: Faculty portal deferred (decision 11 of 2026-11-22).
+  - source: public.feed_sessions
+    status: dropped
+    reason: Ephemeral 30-minute feed pagination cursors; recreated on next /feed load.
+  - source: public.feedback
+    status: mapped
+    service: trust
+    target: trust.feedback
+    key_columns:
+      - id
+    reversible: true
+  - source: public.final_year_batch_requests
+    status: mapped
+    service: market
+    target: market.final_year_batch_requests
+    key_columns:
+      - id
+    reversible: true
+  - source: public.friend_requests
+    status: mapped
+    service: people
+    target: people.friend_requests
+    key_columns:
+      - id
+    reversible: true
+  - source: public.friendships
+    status: mapped
+    service: people
+    target: people.friendships
+    key_columns:
+      - user_id_a
+      - user_id_b
+    copies:
+      - content.friendships
+      - messaging.friendships
+      - work.friendships
+      - ranking.friendships
+      - community.friendships
+    reversible: true
+  - source: public.github_accounts
+    status: mapped
+    service: work
+    target: work.github_accounts
+    key_columns:
+      - user_id
+    reversible: true
+  - source: public.github_commits
+    status: mapped
+    service: work
+    target: work.github_commits
+    key_columns:
+      - user_id
+      - repo_id
+      - sha
+    reversible: true
+  - source: public.github_installations
+    status: mapped
+    service: work
+    target: work.github_installations
+    key_columns:
+      - installation_id
+    reversible: true
+  - source: public.github_link_clashes
+    status: mapped
+    service: work
+    target: work.github_link_clashes
+    key_columns:
+      - id
+    reversible: true
+  - source: public.github_pr_skills
+    status: mapped
+    service: work
+    target: work.github_pr_skills
+    key_columns:
+      - user_id
+      - repo_github_id
+      - number
+      - skill_id
+    reversible: true
+  - source: public.github_pull_requests
+    status: mapped
+    service: work
+    target: work.github_pull_requests
+    key_columns:
+      - user_id
+      - repo_github_id
+      - number
+    copies:
+      - ranking.pull_requests
+    reversible: true
+  - source: public.github_repos
+    status: mapped
+    service: work
+    target: work.github_repos
+    key_columns:
+      - repo_id
+    reversible: true
+  - source: public.github_user_installations
+    status: mapped
+    service: work
+    target: work.github_user_installations
+    key_columns:
+      - user_id
+      - installation_id
+    reversible: true
+  - source: public.github_user_repos
+    status: mapped
+    service: work
+    target: work.github_user_repos
+    key_columns:
+      - user_id
+      - repo_id
+    reversible: true
+  - source: public.hire_fees
+    status: mapped
+    service: billing
+    target: billing.hire_fees
+    key_columns:
+      - id
+    reversible: true
+  - source: public.hire_outcomes
+    status: mapped
+    service: market
+    target: market.hire_outcomes
+    key_columns:
+      - hire_id
+    reversible: true
+  - source: public.hires
+    status: mapped
+    service: market
+    target: market.hires
+    key_columns:
+      - id
+    reversible: true
+  - source: public.induction_applications
+    status: mapped
+    service: community
+    target: community.induction_applications
+    key_columns:
+      - id
+    reversible: true
+  - source: public.induction_questions
+    status: mapped
+    service: community
+    target: community.induction_questions
+    key_columns:
+      - round_id
+      - position
+    reversible: true
+  - source: public.induction_roles
+    status: mapped
+    service: community
+    target: community.induction_roles
+    key_columns:
+      - id
+    reversible: true
+  - source: public.induction_rounds
+    status: mapped
+    service: community
+    target: community.induction_rounds
+    key_columns:
+      - id
+    reversible: true
+  - source: public.invoice_counters
+    status: mapped
+    service: billing
+    target: billing.invoice_counters
+    key_columns:
+      - series
+      - year
+    transforms:
+      - billing_gapless_invoices
+    reversible: true
+  - source: public.invoices
+    status: mapped
+    service: billing
+    target: billing.invoices
+    key_columns:
+      - id
+    transforms:
+      - billing_gapless_invoices
+    reversible: true
+  - source: public.job_applications
+    status: mapped
+    service: market
+    target: market.job_applications
+    key_columns:
+      - id
+    reversible: true
+  - source: public.job_fair_booths
+    status: mapped
+    service: market
+    target: market.job_fair_booths
+    key_columns:
+      - id
+    reversible: true
+  - source: public.job_fair_invites
+    status: mapped
+    service: market
+    target: market.job_fair_invites
+    key_columns:
+      - id
+    reversible: true
+  - source: public.job_fair_queue
+    status: mapped
+    service: market
+    target: market.job_fair_queue
+    key_columns:
+      - id
+    reversible: true
+  - source: public.job_fair_slots
+    status: mapped
+    service: market
+    target: market.job_fair_slots
+    key_columns:
+      - id
+    reversible: true
+  - source: public.job_fairs
+    status: mapped
+    service: market
+    target: market.job_fairs
+    key_columns:
+      - id
+    reversible: true
+  - source: public.job_invites
+    status: mapped
+    service: market
+    target: market.job_invites
+    key_columns:
+      - job_id
+      - student_id
+    reversible: true
+  - source: public.job_posts
+    status: mapped
+    service: market
+    target: market.job_posts
+    key_columns:
+      - id
+    reversible: true
+  - source: public.job_runs
+    status: dropped
+    reason: Supabase pg_cron/worker run log; replaced by platform.jobs and platform.schedules (pg_cron last-run times
+      carried over via cron_map).
+  - source: public.link_previews
+    status: mapped
+    service: content
+    target: content.link_previews
+    key_columns:
+      - url_hash
+    reversible: true
+  - source: public.message_reactions
+    status: mapped
+    service: messaging
+    target: messaging.reactions
+    key_columns:
+      - message_id
+      - user_id
+    reversible: true
+  - source: public.micro_survey_assignments
+    status: mapped
+    service: content
+    target: content.survey_assignments
+    key_columns:
+      - post_id
+      - user_id
+    reversible: true
+  - source: public.micro_survey_dimensions
+    status: mapped
+    service: content
+    target: content.survey_dimensions
+    key_columns:
+      - dimension
+    reversible: true
+  - source: public.micro_survey_questions
+    status: mapped
+    service: content
+    target: content.survey_questions
+    key_columns:
+      - id
+    reversible: true
+  - source: public.micro_survey_responses
+    status: mapped
+    service: content
+    target: content.survey_responses
+    key_columns:
+      - post_id
+      - user_id
+    copies:
+      - ranking.survey_responses
+    reversible: true
+  - source: public.notification_categories
+    status: mapped
+    service: notify
+    target: notify.categories
+    key_columns:
+      - category
+    reversible: true
+  - source: public.notification_prefs
+    status: mapped
+    service: notify
+    target: notify.prefs
+    key_columns:
+      - user_id
+      - category
+    reversible: true
+  - source: public.notification_push_prefs
+    status: mapped
+    service: notify
+    target: notify.push_prefs
+    key_columns:
+      - user_id
+      - category
+    reversible: true
+  - source: public.notification_types
+    status: mapped
+    service: notify
+    target: notify.types
+    key_columns:
+      - type
+    reversible: true
+  - source: public.notifications
+    status: mapped
+    service: notify
+    target: notify.notifications
+    key_columns:
+      - id
+    reversible: true
+  - source: public.onboarding_state
+    status: mapped
+    service: people
+    target: people.onboarding_state
+    key_columns:
+      - user_id
+    reversible: true
+  - source: public.openings_seen
+    status: mapped
+    service: market
+    target: market.openings_seen
+    key_columns:
+      - user_id
+      - category
+    reversible: true
+  - source: public.openings_weekly
+    status: mapped
+    service: market
+    target: market.openings_weekly
+    key_columns:
+      - university_id
+    reversible: true
+  - source: public.ops_audit_log
+    status: mapped
+    service: trust
+    target: trust.audit_log
+    key_columns:
+      - id
+    reversible: true
+    checksum_skip_columns:
+      - service
+  - source: public.ops_view_sessions
+    status: mapped
+    service: trust
+    target: trust.view_sessions
+    key_columns:
+      - id
+    reversible: true
+  - source: public.org_events
+    status: mapped
+    service: market
+    target: market.org_events
+    key_columns:
+      - id
+    reversible: true
+  - source: public.org_invites
+    status: mapped
+    service: market
+    target: market.org_invites
+    key_columns:
+      - id
+    reversible: true
+  - source: public.org_members
+    status: mapped
+    service: market
+    target: market.org_members
+    key_columns:
+      - org_id
+      - user_id
+    reversible: true
+  - source: public.org_quota_usage
+    status: dropped
+    reason: Dropped in Supabase migration 20261023000000_billing_core.sql; replaced by billing.usage_counters.
+    dropped_in_migration: 20261023000000_billing_core.sql
+  - source: public.org_spam_reviews
+    status: mapped
+    service: market
+    target: market.org_spam_reviews
+    key_columns:
+      - id
+    reversible: true
+  - source: public.organizations
+    status: mapped
+    service: market
+    target: market.organizations
+    key_columns:
+      - id
+    transforms:
+      - billing_details_org
+    extra_targets:
+      - billing.details
+    reversible: true
+  - source: public.path_follows
+    status: mapped
+    service: work
+    target: work.path_follows
+    key_columns:
+      - user_id
+      - role
+    reversible: true
+  - source: public.path_skills
+    status: mapped
+    service: work
+    target: work.path_skills
+    key_columns:
+      - role
+      - skill_id
+    reversible: true
+  - source: public.paths
+    status: mapped
+    service: work
+    target: work.paths
+    key_columns:
+      - role
+    reversible: true
+  - source: public.payments
+    status: mapped
+    service: billing
+    target: billing.payments
+    key_columns:
+      - id
+    reversible: true
+  - source: public.personal_email_domains
+    status: mapped
+    service: identity
+    target: identity.personal_email_domains
+    key_columns:
+      - domain
+    reversible: true
+    dropped_columns:
+      created_at: Blocked personal email provider list in identity.personal_email_domains stores only the lower-cased domain key.
+  - source: public.plans
+    status: mapped
+    service: billing
+    target: billing.plans
+    key_columns:
+      - id
+    reversible: true
+  - source: public.platform_config
+    status: mapped
+    service: trust
+    target: trust.config
+    key_columns:
+      - key
+      - version
+    checksum_skip_columns:
+      - effective_at
+      - created_at
+    transforms:
+      - trust_config_history
+    copies:
+      - billing.config
+      - community.config
+      - content.config
+      - credentials.config
+      - identity.gate_config
+      - market.config
+      - ranking.config
+      - work.config
+    reversible: true
+  - source: public.poll_options
+    status: mapped
+    service: content
+    target: content.poll_options
+    key_columns:
+      - post_id
+      - position
+    reversible: true
+  - source: public.poll_votes
+    status: mapped
+    service: content
+    target: content.poll_votes
+    key_columns:
+      - post_id
+      - user_id
+    reversible: true
+  - source: public.post_comments
+    status: mapped
+    service: content
+    target: content.post_comments
+    key_columns:
+      - id
+    reversible: true
+  - source: public.post_events
+    status: mapped
+    service: content
+    target: content.post_events
+    key_columns:
+      - post_id
+    reversible: true
+  - source: public.post_hides
+    status: mapped
+    service: content
+    target: content.post_hides
+    key_columns:
+      - user_id
+      - post_id
+    reversible: true
+  - source: public.post_media
+    status: mapped
+    service: content
+    target: content.post_media
+    key_columns:
+      - post_id
+      - position
+    reversible: true
+  - source: public.post_polls
+    status: mapped
+    service: content
+    target: content.post_polls
+    key_columns:
+      - post_id
+    reversible: true
+  - source: public.post_stats
+    status: mapped
+    service: content
+    target: content.post_stats
+    key_columns:
+      - post_id
+    reversible: true
+  - source: public.post_survey_counts
+    status: mapped
+    service: content
+    target: content.post_survey_counts
+    key_columns:
+      - post_id
+      - dimension
+    reversible: true
+  - source: public.post_views
+    status: mapped
+    service: content
+    target: content.post_views
+    key_columns:
+      - post_id
+      - user_id
+    reversible: true
+  - source: public.posts
+    status: mapped
+    service: content
+    target: content.posts
+    key_columns:
+      - id
+    copies:
+      - ranking.posts
+    reversible: true
+  - source: public.profile_views
+    status: mapped
+    service: market
+    target: market.profile_views
+    key_columns:
+      - id
+    reversible: true
+  - source: public.profiles
+    status: mapped
+    service: people
+    target: people.profiles
+    key_columns:
+      - user_id
+    transforms:
+      - derive_email_domain
+      - market_recruiter_prefs
+    extra_targets:
+      - market.recruiter_prefs
+    copies:
+      - identity.profile_facts
+      - content.members
+      - messaging.profiles
+      - work.members
+      - ranking.members
+      - community.members
+      - market.members
+      - billing.members
+    reversible: true
+    checksum_skip_columns:
+      - email_domain
+  - source: public.profiles_public_card
+    status: dropped
+    reason: Derived trigger-maintained card copy; replaced by people.profiles and event-fed member copies.
+  - source: public.programmes
+    status: mapped
+    service: people
+    target: people.programmes
+    key_columns:
+      - id
+    reversible: true
+  - source: public.project_ideas
+    status: dropped
+    reason: Faculty portal deferred (decision 11 of 2026-11-22).
+  - source: public.proof_tasks
+    status: mapped
+    service: work
+    target: work.proof_tasks
+    key_columns:
+      - id
+    reversible: true
+  - source: public.push_subscriptions
+    status: mapped
+    service: notify
+    target: notify.push_subscriptions
+    key_columns:
+      - id
+    reversible: true
+  - source: public.pymk_dismissals
+    status: mapped
+    service: people
+    target: people.pymk_dismissals
+    key_columns:
+      - user_id
+      - dismissed_id
+    reversible: true
+  - source: public.ranking_adjustments
+    status: mapped
+    service: ranking
+    target: ranking.ranking_adjustments
+    key_columns:
+      - id
+    reversible: true
+  - source: public.ranking_runs
+    status: mapped
+    service: ranking
+    target: ranking.ranking_runs
+    key_columns:
+      - id
+    reversible: true
+    dropped_columns:
+      job_run_id: Supabase public.job_runs is dropped; Azure job execution tracking lives in platform.jobs.
+  - source: public.ranking_scores
+    status: mapped
+    service: ranking
+    target: ranking.ranking_scores
+    key_columns:
+      - user_id
+    copies:
+      - work.ranking_tiers
+      - ranking.published
+    reversible: true
+  - source: public.ranking_snapshots
+    status: mapped
+    service: ranking
+    target: ranking.ranking_snapshots
+    key_columns:
+      - user_id
+      - week
+    reversible: true
+  - source: public.recognised_issuers
+    status: mapped
+    service: work
+    target: work.recognised_issuers
+    key_columns:
+      - id
+    reversible: true
+  - source: public.record_claims
+    status: mapped
+    service: credentials
+    target: credentials.record_claims
+    key_columns:
+      - id
+    reversible: true
+  - source: public.record_corrections
+    status: mapped
+    service: credentials
+    target: credentials.record_corrections
+    key_columns:
+      - id
+    reversible: true
+  - source: public.record_entries
+    status: mapped
+    service: credentials
+    target: credentials.record_entries
+    key_columns:
+      - id
+    transforms:
+      - credentials_codes_record
+    extra_targets:
+      - credentials.codes
+    copies:
+      - ranking.record_entries
+    reversible: true
+  - source: public.record_pdf_exports
+    status: mapped
+    service: credentials
+    target: credentials.record_pdf_exports
+    key_columns:
+      - id
+    reversible: true
+  - source: public.record_share_links
+    status: mapped
+    service: credentials
+    target: credentials.record_share_links
+    key_columns:
+      - id
+    reversible: true
+  - source: public.recruiter_notes
+    status: mapped
+    service: market
+    target: market.recruiter_notes
+    key_columns:
+      - id
+    reversible: true
+  - source: public.recruiter_shortlists
+    status: mapped
+    service: market
+    target: market.recruiter_shortlists
+    key_columns:
+      - id
+    reversible: true
+  - source: public.report_cases
+    status: mapped
+    service: trust
+    target: trust.report_cases
+    key_columns:
+      - id
+    reversible: true
+  - source: public.report_messages
+    status: mapped
+    service: trust
+    target: trust.report_messages
+    key_columns:
+      - report_id
+      - message_id
+    reversible: true
+  - source: public.reports
+    status: mapped
+    service: trust
+    target: trust.reports
+    key_columns:
+      - id
+    reversible: true
+  - source: public.review_flags
+    status: mapped
+    service: work
+    target: work.review_flags
+    key_columns:
+      - id
+    reversible: true
+  - source: public.review_requests
+    status: dropped
+    reason: Faculty portal deferred (decision 11 of 2026-11-22).
+  - source: public.sales_leads
+    status: mapped
+    service: market
+    target: market.sales_leads
+    key_columns:
+      - id
+    reversible: true
+  - source: public.sanctions
+    status: mapped
+    service: trust
+    target: trust.sanctions
+    key_columns:
+      - id
+    transforms:
+      - identity_sanction_marks
+      - market_sanctions
+    extra_targets:
+      - identity.sanction_marks
+      - market.sanctions
+    reversible: true
+  - source: public.saved_searches
+    status: mapped
+    service: market
+    target: market.saved_searches
+    key_columns:
+      - id
+    reversible: true
+  - source: public.search_audit
+    status: mapped
+    service: market
+    target: market.search_audit
+    key_columns:
+      - id
+    reversible: true
+  - source: public.security_events
+    status: mapped
+    service: identity
+    target: identity.security_events
+    key_columns:
+      - id
+    reversible: true
+  - source: public.semesters
+    status: mapped
+    service: market
+    target: market.semesters
+    key_columns:
+      - id
+    reversible: true
+  - source: public.shortlist_items
+    status: mapped
+    service: market
+    target: market.shortlist_items
+    key_columns:
+      - id
+    reversible: true
+  - source: public.signing_keys
+    status: mapped
+    service: credentials
+    target: credentials.signing_keys
+    key_columns:
+      - key_id
+    reversible: true
+  - source: public.skill_evidence
+    status: mapped
+    service: work
+    target: work.skill_evidence
+    key_columns:
+      - id
+    reversible: true
+  - source: public.skills
+    status: mapped
+    service: work
+    target: work.skills
+    key_columns:
+      - id
+    copies:
+      - market.skills
+    reversible: true
+  - source: public.societies
+    status: mapped
+    service: community
+    target: community.societies
+    key_columns:
+      - id
+    copies:
+      - content.societies
+      - ranking.societies
+    reversible: true
+  - source: public.society_audit_log
+    status: mapped
+    service: community
+    target: community.society_audit_log
+    key_columns:
+      - id
+    reversible: true
+  - source: public.society_follows
+    status: mapped
+    service: community
+    target: community.society_follows
+    key_columns:
+      - society_id
+      - user_id
+    reversible: true
+  - source: public.society_invites
+    status: mapped
+    service: community
+    target: community.society_invites
+    key_columns:
+      - id
+    reversible: true
+  - source: public.society_join_requests
+    status: mapped
+    service: community
+    target: community.society_join_requests
+    key_columns:
+      - society_id
+      - user_id
+    reversible: true
+  - source: public.society_members
+    status: mapped
+    service: community
+    target: community.society_members
+    key_columns:
+      - society_id
+      - user_id
+    copies:
+      - credentials.society_officers
+    reversible: true
+  - source: public.society_payment_methods
+    status: mapped
+    service: community
+    target: community.society_payment_methods
+    key_columns:
+      - id
+    reversible: true
+  - source: public.society_requests
+    status: mapped
+    service: community
+    target: community.society_requests
+    key_columns:
+      - id
+    reversible: true
+  - source: public.society_terms
+    status: mapped
+    service: community
+    target: community.society_terms
+    key_columns:
+      - id
+    reversible: true
+  - source: public.staff_roles
+    status: mapped
+    service: identity
+    target: identity.staff_roles
+    key_columns:
+      - user_id
+      - role
+    reversible: true
+  - source: public.student_record_access_log
+    status: mapped
+    service: market
+    target: market.student_record_access_log
+    key_columns:
+      - id
+    reversible: true
+  - source: public.subscriptions
+    status: mapped
+    service: billing
+    target: billing.subscriptions
+    key_columns:
+      - id
+    reversible: true
+  - source: public.supervisor_comments
+    status: dropped
+    reason: Faculty portal deferred (decision 11 of 2026-11-22).
+  - source: public.swap_notes
+    status: mapped
+    service: work
+    target: work.swap_notes
+    key_columns:
+      - id
+    reversible: true
+  - source: public.swap_offers
+    status: mapped
+    service: work
+    target: work.swap_offers
+    key_columns:
+      - user_id
+      - skill_id
+    reversible: true
+  - source: public.swap_sessions
+    status: mapped
+    service: work
+    target: work.swap_sessions
+    key_columns:
+      - id
+    reversible: true
+  - source: public.swap_wants
+    status: mapped
+    service: work
+    target: work.swap_wants
+    key_columns:
+      - user_id
+      - skill_id
+    reversible: true
+  - source: public.swaps
+    status: mapped
+    service: work
+    target: work.swaps
+    key_columns:
+      - id
+    reversible: true
+  - source: public.sync_jobs
+    status: mapped
+    service: work
+    target: work.github_sync_jobs
+    key_columns:
+      - id
+    reversible: true
+  - source: public.talent_index
+    status: mapped
+    service: market
+    target: market.talent_index
+    key_columns:
+      - student_id
+    reversible: true
+  - source: public.task_attempts
+    status: mapped
+    service: work
+    target: work.task_attempts
+    key_columns:
+      - id
+    reversible: true
+  - source: public.task_reviews
+    status: mapped
+    service: work
+    target: work.task_reviews
+    key_columns:
+      - id
+    reversible: true
+  - source: public.tax_rates
+    status: mapped
+    service: billing
+    target: billing.tax_rates
+    key_columns:
+      - id
+    reversible: true
+  - source: public.teacher_concentration_flags
+    status: dropped
+    reason: Faculty portal deferred (decision 11 of 2026-11-22).
+  - source: public.teacher_profiles
+    status: dropped
+    reason: Faculty portal deferred (decision 11 of 2026-11-22).
+  - source: public.teacher_settings
+    status: dropped
+    reason: Faculty portal deferred (decision 11 of 2026-11-22).
+  - source: public.tips_seen
+    status: mapped
+    service: people
+    target: people.tips_seen
+    key_columns:
+      - user_id
+      - tip_id
+    reversible: true
+  - source: public.tour_progress
+    status: mapped
+    service: people
+    target: people.tour_progress
+    key_columns:
+      - user_id
+      - tour_id
+    reversible: true
+  - source: public.trial_claims
+    status: mapped
+    service: billing
+    target: billing.trial_claims
+    key_columns:
+      - user_id
+    reversible: true
+  - source: public.ui_state
+    status: mapped
+    service: people
+    target: people.ui_state
+    key_columns:
+      - user_id
+      - key
+    reversible: true
+  - source: public.uni_stats
+    status: mapped
+    service: market
+    target: market.uni_stats
+    key_columns:
+      - university_id
+      - area
+    reversible: true
+  - source: public.universities
+    status: mapped
+    service: people
+    target: people.universities
+    key_columns:
+      - id
+    transforms:
+      - market_university_owners
+      - billing_details_uni
+    extra_targets:
+      - market.university_owners
+      - billing.details
+    reversible: true
+    dropped_columns:
+      billing_address: Copied into billing.details (subject_type = 'university') during cutover import.
+      billing_ntn: Copied into billing.details (subject_type = 'university') during cutover import.
+      claimed_at: Copied into market.university_owners during cutover import.
+      owner_id: Copied into market.university_owners during cutover import.
+      slug_changed_at: University slug change history is owned by market.university_slug_history.
+  - source: public.university_admin_invites
+    status: mapped
+    service: market
+    target: market.university_admin_invites
+    key_columns:
+      - id
+    reversible: true
+  - source: public.university_admins
+    status: mapped
+    service: market
+    target: market.university_admins
+    key_columns:
+      - user_id
+    copies:
+      - content.uni_seats
+    reversible: true
+  - source: public.university_audit_log
+    status: mapped
+    service: market
+    target: market.university_audit_log
+    key_columns:
+      - id
+    reversible: true
+  - source: public.university_badges
+    status: mapped
+    service: market
+    target: market.university_badges
+    key_columns:
+      - id
+    reversible: true
+  - source: public.university_claims
+    status: mapped
+    service: market
+    target: market.university_claims
+    key_columns:
+      - id
+    reversible: true
+  - source: public.university_domain_requests
+    status: mapped
+    service: market
+    target: market.university_domain_requests
+    key_columns:
+      - id
+    reversible: true
+  - source: public.university_domains
+    status: mapped
+    service: people
+    target: people.university_domains
+    key_columns:
+      - university_id
+      - domain
+    copies:
+      - identity.allowed_domains
+    reversible: true
+  - source: public.university_hides
+    status: mapped
+    service: market
+    target: market.university_hides
+    key_columns:
+      - id
+    reversible: true
+  - source: public.university_question_answers
+    status: mapped
+    service: market
+    target: market.university_question_answers
+    key_columns:
+      - question_id
+      - user_id
+    reversible: true
+  - source: public.university_questions
+    status: mapped
+    service: market
+    target: market.university_questions
+    key_columns:
+      - id
+    reversible: true
+  - source: public.university_requests
+    status: mapped
+    service: people
+    target: people.university_requests
+    key_columns:
+      - id
+    reversible: true
+  - source: public.university_slug_history
+    status: mapped
+    service: market
+    target: market.university_slug_history
+    key_columns:
+      - slug
+    reversible: true
+  - source: public.usage_counters
+    status: mapped
+    service: billing
+    target: billing.usage_counters
+    key_columns:
+      - subject_type
+      - subject_id
+      - key
+      - period_start
+    reversible: true
+  - source: public.user_devices
+    status: mapped
+    service: identity
+    target: identity.user_devices
+    key_columns:
+      - user_id
+      - device_hash
+    reversible: true
+  - source: public.user_mutes
+    status: mapped
+    service: people
+    target: people.user_mutes
+    key_columns:
+      - user_id
+      - muted_id
+    copies:
+      - content.mutes
+    reversible: true
+  - source: public.user_skills
+    status: mapped
+    service: work
+    target: work.user_skills
+    key_columns:
+      - user_id
+      - skill_id
+    copies:
+      - content.user_skills
+      - ranking.user_skills
+      - people.skill_levels
+    reversible: true
+  - source: public.venture_completion_members
+    status: mapped
+    service: work
+    target: work.venture_completion_members
+    key_columns:
+      - venture_id
+      - user_id
+    copies:
+      - ranking.venture_completion_members
+    reversible: true
+  - source: public.venture_completions
+    status: mapped
+    service: work
+    target: work.venture_completions
+    key_columns:
+      - venture_id
+    copies:
+      - ranking.venture_completions
+    reversible: true
+  - source: public.venture_deliverables
+    status: mapped
+    service: work
+    target: work.venture_deliverables
+    key_columns:
+      - id
+    reversible: true
+  - source: public.venture_follows
+    status: mapped
+    service: work
+    target: work.venture_follows
+    key_columns:
+      - venture_id
+      - user_id
+    copies:
+      - content.venture_follows
+    reversible: true
+  - source: public.venture_invites
+    status: mapped
+    service: work
+    target: work.venture_invites
+    key_columns:
+      - id
+    reversible: true
+  - source: public.venture_members
+    status: mapped
+    service: work
+    target: work.venture_members
+    key_columns:
+      - venture_id
+      - user_id
+    copies:
+      - content.group_members
+      - people.group_members
+    reversible: true
+  - source: public.venture_questions
+    status: mapped
+    service: work
+    target: work.venture_questions
+    key_columns:
+      - venture_id
+      - position
+    reversible: true
+  - source: public.venture_reviews
+    status: dropped
+    reason: Faculty portal deferred (decision 11 of 2026-11-22).
+  - source: public.venture_roles
+    status: mapped
+    service: work
+    target: work.venture_roles
+    key_columns:
+      - id
+    reversible: true
+  - source: public.venture_supervisors
+    status: dropped
+    reason: Faculty portal deferred (decision 11 of 2026-11-22).
+  - source: public.venture_update_media
+    status: mapped
+    service: work
+    target: work.venture_update_media
+    key_columns:
+      - update_id
+      - position
+    reversible: true
+  - source: public.venture_updates
+    status: mapped
+    service: work
+    target: work.venture_updates
+    key_columns:
+      - id
+    reversible: true
+  - source: public.ventures
+    status: mapped
+    service: work
+    target: work.ventures
+    key_columns:
+      - id
+    copies:
+      - content.ventures
+      - messaging.ventures
+      - ranking.ventures
+    reversible: true
+    dropped_columns:
+      idea_id: Referenced public.project_ideas from the deferred faculty portal (decision 11 of 2026-11-22).
+  - source: public.volunteer_logs
+    status: mapped
+    service: community
+    target: community.volunteer_logs
+    key_columns:
+      - event_id
+      - user_id
+    reversible: true
+  - source: public.yearbook_awards
+    status: dropped
+    reason: Dropped in Supabase migration 20261124000000_remove_yearbook.sql.
+    dropped_in_migration: 20261124000000_remove_yearbook.sql
+  - source: public.yearbook_notes
+    status: dropped
+    reason: Dropped in Supabase migration 20261124000000_remove_yearbook.sql.
+    dropped_in_migration: 20261124000000_remove_yearbook.sql
+  - source: public.yearbook_pages
+    status: dropped
+    reason: Dropped in Supabase migration 20261124000000_remove_yearbook.sql.
+    dropped_in_migration: 20261124000000_remove_yearbook.sql
+  - source: public.yearbook_votes
+    status: dropped
+    reason: Dropped in Supabase migration 20261124000000_remove_yearbook.sql.
+    dropped_in_migration: 20261124000000_remove_yearbook.sql
+  - source: public.yearbooks
+    status: dropped
+    reason: Dropped in Supabase migration 20261124000000_remove_yearbook.sql.
+    dropped_in_migration: 20261124000000_remove_yearbook.sql
+cron_map:
+  - source: purge-security-data
+    owner: svc_identity
+    name: purge-security-data
+  - source: account-deletion
+    owner: svc_identity
+    name: account-deletion
+  - source: graduate-rollover
+    owner: svc_people
+    name: graduate-rollover
+  - source: feed-stage
+    owner: svc_content
+    name: feed-stage
+  - source: purge-feed-sessions
+    owner: svc_content
+    name: purge-feed-sessions
+  - source: purge-link-previews
+    owner: svc_content
+    name: purge-link-previews
+  - source: github-nightly-sync
+    owner: svc_work
+    name: github-nightly-sync
+  - source: purge-github-data
+    owner: svc_work
+    name: purge-github-data
+  - source: credentials-daily
+    owner: svc_work
+    name: credentials-daily
+  - source: code-checks-tick
+    owner: svc_work
+    name: code-checks-tick
+  - source: paths-weekly
+    owner: svc_work
+    name: paths-weekly
+  - source: proof-tasks-tick
+    owner: svc_work
+    name: proof-tasks-tick
+  - source: swap-tick
+    owner: svc_work
+    name: swap-tick
+  - source: ranking-nightly
+    owner: svc_ranking
+    name: ranking-nightly
+  - source: ranking-step
+    owner: svc_ranking
+    name: ranking-step
+  - source: society-tick
+    owner: svc_community
+    name: society-tick
+  - source: event-tick
+    owner: svc_community
+    name: event-tick
+  - source: event-closeout
+    owner: svc_community
+    name: event-closeout
+  - source: cv-refresh
+    owner: svc_credentials
+    name: cv-refresh
+  - source: cv-exports-daily
+    owner: svc_credentials
+    name: cv-exports-daily
+  - source: record-claims-expire
+    owner: svc_credentials
+    name: record-claims-expire
+  - source: notification-digest
+    owner: svc_notify
+    name: notification-digest
+  - source: purge-notifications
+    owner: svc_notify
+    name: purge-notifications
+  - source: storage-cleanup-worker
+    owner: svc_media
+    name: storage-cleanup
+  - source: job-watchdog
+    owner: svc_trust
+    name: job-watchdog
+  - source: ops-metrics
+    owner: svc_trust
+    name: ops-metrics
+  - source: purge-analytics
+    owner: svc_trust
+    name: purge-analytics
+  - source: purge-monitoring
+    owner: svc_trust
+    name: purge-monitoring
+  - source: talent-index-refresh
+    owner: svc_market
+    name: talent-index-refresh
+  - source: saved-searches
+    owner: svc_market
+    name: saved-searches
+  - source: close-expired-jobs
+    owner: svc_market
+    name: close-expired-jobs
+  - source: competitions-tick
+    owner: svc_market
+    name: competitions-tick
+  - source: competition-freeze
+    owner: svc_market
+    name: competition-freeze
+  - source: webhook-worker
+    owner: svc_market
+    name: webhook-deliver
+  - source: webhook-purge
+    owner: svc_market
+    name: webhook-purge
+  - source: org-spam-check
+    owner: svc_market
+    name: org-spam-check
+  - source: uni-daily
+    owner: svc_market
+    name: uni-daily
+  - source: uni-events-hourly
+    owner: svc_market
+    name: uni-events-hourly
+  - source: uni-stats
+    owner: svc_market
+    name: uni-stats
+  - source: openings-this-week
+    owner: svc_market
+    name: openings-this-week
+  - source: billing-events
+    owner: svc_billing
+    name: billing-events
+  - source: billing-tick
+    owner: svc_billing
+    name: billing-tick
+  - source: billing-purge
+    owner: svc_billing
+    name: billing-purge
+  - source: sponsorship-sync
+    owner: svc_billing
+    name: sponsorship-sync
+  - source: github-worker
+    dropped: true
+    reason: Replaced by platform.jobs worker in work (kind github).
+  - source: notify-worker
+    dropped: true
+    reason: Replaced by notify email-drain and push-drain schedules.
+  - source: link-preview-worker
+    dropped: true
+    reason: Replaced by platform.jobs worker in content (kind link-preview).
+  - source: cv-worker
+    dropped: true
+    reason: Replaced by platform.jobs worker in credentials (kind cv-sign).
+  - source: record-worker
+    dropped: true
+    reason: Replaced by platform.jobs worker in credentials (kind record-sign).
+  - source: billing-worker
+    dropped: true
+    reason: Replaced by billing-events schedule in billing.
+  - source: analytics-worker
+    dropped: true
+    reason: Replaced by analytics-drain schedule in trust.
+  - source: wake-workers
+    dropped: true
+    reason: Supabase Edge Function waker; replaced by platform.jobs.
+  - source: contact-expiry
+    dropped: true
+    reason: Handled inline by market schedules.
+  - source: hire-outcome
+    dropped: true
+    reason: Handled by market periodic tick.
+  - source: marketing-stats
+    dropped: true
+    reason: Replaced by on-demand market.LandingStats with cache.
+  - source: teacher-reminders
+    dropped: true
+    reason: Faculty portal deferred (decision 11 of 2026-11-22).
+  - source: teacher-digest
+    dropped: true
+    reason: Faculty portal deferred (decision 11 of 2026-11-22).
+  - source: yearbook-open
+    dropped: true
+    reason: Yearbook removed in 20261124000000_remove_yearbook.sql.
+  - source: yearbook-reveal
+    dropped: true
+    reason: Yearbook removed in 20261124000000_remove_yearbook.sql.
+  - source: yearbook-freeze
+    dropped: true
+    reason: Yearbook removed in 20261124000000_remove_yearbook.sql.
+queue_map:
+  - queue: analytics
+    owner: svc_trust
+    kind: analytics-drain
+  - queue: billing_events
+    owner: svc_billing
+    kind: billing-event
+  - queue: billing_jobs
+    owner: svc_billing
+    kind: billing-job
+  - queue: cv_jobs
+    owner: svc_credentials
+    kind: cv-sign
+  - queue: github_jobs
+    owner: svc_work
+    kind: github
+  - queue: link_previews
+    owner: svc_content
+    kind: link-preview
+  - queue: notification_emails
+    owner: svc_notify
+    kind: email-drain
+  - queue: notification_push
+    owner: svc_notify
+    kind: push-drain
+  - queue: record_jobs
+    owner: svc_credentials
+    kind: record-sign
+  - queue: storage_cleanup
+    owner: svc_media
+    kind: storage-cleanup

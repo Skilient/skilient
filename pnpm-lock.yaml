@@ -1109,16 +1109,67 @@ importers:
 
   tools/cutover:
     dependencies:
+      '@skilient/billing':
+        specifier: workspace:*
+        version: link:../../services/billing
+      '@skilient/community':
+        specifier: workspace:*
+        version: link:../../services/community
+      '@skilient/content':
+        specifier: workspace:*
+        version: link:../../services/content
+      '@skilient/credentials':
+        specifier: workspace:*
+        version: link:../../services/credentials
       '@skilient/identity':
         specifier: workspace:*
         version: link:../../services/identity
+      '@skilient/market':
+        specifier: workspace:*
+        version: link:../../services/market
+      '@skilient/media':
+        specifier: workspace:*
+        version: link:../../services/media
+      '@skilient/messaging':
+        specifier: workspace:*
+        version: link:../../services/messaging
+      '@skilient/notify':
+        specifier: workspace:*
+        version: link:../../services/notify
       '@skilient/people':
         specifier: workspace:*
         version: link:../../services/people
+      '@skilient/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+      '@skilient/ranking':
+        specifier: workspace:*
+        version: link:../../services/ranking
+      '@skilient/trust':
+        specifier: workspace:*
+        version: link:../../services/trust
+      '@skilient/work':
+        specifier: workspace:*
+        version: link:../../services/work
+      postgres:
+        specifier: 3.4.9
+        version: 3.4.9
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
       zod:
         specifier: 4.6.5
         version: 4.6.5
     devDependencies:
+      '@skilient/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@skilient/e2e-stack':
+        specifier: workspace:*
+        version: link:../e2e-stack
+      '@skilient/host':
+        specifier: workspace:*
+        version: link:../../packages/host
       '@skilient/testing':
         specifier: workspace:*
         version: link:../../packages/testing

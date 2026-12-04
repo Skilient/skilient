@@ -704,7 +704,7 @@ These replace the Supabase-specific lines in the repo's "Never" list. The rest o
 - [ ] Security checks are clean
 - [ ] Two cutover rehearsals verified clean, and a rollback rehearsal completed
 - [ ] Restore drill passed on Azure
-- [ ] Budget alerts set at $40 and $55
+- [x] Budget alerts set at $40 and $55
 - [x] `docs/decisions.md`, `CLAUDE.md` code maps and the setup checklist updated
 
 ## Implementation plan

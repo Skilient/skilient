@@ -15,6 +15,8 @@ export interface DbOptions {
   port?: number;
   database: string;
   user: string;
+  /** Optional Postgres role to switch into at connection startup (used with Entra managed identity). */
+  role?: string;
   /** A password, or a function that returns one (an Entra token for managed identity in Azure). */
   password: string | (() => Promise<string>);
   ssl?: boolean;
@@ -39,7 +41,10 @@ export function createDb<DB>(options: DbOptions): Db<DB> {
     idle_timeout: 30,
     connect_timeout: 5,
     prepare: true,
-    connection: { application_name: options.user },
+    connection: {
+      application_name: options.role ?? options.user,
+      ...(options.role ? { role: options.role } : {}),
+    },
   });
   const db = new Kysely<DB>({ dialect: new PostgresJSDialect({ postgres: sql }) });
   return { sql, db, close: () => db.destroy() };

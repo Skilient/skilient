@@ -70,6 +70,20 @@ param githubClientId string = ''
 @description('GitHub App slug (its URL name), for web\'s install link (W13). Empty leaves it unset.')
 param githubAppSlug string = ''
 
+@description('Google OAuth public client ID for web\'s PKCE sign-in (W13). Empty leaves Google sign-in off.')
+param googleClientId string = ''
+
+@description('Active identity signing key ID(s), comma-separated newest first (e.g. id-20261204-ea841e78). Required when deployApps=true.')
+param identitySigningKids string = ''
+
+@description('Event Grid webhook URL for ACS email delivery reports (https://<web>/api/webhooks/email?key=<secret>). Empty until web serves it.')
+@secure()
+param deliveryWebhookUrl string = ''
+
+@description('Shared secret web checks on /api/webhooks/email?key=<secret>. Must match deliveryWebhookUrl query key.')
+@secure()
+param emailWebhookSecret string = ''
+
 module network 'modules/network.bicep' = {
   name: 'network'
   params: {
@@ -108,6 +122,7 @@ module communication 'modules/communication.bicep' = {
   params: {
     prefix: prefix
     linkDomain: linkEmailDomain
+    deliveryWebhookUrl: deliveryWebhookUrl
   }
 }
 
@@ -132,6 +147,10 @@ module apps 'modules/apps.bicep' = if (deployApps && deployDatabase) {
     githubAppId: githubAppId
     githubClientId: githubClientId
     githubAppSlug: githubAppSlug
+    googleClientId: googleClientId
+    identitySigningKids: identitySigningKids
+    pgAdminLogin: pgAdminLogin
+    emailWebhookSecret: emailWebhookSecret
     ghcrToken: ghcrToken
     ghcrUsername: ghcrUsername
   }

@@ -1,0 +1,26 @@
+# Build context for apps/web/Dockerfile only (BuildKit reads <Dockerfile>.dockerignore instead of the root one).
+# The root .dockerignore drops apps/web, which the web image needs. Never env files, keys or local build output.
+**/node_modules
+**/dist
+**/.next
+**/coverage
+**/test-results
+**/playwright-report
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+.git
+.github
+.claude
+.agents
+.codex
+.impeccable
+.ua
+.zap
+.vscode
+docs
+brand
+design
+deploy
+perf

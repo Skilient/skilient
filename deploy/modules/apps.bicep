@@ -31,6 +31,16 @@ param githubAppSlug string = ''
 // Google sign-in's public client id for web's PKCE redirect (W13); the secret is identity's. Empty: Google off.
 param googleClientId string = ''
 
+// The server's password admin login; the migrate and batch jobs sign in as it with Key Vault's postgres-admin-password.
+param pgAdminLogin string = 'skilientadmin'
+
+// Active identity signing key ID(s), comma-separated newest first (plain env var for core-a).
+param identitySigningKids string = ''
+
+// Shared secret web checks on /api/webhooks/email?key=<secret> (W14).
+@secure()
+param emailWebhookSecret string = ''
+
 // work's GitHub variables, for the container that hosts work (core-b) and the harvest job.
 var workGithubEnv = empty(githubAppId) || empty(githubClientId) ? [] : [
   {
@@ -48,6 +58,24 @@ var userTokenEnv = [
   {
     name: 'USER_TOKEN_JWKS_URL'
     value: userTokenJwksUrl
+  }
+]
+var identityKidsEnv = empty(identitySigningKids) ? [] : [
+  {
+    name: 'IDENTITY_SIGNING_KIDS'
+    value: identitySigningKids
+  }
+]
+var webEmailWebhookSecretDef = empty(emailWebhookSecret) ? [] : [
+  {
+    name: 'email-webhook-secret'
+    value: emailWebhookSecret
+  }
+]
+var webEmailWebhookEnv = empty(emailWebhookSecret) ? [] : [
+  {
+    name: 'EMAIL_WEBHOOK_SECRET'
+    secretRef: 'email-webhook-secret'
   }
 ]
 var webGoogleEnv = empty(googleClientId) ? [] : [
@@ -117,6 +145,62 @@ resource jobsId 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = 
   location: location
 }
 
+// The jobs identity is the server's Entra admin (W14): only an Entra admin can create the Postgres users the
+// containers' managed identities sign in as. The migrate job creates them by object id from DB_GRANTS.
+module pgEntraAdmin 'pg-entra-admin.bicep' = {
+  name: 'pg-entra-admin'
+  params: {
+    serverName: '${prefix}-pg'
+    principalId: jobsId.properties.principalId
+    principalName: jobsId.name
+  }
+}
+
+// What each container hosts: its SERVICES variable and the svc_<name> roles its identity may SET ROLE to.
+var coreAServices = 'identity,people,content,notify,trust,media'
+var coreBServices = 'messaging,community,work,ranking,credentials,market,billing'
+var dbGrants = string([
+  {
+    principal: coreAId.name
+    oid: coreAId.properties.principalId
+    services: split(coreAServices, ',')
+  }
+  {
+    principal: coreBId.name
+    oid: coreBId.properties.principalId
+    services: split(coreBServices, ',')
+  }
+  {
+    principal: realtimeId.name
+    oid: realtimeId.properties.principalId
+    services: [
+      'realtime'
+    ]
+  }
+])
+var jobsClientEnv = [
+  {
+    name: 'AZURE_CLIENT_ID'
+    value: jobsId.properties.clientId
+  }
+]
+// The migrate and batch jobs run DDL and the platform purge as the password admin.
+var adminDbEnv = [
+  {
+    name: 'DB_ADMIN_USER'
+    value: pgAdminLogin
+  }
+  {
+    name: 'DB_ADMIN_PASSWORD'
+    secretRef: 'postgres-admin-password'
+  }
+]
+var adminDbSecret = {
+  name: 'postgres-admin-password'
+  keyVaultUrl: '${kv.properties.vaultUri}secrets/postgres-admin-password'
+  identity: jobsId.id
+}
+
 resource env 'Microsoft.App/managedEnvironments@2024-03-01' = {
   name: '${prefix}-env'
   location: location
@@ -147,7 +231,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
   properties: {
     environmentId: env.id
     configuration: {
-      secrets: [
+      secrets: concat([
         {
           name: 'ghcr-pat'
           value: ghcrToken
@@ -164,7 +248,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
           keyVaultUrl: '${kv.properties.vaultUri}secrets/credentials-export-secret'
           identity: webId.id
         }
-      ]
+      ], webEmailWebhookSecretDef)
       registries: [
         {
           server: 'ghcr.io'
@@ -211,7 +295,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
               name: 'CV_EXPORT_SECRET'
               secretRef: 'credentials-export-secret'
             }
-          ], userTokenEnv, webGoogleEnv, webGithubEnv)
+          ], userTokenEnv, webGoogleEnv, webGithubEnv, webEmailWebhookEnv)
         }
       ]
       scale: {
@@ -284,7 +368,7 @@ resource coreA 'Microsoft.App/containerApps@2024-03-01' = {
           env: concat([
             {
               name: 'SERVICES'
-              value: 'identity,people,content,notify,trust,media'
+              value: coreAServices
             }
             {
               // Which user-assigned identity Azure's token endpoint signs in as (Key Vault, Blob Storage, email).
@@ -319,7 +403,12 @@ resource coreA 'Microsoft.App/containerApps@2024-03-01' = {
               name: 'STORAGE_ACCOUNT'
               value: storage.name
             }
-          ], userTokenEnv)
+            {
+              // The Entra role this identity signs in as; each service then SET ROLEs to svc_<name>.
+              name: 'DB_ENTRA_USER'
+              value: coreAId.name
+            }
+          ], userTokenEnv, identityKidsEnv)
         }
       ]
       scale: {
@@ -384,7 +473,7 @@ resource coreB 'Microsoft.App/containerApps@2024-03-01' = {
           env: concat([
             {
               name: 'SERVICES'
-              value: 'messaging,community,work,ranking,credentials,market,billing'
+              value: coreBServices
             }
             {
               // Billing's simulated checkout page and the gateways' return links.
@@ -406,6 +495,14 @@ resource coreB 'Microsoft.App/containerApps@2024-03-01' = {
             {
               name: 'STORAGE_ACCOUNT'
               value: storage.name
+            }
+            {
+              name: 'DB_ENTRA_USER'
+              value: coreBId.name
+            }
+            {
+              name: 'AZURE_CLIENT_ID'
+              value: coreBId.properties.clientId
             }
           ], workGithubEnv, userTokenEnv)
         }
@@ -488,6 +585,14 @@ resource realtime 'Microsoft.App/containerApps@2024-03-01' = {
               name: 'KEY_VAULT_URL'
               value: kv.properties.vaultUri
             }
+            {
+              name: 'DB_ENTRA_USER'
+              value: realtimeId.name
+            }
+            {
+              name: 'AZURE_CLIENT_ID'
+              value: realtimeId.properties.clientId
+            }
           ], userTokenEnv)
         }
       ]
@@ -547,7 +652,7 @@ resource renderJob 'Microsoft.App/jobs@2024-03-01' = {
             cpu: json('0.5')
             memory: '1Gi'
           }
-          env: [
+          env: concat([
             {
               name: 'JOB'
               value: 'render'
@@ -568,7 +673,7 @@ resource renderJob 'Microsoft.App/jobs@2024-03-01' = {
               name: 'STORAGE_ACCOUNT'
               value: storage.name
             }
-          ]
+          ], jobsClientEnv)
         }
       ]
     }
@@ -630,7 +735,7 @@ resource harvestJob 'Microsoft.App/jobs@2024-03-01' = {
               name: 'KEY_VAULT_URL'
               value: kv.properties.vaultUri
             }
-          ], workGithubEnv)
+          ], workGithubEnv, jobsClientEnv)
         }
       ]
     }
@@ -640,6 +745,9 @@ resource harvestJob 'Microsoft.App/jobs@2024-03-01' = {
 resource batchJob 'Microsoft.App/jobs@2024-03-01' = {
   name: '${prefix}-batch'
   location: location
+  dependsOn: [
+    kvJobs
+  ]
   identity: {
     type: 'UserAssigned'
     userAssignedIdentities: {
@@ -654,6 +762,7 @@ resource batchJob 'Microsoft.App/jobs@2024-03-01' = {
           name: 'ghcr-pat'
           value: ghcrToken
         }
+        adminDbSecret
       ]
       registries: [
         {
@@ -680,7 +789,7 @@ resource batchJob 'Microsoft.App/jobs@2024-03-01' = {
             cpu: json('0.25')
             memory: '0.5Gi'
           }
-          env: [
+          env: concat([
             {
               name: 'JOB'
               value: 'batch'
@@ -697,7 +806,7 @@ resource batchJob 'Microsoft.App/jobs@2024-03-01' = {
               name: 'KEY_VAULT_URL'
               value: kv.properties.vaultUri
             }
-          ]
+          ], jobsClientEnv, adminDbEnv)
         }
       ]
     }
@@ -707,6 +816,10 @@ resource batchJob 'Microsoft.App/jobs@2024-03-01' = {
 resource migrateJob 'Microsoft.App/jobs@2024-03-01' = {
   name: '${prefix}-migrate'
   location: location
+  dependsOn: [
+    kvJobs
+    pgEntraAdmin
+  ]
   identity: {
     type: 'UserAssigned'
     userAssignedIdentities: {
@@ -721,6 +834,7 @@ resource migrateJob 'Microsoft.App/jobs@2024-03-01' = {
           name: 'ghcr-pat'
           value: ghcrToken
         }
+        adminDbSecret
       ]
       registries: [
         {
@@ -742,7 +856,7 @@ resource migrateJob 'Microsoft.App/jobs@2024-03-01' = {
             cpu: json('0.25')
             memory: '0.5Gi'
           }
-          env: [
+          env: concat([
             {
               name: 'JOB'
               value: 'migrate'
@@ -755,7 +869,16 @@ resource migrateJob 'Microsoft.App/jobs@2024-03-01' = {
               name: 'DB_NAME'
               value: 'skilient'
             }
-          ]
+          ], jobsClientEnv, adminDbEnv, [
+            {
+              name: 'DB_ENTRA_ADMIN'
+              value: jobsId.name
+            }
+            {
+              name: 'DB_GRANTS'
+              value: dbGrants
+            }
+          ])
         }
       ]
     }

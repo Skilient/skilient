@@ -2,45 +2,57 @@
 
 The floor from `docs/azure/prd.md`: `web`, `core-a`, `core-b`, `realtime` (Container Apps), four jobs, one private PostgreSQL 17 server, Blob Storage, Key Vault, Log Analytics, the private DNS zone, and the $40 and $55 budget alerts.
 
-**Status: not compiled.** The Bicep compiler could not be installed in the development sandbox, so these files have not been built or validated. First step on any machine with the Azure CLI: `az bicep install`, then `az bicep build --file deploy/main.bicep`. CI compiles them on every pull request that touches `deploy/`.
+**Status:** compiles cleanly (`az bicep build --file deploy/main.bicep`, 0 warnings). The foundation (`deployApps=false`) was deployed on 2026-12-04. The full deploy (`deployApps=true`) is next; its order is below.
 
-## Deploy (first time)
+## Full deploy (`deployApps=true`, W14)
 
-Run from a machine with Azure CLI 2.x and an account that can create resources in the subscription. Pick the subscription first with `az account set --subscription <name>`.
+Each step needs the one before it.
 
-```bash
-# First time only. skilient-rg already exists (its metadata sits in centralindia, which does not
-# matter: resources take their region from the template's location, uaenorth). Do not re-run.
-az group create --name skilient-rg --location uaenorth
+1. **Postgres admin password into Key Vault** (once). The migrate and batch jobs sign in as `skilientadmin` with it to create schemas, roles and the platform purge; the containers never see it.
 
-# Preview. The password prompt is hidden and the value stays out of shell history.
-printf 'Postgres admin password: '; read -rs PG_PW; echo
-az deployment group what-if -g skilient-rg -f deploy/main.bicep \
-  -p pgAdminPassword="$PG_PW" \
-  -p webImage=ghcr.io/skilient/web:<commit> \
-  -p serviceImage=ghcr.io/skilient/services:<commit> \
-  -p jobImage=ghcr.io/skilient/jobs:<commit> \
-  -p ghcrUsername=Ahmed-Mursileen \
-  -p ghcrToken="$CR_PAT" \
-  -p budgetContactEmails='["<alert email>"]'
+   ```bash
+   read -rs PG_PW && printf %s "$PG_PW" | az keyvault secret set --vault-name skilient-kv-tohnfutbiqx5 \
+     --name postgres-admin-password --file /dev/stdin --query id -o tsv; unset PG_PW
+   ```
 
-# Deploy after the what-if reads right.
-az deployment group create -g skilient-rg -f deploy/main.bicep \
-  -p pgAdminPassword="$PG_PW" \
-  -p webImage=ghcr.io/skilient/web:<commit> \
-  -p serviceImage=ghcr.io/skilient/services:<commit> \
-  -p jobImage=ghcr.io/skilient/jobs:<commit> \
-  -p ghcrUsername=Ahmed-Mursileen \
-  -p ghcrToken="$CR_PAT" \
-  -p budgetContactEmails='["<alert email>"]'
-unset PG_PW
-```
+2. **Public build values as repository variables** (once; public values compiled into the browser bundle): `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (the public half of Key Vault's `notify-vapid-keys`), `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_SENTRY_DSN`. Example: `gh variable set NEXT_PUBLIC_TURNSTILE_SITE_KEY --body '<site key>'`. Empty values build, but signup's captcha and push stay off.
 
-`<commit>` is the commit the images were built from. The three image names are placeholders until the images exist.
+3. **Images.** Actions → Images → Run workflow on `azure` (`.github/workflows/images.yml`). It pushes `ghcr.io/skilient/services:<sha>` (core-a, core-b, realtime and every job) and `ghcr.io/skilient/web:<sha>`, and prints both in the run summary. `realtime_url` is compiled into web: keep `https://realtime.skilient.com` for the cutover, or after step 4 rebuild with the realtime container's own address to test before it.
 
-### Before the images exist: the foundation only
+4. **Deploy.** `ghcrToken` is a classic token with only `read:packages` (the packages are private). The same `pgAdminPassword` as the server's.
 
-No workflow pushes images to GHCR yet, and only the services image has a Dockerfile (`packages/host/Dockerfile`); `web` and `jobs` have none. Until they exist, deploy everything except the containers with `deployApps=false`: network, monitoring, the database, Key Vault, storage and the budget. This is enough to load secrets into Key Vault. The database runs (and costs) from here on.
+   ```bash
+   SHA=<commit from the Images run>
+   printf 'Postgres admin password: '; read -rs PG_PW; echo
+   printf 'GHCR read token: '; read -rs CR_PAT; echo
+   az deployment group what-if -g skilient-rg -n main -f deploy/main.bicep \
+     -p pgAdminPassword="$PG_PW" -p budgetContactEmails='["<alert email>"]' \
+     -p webImage=ghcr.io/skilient/web:$SHA -p serviceImage=ghcr.io/skilient/services:$SHA -p jobImage=ghcr.io/skilient/services:$SHA \
+     -p ghcrUsername=Ahmed-Mursileen -p ghcrToken="$CR_PAT" \
+     -p identitySigningKids=id-20261204-ea841e78
+   # then the same with `create` instead of `what-if`
+   unset PG_PW CR_PAT
+   ```
+
+   The jobs run the services image (`jobImage` = `serviceImage`): `JOB` picks migrate, batch, render or harvest. The deploy makes `skilient-jobs-id` the server's Entra admin (`modules/pg-entra-admin.bicep`). If a job or web fails on a Key Vault reference right after its role assignment (propagation can take minutes), run the same `create` again.
+
+5. **Migrate, then restart.** The containers start before their schemas exist and fail their readiness checks until this runs:
+
+   ```bash
+   az containerapp job start -g skilient-rg -n skilient-migrate
+   az containerapp job execution list -g skilient-rg -n skilient-migrate --query "[0].properties.status" -o tsv   # Succeeded
+   for app in skilient-core-a skilient-core-b skilient-realtime skilient-web; do
+     az containerapp revision restart -g skilient-rg -n $app --revision $(az containerapp show -g skilient-rg -n $app --query properties.latestRevisionName -o tsv)
+   done
+   ```
+
+   The migrate job (`packages/host/src/migrate-all.ts`) creates a Postgres user for each container's managed identity (as the Entra admin), then the platform and service migrations, the `svc_<name>` roles and each identity's right to `SET ROLE` to exactly the services its container hosts (`DB_GRANTS`). It is safe to run on every deploy. Each container signs in as its identity and switches to `svc_<service>` at connection start (`DB_ENTRA_USER`).
+
+6. **Check.** `az containerapp logs show -g skilient-rg -n skilient-core-a --tail 50` shows one `listening` line and no `keys_not_configured`; web's `/api/health` reports core-a, core-b, media and realtime.
+
+### The foundation only (done 2026-12-04)
+
+Deploy everything except the containers with `deployApps=false`: network, monitoring, the database, Key Vault, storage and the budget. This is enough to load secrets into Key Vault. The database runs (and costs) from here on.
 
 While the subscription cannot create the database size yet (`docs/azure/deploy-status.md`), add `-p deployDatabase=false`: everything else is created and no admin password is needed. A later deploy without it adds the server.
 
@@ -61,8 +73,6 @@ unset PG_PW
 # Check: prints the vault's name (skilient-kv-...).
 az deployment group show -g skilient-rg -n main --query properties.outputs.keyVaultName.value -o tsv
 ```
-
-Later, the full deploy (the commands above, without `deployApps=false`) adds the containers to the same group.
 
 ### GitHub App (optional parameters)
 
@@ -157,9 +167,9 @@ The PRD says Bicep is deployed by GitHub Actions. That needs the Postgres admin 
 
 ## Known gaps
 
-- Not compiled or what-if tested. Expect small syntax or property fixes on the first build.
+- Compiled, not yet what-if tested with `deployApps=true`.
 - Container images on GitHub Container Registry are private. Each app and job pulls them with `ghcrToken` (a secure parameter) and `ghcrUsername`. The token sits in the apps' secret store, not Key Vault; see docs/decisions.md (2026-11-24).
-- `service` containers and jobs use the same images as the services they host, per the W0 design. `SERVICES`, `JOB` and the `*_URL` variables are assumed names; the application code must read them.
+- The render and harvest jobs are no-ops: those queues drain inside core-a and core-b (`packages/host/src/main.ts`).
 - Cloudflare address ranges are empty, so `web` and `realtime` accept traffic from anywhere until cutover. Pass `cloudflareIpRanges` at cutover.
-- Blob containers, the database roles and the five alert rules are not in the templates. The PRD steps 2 and 3 and section "Alerts" cover them.
+- The five alert rules are not in the templates (the database roles are made by the migrate job). The PRD steps 2 and 3 and section "Alerts" cover them.
 - The PostgreSQL server uses classic Premium SSD (`Premium_LRS`, P4, 32 GB), set explicitly: Premium SSD v2 refuses Burstable sizes.

@@ -32,6 +32,12 @@ resource vnet 'Microsoft.Network/virtualNetworks@2023-09-01' = {
         name: 'postgres'
         properties: {
           addressPrefix: '10.20.2.0/28'
+          // Azure attaches Microsoft.Storage automatically for PostgreSQL Flexible Server; keep it declared so redeploys don't strip it.
+          serviceEndpoints: [
+            {
+              service: 'Microsoft.Storage'
+            }
+          ]
           delegations: [
             {
               name: 'postgres'

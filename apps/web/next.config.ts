@@ -4,6 +4,7 @@ import { OPPORTUNITY_REDIRECTS } from "./lib/openings/redirects";
 import { CHECK_IN_SOURCE, checkInHeaders, securityHeaders, serviceWorkerHeaders } from "./lib/security/headers";
 
 const nextConfig: NextConfig = {
+  ...(process.env.DOCKER_BUILD === "1" ? { output: "standalone" as const } : {}),
   poweredByHeader: false,
   reactStrictMode: true,
   typedRoutes: true,

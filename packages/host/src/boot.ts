@@ -42,7 +42,16 @@ export function databaseFrom(env: NodeJS.ProcessEnv): ((service: string) => post
     const local = env[`DB_URL_${service.replace(/-/g, "_").toUpperCase()}`];
     if (local) return createDb({ ...parseUrl(local), max: 5 }).sql;
     if (!env["DB_HOST"] || !env["DB_NAME"]) throw new Error(`no database for ${service}: set DB_HOST and DB_NAME`);
-    return createDb({ host: env["DB_HOST"], database: env["DB_NAME"], user: role, password: entraPassword(env), ssl: true, max: 5 }).sql;
+    const entraUser = env["DB_ENTRA_USER"];
+    return createDb({
+      host: env["DB_HOST"],
+      database: env["DB_NAME"],
+      user: entraUser || role,
+      role: entraUser ? role : undefined,
+      password: entraPassword(env),
+      ssl: true,
+      max: 5,
+    }).sql;
   };
 }
 

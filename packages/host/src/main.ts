@@ -1,10 +1,9 @@
 import { fromJson, toJson, type JsonValue } from "@bufbuild/protobuf";
 import { hashPassword, verifyPassword } from "@skilient/identity/domain/password";
 import { createClientFactory, purgePlatform, startCall } from "@skilient/platform";
-import { createDb, entraPassword } from "@skilient/platform/db";
-import postgres from "postgres";
 import { boot } from "./boot";
 import { createHost, serviceNameOf } from "./host";
+import { adminDb, migrateAll } from "./migrate-all";
 import { resolveUrl } from "./placement";
 import { registry } from "./registry";
 
@@ -16,8 +15,11 @@ import { registry } from "./registry";
  *                                 call one method over HTTP/2 and print the reply (operator probe)
  *   host.mjs selfcheck             prove the image's password hashing works (Argon2id in WebAssembly)
  *   host.mjs platform-purge        the daily platform purge (decision Q8), as the migration admin:
- *                                 PLATFORM_ADMIN_DB_URL locally, or DB_HOST, DB_NAME and DB_ADMIN_USER
- *                                 with the managed identity in Azure
+ *                                 PLATFORM_ADMIN_DB_URL locally, or DB_HOST, DB_NAME, DB_ADMIN_USER and
+ *                                 DB_ADMIN_PASSWORD in Azure
+ *   host.mjs migrate               roles, schemas and migrations (src/migrate-all.ts)
+ *   JOB=<name> host.mjs            a Container Apps job: migrate, batch (the purge), render and harvest
+ *                                 (no-ops: their queues drain inside core-a and core-b)
  */
 async function serve() {
   const b = await boot(process.env, { revocations: true });
@@ -83,12 +85,15 @@ async function selfcheck() {
   process.exit(ok ? 0 : 1);
 }
 
+async function runMigrate() {
+  const result = await migrateAll(process.env);
+  process.stdout.write(JSON.stringify({ action: "migrate", outcome: "ok", ...result }) + "\n");
+  process.exit(0);
+}
+
 async function platformPurge() {
   const b = await boot(process.env, { logTo: "stderr" });
-  const env = process.env;
-  const admin = env["PLATFORM_ADMIN_DB_URL"]
-    ? postgres(env["PLATFORM_ADMIN_DB_URL"], { max: 1, onnotice: () => {} })
-    : createDb({ host: env["DB_HOST"] ?? "", database: env["DB_NAME"] ?? "", user: env["DB_ADMIN_USER"] ?? "", password: entraPassword(env), ssl: true, max: 1 }).sql;
+  const admin = adminDb(process.env);
   try {
     const removed = await purgePlatform(admin);
     b.logger.info("platform_purged", { action: "platform.purge", outcome: "ok", ...removed });
@@ -98,9 +103,22 @@ async function platformPurge() {
   process.exit(0);
 }
 
+async function runJob(job: string) {
+  if (job === "migrate") return runMigrate();
+  if (job === "batch") return platformPurge();
+  if (job === "render" || job === "harvest") {
+    process.stdout.write(JSON.stringify({ action: `job.${job}`, outcome: "noop", note: "inline worker loops active on core-a/core-b" }) + "\n");
+    process.exit(0);
+  }
+  console.error(`unknown JOB=${job}`);
+  process.exit(2);
+}
+
 if (command === "call") await call(rest);
 else if (command === "platform-purge") await platformPurge();
+else if (command === "migrate") await runMigrate();
 else if (command === "selfcheck") await selfcheck();
+else if (command === undefined && process.env["JOB"]) await runJob(process.env["JOB"]);
 else if (command === undefined || command === "serve") await serve();
 else {
   console.error(`unknown command ${command}`);

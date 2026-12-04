@@ -1,0 +1,91 @@
+# Builds and pushes the two images deployApps=true runs (W14), tagged with the commit they were built from:
+#   ghcr.io/skilient/services:<sha>  core-a, core-b, realtime and every job (JOB=migrate|batch|render|harvest)
+#   ghcr.io/skilient/web:<sha>       the Next.js app (standalone)
+# Run by hand from the Actions tab. The push uses this workflow's own token (packages: write); the Container Apps
+# pull with the read-only token passed to the deploy as ghcrToken (deploy/README.md).
+name: Images
+
+on:
+  workflow_dispatch:
+    inputs:
+      realtime_url:
+        description: "Public address of the realtime container (NEXT_PUBLIC_REALTIME_URL), e.g. https://realtime.skilient.com"
+        required: true
+        default: "https://realtime.skilient.com"
+      media_url:
+        description: "Public files' address (NEXT_PUBLIC_MEDIA_URL)"
+        required: true
+        default: "https://skilientsttohnfutbiqx5a.blob.core.windows.net"
+      app_url:
+        description: "The site's own address (NEXT_PUBLIC_APP_URL)"
+        required: true
+        default: "https://skilient.com"
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  images:
+    name: Build and push services and web
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SERVICES_IMAGE: ghcr.io/skilient/services:${{ github.sha }}
+      WEB_IMAGE: ghcr.io/skilient/web:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Services image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: packages/host/Dockerfile
+          push: true
+          tags: ${{ env.SERVICES_IMAGE }}
+          cache-from: type=gha,scope=services
+          cache-to: type=gha,mode=max,scope=services
+
+      - name: Services image self-check
+        run: |
+          docker pull "$SERVICES_IMAGE"
+          docker run --rm "$SERVICES_IMAGE" --enable-source-maps host.mjs selfcheck
+
+      - name: Web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: true
+          tags: ${{ env.WEB_IMAGE }}
+          # Public values only: they are compiled into the browser bundle.
+          build-args: |
+            NEXT_PUBLIC_APP_URL=${{ inputs.app_url }}
+            NEXT_PUBLIC_MEDIA_URL=${{ inputs.media_url }}
+            NEXT_PUBLIC_REALTIME_URL=${{ inputs.realtime_url }}
+            NEXT_PUBLIC_TURNSTILE_SITE_KEY=${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
+            NEXT_PUBLIC_VAPID_PUBLIC_KEY=${{ vars.NEXT_PUBLIC_VAPID_PUBLIC_KEY }}
+            NEXT_PUBLIC_POSTHOG_KEY=${{ vars.NEXT_PUBLIC_POSTHOG_KEY }}
+            NEXT_PUBLIC_SENTRY_DSN=${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+
+      - name: Summary
+        run: |
+          {
+            echo "### Images"
+            echo "- serviceImage and jobImage: \`$SERVICES_IMAGE\`"
+            echo "- webImage: \`$WEB_IMAGE\`"
+          } >> "$GITHUB_STEP_SUMMARY"

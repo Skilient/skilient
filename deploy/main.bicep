@@ -100,8 +100,8 @@ module data 'modules/data.bicep' = {
   }
 }
 
-@description('Link skilient.com to the Communication Services resource. Needs every DNS check verified (SPF too); true once docs/azure/setup-checklist.md says so.')
-param linkEmailDomain bool = false
+@description('Link skilient.com to the Communication Services resource. Verified and linked on 2026-12-04 (Domain, SPF, DKIM, DKIM2 all Verified).')
+param linkEmailDomain bool = true
 
 module communication 'modules/communication.bicep' = {
   name: 'communication'

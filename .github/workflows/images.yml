@@ -1,11 +1,14 @@
 # Builds and pushes the two images deployApps=true runs (W14), tagged with the commit they were built from:
 #   ghcr.io/skilient/services:<sha>  core-a, core-b, realtime and every job (JOB=migrate|batch|render|harvest)
 #   ghcr.io/skilient/web:<sha>       the Next.js app (standalone)
-# Run by hand from the Actions tab. The push uses this workflow's own token (packages: write); the Container Apps
+# Run it by pushing a tag `images-<anything>` on the commit to build (manual runs need the file on main, which it is
+# not on until the cutover), or from the Actions tab once it is on main. The push uses this workflow's own token (packages: write); the Container Apps
 # pull with the read-only token passed to the deploy as ghcrToken (deploy/README.md).
 name: Images
 
 on:
+  push:
+    tags: ["images-*"]
   workflow_dispatch:
     inputs:
       realtime_url:
@@ -72,9 +75,9 @@ jobs:
           tags: ${{ env.WEB_IMAGE }}
           # Public values only: they are compiled into the browser bundle.
           build-args: |
-            NEXT_PUBLIC_APP_URL=${{ inputs.app_url }}
-            NEXT_PUBLIC_MEDIA_URL=${{ inputs.media_url }}
-            NEXT_PUBLIC_REALTIME_URL=${{ inputs.realtime_url }}
+            NEXT_PUBLIC_APP_URL=${{ inputs.app_url || vars.NEXT_PUBLIC_APP_URL || 'https://skilient.com' }}
+            NEXT_PUBLIC_MEDIA_URL=${{ inputs.media_url || vars.NEXT_PUBLIC_MEDIA_URL || 'https://skilientsttohnfutbiqx5a.blob.core.windows.net' }}
+            NEXT_PUBLIC_REALTIME_URL=${{ inputs.realtime_url || vars.NEXT_PUBLIC_REALTIME_URL || 'https://realtime.skilient.com' }}
             NEXT_PUBLIC_TURNSTILE_SITE_KEY=${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
             NEXT_PUBLIC_VAPID_PUBLIC_KEY=${{ vars.NEXT_PUBLIC_VAPID_PUBLIC_KEY }}
             NEXT_PUBLIC_POSTHOG_KEY=${{ vars.NEXT_PUBLIC_POSTHOG_KEY }}

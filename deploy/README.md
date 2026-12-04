@@ -17,7 +17,7 @@ Each step needs the one before it.
 
 2. **Public build values as repository variables** (once; public values compiled into the browser bundle): `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (the public half of Key Vault's `notify-vapid-keys`), `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_SENTRY_DSN`. Example: `gh variable set NEXT_PUBLIC_TURNSTILE_SITE_KEY --body '<site key>'`. Empty values build, but signup's captcha and push stay off.
 
-3. **Images.** Actions → Images → Run workflow on `azure` (`.github/workflows/images.yml`). It pushes `ghcr.io/skilient/services:<sha>` (core-a, core-b, realtime and every job) and `ghcr.io/skilient/web:<sha>`, and prints both in the run summary. `realtime_url` is compiled into web: keep `https://realtime.skilient.com` for the cutover, or after step 4 rebuild with the realtime container's own address to test before it.
+3. **Images.** Push a tag on the commit to build: `git tag images-$(git rev-parse --short HEAD) && git push origin --tags` (`.github/workflows/images.yml`; a manual run from the Actions tab works only once the file is on `main`). It pushes `ghcr.io/skilient/services:<sha>` (core-a, core-b, realtime and every job) and `ghcr.io/skilient/web:<sha>`, and prints both in the run summary. The realtime address compiled into web is the repository variable `NEXT_PUBLIC_REALTIME_URL`, else `https://realtime.skilient.com` (for the cutover); to test before it, set the variable to the realtime container's own address after step 4 and push a new tag.
 
 4. **Deploy.** `ghcrToken` is a classic token with only `read:packages` (the packages are private). The same `pgAdminPassword` as the server's.
 

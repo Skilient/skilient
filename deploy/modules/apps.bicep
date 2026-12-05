@@ -263,6 +263,18 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
         transport: 'auto'
         allowInsecure: false
         ipSecurityRestrictions: cfRestrictions
+        customDomains: [
+          {
+            name: 'skilient.com'
+            bindingType: 'SniEnabled'
+            certificateId: resourceId('Microsoft.App/managedEnvironments/managedCertificates', env.name, 'mc-skilient-env-skilient-com-1933')
+          }
+          {
+            name: 'www.skilient.com'
+            bindingType: 'SniEnabled'
+            certificateId: resourceId('Microsoft.App/managedEnvironments/managedCertificates', env.name, 'mc-skilient-env-www-skilient-com-9357')
+          }
+        ]
       }
     }
     template: {
@@ -570,6 +582,13 @@ resource realtime 'Microsoft.App/containerApps@2024-03-01' = {
         transport: 'auto'
         allowInsecure: false
         ipSecurityRestrictions: cfRestrictions
+        customDomains: [
+          {
+            name: 'realtime.skilient.com'
+            bindingType: 'SniEnabled'
+            certificateId: resourceId('Microsoft.App/managedEnvironments/managedCertificates', env.name, 'mc-skilient-env-realtime-skilien-6967')
+          }
+        ]
       }
     }
     template: {

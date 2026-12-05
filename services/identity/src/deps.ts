@@ -51,6 +51,50 @@ export const memoryMailer: Mailer = {
 
 const FROM = { email: "security@skilient.com", name: "Skilient" };
 
+/** Sends auth emails through Azure Communication Services Email using the container's managed identity. */
+export function acsMailer(endpoint: string, env: NodeJS.ProcessEnv = process.env, doFetch: typeof fetch = fetch): Mailer {
+  let cached: { value: string; until: number } | undefined;
+  async function token(): Promise<string> {
+    if (cached && cached.until > Date.now()) return cached.value;
+    const idEndpoint = env["IDENTITY_ENDPOINT"];
+    const idHeader = env["IDENTITY_HEADER"];
+    if (!idEndpoint || !idHeader) throw new Error("acs_no_managed_identity");
+    const url = new URL(idEndpoint);
+    url.searchParams.set("resource", "https://communication.azure.com");
+    url.searchParams.set("api-version", "2019-08-01");
+    if (env["AZURE_CLIENT_ID"]) url.searchParams.set("client_id", env["AZURE_CLIENT_ID"]);
+    const res = await doFetch(url, { headers: { "x-identity-header": idHeader } });
+    if (!res.ok) throw new Error(`acs_token_${res.status}`);
+    const b = (await res.json()) as { access_token: string; expires_on: string | number };
+    cached = { value: b.access_token, until: Number(b.expires_on) * 1000 - 60_000 };
+    return cached.value;
+  }
+  const base = endpoint.replace(/\/$/, "");
+  return {
+    async send(email) {
+      const res = await doFetch(`${base}/emails:send?api-version=2023-03-31`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${await token()}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          senderAddress: FROM.email,
+          recipients: { to: [{ address: email.to }] },
+          content: {
+            subject: email.subject,
+            plainText: email.text,
+            ...(email.html ? { html: email.html } : {}),
+          },
+          replyTo: [{ address: FROM.email, displayName: FROM.name }],
+        }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (res.status !== 200 && res.status !== 202) throw new Error(`acs_${res.status}`);
+    },
+  };
+}
+
 export function brevoMailer(apiKey: string, doFetch: typeof fetch = fetch): Mailer {
   return {
     async send(email) {

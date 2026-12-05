@@ -3,7 +3,7 @@ import { createScheduler, createWorker, defineService, type Consumer, type Sched
 import type postgres from "postgres";
 import { createApi } from "./api";
 import { callers } from "./authorize";
-import { brevoMailer, mailpitMailer, memoryMailer, type ApiDeps, type Mailer } from "./deps";
+import { acsMailer, brevoMailer, mailpitMailer, memoryMailer, type ApiDeps, type Mailer } from "./deps";
 import { identityJobs, identitySchedules } from "./jobs";
 import { loadSigningKeys } from "./keys";
 import { gateFlags } from "./store/gate";
@@ -32,9 +32,13 @@ export default defineService({
     const keys = await loadSigningKeys(deps.secrets, env["IDENTITY_SIGNING_KIDS"]);
     const totpKey = Buffer.from(await deps.secrets.get("identity-totp-key"), "base64url");
     if (totpKey.length !== 32) throw new Error("identity-totp-key must be 32 bytes, base64url");
-    const mailerKind = env["IDENTITY_MAILER"] ?? (env["SKILIENT_ENV"] === "production" ? "brevo" : "memory");
+    const acsEndpoint = env["NOTIFY_EMAIL_ENDPOINT"];
+    const mailerKind = env["IDENTITY_MAILER"] ?? (acsEndpoint ? "acs" : env["SKILIENT_ENV"] === "production" ? "brevo" : "memory");
     let mailer: Mailer;
-    if (mailerKind === "brevo") mailer = brevoMailer(await deps.secrets.get("brevo-api-key"));
+    if (mailerKind === "acs") {
+      if (!acsEndpoint) throw new Error("IDENTITY_MAILER=acs requires NOTIFY_EMAIL_ENDPOINT");
+      mailer = acsMailer(acsEndpoint, env);
+    } else if (mailerKind === "brevo") mailer = brevoMailer(await deps.secrets.get("brevo-api-key"));
     else if (mailerKind === "mailpit") mailer = mailpitMailer(env["MAILPIT_URL"] ?? "http://127.0.0.1:54324");
     else if (mailerKind === "memory" && env["SKILIENT_ENV"] !== "production") mailer = memoryMailer;
     else throw new Error(`IDENTITY_MAILER=${mailerKind} is not allowed here`);

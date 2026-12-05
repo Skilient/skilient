@@ -392,6 +392,10 @@ resource coreA 'Microsoft.App/containerApps@2024-03-01' = {
               value: 'https://skilient.com'
             }
             {
+              name: 'IDENTITY_APP_URL'
+              value: 'https://skilient.com'
+            }
+            {
               name: 'DB_HOST'
               value: postgresFqdn
             }
@@ -412,7 +416,7 @@ resource coreA 'Microsoft.App/containerApps@2024-03-01' = {
               name: 'DB_ENTRA_USER'
               value: coreAId.name
             }
-          ], userTokenEnv, identityKidsEnv)
+          ], userTokenEnv, identityKidsEnv, webGoogleEnv)
         }
       ]
       scale: {

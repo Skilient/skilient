@@ -22,6 +22,7 @@ import { verifyCutover } from "./verify";
  * Security rule: PROD_DB_URL and sealing keys live ONLY in the shell environment, never written to disk.
  */
 function sslFor(url: string): false | "require" {
+  if (url.includes("sslmode=require")) return "require";
   return url.includes("127.0.0.1") || url.includes("localhost") ? false : "require";
 }
 
@@ -146,7 +147,8 @@ async function main(): Promise<void> {
         blobUrl: requireEnv("MEDIA_BLOB_URL"),
         getBearerToken: async () => token,
       });
-      const rep = await syncStorageFiles({ source, target, mediaSql });
+      const concurrency = process.env.SYNC_CONCURRENCY ? Number(process.env.SYNC_CONCURRENCY) : 2;
+      const rep = await syncStorageFiles({ source, target, mediaSql, concurrency });
       console.log(JSON.stringify({ ...rep, manifestCount: rep.manifest.length, manifest: undefined }, null, 2));
       if (rep.failed.length > 0) process.exit(1);
     } finally {

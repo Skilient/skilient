@@ -214,31 +214,41 @@ export async function syncStorageFiles(options: {
   async function worker(): Promise<void> {
     while (cursor < valid.length) {
       const obj = valid[cursor++]!;
-      try {
-        const downloaded = await options.source.download(obj.bucket, obj.path);
-        const mime = obj.mime && obj.mime !== "application/octet-stream" ? obj.mime : downloaded.mime;
-        await options.target.put(obj.bucket, obj.path, mime, downloaded.data);
-        const bytes = downloaded.data.byteLength;
-        const sha256 = sha256Hex(downloaded.data);
-        manifest.push({
-          bucket: obj.bucket,
-          path: obj.path,
-          ownerId: obj.ownerId,
-          mime,
-          bytes,
-          sha256,
-          createdAt: obj.createdAt,
-        });
-        mediaRows.push({
-          bucket: obj.bucket,
-          path: obj.path,
-          owner_id: obj.ownerId,
-          mime,
-          bytes,
-          created_at: obj.createdAt,
-        });
-      } catch (err) {
-        failed.push(`${obj.bucket}/${obj.path}: ${err instanceof Error ? err.message : String(err)}`);
+      let lastErr: unknown;
+      let ok = false;
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          const downloaded = await options.source.download(obj.bucket, obj.path);
+          const mime = obj.mime && obj.mime !== "application/octet-stream" ? obj.mime : downloaded.mime;
+          await options.target.put(obj.bucket, obj.path, mime, downloaded.data);
+          const bytes = downloaded.data.byteLength;
+          const sha256 = sha256Hex(downloaded.data);
+          manifest.push({
+            bucket: obj.bucket,
+            path: obj.path,
+            ownerId: obj.ownerId,
+            mime,
+            bytes,
+            sha256,
+            createdAt: obj.createdAt,
+          });
+          mediaRows.push({
+            bucket: obj.bucket,
+            path: obj.path,
+            owner_id: obj.ownerId,
+            mime,
+            bytes,
+            created_at: obj.createdAt,
+          });
+          ok = true;
+          break;
+        } catch (err) {
+          lastErr = err;
+          if (attempt < 3) await new Promise((r) => setTimeout(r, attempt * 1000));
+        }
+      }
+      if (!ok) {
+        failed.push(`${obj.bucket}/${obj.path}: ${lastErr instanceof Error ? lastErr.message : String(lastErr)}`);
       }
     }
   }

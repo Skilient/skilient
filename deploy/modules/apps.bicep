@@ -84,10 +84,14 @@ var webGoogleEnv = empty(googleClientId) ? [] : [
     value: googleClientId
   }
 ]
-var webGithubEnv = empty(githubAppSlug) ? [] : [
+var webGithubEnv = empty(githubAppSlug) || empty(githubClientId) ? [] : [
   {
     name: 'GITHUB_APP_SLUG'
     value: githubAppSlug
+  }
+  {
+    name: 'GITHUB_APP_CLIENT_ID'
+    value: githubClientId
   }
 ]
 

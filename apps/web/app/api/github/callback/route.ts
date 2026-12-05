@@ -62,7 +62,7 @@ export async function GET(request: NextRequest) {
 
   let status = "failed";
   try {
-    const r = await (await work()).connectGithub({ code, installationId: BigInt(installationId ?? 0) });
+    const r = await (await work()).connectGithub({ code, installationId: BigInt(installationId ?? 0) }, { timeoutMs: 8_000 });
     status = r.status && OUTCOMES.has(r.status) ? r.status : "failed";
   } catch (error) {
     const limited = reasonOf(error, "work") === "rate_limited";

@@ -1,6 +1,6 @@
 # Azure deploy: where it stands
 
-Updated 2026-11-27. The live state of the Azure floor, what is blocked, and the next commands in order. Commands live in `deploy/README.md`; this file says which to run and when. Update it whenever a step is done.
+Updated 2026-12-06. The live state of the Azure floor, what is deployed, and remaining follow-ups. Commands live in `deploy/README.md`; this file records live state and completed steps. Update it whenever a step is done.
 
 ## Region: UAE North (decided 2026-11-26)
 
@@ -83,3 +83,49 @@ Also in the group, not part of the floor: `skilient-foundry` (AI Foundry, create
 
 - Made by hand in `skilient-rg` (and in `deploy/modules/communication.bicep`, so a deploy adopts them): provider `Microsoft.Communication` registered; `skilient-email` with domain `skilient.com` and senders notify@ and security@; `skilient-comms` (`skilient-comms.uae.communication.azure.com`), data in the UAE. DNS on Vercel: verification TXT and both DKIM verified; SPF merged with Zoho's, Azure's SPF check failed (wants `-all`), so the domain is not linked yet (`linkEmailDomain=false`). See `docs/azure/setup-checklist.md` section 4.
 - In the Bicep only (lands with the next deploy): media's 13 containers, CORS and shared-key access off on `skilientsttohnfutbiqx5a`; core-a's `AZURE_CLIENT_ID`, `MEDIA_BLOB_URL`, `NOTIFY_EMAIL_ENDPOINT`, `APP_URL`; roles Storage Blob Delegator and Contributor on `skilient-comms` for `skilient-core-a-id`. `az bicep build` clean.
+
+## 2026-12-05 / 2026-12-06: full deploy, DNS cutover, and Supabase data migration (live)
+
+**Production is live on Azure (`https://skilient.com`, `https://realtime.skilient.com`)** behind Cloudflare Proxy (`Full (strict)` TLS, WebSockets on).
+
+### Live apps & revisions (`skilient-rg`, `uaenorth`)
+- `skilient-web--0000004` (`ghcr.io/skilient/web:6821ca0645da5a69a03060a2c4d45bf3f3654fc5` + live env updates `REALTIME_URL=https://realtime.skilient.com`, `EMAIL_WEBHOOK_SECRET`, `GITHUB_APP_CLIENT_ID`) — Healthy, 100% traffic.
+- `skilient-core-a--0000003` (`ghcr.io/skilient/services:6821ca0645da5a69a03060a2c4d45bf3f3654fc5`) — Healthy, 100% traffic.
+- `skilient-core-b--0000003` (`ghcr.io/skilient/services:6821ca0645da5a69a03060a2c4d45bf3f3654fc5`) — Healthy, 100% traffic.
+- `skilient-realtime--0000003` (`ghcr.io/skilient/services:6821ca0645da5a69a03060a2c4d45bf3f3654fc5`) — Healthy, 100% traffic.
+- All older revisions deactivated (`activeRevisionsMode: 'Multiple'` keeps old revisions holding DB connections unless deactivated after each rollout).
+
+### Code & IaC fixes landed on `azure` (`53177bd..7575ada`)
+- **Postgres connection budget (`8acd30b`):** raised `skilient-pg` `max_connections` from 50 to 100 (codified in `deploy/modules/data.bicep`), lowered Azure Postgres pool `max` from 5 to 2 in `packages/host/src/boot.ts`, cleaned up duplicate internal URLs and fixed `commsEmailOwner` role GUID (`09976791-48a7-449e-bb21-39d1a415f350`) in `deploy/modules/apps.bicep`.
+- **Realtime HTTP/1.1 port (`bd73d3b`):** changed `skilient-realtime` ingress `targetPort` from `8080` (h2c-only) to `8081` (HTTP/1.1 for `/readyz` and WebSocket `GET /realtime`).
+- **Auth, Turnstile, Email, Google OAuth (`6821ca0`):**
+  - Added `acsMailer` to `services/identity/src/deps.ts` and wired `services/identity/src/index.ts` to auto-select ACS (`security@skilient.com`, managed identity) when `NOTIFY_EMAIL_ENDPOINT` is set.
+  - Updated `services/identity/src/captcha.ts` to fall back from `IDENTITY_APP_URL` to `APP_URL`, and added `IDENTITY_APP_URL` + `GOOGLE_CLIENT_ID` (`webGoogleEnv`) to `coreA` in `deploy/modules/apps.bicep`.
+  - Updated `apps/web/lib/security/turnstile.ts` to fall back from `TURNSTILE_SITE_KEY` to `NEXT_PUBLIC_TURNSTILE_SITE_KEY` so Next.js inlines the build-time Turnstile site key.
+  - Added `sslmode=require` support in `tools/cutover/src/cli.ts` and 3x retry / concurrency 2 in `tools/cutover/src/file-sync.ts`.
+- **Custom domains & Cloudflare lockdown (`7a6011e`, `bbd7d38`):**
+  - Declared `customDomains` (`skilient.com`, `www.skilient.com`, `realtime.skilient.com`) in `deploy/modules/apps.bicep` referencing the issued managed certs so future Bicep deploys preserve TLS bindings.
+  - Defaulted `cloudflareIpRanges` in `deploy/main.bicep` to Cloudflare's 15 published IPv4 ranges and applied them live on `skilient-web` and `skilient-realtime` (`403` direct on `*.azurecontainerapps.io`, `200` via Cloudflare).
+  - Updated `web`'s `REALTIME_URL` to `https://realtime.skilient.com`.
+- **GitHub Connect (`d50bc71`, `7575ada`):**
+  - Added `GITHUB_APP_CLIENT_ID` to `webGithubEnv` in `deploy/modules/apps.bicep` (and applied live to `skilient-web--0000004`).
+  - Raised `work().connectGithub` RPC timeout to `8s` in `apps/web/app/api/github/callback/route.ts` (`7575ada`, lands on next `web` image build).
+
+### DNS, TLS & webhooks
+- Migrated `skilient.com` nameservers at Hostinger from Vercel (`ns1/ns2.vercel-dns.com`) to Cloudflare (`amos.ns.cloudflare.com`, `dara.ns.cloudflare.com`).
+- Preserved Zoho MX, SPF/DMARC, Google/Zoho/MS/Brevo TXT verifications, and all DKIM CNAMEs (unproxied), added `CAA 0 issue "digicert.com"` for Azure Managed Certs, and enabled Cloudflare Proxy + `www.skilient.com/* -> 301 https://skilient.com/${1}` (preserving query string).
+- Bound Azure Managed TLS certificates (`SniEnabled`): `mc-skilient-env-skilient-com-1933`, `mc-skilient-env-www-skilient-com-9357`, `mc-skilient-env-realtime-skilien-6967`.
+- Registered `Microsoft.EventGrid`, stored `email-webhook-secret` in Key Vault (`EMAIL_WEBHOOK_SECRET` on `skilient-web`), created system topic `skilient-comms-events` and webhook subscription `email-delivery-to-trust` (`https://skilient.com/api/webhooks/email?key=...`) — validation handshake succeeded.
+- Updated Google OAuth redirect URI (`https://skilient.com/auth/callback`) and SkilientApp GitHub callback/webhook URLs (`https://skilient.com/api/github/{callback,webhook}`).
+
+### Supabase data cutover (completed 2026-12-05)
+- Ran `tools/cutover/src/cli.ts` (`freeze` → `load` → `sync-files` → `verify`) over a temporary Alpine SSH-tunnel Container App (`skilient-jump`, deleted immediately after).
+- Migrated all 13 services (16 accounts/profiles, 283 universities, 364 domains, 99 backfilled entitlements, 4 schedules) and all 14/14 Storage objects to `skilientsttohnfutbiqx5a` (`mediaRowsImported: 14`).
+- `verify`: `gateParity.ok: true` (0 mismatches), `codes.ok: true` (15/15 CV Ed25519 signatures verified). Verified live sign-up (Turnstile), ACS email sending, Google OAuth + 2FA, GitHub connect + repo harvest, and realtime WebSockets.
+
+### Remaining follow-ups
+- Merge `azure` → `main` when ready.
+- Optional: set `GITHUB_WEBHOOK_SECRET` on `skilient-web` if push-triggered webhook auto-syncs are needed (`POST /api/github/webhook` currently logs `not_configured`).
+- Before scaling above 1 replica: enable PgBouncer (verify `LISTEN` and `SET ROLE` against transaction pooling) or upgrade Postgres above `Standard_B1ms`, and consider `activeRevisionsMode: 'Single'` (or automated post-deploy revision deactivation).
+- Later: narrow `commsEmailOwner` on `skilient-comms` to a custom role.
+- Day 14 (2026-12-19): archive final Supabase backup to Blob Storage and shut down frozen Supabase & Vercel projects.

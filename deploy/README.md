@@ -2,7 +2,7 @@
 
 The floor from `docs/azure/prd.md`: `web`, `core-a`, `core-b`, `realtime` (Container Apps), four jobs, one private PostgreSQL 17 server, Blob Storage, Key Vault, Log Analytics, the private DNS zone, and the $40 and $55 budget alerts.
 
-**Status:** compiles cleanly (`az bicep build --file deploy/main.bicep`, 0 warnings). The foundation (`deployApps=false`) was deployed on 2026-12-04. The full deploy (`deployApps=true`) is next; its order is below.
+**Status:** compiles cleanly (`az bicep build --file deploy/main.bicep`, 0 warnings). Full deploy (`deployApps=true`), Cloudflare DNS/proxy + origin IP lockdown, ACS Event Grid email delivery webhook, and the Supabase production data cutover are **live** as of 2026-12-06 (`https://skilient.com`, `https://realtime.skilient.com`; see `docs/azure/deploy-status.md`). Note: while `activeRevisionsMode` is `Multiple`, deactivate old revisions after each rollout so they do not hold Postgres connections.
 
 ## Full deploy (`deployApps=true`, W14)
 

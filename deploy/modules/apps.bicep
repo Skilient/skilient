@@ -561,7 +561,8 @@ resource realtime 'Microsoft.App/containerApps@2024-03-01' = {
       activeRevisionsMode: 'Multiple'
       ingress: {
         external: true
-        targetPort: 8080
+        // HTTP/1.1 port serves /readyz and WebSocket upgrades (GET /realtime); 8080 is h2c-only.
+        targetPort: 8081
         transport: 'auto'
         allowInsecure: false
         ipSecurityRestrictions: cfRestrictions

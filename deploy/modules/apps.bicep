@@ -297,7 +297,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
             }
             {
               name: 'REALTIME_URL'
-              value: 'https://${realtime.properties.configuration.ingress.fqdn}'
+              value: 'https://realtime.skilient.com'
             }
             {
               name: 'SERVICE_TOKEN_KEY'

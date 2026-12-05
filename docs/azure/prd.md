@@ -700,7 +700,7 @@ These replace the Supabase-specific lines in the repo's "Never" list. The rest o
 - [ ] Every ported refusal test passes
 - [ ] Budget file is green and k6 passes at 30, 100 and 300 users
 - [x] Ranking reference and seat-lock concurrency tests pass
-- [ ] Old CV and Record codes verify; new ones verify with the same public key file
+- [x] Old CV and Record codes verify; new ones verify with the same public key file *(verified 2026-12-05: 15/15 production CV codes verified against `cv-20260930-6ec51b99`)*
 - [ ] Security checks are clean
 - [ ] Two cutover rehearsals verified clean, and a rollback rehearsal completed
 - [ ] Restore drill passed on Azure

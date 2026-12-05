@@ -16,4 +16,4 @@ Related:
 - Decisions, dated: [`../decisions.md`](../decisions.md). The entries from 2026-11-22 record the answers behind this PRD.
 - Supabase-era build plan, checklists and code map, kept as history only: [`../archive/supabase-era/`](../archive/supabase-era/)
 
-Status (2026-11-26): W0 to W5 are built on `azure`. Azure holds the foundation without the database (blocked pending a Microsoft support request) and without containers; see `deploy-status.md`.
+Status (2026-12-06): W0–W14 complete and **production is live on Azure** (`https://skilient.com`, `https://realtime.skilient.com`) behind Cloudflare Proxy with origin IP lockdown, ACS email + Event Grid delivery webhook, and the Supabase data/storage cutover verified; see `deploy-status.md` and `cutover-status.md`.

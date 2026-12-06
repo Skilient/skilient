@@ -2,14 +2,45 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NotificationPrefsList } from "@/components/notifications/notification-prefs";
+import { PushSettings } from "@/components/notifications/push-settings";
 import { Toaster, useToast } from "@/components/ui/toast";
 import { DEFAULT_PORTALS } from "@/lib/auth/gate";
 import type { NotificationSetting } from "@/lib/data/notifications";
-import { filterNotificationCategories, isNotificationCategoryVisible } from "@/lib/notifications/categories";
+import {
+  countNotificationsByGroup,
+  filterNotificationCategories,
+  filterNotificationsByGroup,
+  isNotificationCategoryVisible,
+} from "@/lib/notifications/categories";
 
 const setNotificationPref = vi.fn();
+const getPushKey = vi.fn();
+const savePushSubscription = vi.fn();
+const deletePushSubscription = vi.fn();
+const setPushPref = vi.fn();
+const pushSupported = vi.fn();
+const currentSubscription = vi.fn();
+const subscribeThisDevice = vi.fn();
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+}));
+
 vi.mock("@/lib/actions/notifications", () => ({
   setNotificationPref: (...args: unknown[]) => setNotificationPref(...args),
+}));
+
+vi.mock("@/lib/actions/community", () => ({
+  getPushKey: (...args: unknown[]) => getPushKey(...args),
+  savePushSubscription: (...args: unknown[]) => savePushSubscription(...args),
+  deletePushSubscription: (...args: unknown[]) => deletePushSubscription(...args),
+  setPushPref: (...args: unknown[]) => setPushPref(...args),
+}));
+
+vi.mock("@/lib/pwa/client", () => ({
+  pushSupported: (...args: unknown[]) => pushSupported(...args),
+  currentSubscription: (...args: unknown[]) => currentSubscription(...args),
+  subscribeThisDevice: (...args: unknown[]) => subscribeThisDevice(...args),
 }));
 
 const ALL_CATEGORIES = [
@@ -214,5 +245,107 @@ describe("NotificationPrefsList coalesced saving (UX-048)", () => {
     });
     expect((within(friends).getByRole("radio", { name: "Instant email" }) as HTMLInputElement).checked).toBe(true);
     expect(screen.queryByTestId("toast-card")).toBeNull();
+  });
+});
+
+describe("Notification type filter groups (UX-081)", () => {
+  it("groups and counts every category cleanly", () => {
+    const sample = [
+      { id: "1", category: "friend_requests" },
+      { id: "2", category: "comments" },
+      { id: "3", category: "mentions" },
+      { id: "4", category: "societies" },
+      { id: "5", category: "record" },
+      { id: "6", category: "applications" },
+      { id: "7", category: "billing" },
+    ];
+    expect(countNotificationsByGroup(sample)).toEqual({
+      all: 7,
+      social: 1,
+      posts: 2,
+      societies: 1,
+      ventures: 1,
+      record: 1,
+      account: 1,
+    });
+    expect(filterNotificationsByGroup(sample, "posts").map((x) => x.id)).toEqual(["2", "3"]);
+    expect(filterNotificationsByGroup(sample, "record").map((x) => x.id)).toEqual(["5"]);
+    expect(filterNotificationsByGroup(sample, "all")).toHaveLength(7);
+  });
+});
+
+describe("PushSettings failure diagnostics & next steps (UX-036)", () => {
+  beforeEach(() => {
+    getPushKey.mockReset();
+    savePushSubscription.mockReset();
+    deletePushSubscription.mockReset();
+    setPushPref.mockReset();
+    pushSupported.mockReturnValue(true);
+    currentSubscription.mockResolvedValue(null);
+    subscribeThisDevice.mockReset();
+    Object.defineProperty(window, "isSecureContext", { configurable: true, value: true });
+    Object.defineProperty(window, "Notification", {
+      configurable: true,
+      value: { permission: "default" },
+    });
+  });
+
+  it("explains missing VAPID key config and offers email notifications as next step", async () => {
+    getPushKey.mockResolvedValue({ ok: false, code: "not_configured", message: "Phone notifications aren't set up yet." });
+
+    render(<PushSettings devices={0} categories={[]} />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Turn on for this device" })).toBeInTheDocument());
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Turn on for this device" }));
+    });
+    expect(screen.getByText(/missing push key/i)).toBeInTheDocument();
+    expect(screen.getByText(/email notifications below/i)).toBeInTheDocument();
+  });
+
+  it("handles browser subscribe errors (AbortError) cleanly instead of crashing", async () => {
+    getPushKey.mockResolvedValue({ ok: true, data: "B".repeat(87) });
+    const abortErr = new Error("Registration failed - push service error");
+    abortErr.name = "AbortError";
+    subscribeThisDevice.mockRejectedValue(abortErr);
+
+    render(<PushSettings devices={0} categories={[]} />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Turn on for this device" })).toBeInTheDocument());
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Turn on for this device" }));
+    });
+    expect(screen.getByText(/push service couldn't be reached/i)).toBeInTheDocument();
+    expect(screen.getByText(/try another browser/i)).toBeInTheDocument();
+  });
+
+  it("moves to blocked state with site-settings instructions when permission is denied", async () => {
+    getPushKey.mockResolvedValue({ ok: true, data: "B".repeat(87) });
+    subscribeThisDevice.mockResolvedValue("denied");
+
+    render(<PushSettings devices={0} categories={[]} />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Turn on for this device" })).toBeInTheDocument());
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Turn on for this device" }));
+    });
+    expect(screen.getByTestId("push-device")).toHaveAttribute("data-state", "blocked");
+    expect(screen.getByText(/browser's site settings/i)).toBeInTheDocument();
+  });
+
+  it("explains unsupported browsers and iOS Home Screen requirement", async () => {
+    pushSupported.mockReturnValue(false);
+
+    render(<PushSettings devices={0} categories={[]} />);
+    await waitFor(() => expect(screen.getByTestId("push-device")).toHaveAttribute("data-state", "unsupported"));
+    expect(screen.getByText(/Add to Home Screen/i)).toBeInTheDocument();
+  });
+
+  it("explains insecure HTTP context requirement", async () => {
+    Object.defineProperty(window, "isSecureContext", { configurable: true, value: false });
+
+    render(<PushSettings devices={0} categories={[]} />);
+    await waitFor(() => expect(screen.getByTestId("push-device")).toHaveAttribute("data-state", "insecure"));
+    expect(screen.getByText(/secure HTTPS connection/i)).toBeInTheDocument();
   });
 });

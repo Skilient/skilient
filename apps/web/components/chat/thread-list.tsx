@@ -6,8 +6,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { Avatar, FieldError, Input } from "@/components/ui";
+import { NewMessagePicker } from "@/components/chat/new-message-picker";
 import { searchChats, type ChatSearchHit } from "@/lib/actions/chat";
 import type { ThreadRow } from "@/lib/data/chat";
+import type { PersonRow } from "@/lib/data/friends";
 import { cn } from "@/lib/cn";
 
 /** Search across your chats (PRD 5.28): 250 ms debounce, stale answers dropped. */
@@ -66,11 +68,15 @@ function ChatSearch() {
 }
 
 /** Thread list (screen spec 3.5): DMs and venture group chats with last message and unread count. */
-export function ThreadList({ threads }: { threads: ThreadRow[] }) {
+export function ThreadList({ threads, friends = [] }: { threads: ThreadRow[]; friends?: readonly PersonRow[] }) {
   const pathname = usePathname();
   const inThread = pathname !== "/chat";
   return (
     <nav aria-label="Conversations" className={cn("min-w-0 flex-col gap-3 md:flex", inThread ? "hidden" : "flex")}>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-h4">Messages</h2>
+        <NewMessagePicker friends={friends} />
+      </div>
       <ChatSearch />
       {threads.length ? (
         <ul className="neu-tile neu-list divide-y divide-border-muted overflow-hidden" data-testid="thread-list">
@@ -116,7 +122,7 @@ export function ThreadList({ threads }: { threads: ThreadRow[] }) {
         </ul>
       ) : (
         <div className="neu-well px-4 py-8 text-center text-body-sm text-text-secondary">
-          No conversations yet. Message a friend from their profile, or open your venture&apos;s chat.
+          No conversations yet. Start a new message with a friend, or open your venture&apos;s chat.
         </div>
       )}
     </nav>

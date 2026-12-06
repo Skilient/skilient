@@ -28,6 +28,10 @@ service ContentService {
   rpc PostCards(PostCardsRequest) returns (PostCardsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // PublicPost returns a single globally-visible post for a signed-out share preview, or empty when hidden/missing.
+  rpc PublicPost(PublicPostRequest) returns (PublicPostResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // ListPosts is the newest-first list for a profile's Activity tab (scope author) or a chronological feed.
   rpc ListPosts(ListPostsRequest) returns (ListPostsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -243,6 +247,17 @@ message PostCard {
 
 message PostCardsResponse {
   repeated PostCard cards = 1;
+}
+
+message PublicPostRequest {
+  string post_id = 1;
+}
+
+message PublicPostResponse {
+  // Absent when the post does not exist or is not publicly previewable.
+  PostCard card = 1;
+  // Public micro-survey summary lines (3+ positive ticks), if any.
+  repeated SurveyForPostsResponse.PublicPart public_line = 2;
 }
 
 message ListPostsRequest {

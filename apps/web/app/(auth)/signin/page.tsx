@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { AuthFrame } from "@/components/auth/auth-frame";
 import { safeNext } from "@/lib/auth/gate";
@@ -19,13 +19,14 @@ export default async function SigninPage({ searchParams }: PageProps<"/signin">)
   const params = await searchParams;
   const errorKey = typeof params.error === "string" ? params.error : null;
   const next = safeNext(typeof params.next === "string" ? params.next : null);
+  const signUpHref = (next ? `/signup?next=${encodeURIComponent(next)}` : "/signup") as Route;
   return (
     <AuthFrame
       title="Welcome back"
       footer={
         <>
           New to Skilient?{" "}
-          <Link href="/signup" className="font-semibold text-text-primary underline underline-offset-4">
+          <Link href={signUpHref} className="font-semibold text-text-primary underline underline-offset-4">
             Sign up with your university email
           </Link>
         </>

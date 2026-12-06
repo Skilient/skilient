@@ -72,8 +72,12 @@ describe("shell rules", () => {
     expect(nextBestAction(base).key).toBe("join_venture");
     expect(nextBestAction({ ...base, milestones: new Set(["venture.member"] as const) }).key).toBe("log_contribution");
     expect(nextBestAction({ ...base, facts: { "tier.next": { next: "flare", needs: [{ key: "points", need: 100, have: 40.5 }] } } }).title).toBe("Earn 60 more points to reach Flare");
+    expect(nextBestAction({ ...base, facts: { "tier.next": { next: "flare", needs: [{ key: "points", need: 100, have: 40.5 }] } } }).href).toBe("/settings/github");
+    expect(nextBestAction({ ...base, milestones: new Set(["github.connected"] as const), facts: { "tier.next": { next: "flare", needs: [{ key: "points", need: 100, have: 40.5 }] } } }).href).toBe("/ventures");
     expect(nextBestAction({ ...base, facts: { "tier.next": { next: null, needs: [] } } }).key).toBe("top");
+    expect(nextBestAction({ ...base, facts: { "tier.next": { next: null, needs: [] } } }).href).not.toBe("/me/score");
     expect(nextBestAction({ ...base, facts: { "tier.next": { next: "spark", needs: [] } } }).key).toBe("waiting");
     expect(nextBestAction({ ...base, friendRequests: 1, facts: { "tier.next": { next: "spark", needs: [{ key: "other", need: 1, have: 0 }] } } }).title).toBe("You have 1 thing waiting");
+    expect(nextBestAction({ ...base, facts: { "tier.next": { next: "spark", needs: [{ key: "other", need: 1, have: 0 }] } } }).href).not.toBe("/me/score");
   });
 });

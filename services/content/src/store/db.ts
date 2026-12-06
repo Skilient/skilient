@@ -25,6 +25,34 @@ export function canViewPost(db: Db, viewer: string | null): Fragment {
     ))`;
 }
 
+/**
+ * Anonymous/public visibility predicate for `PublicPost` (/post/[id] signed-out preview), on a post row aliased `p`.
+ * Mirrors `isPubliclyViewablePost` in `src/domain/public-post.ts`:
+ *   - global audience only (never university-only or university announcements);
+ *   - not removed by moderation, not hidden by university, not held in moderation;
+ *   - author exists, is not deleted/deleting, and is not actively banned;
+ *   - if attached to a venture (invite/shipped), the venture itself must be public.
+ */
+export function canViewPublicPost(db: Db): Fragment {
+  return db`(
+    p.audience = 'global'
+    and p.removed_at is null
+    and p.hidden_by_university_at is null
+    and p.stage <> 'held'
+    and not exists (select 1 from content.deleted_accounts d where d.user_id = p.author_id)
+    and exists (
+      select 1 from content.members m
+       where m.user_id = p.author_id
+         and (m.status is null or m.status <> 'deleting')
+         and (m.banned_until is null or m.banned_until <= now())
+    )
+    and (
+      p.venture_id is null
+      or exists (select 1 from content.ventures v where v.venture_id = p.venture_id and v.visibility = 'public')
+    )
+  )`;
+}
+
 /** `announcement_reaches(p.id)`: a university announcement's targets against the reader (market writes them, W11). */
 function announcementReaches(db: Db, viewer: string | null): Fragment {
   return db`exists (

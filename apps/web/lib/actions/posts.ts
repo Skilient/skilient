@@ -10,6 +10,8 @@ import { content } from "@/lib/services/content";
 import { people } from "@/lib/services/people";
 import { actionError, reasonOf } from "@/lib/services/refusals";
 import { viewerId } from "@/lib/services/server";
+import { publicImageUrl } from "@/lib/storage";
+import type { MentionCandidate } from "@/lib/posts/mentions";
 
 /**
  * Posts (PRD 5.6, 5.28) through content (W13). Content re-checks every limit and who may do what, so calling
@@ -19,10 +21,11 @@ import { viewerId } from "@/lib/services/server";
 
 const uuid = z.uuid();
 const body = z.string().trim().min(1, "Write something first.").max(2000, "Keep it under 2,000 characters.");
+const optionalBody = z.string().trim().max(2000, "Keep it under 2,000 characters.");
 
 const postInput = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("general"), audience: z.enum(["university", "global"]), body, societyId: uuid.optional() }),
-  z.object({ type: z.literal("invite"), audience: z.enum(["university", "global"]), body, ventureId: uuid }),
+  z.object({ type: z.literal("general"), audience: z.enum(["university", "global"]), body: optionalBody, societyId: uuid.optional() }),
+  z.object({ type: z.literal("invite"), audience: z.enum(["university", "global"]), body: optionalBody, ventureId: uuid }),
   z.object({ type: z.literal("announcement"), body, pinDays: z.number().int().min(0).max(7) }),
   z.object({
     type: z.literal("poll"),
@@ -53,6 +56,12 @@ export async function createPost(formData: FormData): Promise<ActionResult<{ id:
   if (files.length && !["general", "invite"].includes(input.type)) {
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "Images go on general and invite posts.");
+  }
+  if ((input.type === "general" || input.type === "invite") && input.body.length === 0 && files.length === 0) {
+    ctx.done("refused", { error_code: "invalid_input" });
+    return fail("invalid_input", "Write something or add a photo to post.", {
+      fields: { body: "Write something or add a photo to post." },
+    });
   }
   const userId = await viewerId();
   if (!userId) {
@@ -220,6 +229,22 @@ export async function muteUser(username: string, mute: boolean): Promise<ActionR
   return serviceAction(ctx, async () => {
     await (await people()).muteUser({ username: parsed.data, mute: mute === true });
     return null;
+  });
+}
+
+/** Friends list for @-mention autocomplete in comments (UX-085). */
+export async function loadMentionFriends(): Promise<ActionResult<MentionCandidate[]>> {
+  const ctx = await actionContext("comments.mention_friends");
+  return serviceAction(ctx, async () => {
+    const r = await (await people()).listFriends({});
+    return r.friends
+      .map((f) => ({
+        username: f.person?.username ?? "",
+        name: f.person?.fullName ?? "",
+        avatarUrl: publicImageUrl("avatars", f.person?.avatarPath || null),
+        source: "friend" as const,
+      }))
+      .filter((f) => f.username.length > 0);
   });
 }
 

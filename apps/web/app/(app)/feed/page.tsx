@@ -16,6 +16,7 @@ import { getProgressCard } from "@/lib/data/portal";
 import { QuestionsCard } from "@/components/uni/questions-card";
 import { getMyEcosphere, getMyUniQuestions } from "@/lib/data/uni";
 import { FEED_FILTERS, getFeed, getFollowedUpdates, getInvitableVentures, getPinnedAnnouncement, getPinnedUniversityAnnouncement, type FeedFilter, type FeedScope } from "@/lib/data/posts";
+import { feedAudienceNote, feedEmptyState } from "@/lib/posts/feed-empty";
 import { identity } from "@/lib/services/identity";
 import { people } from "@/lib/services/people";
 import { viewerClaims } from "@/lib/services/server";
@@ -95,11 +96,14 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
         <nav aria-label="Feeds" data-tour="feed-tabs">
           <div className="neu-track">
             {TABS.filter((t) => feedOn || t.key !== "university").map((t) => (
-              <Link key={t.key} href={href(t.key, filter)} aria-current={tab === t.key ? "page" : undefined}>
+              <Link key={t.key} href={href(t.key, "all")} aria-current={tab === t.key ? "page" : undefined}>
                 {t.label}
               </Link>
             ))}
           </div>
+          <p className="mt-1.5 text-caption text-text-secondary" data-testid="feed-audience-note">
+            {feedAudienceNote(tab)}
+          </p>
         </nav>
 
         {/* No room for the column: one row that opens the same card in a sheet. */}
@@ -139,6 +143,20 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
               </li>
             ))}
           </ul>
+          {filter !== "all" ? (
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-caption text-text-secondary" data-testid="active-filter-bar">
+              <span>
+                Filtered by <strong className="font-semibold text-text-primary">{FILTER_LABELS[filter]}</strong> in {tab === "university" ? "University Feed" : "Global Feed"}
+              </span>
+              <Link
+                href={href(tab, "all")}
+                className="inline-flex min-h-7 items-center rounded-full border border-border-default bg-bg-surface px-2.5 font-semibold text-text-primary hover:border-border-strong"
+                data-testid="clear-filter-pill"
+              >
+                Clear filter
+              </Link>
+            </div>
+          ) : null}
         </nav>
 
         <NewPostsPill userId={user.id} scope={tab} universityId={user.universityId} />
@@ -146,27 +164,32 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
         {uniPinned ? <PostCard post={uniPinned} /> : null}
         {pinned ? <PostCard post={pinned} /> : null}
 
-        <FeedList
-          key={`${tab}-${filter}`}
-          initial={page.posts}
-          cursor={page.cursor}
-          scope={tab}
-          filter={filter}
-          footer={<FollowedUpdates updates={updates} />}
-          empty={
-            <EmptyState
-              object={filter === "all" ? "campus" : undefined}
-              icon={<Newspaper aria-hidden className="size-8" />}
-              title={filter === "all" ? (tab === "university" ? "Your university feed is quiet" : "Nothing in the Global Feed yet") : `No ${FILTER_LABELS[filter].toLowerCase()} yet`}
-              description="Be the first to post, or find a venture to join and classmates to follow."
-              action={
-                <Button asChild variant="secondary">
-                  <Link href="/ventures">Browse ventures</Link>
-                </Button>
+        {(() => {
+          const emptyCopy = feedEmptyState(tab, filter);
+          return (
+            <FeedList
+              key={`${tab}-${filter}`}
+              initial={page.posts}
+              cursor={page.cursor}
+              scope={tab}
+              filter={filter}
+              footer={<FollowedUpdates updates={updates} />}
+              empty={
+                <EmptyState
+                  object={filter === "all" ? "campus" : undefined}
+                  icon={<Newspaper aria-hidden className="size-8" />}
+                  title={emptyCopy.title}
+                  description={emptyCopy.description}
+                  action={
+                    <Button asChild variant="secondary">
+                      <Link href={emptyCopy.ctaHref}>{emptyCopy.ctaLabel}</Link>
+                    </Button>
+                  }
+                />
               }
             />
-          }
-        />
+          );
+        })()}
       </main>
       {showProgress ? (
         <aside

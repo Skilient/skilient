@@ -2,12 +2,11 @@ import { uuidv7 } from "@skilient/platform";
 import type { Config } from "../domain/config";
 import {
   computeStage,
-  inSeedAudience,
   matchesFilter,
   orderFeed,
   parseCursor,
   score,
-  scorePool,
+  selectFeedCandidates,
   type FeedPost,
   type Filter,
   type Reader,
@@ -100,7 +99,7 @@ const toPost = (r: EligibleRow): FeedPost => ({
   talk_commenters: r.talk_commenters,
 });
 
-/** `build_feed(viewer, audience, filter, exclude)`: the reader's ranked list. `shuffle` orders exploration picks. */
+/** `build_feed(viewer, audience, filter, exclude)`: the reader's ranked list. */
 export async function buildFeed(
   db: Db,
   me: string,
@@ -108,11 +107,12 @@ export async function buildFeed(
   filter: Filter,
   exclude: readonly string[],
   c: Config,
-  shuffle: <T>(xs: T[]) => T[] = randomShuffle,
+  _shuffle?: <T>(xs: T[]) => T[],
   pools?: PoolCache,
   /** Filled with each listed post's author, so the caller can ask for names before reading the cards. */
   authors?: Map<string, string>,
 ): Promise<string[]> {
+  void _shuffle;
   const { viewer, now } = await loadViewer(db, me, c);
   const key: AudienceKey = audience === "global" ? { audience } : { audience, universityId: viewer.university_id };
   const pool0 = pools ? await pools.get(db, key, c) : await loadPool(db, key, c);
@@ -129,35 +129,9 @@ export async function buildFeed(
       !viewer.muted.has(p.author_id) &&
       visibleIn(p, viewer, now),
   );
-  const pool = scorePool(posts, reader, Math.max(w.score_pool, 1)).filter((p) => p.stage !== "seed" || inSeedAudience(p, reader));
-  const candidates = pool
-    .map((p) => ({ id: p.id, author_id: p.author_id, score: score(p, reader, now, c), created_at: p.created_at }))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, w.candidates);
-  const taken = new Set(candidates.map((x) => x.id));
-  const explore = shuffle(
-    posts.filter(
-      (p) =>
-        p.stage === "seed" &&
-        p.created_at.getTime() > now.getTime() - w.exploration_max_hours * 3_600_000 &&
-        p.author_id !== me &&
-        !taken.has(p.id) &&
-        !reader.seen.has(p.id),
-    ),
-  )
-    .slice(0, Math.floor(candidates.length / Math.max(w.exploration_every - 1, 1)) + 2)
-    .map((p) => p.id);
+  const candidates = selectFeedCandidates(posts, reader, now, c);
   if (authors) for (const p of posts) authors.set(p.id, p.author_id);
-  return orderFeed(candidates, explore, c);
-}
-
-function randomShuffle<T>(xs: T[]): T[] {
-  const out = [...xs];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [out[i], out[j]] = [out[j]!, out[i]!];
-  }
-  return out;
+  return orderFeed(candidates, [], c);
 }
 
 export interface FeedPageResult {

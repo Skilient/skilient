@@ -70,8 +70,9 @@ export const DEFAULTS = {
     credible_penalty_factor: 2,
   },
   "feed.stages": {
-    seed_hours: 2,
-    seed_views: 30,
+    // UX-103: 2-hour seed gating removed so new posts at small universities are visible right away.
+    seed_hours: 0,
+    seed_views: 0,
     full_answers: 5,
     held_reports: 3,
     boost_answers: 10,

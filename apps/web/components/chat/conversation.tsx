@@ -17,7 +17,7 @@ import {
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { Avatar, Button, FieldError, Input, Textarea, useOptionalToast } from "@/components/ui";
 import {
   deleteMessage,
@@ -76,6 +76,18 @@ interface Row {
 const TYPING_SHOWN_MS = 4_000;
 const TYPING_EVERY_MS = 3_000;
 
+function subscribeOnline(listener: () => void) {
+  window.addEventListener("online", listener);
+  window.addEventListener("offline", listener);
+  return () => {
+    window.removeEventListener("online", listener);
+    window.removeEventListener("offline", listener);
+  };
+}
+
+const getOnlineSnapshot = () => (typeof navigator === "undefined" ? true : navigator.onLine);
+const getOnlineServerSnapshot = () => true;
+
 function excerptOf(m: Pick<ChatMessage, "body" | "deleted"> & { shared?: ChatMessage["shared"] }): string {
   if (m.deleted) return "Message deleted";
   return m.body ? m.body.slice(0, 140) : m.shared ? "Shared a post" : "Image";
@@ -110,8 +122,9 @@ export function Conversation({
 }) {
   const router = useRouter();
   const [items, setItems] = useState<Item[]>(() => initial.map((m) => ({ ...m, status: "sent" as const })));
-  const [online, setOnline] = useState(true);
+  const online = useSyncExternalStore(subscribeOnline, getOnlineSnapshot, getOnlineServerSnapshot);
   const [muted, setMuted] = useState(thread.muted);
+  const [mutePending, startMuteTransition] = useTransition();
   const [pins, setPins] = useState(initialPins);
   const [receipt, setReceipt] = useState(initialReceipt);
   const [typing, setTyping] = useState<Record<string, number>>({});
@@ -150,10 +163,6 @@ export function Conversation({
   // `pins.changed` and `read`; the socket itself carries the typing signal. Every ping that holds no data
   // makes this tab re-read through messaging, which applies blocks and receipt settings.
   useEffect(() => {
-    const onOffline = () => setOnline(false);
-    const onOnline = () => setOnline(true);
-    window.addEventListener("offline", onOffline);
-    window.addEventListener("online", onOnline);
     const topic = `thread:${thread.id}`;
     pingRef.current = () => signal(topic, "typing");
     const stop = subscribe(topic, async (m) => {
@@ -251,8 +260,6 @@ export function Conversation({
     });
     return () => {
       pingRef.current = null;
-      window.removeEventListener("offline", onOffline);
-      window.removeEventListener("online", onOnline);
       stop();
     };
   }, [thread.id, meId, markRead, scrollDown]);
@@ -280,7 +287,8 @@ export function Conversation({
         imageWidth: null,
         imageHeight: null,
         createdAt: now,
-        timeLabel: clockTime(now),
+        // No delivered timestamp until the server confirms (UX-079).
+        timeLabel: "",
         edited: false,
         deleted: false,
         replyTo: quoted,
@@ -297,7 +305,8 @@ export function Conversation({
     form.set("body", body);
     if (quoted) form.set("replyTo", quoted.id);
     if (image) form.set("image", image);
-    const result = await sendMessage(form).catch(() => null);
+    const result =
+      typeof navigator !== "undefined" && !navigator.onLine ? null : await sendMessage(form).catch(() => null);
     if (result?.ok) setSentOne(true);
     setItems((prev) => {
       if (!result?.ok) {
@@ -309,7 +318,15 @@ export function Conversation({
         ? prev.filter((m) => m.clientId !== clientId)
         : prev.map((m) =>
             m.clientId === clientId
-              ? { ...m, id: result.data.id, clientId: undefined, status: "sent" as const, createdAt: result.data.createdAt, imageUrl: result.data.imageUrl ?? m.imageUrl }
+              ? {
+                  ...m,
+                  id: result.data.id,
+                  clientId: undefined,
+                  status: "sent" as const,
+                  createdAt: result.data.createdAt,
+                  timeLabel: clockTime(result.data.createdAt),
+                  imageUrl: result.data.imageUrl ?? m.imageUrl,
+                }
               : m,
           );
     });
@@ -341,14 +358,14 @@ export function Conversation({
   const title =
     thread.type === "group" ? (
       thread.ventureId ? (
-        <Link href={`/ventures/${thread.ventureId}` as Route} className="underline-offset-4 hover:underline">
+        <Link href={`/ventures/${thread.ventureId}` as Route} className="inline-flex min-h-7 items-center underline-offset-4 hover:underline">
           {thread.title}
         </Link>
       ) : (
         thread.title
       )
     ) : thread.username ? (
-      <Link href={`/profile/${thread.username}` as Route} className="underline-offset-4 hover:underline">
+      <Link href={`/profile/${thread.username}` as Route} className="inline-flex min-h-7 items-center underline-offset-4 hover:underline">
         {thread.title}
       </Link>
     ) : (
@@ -366,7 +383,7 @@ export function Conversation({
     <section className="neu-card flex h-[calc(100dvh-9rem)] min-h-[420px] flex-col overflow-hidden" aria-labelledby="thread-title">
       <header className="flex items-center justify-between gap-3 border-b border-border-muted px-4 py-3">
         <div className="flex min-w-0 items-center gap-3">
-          <Link href="/chat" className="text-body-sm text-text-secondary underline-offset-4 hover:underline md:hidden">
+          <Link href="/chat" className="inline-flex min-h-8 items-center text-body-sm text-text-secondary underline-offset-4 hover:underline md:hidden">
             All chats
           </Link>
           {thread.type === "group" ? <UsersThree aria-hidden weight="bold" className="size-5 shrink-0 text-text-secondary" /> : null}
@@ -381,17 +398,20 @@ export function Conversation({
           <Button
             variant="ghost"
             size="sm"
+            loading={mutePending}
             aria-pressed={muted}
-            onClick={async () => {
-              const result = await muteThread(thread.id, muted ? 0 : 8760);
-              if (result.ok) {
-                setMuted(!muted);
-                router.refresh();
-              }
-            }}
+            onClick={() =>
+              startMuteTransition(async () => {
+                const result = await muteThread(thread.id, muted ? 0 : 8760);
+                if (result.ok) {
+                  setMuted(!muted);
+                  router.refresh();
+                }
+              })
+            }
           >
             {muted ? <BellSlash aria-hidden weight="bold" className="size-4" /> : <BellSimple aria-hidden weight="bold" className="size-4" />}
-            {muted ? "Unmute" : "Mute"}
+            {mutePending ? (muted ? "Unmuting…" : "Muting…") : muted ? "Unmute" : "Mute"}
           </Button>
         </div>
       </header>
@@ -410,7 +430,7 @@ export function Conversation({
               key={p.messageId}
               type="button"
               onClick={() => jumpTo(p.messageId)}
-              className="flex min-h-6 items-center gap-2 text-left text-body-sm underline-offset-4 hover:underline"
+              className="flex min-h-7 items-center gap-2 text-left text-body-sm underline-offset-4 hover:underline"
             >
               <PushPin aria-hidden weight="fill" className="size-3.5 shrink-0 text-primary" />
               <span className="truncate">
@@ -465,6 +485,10 @@ export function Conversation({
                 canPin={canPin && thread.type === "group"}
                 onJump={jumpTo}
                 onRetry={() => m.retry && void send(m.retry.body, m.retry.image, m.retry.replyTo, m.clientId)}
+                onDiscard={() => {
+                  if (m.imageUrl?.startsWith("blob:")) URL.revokeObjectURL(m.imageUrl);
+                  setItems((prev) => prev.filter((x) => (x.clientId ?? x.id) !== (m.clientId ?? m.id)));
+                }}
                 onReply={() => setReplyTo({ id: m.id, senderId: m.senderId, excerpt: excerptOf(m) })}
                 onReacted={(reactions) => {
                   setItems((prev) => prev.map((x) => (x.id === m.id ? { ...x, reactions } : x)));
@@ -585,6 +609,7 @@ function MessageBubble({
   threadId,
   onJump,
   onRetry,
+  onDiscard,
   onReply,
   onReacted,
   onPinned,
@@ -598,6 +623,7 @@ function MessageBubble({
   threadId: string;
   onJump: (id: string) => boolean;
   onRetry: () => void;
+  onDiscard: () => void;
   onReply: () => void;
   onReacted: (reactions: Reaction[]) => void;
   onPinned: (pins: ChatPin[]) => void;
@@ -641,7 +667,7 @@ function MessageBubble({
           <button
             type="button"
             onClick={() => onJump(m.replyTo!.id)}
-            className="mb-1 flex w-full flex-col border-l-2 border-border-strong pl-2 text-left text-caption text-text-secondary"
+            className="mb-1 flex min-h-7 w-full flex-col justify-center border-l-2 border-border-strong pl-2 text-left text-caption text-text-secondary"
             data-testid="reply-quote"
           >
             <span className="font-semibold">{quotedName}</span>
@@ -670,7 +696,7 @@ function MessageBubble({
                 Cancel
               </Button>
               <Button type="submit" size="sm" loading={pending}>
-                Save
+                {pending ? "Saving…" : "Save"}
               </Button>
             </div>
           </form>
@@ -700,7 +726,7 @@ function MessageBubble({
                 aria-label={`${r.emoji} ${r.count}${r.mine ? ", including you" : ""}`}
                 onClick={() => react(r.emoji)}
                 className={cn(
-                  "inline-flex min-h-6 items-center gap-1 rounded-full border px-2 text-caption",
+                  "inline-flex min-h-7 min-w-7 items-center justify-center gap-1 rounded-full border px-2 text-caption",
                   r.mine ? "border-primary bg-primary-subtle" : "border-border-default bg-bg-surface",
                 )}
               >
@@ -720,33 +746,62 @@ function MessageBubble({
           ))}
         </div>
       ) : null}
-      <span className="flex flex-wrap items-center gap-x-2 text-caption text-text-secondary">
-        <time dateTime={m.createdAt}>{m.timeLabel}</time>
-        {m.edited ? <span>· edited</span> : null}
-        {m.pinned ? (
-          <span className="inline-flex items-center gap-0.5">
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-1 text-caption text-text-secondary">
+        {sent ? (
+          <time dateTime={m.createdAt} className="inline-flex min-h-7 items-center px-1">
+            {m.timeLabel}
+          </time>
+        ) : null}
+        {sent && m.edited ? <span className="inline-flex min-h-7 items-center">· edited</span> : null}
+        {sent && m.pinned ? (
+          <span className="inline-flex min-h-7 items-center gap-0.5">
             · <PushPin aria-hidden weight="fill" className="size-3" /> pinned
           </span>
         ) : null}
-        {seen ? <span data-testid="seen">· Seen</span> : null}
-        {m.status === "sending" ? <span>· sending</span> : null}
+        {sent && seen ? (
+          <span className="inline-flex min-h-7 items-center" data-testid="seen">
+            · Seen
+          </span>
+        ) : null}
+        {m.status === "sending" ? (
+          <span role="status" data-testid="message-status" className="inline-flex min-h-7 items-center px-1">
+            Sending…
+          </span>
+        ) : null}
         {m.status === "failed" ? (
           <>
-            <span className="text-text-error">· not sent</span>
-            <button type="button" onClick={onRetry} className="inline-flex min-h-6 items-center gap-1 underline underline-offset-4">
+            <span role="status" data-testid="message-status" className="inline-flex min-h-7 items-center px-1 text-text-error">
+              Not sent yet
+            </span>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="inline-flex min-h-7 min-w-7 items-center justify-center gap-1 rounded-md px-2 font-medium text-text-primary underline underline-offset-4 hover:bg-bg-subtle"
+            >
               <ArrowClockwise aria-hidden weight="bold" className="size-3.5" /> Retry
+            </button>
+            <button
+              type="button"
+              onClick={onDiscard}
+              className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md px-2 text-text-secondary underline-offset-4 hover:bg-bg-subtle hover:text-text-primary hover:underline"
+            >
+              Discard
             </button>
           </>
         ) : null}
         {sent && !editing ? (
           <>
-            <button type="button" className="inline-flex min-h-6 items-center gap-0.5 underline-offset-4 hover:underline" onClick={onReply}>
+            <button
+              type="button"
+              className="inline-flex min-h-7 min-w-7 items-center justify-center gap-1 rounded-md px-2 hover:bg-bg-subtle hover:text-text-primary"
+              onClick={onReply}
+            >
               <ArrowBendUpLeft aria-hidden weight="bold" className="size-3" /> Reply
             </button>
             <button
               type="button"
               aria-expanded={picking}
-              className="inline-flex min-h-6 items-center gap-0.5 underline-offset-4 hover:underline"
+              className="inline-flex min-h-7 min-w-7 items-center justify-center gap-1 rounded-md px-2 hover:bg-bg-subtle hover:text-text-primary"
               onClick={() => setPicking((v) => !v)}
             >
               <Smiley aria-hidden weight="bold" className="size-3" /> React
@@ -754,7 +809,8 @@ function MessageBubble({
             {canPin ? (
               <button
                 type="button"
-                className="min-h-6 underline-offset-4 hover:underline"
+                disabled={pending}
+                className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md px-2 hover:bg-bg-subtle hover:text-text-primary disabled:opacity-50"
                 onClick={() =>
                   startTransition(async () => {
                     const result = await pinMessage(threadId, m.id, !m.pinned);
@@ -768,17 +824,29 @@ function MessageBubble({
             ) : null}
           </>
         ) : null}
-        {!mine && sent && !editing ? <ReportButton targetType="message" targetId={m.id} earlier={earlier} compact /> : null}
+        {!mine && sent && !editing ? (
+          <ReportButton
+            targetType="message"
+            targetId={m.id}
+            earlier={earlier}
+            compact
+            className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md px-2 hover:bg-bg-subtle hover:text-text-primary"
+          />
+        ) : null}
         {mine && sent && !editing ? (
           <>
             {m.body ? (
-              <button type="button" className="min-h-6 underline-offset-4 hover:underline" onClick={() => setEditing(true)}>
+              <button
+                type="button"
+                className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md px-2 hover:bg-bg-subtle hover:text-text-primary"
+                onClick={() => setEditing(true)}
+              >
                 Edit
               </button>
             ) : null}
             <button
               type="button"
-              className="min-h-6 underline-offset-4 hover:underline"
+              className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md px-2 hover:bg-bg-subtle hover:text-text-primary"
               onClick={() => {
                 setError(null);
                 setPendingDelete(true);
@@ -813,7 +881,7 @@ function MessageBubble({
             </button>
           </>
         ) : null}
-      </span>
+      </div>
       {error ? <FieldError>{error}</FieldError> : null}
     </>
   );
@@ -885,7 +953,7 @@ function Composer({
             <span className="font-semibold">Replying to {replyName}</span>
             <span className="line-clamp-1 text-text-secondary">{replyTo.excerpt}</span>
           </span>
-          <button type="button" aria-label="Cancel reply" onClick={onCancelReply} className="inline-flex size-6 items-center justify-center rounded-full hover:bg-bg-muted">
+          <button type="button" aria-label="Cancel reply" onClick={onCancelReply} className="inline-flex size-7 items-center justify-center rounded-full hover:bg-bg-muted">
             <X aria-hidden weight="bold" className="size-3.5" />
           </button>
         </div>

@@ -60,27 +60,35 @@ type ComposerProps = {
 export function Composer(props: ComposerProps) {
   const mounted = useMounted();
   if (!mounted) {
-    return <div aria-hidden className="h-[228px] rounded-lg border border-border-default bg-bg-surface" data-testid="composer-placeholder" />;
+    return <div aria-hidden className="h-[68px] rounded-lg border border-border-default bg-bg-surface" data-testid="composer-placeholder" />;
   }
   return <ComposerForm {...props} draft={readDraft(`sk:draft:${props.userId}`)} />;
 }
 
 /**
- * Composer (PRD 5.6, 5.28). The text draft saves to this browser as you type (images
- * aren't kept). Every limit is checked again on the server.
+ * Composer (PRD 5.6, 5.28). Collapses to a compact single-row prompt by default on /feed
+ * and expands when clicked or focused. The text draft saves to this browser as you type
+ * (images aren't kept). Every limit is checked again on the server.
  */
 function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = false, societies = [], draft }: ComposerProps & { draft: Draft | null }) {
   const router = useRouter();
   const id = useId();
   const draftKey = `sk:draft:${userId}`;
   const fileInput = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const restoredKind: Kind =
     draft?.kind && KINDS.some((k) => k.value === draft.kind) && (draft.kind !== "announcement" || isStaff) && (draft.kind !== "invite" || ventures.length)
       ? draft.kind
       : "general";
+  const initialBody = draft?.body ?? "";
+  const initialOptions =
+    Array.isArray(draft?.options) && draft.options.length >= 2 && draft.options.length <= 4 ? draft.options : ["", ""];
+  const hasRestoredDraft =
+    initialBody.trim().length > 0 || (restoredKind === "poll" && initialOptions.some((o) => o.trim().length > 0));
+  const [expanded, setExpanded] = useState(hasRestoredDraft);
   const [kind, setKind] = useState<Kind>(restoredKind);
   const [audience, setAudience] = useState<"university" | "global">(draft?.audience ?? defaultAudience);
-  const [body, setBody] = useState(draft?.body ?? "");
+  const [body, setBody] = useState(initialBody);
   const [images, setImages] = useState<{ file: File; url: string }[]>([]);
   const [ventureId, setVentureId] = useState(
     draft?.ventureId && ventures.some((v) => v.id === draft.ventureId) ? draft.ventureId : (ventures[0]?.id ?? ""),
@@ -88,9 +96,7 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
   const [asSociety, setAsSociety] = useState(
     draft?.asSociety && societies.some((s) => s.id === draft.asSociety) ? draft.asSociety : "",
   );
-  const [options, setOptions] = useState(
-    Array.isArray(draft?.options) && draft.options.length >= 2 && draft.options.length <= 4 ? draft.options : ["", ""],
-  );
+  const [options, setOptions] = useState(initialOptions);
   const [days, setDays] = useState(typeof draft?.days === "number" && draft.days >= 1 && draft.days <= 7 ? draft.days : 3);
   const [pinDays, setPinDays] = useState(0);
   const [error, setError] = useState<{ message: string; fields?: Record<string, string>; requestId?: string } | null>(null);
@@ -124,10 +130,43 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
   const globalAllowed = !society && (kind !== "invite" || selectedVenture?.visibility === "public");
   const universityAllowed = !graduate || Boolean(society);
   const effective: "university" | "global" = society ? "university" : graduate ? "global" : globalAllowed ? audience : "university";
+  const hasDraftContent =
+    body.trim().length > 0 ||
+    images.length > 0 ||
+    (kind === "poll" && options.some((o) => o.trim().length > 0));
+  const isExpanded = expanded || hasDraftContent || Boolean(preparing) || submitting || queuedOffline || Boolean(error);
+  const canCollapse = isExpanded && !hasDraftContent && !preparing && !submitting && !queuedOffline;
+  const canSubmit =
+    kind === "poll"
+      ? body.trim().length > 0 && options.filter((o) => o.trim().length > 0).length >= 2
+      : kind === "announcement"
+        ? body.trim().length > 0
+        : body.trim().length > 0 || images.length > 0;
+  const submitHint = !canSubmit && !preparing && !submitting
+    ? kind === "poll"
+      ? "Add a question and at least 2 options to post."
+      : kind === "announcement"
+        ? "Write an announcement to post."
+        : "Write something or add a photo to post."
+    : null;
+  const audienceNote =
+    kind === "announcement"
+      ? "Platform news, seen by everyone"
+      : society
+        ? `Posted as ${society.name} to your university's feed.`
+        : effective === "university"
+          ? !globalAllowed
+            ? "Visible only to students at your university (this venture isn't public)."
+            : "Visible only to students at your university."
+          : graduate
+            ? "Graduates post to the Global Feed — visible to students across all universities."
+            : "Visible to students across all universities on Skilient.";
 
   async function addFiles(list: FileList | null) {
     if (!list?.length || submitting) return;
+    setExpanded(true);
     setError(null);
+    setNotice(null);
     setQueuedOffline(false);
     const addedFiles = Array.from(list);
     setPreparing({ done: 1, total: addedFiles.length });
@@ -144,8 +183,21 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
     }
   }
 
+  function openPhotoPicker() {
+    setExpanded(true);
+    setNotice(null);
+    fileInput.current?.click();
+  }
+
+  function collapseComposer() {
+    if (!canCollapse) return;
+    setKind("general");
+    setError(null);
+    setExpanded(false);
+  }
+
   const sendPost = useCallback(async () => {
-    if (inFlightRef.current) return;
+    if (inFlightRef.current || !canSubmit) return;
     inFlightRef.current = true;
     setSubmitting(true);
     setError(null);
@@ -175,6 +227,8 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
       setBody("");
       setImages([]);
       setOptions(["", ""]);
+      setKind("general");
+      setExpanded(false);
       try {
         localStorage.removeItem(draftKey);
       } catch {
@@ -186,7 +240,7 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
       inFlightRef.current = false;
       setSubmitting(false);
     }
-  }, [allowsImages, body, days, draftKey, effective, images, kind, options, pinDays, router, society, ventureId]);
+  }, [allowsImages, body, canSubmit, days, draftKey, effective, images, kind, options, pinDays, router, society, ventureId]);
 
   useEffect(() => {
     if (!queuedOffline) return;
@@ -203,31 +257,75 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
   }
 
   const fieldError = (name: string) => error?.fields?.[name];
+  const photoButtonLabel = preparing
+    ? "Preparing photo…"
+    : images.length === 0
+      ? "Add photo"
+      : images.length >= 4
+        ? "Max 4 photos"
+        : `Add photo (${images.length}/4)`;
 
   return (
-    <form method="post" onSubmit={submit} noValidate className="flex flex-col gap-4 rounded-lg border border-border-default bg-bg-surface p-4" aria-label="New post" data-testid="composer" data-tour="composer">
-      <div role="radiogroup" aria-label="Post type" className="flex flex-wrap gap-2">
-        {kinds.map((k) => (
-          <button
-            key={k.value}
-            type="button"
-            role="radio"
-            aria-checked={kind === k.value}
-            onClick={() => {
-              setKind(k.value);
-              setError(null);
-            }}
-            className={cn(
-              "h-9 rounded-md border px-3 text-body-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
-              kind === k.value ? "border-primary bg-primary-subtle text-text-primary" : "border-border-default text-text-secondary hover:border-border-strong",
-            )}
-          >
-            {k.label}
-          </button>
-        ))}
-      </div>
+    <form
+      method="post"
+      onSubmit={submit}
+      noValidate
+      className={cn(
+        "flex flex-col rounded-lg border border-border-default bg-bg-surface",
+        isExpanded ? "gap-4 p-4" : "gap-2 p-3",
+      )}
+      aria-label="New post"
+      data-testid="composer"
+      data-tour="composer"
+      data-expanded={isExpanded ? "true" : "false"}
+    >
+      {allowsImages ? (
+        <input
+          ref={fileInput}
+          id={`${id}-images`}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          multiple
+          className="sr-only"
+          tabIndex={-1}
+          aria-label="Add photos"
+          onChange={(e) => void addFiles(e.target.files)}
+          disabled={images.length >= 4 || Boolean(preparing) || submitting}
+          data-testid="post-images"
+        />
+      ) : null}
 
-      {error && !error.fields ? (
+      {isExpanded ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div role="radiogroup" aria-label="Post type" className="flex flex-wrap gap-2">
+            {kinds.map((k) => (
+              <button
+                key={k.value}
+                type="button"
+                role="radio"
+                aria-checked={kind === k.value}
+                onClick={() => {
+                  setKind(k.value);
+                  setError(null);
+                }}
+                className={cn(
+                  "h-9 rounded-md border px-3 text-body-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
+                  kind === k.value ? "border-primary bg-primary-subtle text-text-primary" : "border-border-default text-text-secondary hover:border-border-strong",
+                )}
+              >
+                {k.label}
+              </button>
+            ))}
+          </div>
+          {canCollapse ? (
+            <Button type="button" variant="ghost" size="sm" onClick={collapseComposer} data-testid="composer-collapse">
+              Collapse
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {isExpanded && error && !error.fields ? (
         <FormAlert requestId={error.requestId}>
           <span>{error.message}</span>
           {queuedOffline ? (
@@ -248,7 +346,7 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
         </FormAlert>
       ) : null}
 
-      {canPostAsSociety ? (
+      {isExpanded && canPostAsSociety ? (
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${id}-as`}>Post as</Label>
@@ -276,7 +374,7 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
         </div>
       ) : null}
 
-      {kind === "invite" ? (
+      {isExpanded && kind === "invite" ? (
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${id}-venture`}>Venture</Label>
           <select
@@ -295,29 +393,72 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
         </div>
       ) : null}
 
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`${id}-body`}>{kind === "poll" ? "Question" : "What's on your mind?"}</Label>
+      <div className={cn(isExpanded ? "flex flex-col gap-1.5" : "flex items-center gap-2")}>
+        <Label htmlFor={`${id}-body`} className={isExpanded ? undefined : "sr-only"}>
+          {kind === "poll" ? "Question" : "What's on your mind?"}
+        </Label>
         <Textarea
+          ref={textareaRef}
           id={`${id}-body`}
           value={body}
+          onFocus={() => {
+            if (!isExpanded) {
+              setExpanded(true);
+              setNotice(null);
+            }
+          }}
+          onClick={() => {
+            if (!isExpanded) {
+              setExpanded(true);
+              setNotice(null);
+            }
+          }}
           onChange={(e) => {
+            if (!isExpanded) setExpanded(true);
             setBody(e.target.value);
+            if (notice) setNotice(null);
             if (queuedOffline) setQueuedOffline(false);
           }}
-          rows={kind === "poll" ? 2 : 4}
+          placeholder={
+            kind === "poll"
+              ? "Ask a question…"
+              : isExpanded
+                ? allowsImages
+                  ? "Share an update, or just add a photo…"
+                  : "Write your announcement…"
+                : "What's on your mind?"
+          }
+          rows={isExpanded ? (kind === "poll" ? 2 : 4) : 1}
           maxLength={2000}
+          aria-expanded={isExpanded}
           aria-invalid={fieldError("body") ? true : undefined}
-          aria-describedby={`${id}-count`}
+          aria-describedby={isExpanded ? `${id}-count` : undefined}
+          className={cn(!isExpanded && "min-h-10 flex-1 resize-none py-2")}
         />
-        <div className="flex justify-between gap-2">
-          {fieldError("body") ? <FieldError>{fieldError("body")}</FieldError> : <span />}
-          <span id={`${id}-count`} className="text-caption text-text-secondary tabular-nums">
-            {body.length}/2,000
-          </span>
-        </div>
+        {!isExpanded && allowsImages ? (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={openPhotoPicker}
+            className="shrink-0"
+            data-testid="composer-add-photo-collapsed"
+          >
+            <ImageSquare aria-hidden weight="bold" className="size-4" />
+            Add photo
+          </Button>
+        ) : null}
+        {isExpanded ? (
+          <div className="flex justify-between gap-2">
+            {fieldError("body") ? <FieldError>{fieldError("body")}</FieldError> : <span />}
+            <span id={`${id}-count`} className="text-caption text-text-secondary tabular-nums">
+              {body.length}/2,000
+            </span>
+          </div>
+        ) : null}
       </div>
 
-      {kind === "poll" ? (
+      {isExpanded && kind === "poll" ? (
         <fieldset className="flex flex-col gap-2">
           <legend className="text-label text-text-secondary uppercase">Options</legend>
           {options.map((o, i) => (
@@ -359,7 +500,7 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
         </fieldset>
       ) : null}
 
-      {kind === "announcement" ? (
+      {isExpanded && kind === "announcement" ? (
         <label className="flex items-center gap-2 text-body-sm">
           Pin to the top for
           <select value={pinDays} onChange={(e) => setPinDays(Number(e.target.value))} className="h-9 rounded-md border border-border-default bg-bg-subtle px-2">
@@ -373,80 +514,119 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
         </label>
       ) : null}
 
-      {allowsImages && images.length ? (
-        <ul className="grid grid-cols-4 gap-2" aria-label="Images to post">
-          {images.map((img, i) => (
-            <li key={img.url} className="relative">
-              {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
-              <img src={img.url} alt="" className="aspect-square w-full rounded-md object-cover" />
+      {isExpanded && allowsImages && images.length > 0 ? (
+        <div className="flex flex-col gap-2 rounded-md border border-border-muted bg-bg-subtle/60 p-3" data-testid="composer-photo-tray">
+          <div className="flex items-center justify-between gap-2 text-caption text-text-secondary">
+            <span>
+              {submitting
+                ? `Uploading ${images.length} ${images.length === 1 ? "photo" : "photos"}…`
+                : `${images.length} ${images.length === 1 ? "photo" : "photos"} ready to post`}
+            </span>
+            {images.length < 4 && !submitting ? (
               <button
                 type="button"
-                aria-label={`Remove image ${i + 1}`}
-                disabled={submitting}
-                onClick={() => {
-                  setImages(images.filter((_, j) => j !== i));
-                  if (queuedOffline) setQueuedOffline(false);
-                }}
-                className="absolute top-1 right-1 inline-flex size-7 items-center justify-center rounded-full bg-bg-page/90 text-text-primary focus-visible:outline-2 focus-visible:outline-focus-ring disabled:opacity-50"
+                onClick={openPhotoPicker}
+                disabled={Boolean(preparing)}
+                className="font-semibold text-text-primary underline underline-offset-4 hover:text-primary disabled:opacity-50"
               >
-                <X aria-hidden weight="bold" className="size-4" />
+                Add another
               </button>
-            </li>
-          ))}
-        </ul>
+            ) : null}
+          </div>
+          <ul className="grid grid-cols-4 gap-2" aria-label="Images to post">
+            {images.map((img, i) => (
+              <li key={img.url} className="relative overflow-hidden rounded-md">
+                {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
+                <img
+                  src={img.url}
+                  alt={`Photo ${i + 1} preview`}
+                  className={cn("aspect-square w-full rounded-md object-cover", submitting && "opacity-60")}
+                />
+                {submitting ? (
+                  <span className="absolute inset-x-1 bottom-1 rounded bg-bg-page/90 px-1.5 py-0.5 text-center text-[11px] font-semibold text-text-primary">
+                    Uploading…
+                  </span>
+                ) : null}
+                <button
+                  type="button"
+                  aria-label={`Remove image ${i + 1}`}
+                  disabled={submitting}
+                  onClick={() => {
+                    setImages(images.filter((_, j) => j !== i));
+                    if (queuedOffline) setQueuedOffline(false);
+                  }}
+                  className="absolute top-1 right-1 inline-flex size-7 items-center justify-center rounded-full bg-bg-page/90 text-text-primary focus-visible:outline-2 focus-visible:outline-focus-ring disabled:opacity-50"
+                >
+                  <X aria-hidden weight="bold" className="size-4" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-muted pt-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {allowsImages ? (
-            <>
-              <input
-                ref={fileInput}
-                id={`${id}-images`}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                multiple
-                className="sr-only"
-                tabIndex={-1}
-                aria-label="Add images"
-                onChange={(e) => void addFiles(e.target.files)}
-                disabled={images.length >= 4 || Boolean(preparing) || submitting}
-                data-testid="post-images"
-              />
-              <Button type="button" variant="ghost" size="sm" loading={Boolean(preparing)} disabled={images.length >= 4 || submitting} onClick={() => fileInput.current?.click()}>
-                <ImageSquare aria-hidden weight="bold" className="size-4" />
-                Images ({images.length}/4)
-              </Button>
-            </>
-          ) : null}
-          {kind !== "announcement" ? (
-            <div role="radiogroup" aria-label="Who sees it" className="flex overflow-hidden rounded-md border border-border-default">
-              {(["university", "global"] as const).map((a) => (
-                <button
-                  key={a}
+      {isExpanded ? (
+        <div className="flex flex-col gap-2 border-t border-border-muted pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {allowsImages ? (
+                <Button
                   type="button"
-                  role="radio"
-                  aria-checked={effective === a}
-                  disabled={(a === "global" && !globalAllowed) || (a === "university" && !universityAllowed)}
-                  title={a === "university" && !universityAllowed ? "Graduates post to the Global Feed" : undefined}
-                  onClick={() => setAudience(a)}
-                  className={cn(
-                    "h-9 px-3 text-body-sm font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring disabled:opacity-50",
-                    effective === a ? "bg-primary-subtle text-text-primary" : "text-text-secondary",
-                  )}
+                  variant="secondary"
+                  size="sm"
+                  loading={Boolean(preparing)}
+                  disabled={images.length >= 4 || submitting}
+                  onClick={openPhotoPicker}
+                  data-testid="composer-add-photo"
                 >
-                  {a === "university" ? "University" : "Global"}
-                </button>
-              ))}
+                  <ImageSquare aria-hidden weight="bold" className="size-4" />
+                  {photoButtonLabel}
+                </Button>
+              ) : null}
+              {kind !== "announcement" ? (
+                <div role="radiogroup" aria-label="Who sees it" className="flex overflow-hidden rounded-md border border-border-default">
+                  {(["university", "global"] as const).map((a) => (
+                    <button
+                      key={a}
+                      type="button"
+                      role="radio"
+                      aria-checked={effective === a}
+                      disabled={(a === "global" && !globalAllowed) || (a === "university" && !universityAllowed)}
+                      title={a === "university" && !universityAllowed ? "Graduates post to the Global Feed" : undefined}
+                      onClick={() => setAudience(a)}
+                      className={cn(
+                        "h-9 px-3 text-body-sm font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring disabled:opacity-50",
+                        effective === a ? "bg-primary-subtle text-text-primary" : "text-text-secondary",
+                      )}
+                    >
+                      {a === "university" ? "University" : "Global"}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
             </div>
-          ) : (
-            <span className="text-body-sm text-text-secondary">Platform news, seen by everyone</span>
-          )}
+            <Button
+              type="submit"
+              loading={submitting}
+              disabled={Boolean(preparing) || submitting || !canSubmit}
+              aria-describedby={submitHint ? `${id}-submit-hint` : undefined}
+            >
+              {preparing ? "Preparing…" : submitting ? (allowsImages && images.length > 0 ? "Uploading…" : "Posting…") : "Post"}
+            </Button>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <p className="text-caption text-text-secondary" data-testid="composer-audience-note">
+              {audienceNote}
+            </p>
+            {submitHint ? (
+              <p id={`${id}-submit-hint`} className="text-caption text-text-secondary" data-testid="composer-submit-hint">
+                {submitHint}
+              </p>
+            ) : null}
+          </div>
         </div>
-        <Button type="submit" loading={submitting} disabled={Boolean(preparing) || submitting}>
-          {preparing ? "Preparing…" : submitting ? (allowsImages && images.length > 0 ? "Uploading…" : "Posting…") : "Post"}
-        </Button>
-      </div>
+      ) : null}
+
       {preparing || submitting ? (
         <div role="status" aria-live="polite" className="flex flex-col gap-1.5 text-body-sm text-text-secondary" data-testid="composer-status">
           <span>

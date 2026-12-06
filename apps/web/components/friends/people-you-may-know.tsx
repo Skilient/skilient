@@ -37,15 +37,14 @@ export function PeopleYouMayKnow({
   const router = useRouter();
   const pendingKey = pendingUsernames.map((u) => u.toLowerCase()).sort().join("\u0000");
   const pendingSet = useMemo(() => new Set(pendingKey ? pendingKey.split("\u0000") : []), [pendingKey]);
-  const [people, setPeople] = useState(() => initial.filter((p) => !pendingSet.has(p.username.toLowerCase())));
+  const [dismissed, setDismissed] = useState<readonly string[]>([]);
+  const people = useMemo(
+    () => initial.filter((p) => !pendingSet.has(p.username.toLowerCase()) && !dismissed.includes(p.username)),
+    [initial, pendingSet, dismissed],
+  );
   const [error, setError] = useState<string | null>(null);
   const toast = useOptionalToast();
   const pendingTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-
-  // Keep suggestions in sync when server data refreshes (e.g. after sending a request via AddByUsername, UX-032).
-  useEffect(() => {
-    setPeople(initial.filter((p) => !pendingSet.has(p.username.toLowerCase()) && !pendingTimers.current.has(p.username)));
-  }, [initial, pendingSet]);
 
   useEffect(() => {
     const timers = pendingTimers.current;
@@ -58,20 +57,15 @@ export function PeopleYouMayKnow({
     };
   }, []);
 
-  const dismiss = (person: SuggestionView, index: number) => {
+  const dismiss = (person: SuggestionView) => {
     setError(null);
-    setPeople((list) => list.filter((x) => x.username !== person.username));
+    setDismissed((list) => (list.includes(person.username) ? list : [...list, person.username]));
     const timer = setTimeout(async () => {
       pendingTimers.current.delete(person.username);
       const r = await safeAction(() => dismissSuggestion({ username: person.username }));
       if (!r.ok) {
         setError(r.message);
-        setPeople((list) => {
-          if (list.some((x) => x.username === person.username)) return list;
-          const next = [...list];
-          next.splice(Math.min(index, next.length), 0, person);
-          return next;
-        });
+        setDismissed((list) => list.filter((u) => u !== person.username));
       }
     }, 5000);
     pendingTimers.current.set(person.username, timer);
@@ -87,12 +81,7 @@ export function PeopleYouMayKnow({
             clearTimeout(active);
             pendingTimers.current.delete(person.username);
           }
-          setPeople((list) => {
-            if (list.some((x) => x.username === person.username)) return list;
-            const next = [...list];
-            next.splice(Math.min(index, next.length), 0, person);
-            return next;
-          });
+          setDismissed((list) => list.filter((u) => u !== person.username));
         },
       },
     });
@@ -109,7 +98,7 @@ export function PeopleYouMayKnow({
         </p>
       ) : (
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {people.map((p, index) => (
+          {people.map((p) => (
             <li key={p.username} className="neu-tile flex items-start gap-3 p-4" data-testid="pymk-card">
               <Avatar name={p.name} src={p.avatarUrl} size="md" />
               <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -129,7 +118,7 @@ export function PeopleYouMayKnow({
                 className="neu-icon-btn size-11 shrink-0 text-text-secondary hover:text-text-primary"
                 aria-label={`Dismiss ${p.name}`}
                 data-testid="pymk-dismiss"
-                onClick={() => dismiss(p, index)}
+                onClick={() => dismiss(p)}
               >
                 <X aria-hidden weight="bold" className="size-4" />
               </button>

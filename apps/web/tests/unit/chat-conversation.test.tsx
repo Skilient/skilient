@@ -5,6 +5,8 @@ import type { ChatMessage, ChatPerson, ThreadRow } from "@/lib/data/chat";
 
 const sendMessage = vi.fn();
 const muteThread = vi.fn();
+const deleteMessage = vi.fn();
+const openDm = vi.fn();
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
@@ -18,12 +20,13 @@ vi.mock("@/lib/realtime/client", () => ({
 vi.mock("@/lib/actions/chat", () => ({
   sendMessage: (...args: unknown[]) => sendMessage(...args),
   muteThread: (...args: unknown[]) => muteThread(...args),
+  openDm: (...args: unknown[]) => openDm(...args),
   markThreadRead: vi.fn().mockResolvedValue({ ok: true, data: undefined }),
   loadLatestMessages: vi.fn().mockResolvedValue({ ok: true, data: [] }),
   loadPins: vi.fn().mockResolvedValue({ ok: true, data: [] }),
   loadReactions: vi.fn().mockResolvedValue({ ok: true, data: {} }),
   loadReceipt: vi.fn().mockResolvedValue({ ok: true, data: null }),
-  deleteMessage: vi.fn().mockResolvedValue({ ok: true, data: undefined }),
+  deleteMessage: (...args: unknown[]) => deleteMessage(...args),
   editMessage: vi.fn().mockResolvedValue({ ok: true, data: undefined }),
   pinMessage: vi.fn().mockResolvedValue({ ok: true, data: [] }),
   searchChats: vi.fn().mockResolvedValue({ ok: true, data: [] }),
@@ -40,6 +43,8 @@ vi.mock("@/components/pwa/push-offer", () => ({
 }));
 
 import { Conversation } from "@/components/chat/conversation";
+import { NewMessagePicker } from "@/components/chat/new-message-picker";
+import { Toaster } from "@/components/ui/toast";
 
 const THREAD: ThreadRow = {
   id: "thread-1",
@@ -98,6 +103,9 @@ describe("Chat Conversation sending/failure states and tap targets (UX-079, UX-0
   beforeEach(() => {
     sendMessage.mockReset();
     muteThread.mockReset();
+    deleteMessage.mockReset();
+    deleteMessage.mockResolvedValue({ ok: true, data: undefined });
+    openDm.mockReset();
     setOnline(true);
     Element.prototype.scrollIntoView = vi.fn();
   });
@@ -214,5 +222,159 @@ describe("Chat Conversation sending/failure states and tap targets (UX-079, UX-0
     });
     fireEvent.click(within(screen.getAllByTestId("message")[1]).getByRole("button", { name: "Discard" }));
     expect(screen.getAllByTestId("message")).toHaveLength(1);
+  });
+});
+
+describe("Chat message delete 4s Undo toast and Mute toast (UX-033, UX-108)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    cleanup();
+  });
+
+  beforeEach(() => {
+    muteThread.mockReset();
+    deleteMessage.mockReset();
+    deleteMessage.mockResolvedValue({ ok: true, data: null });
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  const MY_MESSAGE: ChatMessage = {
+    ...INITIAL[0]!,
+    id: "m-mine",
+    senderId: "me",
+    body: "Delete me carefully",
+  };
+
+  it("shows a 4s Undo toast on delete and restores the message if Undo is clicked (UX-033)", () => {
+    vi.useFakeTimers();
+
+    render(
+      <Toaster>
+        <Conversation
+          thread={THREAD}
+          people={PEOPLE}
+          initial={[MY_MESSAGE]}
+          hasOlder={false}
+          meId="me"
+          initialPins={[]}
+          initialReceipt={null}
+          canPin={false}
+        />
+      </Toaster>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(screen.queryByText("Delete me carefully")).toBeNull();
+    expect(within(screen.getByTestId("message")).getByText("Message deleted")).toBeInTheDocument();
+    expect(deleteMessage).not.toHaveBeenCalled();
+
+    const toastCard = screen.getByTestId("toast-card");
+    expect(within(toastCard).getByText("Message deleted")).toBeInTheDocument();
+    fireEvent.click(within(toastCard).getByRole("button", { name: "Undo" }));
+
+    expect(screen.getByText("Delete me carefully")).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(deleteMessage).not.toHaveBeenCalled();
+  });
+
+  it("commits deleteMessage after 4 seconds when Undo is not clicked (UX-033)", async () => {
+    vi.useFakeTimers();
+
+    render(
+      <Toaster>
+        <Conversation
+          thread={THREAD}
+          people={PEOPLE}
+          initial={[MY_MESSAGE]}
+          hasOlder={false}
+          meId="me"
+          initialPins={[]}
+          initialReceipt={null}
+          canPin={false}
+        />
+      </Toaster>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(deleteMessage).not.toHaveBeenCalled();
+
+    await act(async () => {
+      vi.advanceTimersByTime(4000);
+    });
+    expect(deleteMessage).toHaveBeenCalledWith("m-mine");
+  });
+
+  it("toasts a clear confirmation when muting and unmuting a chat (UX-108)", async () => {
+    muteThread.mockResolvedValue({ ok: true, data: null });
+
+    render(
+      <Toaster>
+        <Conversation
+          thread={THREAD}
+          people={PEOPLE}
+          initial={INITIAL}
+          hasOlder={false}
+          meId="me"
+          initialPins={[]}
+          initialReceipt={null}
+          canPin={false}
+        />
+      </Toaster>,
+    );
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Mute" }));
+    });
+    expect(muteThread).toHaveBeenCalledWith("thread-1", 8760);
+    expect(screen.getByText("Muted. You won't be notified about this chat. Unmute any time.")).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Unmute" }));
+    });
+    expect(muteThread).toHaveBeenCalledWith("thread-1", 0);
+    expect(screen.getByText("Unmuted. You'll be notified about new messages in this chat.")).toBeInTheDocument();
+  });
+});
+
+describe("NewMessagePicker on /chat (UX-078)", () => {
+  afterEach(cleanup);
+
+  beforeEach(() => {
+    openDm.mockReset();
+  });
+
+  it("filters friends and opens a DM on selection", async () => {
+    openDm.mockResolvedValue({ ok: true, data: null });
+
+    render(
+      <NewMessagePicker
+        friends={[
+          { username: "bina", fullName: "Bina Chatter", department: "CS", graduationYear: 2027, avatarUrl: null },
+          { username: "hamza", fullName: "Hamza Tariq", department: "EE", graduationYear: 2026, avatarUrl: null },
+        ]}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId("new-message-button"));
+    expect(screen.getByText("Bina Chatter")).toBeInTheDocument();
+    expect(screen.getByText("Hamza Tariq")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Filter friends"), { target: { value: "hamza" } });
+    expect(screen.queryByText("Bina Chatter")).toBeNull();
+    expect(screen.getByText("Hamza Tariq")).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Message Hamza Tariq" }));
+    });
+    expect(openDm).toHaveBeenCalledWith("hamza");
+  });
+
+  it("shows a friendly empty state with a link to /friends when the user has no friends", () => {
+    render(<NewMessagePicker friends={[]} />);
+    fireEvent.click(screen.getByTestId("new-message-button"));
+    expect(screen.getByTestId("new-message-empty")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to Friends" })).toHaveAttribute("href", "/friends");
   });
 });

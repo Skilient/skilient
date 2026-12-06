@@ -7,6 +7,7 @@ import { PeopleYouMayKnow } from "@/components/friends/people-you-may-know";
 import { FriendRow, personMeta } from "@/components/friends/friend-row";
 import { ConfirmAction } from "@/components/ventures/confirm-action";
 import { EmptyState } from "@/components/ui";
+import { openDm } from "@/lib/actions/chat";
 import { cancelFriendRequest, respondFriendRequest, unblockUser, unfriend } from "@/lib/actions/friends";
 import { muteUser } from "@/lib/actions/posts";
 import { getCurrentUser } from "@/lib/auth/current-user";
@@ -86,15 +87,24 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
                 avatarUrl={f.avatarUrl}
                 meta={personMeta(f.department, f.graduationYear)}
                 actions={
-                  <ConfirmAction
-                    action={unfriend.bind(null, f.username)}
-                    label="Unfriend"
-                    ariaLabel={`Unfriend ${f.fullName}`}
-                    confirm={{
-                      title: `Unfriend ${f.fullName}?`,
-                      description: "You'll go back to being strangers. Either of you can send a new request later.",
-                    }}
-                  />
+                  <>
+                    <ConfirmAction
+                      action={openDm.bind(null, f.username)}
+                      label="Message"
+                      pendingLabel="Opening…"
+                      variant="secondary"
+                      ariaLabel={`Message ${f.fullName}`}
+                    />
+                    <ConfirmAction
+                      action={unfriend.bind(null, f.username)}
+                      label="Unfriend"
+                      ariaLabel={`Unfriend ${f.fullName}`}
+                      confirm={{
+                        title: `Unfriend ${f.fullName}?`,
+                        description: "You'll go back to being strangers. Either of you can send a new request later.",
+                      }}
+                    />
+                  </>
                 }
               />
             ))}

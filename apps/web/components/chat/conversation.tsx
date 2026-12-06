@@ -121,6 +121,7 @@ export function Conversation({
   canPin: boolean;
 }) {
   const router = useRouter();
+  const toast = useOptionalToast();
   const [items, setItems] = useState<Item[]>(() => initial.map((m) => ({ ...m, status: "sent" as const })));
   const online = useSyncExternalStore(subscribeOnline, getOnlineSnapshot, getOnlineServerSnapshot);
   const [muted, setMuted] = useState(thread.muted);
@@ -402,10 +403,19 @@ export function Conversation({
             aria-pressed={muted}
             onClick={() =>
               startMuteTransition(async () => {
-                const result = await muteThread(thread.id, muted ? 0 : 8760);
+                const nextMuted = !muted;
+                const result = await muteThread(thread.id, nextMuted ? 8760 : 0);
                 if (result.ok) {
-                  setMuted(!muted);
+                  setMuted(nextMuted);
+                  toast({
+                    title: nextMuted
+                      ? "Muted. You won't be notified about this chat. Unmute any time."
+                      : "Unmuted. You'll be notified about new messages in this chat.",
+                    tone: "info",
+                  });
                   router.refresh();
+                } else {
+                  toast({ title: result.message, tone: "error" });
                 }
               })
             }

@@ -37,7 +37,7 @@ export function CvEvidence({ snapshot: s }: { snapshot: CvSnapshotV1 }) {
   const skills = shown.has("skills") ? s.skills : [];
   const projects = shown.has("projects") ? s.projects : [];
   const levels = [...new Set(skills.map((k) => Math.min(4, Math.max(2, k.level))))].sort((a, b) => b - a) as ShownLevel[];
-  const tier = s.standing.tier;
+  const tier = s.standing.tier && s.standing.tier !== "raw" ? s.standing.tier : null;
   const activities = shown.has("activities") ? (s.activities ?? []) : [];
   const others = (["open_source", "endorsements", "credentials"] as const).some((k) => shown.has(k) && s[k].length > 0);
   if (!tier && !projects.length && !skills.length && !others && !activities.length) return null;

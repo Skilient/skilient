@@ -63,6 +63,7 @@ export type MyCv =
       exports: CvExport[];
       tier: CvTier | null;
       canShare: boolean;
+      isSpark: boolean;
       rights: { pdfExport: boolean; templates: boolean; refreshOnDemand: boolean };
       nextRefreshLabel: string;
       username: string;
@@ -174,7 +175,8 @@ export async function getMyCv(): Promise<MyCv> {
       fileDeleted: e.file_deleted,
     })),
     tier,
-    canShare: tier !== null && SPARK_UP.includes(tier),
+    canShare: true,
+    isSpark: tier !== null && SPARK_UP.includes(tier),
     rights: { pdfExport: doc.rights.pdf_export, templates: doc.rights.templates, refreshOnDemand: doc.rights.refresh_on_demand },
     nextRefreshLabel: nextRefreshLabel(),
     username: doc.username ?? "",

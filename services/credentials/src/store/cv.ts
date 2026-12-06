@@ -1,6 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { rateLimit, uuidv7 } from "@skilient/platform";
-import { ALL_SECTIONS, sectionsValid } from "../domain/cv";
+import { ALL_SECTIONS, sectionsValid, validateShareLinkRequest } from "../domain/cv";
 import { refused } from "../refusals";
 import { normaliseCode } from "../signing/sign";
 import { entitled, publish, staffAudit, type Db, type Row, type Tx } from "./db";
@@ -32,15 +32,15 @@ export async function saveSettings(
       show_email = excluded.show_email, visibility = excluded.visibility, updated_at = now()`;
 }
 
-/** `create_share_link(token_hash, label, days)`: Spark and above (`spark`: the handler's tier check), up to 10. */
+/** `create_share_link(token_hash, label, days)`: 1 active expiring link at Raw; up to 10 (with optional no-expiry) at Spark and above (`spark`: handler's tier check). */
 export async function createShareLink(tx: Tx, userId: string, eligible: boolean, spark: boolean, tokenHash: string, label: string | null, days: number | null): Promise<string> {
-  if (!eligible) throw refused("cv_students_only");
-  if (!spark) throw refused("share_spark");
-  if (!HASH.test(tokenHash) || (days !== null && ![7, 30, 90].includes(days))) throw refused("invalid_share_link");
+  const pre = validateShareLinkRequest({ eligible, spark, validHash: HASH.test(tokenHash), days, activeCount: 0 });
+  if (pre) throw refused(pre);
   await tx`select pg_advisory_xact_lock(hashtextextended(${"cv-links:" + userId}, 0))`;
   const [n] = await tx<{ n: number }[]>`
     select count(*)::int as n from credentials.cv_share_links where user_id = ${userId} and revoked_at is null and (expires_at is null or expires_at > now())`;
-  if (n!.n >= 10) throw refused("cv_links_max");
+  const err = validateShareLinkRequest({ eligible, spark, validHash: true, days, activeCount: n!.n });
+  if (err) throw refused(err);
   const id = uuidv7();
   await tx`
     insert into credentials.cv_share_links (id, user_id, token_hash, label, expires_at)

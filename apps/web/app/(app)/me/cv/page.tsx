@@ -100,7 +100,7 @@ export default async function MyCvPage() {
           <h2 id="links-h" className="mb-3 text-h3">
             Share links
           </h2>
-          <ShareLinks links={cv.links} canShare={cv.canShare} paused={cv.settings.visibility === "private"} />
+          <ShareLinks links={cv.links} canShare={cv.canShare} isSpark={cv.isSpark} paused={cv.settings.visibility === "private"} />
         </section>
 
         <section aria-labelledby="export-h" className="rounded-lg border border-border-default bg-bg-surface p-5">

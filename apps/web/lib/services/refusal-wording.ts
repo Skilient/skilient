@@ -557,7 +557,7 @@ export const REFUSAL_WORDING: Record<string, Record<string, readonly [string, st
     "second_officer": ["not_allowed", "a second officer confirms this entry", "42501"],
     "sections": ["invalid_input", "choose at least one section, each once", "22023"],
     "share_link_not_found": ["not_found", "share link not found", "P0002"],
-    "share_spark": ["not_allowed", "share links open at Spark tier", "42501"],
+    "share_spark": ["not_allowed", "Raw tier includes 1 active expiring share link; reach Spark tier for up to 10 links and no-expiry links", "42501"],
     "skilient_mistake": ["precondition", "Skilient entries come from your work itself: report it through Feedback", "55000"],
     "society_not_found": ["not_found", "society not found", "P0002"],
     "staff_only": ["not_allowed", "trust reviewers and moderators only, with two-factor on", "42501"],

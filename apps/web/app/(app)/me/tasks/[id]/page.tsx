@@ -11,7 +11,7 @@ import { formatCode } from "@/lib/cv/signing/sign.ts";
 export const metadata: Metadata = { title: "Proof task" };
 
 const STATUS_TEXT: Partial<Record<string, string>> = {
-  verifying: "We're rescanning your repository. If commits since you started show the skill, the task is done without a peer.",
+  verifying: "We're rescanning your repository. Usually within an hour; if your commits don't show it, a peer checks it.",
   awaiting_peer: "GitHub didn't show it yet, so 3 students with the skill at L2 were asked to check it. A new 3 are asked after 7 days.",
   in_review: "A peer is checking your work against the list.",
   code_check: "A code check about your own code will decide it.",

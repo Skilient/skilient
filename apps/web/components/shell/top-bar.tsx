@@ -93,7 +93,7 @@ export function TopBar() {
   const { notifications } = useNavBadges();
   return (
     <header className="sticky top-0 z-20 bg-bg-page/90 backdrop-blur-md md:static md:bg-transparent md:backdrop-blur-none">
-      <div className="flex h-16 items-center gap-3 px-[var(--page-gutter)]">
+      <div className="flex min-h-16 items-center gap-3 px-[var(--page-gutter)] py-2">
         <Link href="/feed" aria-label="Skilient home" className="shrink-0 rounded-full md:hidden">
           <Image src="/brand/skilient-icon.svg" alt="" width={28} height={28} className="size-7 dark:hidden" />
           <Image src="/brand/skilient-icon-white.svg" alt="" width={28} height={28} className="hidden size-7 dark:block" />

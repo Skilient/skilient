@@ -24,20 +24,20 @@ export function BottomTabs() {
           const count = item.badge ? badges[item.badge] : 0;
           const Icon = item.icon;
           return (
-            <li key={item.key}>
-              <Tooltip label={item.label} description={item.description} placement="top" longPress className="block">
+            <li key={item.key} className="min-w-0">
+              <Tooltip label={item.label} description={item.description} placement="top" longPress className="block min-w-0">
                 <Link
                   href={item.href as Route}
                   aria-current={active ? "page" : undefined}
                   data-tour={`nav-${item.key}`}
                   data-testid={`tab-${item.key}`}
                   className={cn(
-                    "relative flex h-14 flex-col items-center justify-center gap-0.5 rounded-[16px] text-[0.6875rem] font-semibold",
+                    "relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-[16px] px-1 py-1 text-[0.6875rem] leading-tight font-semibold",
                     active ? "bg-bg-surface text-text-primary shadow-[var(--pressed-s)]" : "text-text-secondary",
                   )}
                 >
-                  <Icon aria-hidden weight={active ? "fill" : "bold"} className={cn("size-6", active && "text-[var(--signal-ink)]")} />
-                  {item.label}
+                  <Icon aria-hidden weight={active ? "fill" : "bold"} className={cn("size-6 shrink-0", active && "text-[var(--signal-ink)]")} />
+                  <span className="max-w-full truncate">{item.label}</span>
                   {/* After the label, so the name reads "Openings 4 waiting" (WCAG 2.5.3); drawn on the icon's corner. */}
                   <BadgePill count={count} className="absolute top-0.5 left-[calc(50%+2px)]" srSuffix={item.badge === "chat" ? "unread" : "waiting"} />
                 </Link>

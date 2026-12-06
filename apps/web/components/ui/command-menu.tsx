@@ -110,7 +110,7 @@ export function CommandMenu({
     >
       <DialogPrimitive.Trigger
         className={cn(
-          "neu-well flex h-11 w-full min-w-0 items-center gap-2 rounded-full px-4 text-left text-body text-text-secondary",
+          "neu-well flex min-h-11 w-full min-w-0 items-center gap-2 rounded-full px-4 py-1.5 text-left text-body text-text-secondary",
           "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
           className,
         )}
@@ -119,7 +119,7 @@ export function CommandMenu({
       >
         <MagnifyingGlass aria-hidden weight="bold" className="size-4 shrink-0" />
         <span className="min-w-0 flex-1 truncate">Search or jump to…</span>
-        <kbd className="neu-mono hidden rounded-[6px] px-1.5 py-0.5 shadow-[var(--raised-s)] sm:inline">{isMac ? "⌘K" : "Ctrl K"}</kbd>
+        <kbd className="neu-mono hidden shrink-0 rounded-[6px] px-1.5 py-0.5 shadow-[var(--raised-s)] sm:inline">{isMac ? "⌘K" : "Ctrl K"}</kbd>
       </DialogPrimitive.Trigger>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[var(--scrim)] backdrop-blur-[6px]" />
@@ -133,7 +133,7 @@ export function CommandMenu({
             <label htmlFor={`${listId}-input`} className="sr-only">
               Search or jump to
             </label>
-            <div className="neu-well flex h-12 items-center gap-2 rounded-full px-4">
+            <div className="neu-well flex min-h-12 items-center gap-2 rounded-full px-4 py-1.5">
               <MagnifyingGlass aria-hidden weight="bold" className="size-4 shrink-0 text-text-secondary" />
               <input
                 id={`${listId}-input`}

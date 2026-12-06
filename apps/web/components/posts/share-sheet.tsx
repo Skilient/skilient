@@ -117,7 +117,7 @@ export function ShareSheet({ postId }: { postId: string }) {
             <div className="neu-well flex flex-col items-start gap-2 p-4" data-testid="share-empty">
               <p className="text-body-sm">{q ? "No chat matches." : "No chats yet. Message a friend or join a venture first."}</p>
               {q ? null : (
-                <Link href="/friends" className="text-body-sm font-semibold underline underline-offset-4">
+                <Link href="/friends" className="inline-flex min-h-7 items-center text-body-sm font-semibold underline underline-offset-4">
                   Find friends
                 </Link>
               )}

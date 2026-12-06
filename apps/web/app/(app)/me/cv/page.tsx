@@ -26,7 +26,7 @@ export default async function MyCvPage() {
   const [cv, activities, portals] = await Promise.all([getMyCv(), getCvActivityChoices(), getPortals()]);
   if (cv.state === "not_eligible") {
     return (
-      <main className="mx-auto w-full max-w-[680px] px-[var(--page-gutter)] py-8">
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[680px] px-[var(--page-gutter)] py-8">
         <h1 className="font-display text-h1">Your verified CV</h1>
         <EmptyState className="mt-6" title="Your CV starts after onboarding" description="Verified CVs are for students who finished onboarding." />
       </main>
@@ -34,7 +34,7 @@ export default async function MyCvPage() {
   }
   if (cv.state === "unavailable") {
     return (
-      <main className="mx-auto w-full max-w-[680px] px-[var(--page-gutter)] py-8">
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[680px] px-[var(--page-gutter)] py-8">
         <h1 className="font-display text-h1">Your verified CV</h1>
         <ErrorState
           className="mt-6"
@@ -49,7 +49,7 @@ export default async function MyCvPage() {
   const latest = cv.latest;
   const qr = latest.snapshot && !latest.revoked ? await qrDataUri(verifyUrl(site, latest.code)) : undefined;
   return (
-    <main className="mx-auto grid w-full max-w-[1200px] gap-8 px-[var(--page-gutter)] py-8 lg:grid-cols-[minmax(0,1fr)_360px]">
+    <main id="main-content" tabIndex={-1} className="mx-auto grid w-full max-w-[1200px] gap-8 px-[var(--page-gutter)] py-8 lg:grid-cols-[minmax(0,1fr)_360px]">
       <div className="flex min-w-0 flex-col gap-4">
         <FirstVisitTip id="cv" />
         <div>

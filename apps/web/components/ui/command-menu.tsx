@@ -22,6 +22,28 @@ export interface CommandItem {
 
 const noop = () => () => {};
 
+/** Detect Apple platforms from navigator strings (shared by visible hint and aria-label, UX-122). */
+export function isApplePlatform(platform?: string | null, userAgent?: string | null): boolean {
+  return /mac|iphone|ipad/i.test(platform || userAgent || "");
+}
+
+/** Build the visible shortcut hint, accessible label, and aria-keyshortcuts from one platform check. */
+export function commandShortcutMeta(isMac: boolean | null): {
+  hint: string | null;
+  ariaLabel: string;
+  keyShortcut: string | undefined;
+} {
+  if (isMac === null) {
+    return { hint: null, ariaLabel: "Search or jump to…", keyShortcut: undefined };
+  }
+  const hint = isMac ? "⌘K" : "Ctrl K";
+  return {
+    hint,
+    ariaLabel: `Search or jump to… (${hint})`,
+    keyShortcut: isMac ? "Meta+K" : "Control+K",
+  };
+}
+
 /**
  * The command menu (the brief §3 "Overlays", §4 law 18): ⌘K or Ctrl+K from anywhere, or the search
  * well in the header. Type to filter, arrows to move, Enter to go. A Radix dialog, so focus is
@@ -44,11 +66,12 @@ export function CommandMenu({
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const listId = useId();
-  const isMac = useSyncExternalStore(
+  const isMac = useSyncExternalStore<boolean | null>(
     noop,
-    () => /mac|iphone|ipad/i.test(navigator.platform || navigator.userAgent),
-    () => true,
+    () => isApplePlatform(navigator.platform, navigator.userAgent),
+    () => null,
   );
+  const shortcut = commandShortcutMeta(isMac);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -94,6 +117,8 @@ export function CommandMenu({
       }}
     >
       <DialogPrimitive.Trigger
+        aria-label={shortcut.ariaLabel}
+        aria-keyshortcuts={shortcut.keyShortcut}
         className={cn(
           "neu-well flex min-h-11 w-full min-w-0 items-center gap-2 rounded-full px-4 py-1.5 text-left text-body text-text-secondary",
           "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
@@ -104,7 +129,11 @@ export function CommandMenu({
       >
         <MagnifyingGlass aria-hidden weight="bold" className="size-4 shrink-0" />
         <span className="min-w-0 flex-1 truncate">Search or jump to…</span>
-        <kbd className="neu-mono hidden shrink-0 rounded-[6px] px-1.5 py-0.5 shadow-[var(--raised-s)] sm:inline">{isMac ? "⌘K" : "Ctrl K"}</kbd>
+        {shortcut.hint ? (
+          <kbd aria-hidden="true" className="neu-mono hidden shrink-0 rounded-[6px] px-1.5 py-0.5 shadow-[var(--raised-s)] sm:inline">
+            {shortcut.hint}
+          </kbd>
+        ) : null}
       </DialogPrimitive.Trigger>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[var(--scrim)] backdrop-blur-[6px]" />

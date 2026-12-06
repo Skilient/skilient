@@ -67,7 +67,7 @@ export function ProfileHeader({
             href={`https://github.com/${githubLogin}`}
             target="_blank"
             rel="noreferrer noopener"
-            className="mt-2 inline-flex items-center gap-1.5 text-body-sm text-text-secondary underline underline-offset-4 hover:text-text-primary"
+            className="mt-2 inline-flex min-h-6 items-center gap-1.5 text-body-sm text-text-secondary underline underline-offset-4 hover:text-text-primary"
           >
             <GithubLogo aria-hidden weight="bold" className="size-4" />
             <span className="font-mono">{githubLogin}</span>

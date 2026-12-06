@@ -59,7 +59,7 @@ export function SurveyStrip({
           <CheckCircle aria-hidden weight="bold" className="size-4 text-success" />
           Answered
           {canChange ? (
-            <button type="button" className="min-h-6 underline underline-offset-4 hover:text-text-primary" onClick={() => setChanging(true)}>
+            <button type="button" className="inline-flex min-h-6 min-w-6 items-center underline underline-offset-4 hover:text-text-primary" onClick={() => setChanging(true)}>
               Change
             </button>
           ) : null}
@@ -84,7 +84,7 @@ export function SurveyStrip({
             <button
               key={String(v)}
               type="button"
-              aria-label={v ? "Yes" : "No"}
+              aria-label={v ? `Yes: ${survey.question}` : `No: ${survey.question}`}
               aria-pressed={changing ? answer === v : undefined}
               disabled={pending}
               onClick={() => send(v)}

@@ -86,7 +86,7 @@ export function CvSettingsForm({
               </label>
               <button
                 type="button"
-                className="rounded-sm p-1 text-text-secondary hover:bg-bg-muted disabled:opacity-40"
+                className="inline-flex size-8 items-center justify-center rounded-sm text-text-secondary hover:bg-bg-muted disabled:opacity-40"
                 aria-label={`Move ${SECTION_HEADINGS[s]} up`}
                 disabled={i === 0}
                 onClick={() => move(i, -1)}
@@ -95,7 +95,7 @@ export function CvSettingsForm({
               </button>
               <button
                 type="button"
-                className="rounded-sm p-1 text-text-secondary hover:bg-bg-muted disabled:opacity-40"
+                className="inline-flex size-8 items-center justify-center rounded-sm text-text-secondary hover:bg-bg-muted disabled:opacity-40"
                 aria-label={`Move ${SECTION_HEADINGS[s]} down`}
                 disabled={i === order.length - 1}
                 onClick={() => move(i, 1)}
@@ -108,18 +108,26 @@ export function CvSettingsForm({
       </fieldset>
 
       <div className="flex items-start justify-between gap-4">
-        <label htmlFor={`${id}-pct`} className="text-body">
-          Show my percentile (top N%)
-          <span className="block text-body-sm text-text-secondary">Your tier always shows. The percentile shows only within the top half.</span>
-        </label>
-        <Switch id={`${id}-pct`} checked={showPercentile} onCheckedChange={setShowPercentile} />
+        <div>
+          <label id={`${id}-pct-label`} htmlFor={`${id}-pct`} className="text-body">
+            Show my percentile (top N%)
+          </label>
+          <p id={`${id}-pct-desc`} className="text-body-sm text-text-secondary">
+            Your tier always shows. The percentile shows only within the top half.
+          </p>
+        </div>
+        <Switch id={`${id}-pct`} aria-labelledby={`${id}-pct-label`} aria-describedby={`${id}-pct-desc`} checked={showPercentile} onCheckedChange={setShowPercentile} />
       </div>
       <div className="flex items-start justify-between gap-4">
-        <label htmlFor={`${id}-email`} className="text-body">
-          Show my university email
-          <span className="block text-body-sm text-text-secondary">Otherwise the CV says to contact you through Skilient.</span>
-        </label>
-        <Switch id={`${id}-email`} checked={showEmail} onCheckedChange={setShowEmail} />
+        <div>
+          <label id={`${id}-email-label`} htmlFor={`${id}-email`} className="text-body">
+            Show my university email
+          </label>
+          <p id={`${id}-email-desc`} className="text-body-sm text-text-secondary">
+            Otherwise the CV says to contact you through Skilient.
+          </p>
+        </div>
+        <Switch id={`${id}-email`} aria-labelledby={`${id}-email-label`} aria-describedby={`${id}-email-desc`} checked={showEmail} onCheckedChange={setShowEmail} />
       </div>
 
       <fieldset className="flex flex-col gap-2">

@@ -1,7 +1,7 @@
 "use client";
 
 import { DotsThree, EyeSlash, SpeakerSlash } from "@phosphor-icons/react";
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ReportButton } from "@/components/reports/report-button";
 import { Button } from "@/components/ui";
 import { cn } from "@/lib/cn";
@@ -26,19 +26,39 @@ export function ViewerActions({
 }) {
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
   const [pending, startTransition] = useTransition();
   const menuId = useId();
+  const triggerId = useId();
   const root = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const openTargetRef = useRef<0 | -1>(0);
+
+  const getMenuItems = () =>
+    Array.from(
+      menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled]):not([aria-disabled="true"])') ?? [],
+    );
+
+  const openMenu = (target: 0 | -1 = 0) => {
+    openTargetRef.current = target;
+    setOpen(true);
+  };
 
   useEffect(() => {
     if (!open) return;
-    root.current?.querySelector<HTMLElement>("[data-menu-item]")?.focus();
+    const items = getMenuItems();
+    if (items.length > 0) {
+      const idx = openTargetRef.current === -1 ? items.length - 1 : 0;
+      setActiveIndex(idx);
+      items[idx]?.focus();
+    }
     const onDown = (e: PointerEvent) => {
       if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        e.preventDefault();
         setOpen(false);
         trigger.current?.focus();
       }
@@ -51,6 +71,48 @@ export function ViewerActions({
     };
   }, [open]);
 
+  const onTriggerKeyDown = (e: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (open) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      openMenu(0);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      openMenu(-1);
+    }
+  };
+
+  const onMenuKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const items = getMenuItems();
+    if (items.length === 0) return;
+    const current = items.indexOf(document.activeElement as HTMLElement);
+    const focusAt = (index: number) => {
+      const bounded = ((index % items.length) + items.length) % items.length;
+      setActiveIndex(bounded);
+      items[bounded]?.focus();
+    };
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      focusAt(current < 0 ? 0 : current + 1);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      focusAt(current < 0 ? items.length - 1 : current - 1);
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      focusAt(0);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      focusAt(items.length - 1);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
+      trigger.current?.focus();
+    } else if (e.key === "Tab") {
+      setOpen(false);
+    }
+  };
+
   const run = (fn: () => ReturnType<typeof hidePost>, next: "hidden" | "muted") =>
     startTransition(async () => {
       setError(null);
@@ -61,6 +123,7 @@ export function ViewerActions({
     });
 
   const first = authorName.split(" ")[0];
+  const reportIndex = authorUsername ? 2 : 1;
   return (
     <div ref={root} className="relative flex items-center gap-1">
       {error ? (
@@ -70,33 +133,69 @@ export function ViewerActions({
       ) : null}
       <button
         ref={trigger}
+        id={triggerId}
         type="button"
         aria-label="More for this post"
+        aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={menuId}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => (open ? setOpen(false) : openMenu(0))}
+        onKeyDown={onTriggerKeyDown}
         className="neu-icon-btn"
         data-testid="post-more"
       >
         <DotsThree aria-hidden weight="bold" className="size-5" />
       </button>
       <div
+        ref={menuRef}
         id={menuId}
+        role="menu"
+        aria-labelledby={triggerId}
         hidden={!open}
+        onKeyDown={onMenuKeyDown}
         className={cn("absolute right-0 bottom-12 z-20 w-56 flex-col gap-1 rounded-lg bg-bg-elevated p-2 shadow-[var(--raised-l)]", open ? "flex" : "hidden")}
       >
-        <Button data-menu-item variant="ghost" size="sm" className="justify-start rounded-md" disabled={pending} onClick={() => run(() => hidePost(postId, true), "hidden")}>
+        <Button
+          role="menuitem"
+          tabIndex={activeIndex === 0 ? 0 : -1}
+          onFocus={() => setActiveIndex(0)}
+          data-menu-item
+          variant="ghost"
+          size="sm"
+          className="justify-start rounded-md"
+          disabled={pending}
+          onClick={() => run(() => hidePost(postId, true), "hidden")}
+        >
           <EyeSlash aria-hidden weight="bold" className="size-4" />
           Not for me
         </Button>
         {authorUsername ? (
-          <Button variant="ghost" size="sm" className="justify-start rounded-md" disabled={pending} onClick={() => run(() => muteUser(authorUsername, true), "muted")}>
+          <Button
+            role="menuitem"
+            tabIndex={activeIndex === 1 ? 0 : -1}
+            onFocus={() => setActiveIndex(1)}
+            variant="ghost"
+            size="sm"
+            className="justify-start rounded-md"
+            disabled={pending}
+            onClick={() => run(() => muteUser(authorUsername, true), "muted")}
+          >
             <SpeakerSlash aria-hidden weight="bold" className="size-4" />
             Mute {first}
           </Button>
         ) : null}
         <span onClickCapture={() => setOpen(false)} className="contents">
-          <ReportButton targetType="post" targetId={postId} className="justify-start rounded-md" />
+          <ReportButton
+            targetType="post"
+            targetId={postId}
+            className="justify-start rounded-md"
+            returnFocusTo={trigger}
+            triggerProps={{
+              role: "menuitem",
+              tabIndex: activeIndex === reportIndex ? 0 : -1,
+              onFocus: () => setActiveIndex(reportIndex),
+            }}
+          />
         </span>
       </div>
     </div>

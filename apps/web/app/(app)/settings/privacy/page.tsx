@@ -63,7 +63,7 @@ export default async function PrivacyCentrePage() {
   const looking = (profile?.looking_for ?? []) as string[];
 
   return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-6 px-[var(--page-gutter)] py-8">
+    <main id="main-content" tabIndex={-1} className="mx-auto flex max-w-2xl flex-col gap-6 px-[var(--page-gutter)] py-8">
       <h1 className="font-display text-h1">Privacy</h1>
       <FirstVisitTip id="privacy" />
 
@@ -72,7 +72,7 @@ export default async function PrivacyCentrePage() {
           <strong className="text-text-primary">{visibility.label}.</strong> {visibility.description}
         </p>
         <p className="px-5 pb-4 text-body-sm">
-          <Link href="/settings/profile" className="font-semibold underline underline-offset-4">
+          <Link href="/settings/profile" className="inline-flex min-h-7 items-center font-semibold underline underline-offset-4">
             Change who sees your profile
           </Link>
         </p>
@@ -92,7 +92,7 @@ export default async function PrivacyCentrePage() {
           Turning it off removes you from every recruiter search within a day. Recruiters never see your gender, age, religion, ethnicity or photo, and you can hide from a single company below.
         </p>
         <p className="px-5 text-body-sm">
-          <Link href="/settings/profile" className="font-semibold underline underline-offset-4">
+          <Link href="/settings/profile" className="inline-flex min-h-7 items-center font-semibold underline underline-offset-4">
             Change recruiter visibility and your looking-for line
           </Link>
         </p>
@@ -109,7 +109,7 @@ export default async function PrivacyCentrePage() {
         {viewers.companies && viewers.companies.length > 0 ? (
           <ul className="px-5 pb-4 text-body-sm">
             {viewers.companies.map((c) => (
-              <li key={c.id}><Link href={`/companies/${c.slug}` as Route} className="font-semibold underline underline-offset-4">{c.name}</Link></li>
+              <li key={c.id}><Link href={`/companies/${c.slug}` as Route} className="inline-flex min-h-7 items-center font-semibold underline underline-offset-4">{c.name}</Link></li>
             ))}
           </ul>
         ) : (
@@ -122,7 +122,7 @@ export default async function PrivacyCentrePage() {
           <ul className="divide-y divide-border-muted" data-testid="blocked-companies">
             {companies.map((c) => (
               <li key={c.id} className="flex items-center justify-between gap-3 px-5 py-3">
-                <Link href={`/companies/${c.slug}` as Route} className="min-w-0 truncate text-body font-semibold underline-offset-4 hover:underline">{c.name}</Link>
+                <Link href={`/companies/${c.slug}` as Route} className="inline-flex min-h-7 min-w-0 items-center truncate text-body font-semibold underline-offset-4 hover:underline">{c.name}</Link>
                 <ConfirmAction action={unblockCompany.bind(null, c.id)} label="Unblock" ariaLabel={`Unblock ${c.name}`} variant="secondary" />
               </li>
             ))}
@@ -144,7 +144,7 @@ export default async function PrivacyCentrePage() {
           {links === 1 ? "link" : "links"}.
         </p>
         <p className="px-5 pb-4 text-body-sm">
-          <Link href="/me/cv" className="font-semibold underline underline-offset-4">
+          <Link href="/me/cv" className="inline-flex min-h-7 items-center font-semibold underline underline-offset-4">
             Manage your CV settings and links
           </Link>
         </p>
@@ -186,7 +186,7 @@ export default async function PrivacyCentrePage() {
           <ul className="divide-y divide-border-muted" data-testid="blocked-list">
             {blocks.map((b) => (
               <li key={b.username} className="flex items-center justify-between gap-3 px-5 py-3">
-                <Link href={`/profile/${b.username}` as Route} className="min-w-0 truncate text-body font-semibold underline-offset-4 hover:underline">
+                <Link href={`/profile/${b.username}` as Route} className="inline-flex min-h-7 min-w-0 items-center truncate text-body font-semibold underline-offset-4 hover:underline">
                   {b.fullName}
                 </Link>
                 <ConfirmAction action={unblockUser.bind(null, b.username)} label="Unblock" ariaLabel={`Unblock ${b.fullName}`} variant="secondary" />
@@ -203,7 +203,7 @@ export default async function PrivacyCentrePage() {
           Review any moderation decisions or restrictions on your account, or submit an appeal.
         </p>
         <p className="px-5 pb-4 text-body-sm">
-          <Link href="/appeals" className="font-semibold underline underline-offset-4" data-testid="privacy-appeals-link">
+          <Link href="/appeals" className="inline-flex min-h-7 items-center font-semibold underline underline-offset-4" data-testid="privacy-appeals-link">
             Open Appeals
           </Link>
         </p>

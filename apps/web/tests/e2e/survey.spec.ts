@@ -55,8 +55,8 @@ test.describe("Micro-survey", () => {
     const question = (await strip.locator("p").first().textContent())!.trim();
     expect(question.endsWith("?")).toBe(true);
     await expect(strip.getByRole("button")).toHaveCount(2);
-    await expect(strip.getByRole("button", { name: "Yes", exact: true })).toBeVisible();
-    await expect(strip.getByRole("button", { name: "No", exact: true })).toBeVisible();
+    await expect(strip.getByRole("button", { name: `Yes: ${question}`, exact: true })).toBeVisible();
+    await expect(strip.getByRole("button", { name: `No: ${question}`, exact: true })).toBeVisible();
     await expect(card.getByRole("button", { name: /dismiss|skip|close|hide survey/i })).toHaveCount(0);
     await axe(rPage, "feed with survey strip");
 
@@ -70,12 +70,12 @@ test.describe("Micro-survey", () => {
     // so other tests' posts can push this one below the fold: bring it on screen first.)
     await rPage.getByTestId("post").filter({ hasText: text }).scrollIntoViewIfNeeded();
     await rPage.waitForTimeout(1_800);
-    await rPage.getByTestId("post").filter({ hasText: text }).getByRole("button", { name: "Yes", exact: true }).click();
+    await rPage.getByTestId("post").filter({ hasText: text }).getByRole("button", { name: `Yes: ${question}`, exact: true }).click();
     const answered = rPage.getByTestId("post").filter({ hasText: text }).getByTestId("survey-answered");
     await expect(answered).toContainText("Answered");
     await expect(answered.getByTestId("public-line")).toHaveCount(0); // under 3 ticks
     await answered.getByRole("button", { name: "Change" }).click();
-    await rPage.getByTestId("post").filter({ hasText: text }).getByRole("button", { name: "No", exact: true }).click();
+    await rPage.getByTestId("post").filter({ hasText: text }).getByRole("button", { name: `No: ${question}`, exact: true }).click();
     await expect(rPage.getByTestId("post").filter({ hasText: text }).getByTestId("survey-answered")).toBeVisible();
     await rPage.reload();
     await expect(rPage.getByTestId("post").filter({ hasText: text }).getByTestId("survey-answered")).toContainText("Answered");

@@ -1,12 +1,13 @@
 "use client";
 
-import { Suspense, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { AppHeader } from "@/components/app/app-header";
 import { useCurrentUser } from "@/components/providers/current-user-provider";
 import { BottomTabs } from "@/components/shell/bottom-tabs";
 import { NavBadgesSync } from "@/components/shell/nav-badges";
 import { Sidebar } from "@/components/shell/sidebar";
+import { MAIN_CONTENT_ID, SkipLink } from "@/components/shell/skip-link";
 import { TopBar } from "@/components/shell/top-bar";
 import { TourHost, type TourInitial } from "@/components/tour/tour-host";
 
@@ -19,6 +20,20 @@ import { TourHost, type TourInitial } from "@/components/tour/tour-host";
 export function AppShell({ children, tour }: { children: ReactNode; tour: TourInitial }) {
   const user = useCurrentUser();
   const pathname = usePathname();
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  // Ensure whichever `<main>` landmark the active route renders can receive skip-link focus (UX-044).
+  useEffect(() => {
+    const main = contentRef.current?.querySelector<HTMLElement>("main");
+    if (!main) return;
+    if (!main.id && !document.getElementById(MAIN_CONTENT_ID)) {
+      main.id = MAIN_CONTENT_ID;
+    }
+    if (!main.hasAttribute("tabindex")) {
+      main.tabIndex = -1;
+    }
+  }, [pathname]);
+
   // The welcome screen owns the whole window: no shell, no header (2026-11-15).
   if (pathname === "/onboarding/done") return <>{children}</>;
   const focused =
@@ -26,18 +41,22 @@ export function AppShell({ children, tour }: { children: ReactNode; tour: TourIn
   if (!user || focused || user.status === "deleting" || user.role !== "student" || !user.onboardingComplete) {
     return (
       <>
+        <SkipLink />
         <AppHeader />
-        {children}
+        <div ref={contentRef}>{children}</div>
       </>
     );
   }
   return (
     <>
+      <SkipLink />
       <NavBadgesSync userId={user.id} />
       <Sidebar />
       <div className="md:pl-[76px] lg:pl-[284px]">
         <TopBar />
-        <div className="pb-28 md:pb-0">{children}</div>
+        <div ref={contentRef} className="pb-28 md:pb-0">
+          {children}
+        </div>
       </div>
       <BottomTabs />
       <Suspense fallback={null}>

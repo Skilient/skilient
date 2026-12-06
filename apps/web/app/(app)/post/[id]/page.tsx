@@ -14,7 +14,7 @@ export default async function PostPage({ params }: PageProps<"/post/[id]">) {
   const post = await getPost(id);
   const comments = post ? await getComments(post.id) : [];
   return (
-    <main className="mx-auto flex max-w-[680px] flex-col gap-5 px-[var(--page-gutter)] py-8">
+    <main id="main-content" tabIndex={-1} className="mx-auto flex max-w-[680px] flex-col gap-5 px-[var(--page-gutter)] py-8">
       <h1 className="sr-only">Post</h1>
       {post ? (
         <>

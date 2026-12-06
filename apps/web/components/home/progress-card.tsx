@@ -69,7 +69,7 @@ export function ProgressCard({ card, variant = "column" }: { card: ProgressCardD
 
       {todo.total > 0 ? (
         <p className="text-body-sm" data-testid="todo-count">
-          <Link href="/requests" className="font-semibold underline underline-offset-4">
+          <Link href="/requests" className="inline-flex min-h-6 items-center font-semibold underline underline-offset-4">
             {todo.total} to do
           </Link>
           <span className="text-text-secondary">: {todoLine(todo)}</span>
@@ -102,7 +102,10 @@ export function ProgressCard({ card, variant = "column" }: { card: ProgressCardD
                   <Circle aria-hidden weight="bold" className="mt-0.5 size-5 shrink-0 text-text-muted" />
                 )}
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <Link href={item.href as Route} className={item.done ? "text-text-secondary line-through" : "underline-offset-4 hover:underline"}>
+                  <Link
+                    href={item.href as Route}
+                    className={item.done ? "inline-flex min-h-6 items-center text-text-secondary line-through" : "inline-flex min-h-6 items-center underline-offset-4 hover:underline"}
+                  >
                     {item.label}
                   </Link>
                   <span className="sr-only">{item.done ? "(done)" : "(to do)"}</span>

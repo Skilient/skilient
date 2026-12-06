@@ -59,11 +59,11 @@ export function PostCard({ post, headingLevel = 2, showCommentsLink = true }: { 
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <Heading id={`post-${post.id}-by`} className="text-body font-semibold">
               {post.society ? (
-                <Link href={`/societies/${post.society.slug}` as Route} className="underline-offset-4 hover:underline" data-testid="post-society">
+                <Link href={`/societies/${post.society.slug}` as Route} className="inline-flex min-h-6 items-center underline-offset-4 hover:underline" data-testid="post-society">
                   {post.society.name}
                 </Link>
               ) : post.author.username ? (
-                <Link href={`/profile/${post.author.username}` as Route} className="underline-offset-4 hover:underline">
+                <Link href={`/profile/${post.author.username}` as Route} className="inline-flex min-h-6 items-center underline-offset-4 hover:underline">
                   {post.author.name}
                 </Link>
               ) : (
@@ -73,7 +73,7 @@ export function PostCard({ post, headingLevel = 2, showCommentsLink = true }: { 
             {post.society ? <span className="text-caption text-text-secondary">by {post.author.name}</span> : post.author.tier ? <TierBadge tier={post.author.tier} /> : null}
           </div>
           <p className="flex flex-wrap items-center gap-x-2 text-caption text-text-secondary">
-            <Link href={`/post/${post.id}` as Route} className="inline-flex min-h-6 items-center hover:underline">
+            <Link href={`/post/${post.id}` as Route} className="inline-flex min-h-6 min-w-6 items-center px-0.5 hover:underline">
               <time dateTime={post.createdAt}>
                 {post.timeLabel}
               </time>
@@ -224,7 +224,7 @@ function VentureBlock({ post }: { post: PostCardData }) {
   if (post.type === "shipped") {
     return (
       <div className="neu-well-s flex flex-col gap-2 p-4" data-testid="shipped">
-        <Link href={href} className="text-h4 underline-offset-4 hover:underline">
+        <Link href={href} className="inline-flex min-h-6 items-center text-h4 underline-offset-4 hover:underline">
           {v.title}
         </Link>
         {v.team?.length ? (
@@ -258,7 +258,7 @@ function VentureBlock({ post }: { post: PostCardData }) {
   return (
     <div className="neu-well-s flex flex-col gap-3 p-4" data-testid="invite">
       <div>
-        <Link href={href} className="text-h4 underline-offset-4 hover:underline">
+        <Link href={href} className="inline-flex min-h-6 items-center text-h4 underline-offset-4 hover:underline">
           {v.title}
         </Link>
         <p className="text-body-sm text-text-secondary">

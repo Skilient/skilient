@@ -36,20 +36,31 @@ export function VentureActions({
 }) {
   const router = useRouter();
   const [error, setError] = useState<ActionError | null>(null);
+  const [pendingAction, setPendingAction] = useState<"follow" | "leave" | "accept" | "decline" | "withdraw" | null>(null);
   const [pending, startTransition] = useTransition();
   const open = status === "recruiting" || status === "in_progress";
 
-  const run = (action: () => Promise<ActionResult>) =>
+  const run = (which: "follow" | "leave" | "accept" | "decline" | "withdraw", action: () => Promise<ActionResult>) => {
+    setPendingAction(which);
     startTransition(async () => {
       setError(null);
       const result = await action();
       if (result.ok) router.refresh();
       else setError(result);
+      setPendingAction(null);
     });
+  };
 
   const follow =
     visibility === "public" && !viewer.isMember ? (
-      <Button variant="secondary" loading={pending} onClick={() => run(() => followVenture(ventureId, !viewer.following))} aria-pressed={viewer.following}>
+      <Button
+        variant="secondary"
+        loading={pending && pendingAction === "follow"}
+        loadingText={viewer.following ? "Unfollowing…" : "Following…"}
+        disabled={pending}
+        onClick={() => run("follow", () => followVenture(ventureId, !viewer.following))}
+        aria-pressed={viewer.following}
+      >
         {viewer.following ? (
           <>
             <Check aria-hidden weight="bold" className="size-4" />
@@ -88,7 +99,13 @@ export function VentureActions({
                 <DialogClose asChild>
                   <Button variant="ghost">Stay</Button>
                 </DialogClose>
-                <Button variant="danger" loading={pending} onClick={() => run(() => leaveVenture(ventureId))}>
+                <Button
+                  variant="danger"
+                  loading={pending && pendingAction === "leave"}
+                  loadingText="Leaving…"
+                  disabled={pending}
+                  onClick={() => run("leave", () => leaveVenture(ventureId))}
+                >
                   Leave
                 </Button>
               </DialogFooter>
@@ -101,10 +118,21 @@ export function VentureActions({
     primary = (
       <div className="flex flex-wrap items-center gap-3">
         <p className="text-body font-semibold">You&apos;re invited to join.</p>
-        <Button loading={pending} onClick={() => run(() => respondInvite(viewer.inviteId!, true))}>
+        <Button
+          loading={pending && pendingAction === "accept"}
+          loadingText="Accepting…"
+          disabled={pending}
+          onClick={() => run("accept", () => respondInvite(viewer.inviteId!, true))}
+        >
           Accept invite
         </Button>
-        <Button variant="ghost" disabled={pending} onClick={() => run(() => respondInvite(viewer.inviteId!, false))}>
+        <Button
+          variant="ghost"
+          loading={pending && pendingAction === "decline"}
+          loadingText="Declining…"
+          disabled={pending}
+          onClick={() => run("decline", () => respondInvite(viewer.inviteId!, false))}
+        >
           Decline
         </Button>
       </div>
@@ -116,7 +144,14 @@ export function VentureActions({
           <Check aria-hidden weight="bold" className="size-5 text-success" />
           Application sent
         </p>
-        <Button variant="ghost" size="sm" loading={pending} onClick={() => run(() => withdrawApplication(viewer.pendingApplicationId!))}>
+        <Button
+          variant="ghost"
+          size="sm"
+          loading={pending && pendingAction === "withdraw"}
+          loadingText="Withdrawing…"
+          disabled={pending}
+          onClick={() => run("withdraw", () => withdrawApplication(viewer.pendingApplicationId!))}
+        >
           Withdraw
         </Button>
       </div>
@@ -225,7 +260,7 @@ function ApplySheet({
               aria-describedby={fields.message ? "message-error" : undefined}
             />
           </Field>
-          <Button type="submit" loading={pending} className="self-start">
+          <Button type="submit" loading={pending} loadingText="Sending…" className="self-start">
             Send application
           </Button>
         </form>

@@ -76,7 +76,7 @@ export function RecordShare({
           ))}
         </fieldset>
         <div>
-          <Button type="submit" variant="secondary" loading={pending} data-testid="record-share-create">
+          <Button type="submit" variant="secondary" loading={pending && revoking === null} loadingText="Creating link…" disabled={pending} data-testid="record-share-create">
             Make a share link
           </Button>
         </div>
@@ -130,6 +130,7 @@ export function RecordShare({
         title={`Revoke ${revoking?.label ?? "this share link"}?`}
         description="Anyone with this link will no longer be able to view your Record."
         confirmLabel="Revoke link"
+        loadingLabel="Revoking…"
         danger
         loading={pending}
         error={revoking ? error : null}

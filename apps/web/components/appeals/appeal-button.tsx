@@ -32,6 +32,7 @@ export function AppealButton({ type, id, title }: { type: string; id: string; ti
           </DialogClose>
           <Button
             loading={pending}
+            loadingText="Sending…"
             onClick={() =>
               startTransition(async () => {
                 setError(null);

@@ -13,6 +13,7 @@ import type { ActionError, ActionResult } from "@/lib/actions/result";
 export function ConfirmAction({
   action,
   label,
+  pendingLabel = "Working…",
   confirm,
   confirmLabel,
   variant = "ghost",
@@ -22,6 +23,7 @@ export function ConfirmAction({
 }: {
   action: () => Promise<ActionResult<unknown>>;
   label: string;
+  pendingLabel?: string;
   confirm?: { title: string; description: string };
   confirmLabel?: string;
   variant?: "primary" | "secondary" | "ghost" | "danger";
@@ -50,7 +52,7 @@ export function ConfirmAction({
   if (!confirm) {
     return (
       <span className="inline-flex flex-col gap-2">
-        <Button variant={variant} size={size} loading={pending} onClick={run} aria-label={ariaLabel}>
+        <Button variant={variant} size={size} loading={pending} loadingText={pendingLabel} onClick={run} aria-label={ariaLabel}>
           {label}
         </Button>
         {error ? <FormAlert requestId={error.requestId}>{error.message}</FormAlert> : null}
@@ -77,7 +79,7 @@ export function ConfirmAction({
           <DialogClose asChild>
             <Button variant="ghost">Cancel</Button>
           </DialogClose>
-          <Button variant={danger ? "danger" : "primary"} loading={pending} onClick={run}>
+          <Button variant={danger ? "danger" : "primary"} loading={pending} loadingText={pendingLabel} onClick={run}>
             {confirmLabel ?? label}
           </Button>
         </DialogFooter>

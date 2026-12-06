@@ -29,6 +29,7 @@ export function ClaimCard({ waiting, onDone }: { waiting: number; onDone?: strin
         <div>
           <Button
             loading={pending}
+            loadingText="Claiming…"
             data-testid="claim-entries"
             onClick={() =>
               startTransition(async () => {

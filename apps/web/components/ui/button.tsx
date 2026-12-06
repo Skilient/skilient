@@ -34,6 +34,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
   loading?: boolean;
+  /** Optional label shown in place of children while `loading` is true (UX-102). */
+  loadingText?: ReactNode;
   /** Render the child element (e.g. a Link) with button styling. */
   asChild?: boolean;
 }
@@ -51,7 +53,7 @@ export const buttonClass = (variant: ButtonVariant = "primary", size: ButtonSize
   );
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = "primary", size = "md", loading = false, asChild = false, disabled, className, children, type, ...props },
+  { variant = "primary", size = "md", loading = false, loadingText, asChild = false, disabled, className, children, type, ...props },
   ref,
 ) {
   const Comp = asChild ? Slot : "button";
@@ -61,14 +63,17 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       type={asChild ? undefined : (type ?? "button")}
       disabled={asChild ? undefined : disabled || loading}
       aria-busy={loading || undefined}
-      className={cn(buttonClass(variant, size, className), loading && "shadow-[var(--button-shadow-pressed)]")}
+      className={cn(
+        buttonClass(variant, size, className),
+        loading && "disabled:shadow-[var(--button-shadow-pressed)] shadow-[var(--button-shadow-pressed)]",
+      )}
       {...props}
     >
       {asChild ? (
         children
       ) : (
         <>
-          {children}
+          {loading && loadingText !== undefined ? loadingText : children}
           {/* Progress fills, never spins (the brief). */}
           {loading ? <span aria-hidden className="neu-fill absolute inset-x-3 bottom-1.5 h-[3px] rounded-full" /> : null}
         </>

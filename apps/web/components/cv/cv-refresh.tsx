@@ -27,6 +27,7 @@ export function CvRefresh({ canRefresh, nextRefreshLabel }: { canRefresh: boolea
           <Button
             variant="secondary"
             loading={pending}
+            loadingText="Refreshing…"
             onClick={() =>
               startTransition(async () => {
                 setError(null);
@@ -43,7 +44,7 @@ export function CvRefresh({ canRefresh, nextRefreshLabel }: { canRefresh: boolea
             Refresh now
           </Button>
           <p role="status" className="text-body-sm text-text-secondary">
-            {pending ? "Signing your CV…" : (done ?? "")}
+            {pending ? "Signing your CV — usually ready within a minute." : (done ?? "Usually ready within a minute.")}
           </p>
         </>
       ) : (

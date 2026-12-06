@@ -1,7 +1,7 @@
 "use client";
 
 import { Buildings, GithubLogo, ShieldCheck, Sparkle, UsersThree } from "@phosphor-icons/react/dist/ssr";
-import { useState, useTransition } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 import { FormAlert } from "@/components/auth/form-alert";
 import { ConnectGithubButton } from "@/components/github/connect-button";
 import { SyncStatus } from "@/components/github/sync-status";
@@ -100,24 +100,117 @@ export function UniversityStep(props: {
 
 // Step 2 ------------------------------------------------------------------------------
 
-export function ProfileStep(props: { fullName: string; username: string | null; bio: string | null; avatarUrl: string | null }) {
+interface ProfileDraft {
+  username?: string;
+  bio?: string;
+}
+
+export function profileDraftKey(userId?: string): string {
+  return `skilient:onboarding:profile:${userId ?? "anon"}`;
+}
+
+const draftListeners = new Set<() => void>();
+const memoryDrafts = new Map<string, string>();
+
+function subscribeDraft(listener: () => void) {
+  draftListeners.add(listener);
+  return () => {
+    draftListeners.delete(listener);
+  };
+}
+
+function notifyDraftListeners() {
+  for (const listener of draftListeners) listener();
+}
+
+function readRawProfileDraft(key: string): string | null {
+  try {
+    return window.sessionStorage.getItem(key);
+  } catch {
+    return memoryDrafts.get(key) ?? null;
+  }
+}
+
+function parseProfileDraft(raw: string | null): ProfileDraft | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== "object") return null;
+    const obj = parsed as Record<string, unknown>;
+    return {
+      username: typeof obj.username === "string" ? obj.username : undefined,
+      bio: typeof obj.bio === "string" ? obj.bio : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeProfileDraft(key: string, draft: { username: string; bio: string }) {
+  const serialized = JSON.stringify(draft);
+  try {
+    window.sessionStorage.setItem(key, serialized);
+  } catch {
+    memoryDrafts.set(key, serialized);
+  }
+  notifyDraftListeners();
+}
+
+function clearProfileDraft(key: string) {
+  memoryDrafts.delete(key);
+  try {
+    window.sessionStorage.removeItem(key);
+  } catch {
+    // Ignore storage errors.
+  }
+  notifyDraftListeners();
+}
+
+export function ProfileStep(props: { userId?: string; fullName: string; username: string | null; bio: string | null; avatarUrl: string | null }) {
+  const initialUsername = props.username ?? "";
+  const initialBio = props.bio ?? "";
+  const draftKey = profileDraftKey(props.userId);
+  // Restore unsaved edits when returning to /onboarding/profile after clicking Back (UX-043).
+  const rawDraft = useSyncExternalStore(
+    subscribeDraft,
+    () => readRawProfileDraft(draftKey),
+    () => null,
+  );
+  const draft = parseProfileDraft(rawDraft);
+  const username = draft?.username ?? initialUsername;
+  const bio = draft?.bio ?? initialBio;
+
+  const persist = (nextUsername: string, nextBio: string) => {
+    if (nextUsername === initialUsername && nextBio === initialBio) {
+      clearProfileDraft(draftKey);
+    } else {
+      writeProfileDraft(draftKey, { username: nextUsername, bio: nextBio });
+    }
+  };
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <span className="text-label text-text-secondary uppercase">Photo (optional)</span>
         <ImageUpload kind="avatar" name={props.fullName} currentUrl={props.avatarUrl} />
       </div>
-      <StepForm action={saveProfileStep}>
+      <StepForm action={saveProfileStep} onSuccess={() => clearProfileDraft(draftKey)}>
         {(errors) => (
           <>
-            <UsernameField defaultValue={props.username} error={errors.username} />
+            <UsernameField
+              defaultValue={props.username}
+              value={username}
+              onValueChange={(next) => persist(next, bio)}
+              error={errors.username}
+            />
             <Field id="bio" label="One-line intro (optional)" helper="What you build, study or want to work on." error={errors.bio}>
               <Textarea
                 id="bio"
                 name="bio"
                 rows={2}
                 maxLength={280}
-                defaultValue={props.bio ?? ""}
+                value={bio}
+                onChange={(e) => persist(username, e.target.value)}
                 placeholder="Final-year CS student building a campus ride-share app"
                 aria-describedby="bio-helper"
               />
@@ -182,6 +275,7 @@ export function GithubStep({
       <StepForm
         action={saveGithubStep}
         submitLabel={connected ? "Continue" : "Skip for now"}
+        pendingLabel={connected ? "Saving…" : "Skipping…"}
         submitVariant={connected ? "primary" : "secondary"}
       >
         {() => <input type="hidden" name="choice" value={connected ? "connected" : "skipped"} />}
@@ -367,6 +461,7 @@ export function PeopleStep({
         size="lg"
         className="sm:self-end"
         loading={pending}
+        loadingText="Finishing…"
         onClick={() =>
           startTransition(async () => {
             setError(null);

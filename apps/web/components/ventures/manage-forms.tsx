@@ -148,7 +148,7 @@ export function DetailsForm({ venture, skills }: { venture: VentureDetail; skill
       </Field>
       <Choice legend="Who can see it" name="visibility" value={visibility} onChange={setVisibility} options={VISIBILITY_OPTIONS} />
       <div className="flex items-center gap-4">
-        <Button type="submit" loading={pending}>
+        <Button type="submit" loading={pending} loadingText="Saving…">
           Save details
         </Button>
         <Saved show={saved && !pending} dirty={dirty} />
@@ -166,6 +166,7 @@ function RoleRow({ ventureId, role, skills, index }: { ventureId: string; role: 
   const [title, setTitle] = useState(baseline.title);
   const [slots, setSlots] = useState(baseline.slots);
   const [skillIds, setSkillIds] = useState(baseline.skillIds);
+  const [pendingAction, setPendingAction] = useState<"save" | "delete" | null>(null);
   const { error, saved, pending, run } = useAction();
   const key = role?.id ?? "new";
   const label = role ? `Role ${index + 1}` : "New role";
@@ -197,19 +198,31 @@ function RoleRow({ ventureId, role, skills, index }: { ventureId: string; role: 
       <div className="flex flex-wrap items-center gap-3">
         <Button
           variant="secondary"
-          loading={pending}
-          onClick={() =>
-            run(() => saveVentureRole({ ventureId, roleId: role?.id ?? null, title, skillIds, slots }), () => {
-              if (!role) {
-                setTitle("");
-                setSlots(1);
-                setSkillIds([]);
-                setBaseline({ title: "", slots: 1, skillIds: [] });
-              } else {
-                setBaseline({ title, slots, skillIds });
-              }
-            })
-          }
+          loading={pending && pendingAction === "save"}
+          loadingText={role ? "Saving…" : "Adding…"}
+          disabled={pending}
+          onClick={() => {
+            setPendingAction("save");
+            run(
+              async () => {
+                try {
+                  return await saveVentureRole({ ventureId, roleId: role?.id ?? null, title, skillIds, slots });
+                } finally {
+                  setPendingAction(null);
+                }
+              },
+              () => {
+                if (!role) {
+                  setTitle("");
+                  setSlots(1);
+                  setSkillIds([]);
+                  setBaseline({ title: "", slots: 1, skillIds: [] });
+                } else {
+                  setBaseline({ title, slots, skillIds });
+                }
+              },
+            );
+          }}
         >
           {role ? "Save role" : (
             <>
@@ -219,7 +232,23 @@ function RoleRow({ ventureId, role, skills, index }: { ventureId: string; role: 
           )}
         </Button>
         {role ? (
-          <Button variant="ghost" disabled={pending} onClick={() => run(() => deleteVentureRole(ventureId, role.id))} aria-label={`Delete role ${role.title}`}>
+          <Button
+            variant="ghost"
+            loading={pending && pendingAction === "delete"}
+            loadingText="Deleting…"
+            disabled={pending}
+            onClick={() => {
+              setPendingAction("delete");
+              run(async () => {
+                try {
+                  return await deleteVentureRole(ventureId, role.id);
+                } finally {
+                  setPendingAction(null);
+                }
+              });
+            }}
+            aria-label={`Delete role ${role.title}`}
+          >
             <Trash aria-hidden weight="bold" className="size-4" />
             Delete
           </Button>
@@ -274,6 +303,7 @@ export function QuestionsEditor({ ventureId, questions: initial }: { ventureId: 
         ) : null}
         <Button
           loading={pending}
+          loadingText="Saving…"
           onClick={() => {
             const cleaned = questions.filter((q) => q.trim());
             run(() => setVentureQuestions(ventureId, cleaned), () => {
@@ -320,7 +350,7 @@ export function InviteForm({ ventureId }: { ventureId: string }) {
             />
           </Field>
         </div>
-        <Button type="submit" loading={pending}>
+        <Button type="submit" loading={pending} loadingText="Sending…">
           Send invite
         </Button>
       </div>
@@ -356,6 +386,7 @@ export function RepoForm({ ventureId, repos, current }: { ventureId: string; rep
         <Button
           variant="secondary"
           loading={pending}
+          loadingText="Saving…"
           disabled={!dirty}
           onClick={() => run(() => linkVentureRepo(ventureId, repoId || null), () => setSavedRepoId(repoId))}
         >

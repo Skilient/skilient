@@ -34,6 +34,7 @@ export function SignOutButton({
       size={size}
       className={className}
       loading={pending}
+      loadingText="Signing out…"
       onClick={() =>
         startTransition(async () => {
           // This device stops getting the account's pushes (PRD 5.34) before the session ends.

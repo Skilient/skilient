@@ -12,14 +12,18 @@ import type { ActionError, ActionResult } from "@/lib/actions/result";
 export function StepForm({
   action,
   submitLabel = "Continue",
+  pendingLabel = "Saving…",
   submitVariant = "primary",
   secondary,
+  onSuccess,
   children,
 }: {
   action: (formData: FormData) => Promise<ActionResult>;
   submitLabel?: string;
+  pendingLabel?: string;
   submitVariant?: ButtonVariant;
   secondary?: ReactNode;
+  onSuccess?: () => void;
   children: (errors: Record<string, string>) => ReactNode;
 }) {
   const [error, setError] = useState<ActionError | null>(null);
@@ -30,8 +34,19 @@ export function StepForm({
     const form = new FormData(event.currentTarget);
     setError(null);
     startTransition(async () => {
-      const result = await action(form);
-      if (result && !result.ok) setError(result);
+      try {
+        const result = await action(form);
+        if (result && !result.ok) {
+          setError(result);
+        } else {
+          onSuccess?.();
+        }
+      } catch (err) {
+        if (err && typeof err === "object" && "digest" in err && typeof err.digest === "string" && err.digest.startsWith("NEXT_REDIRECT")) {
+          onSuccess?.();
+        }
+        throw err;
+      }
     });
   }
 
@@ -42,7 +57,7 @@ export function StepForm({
       <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
         {secondary}
         <Button type="submit" size="lg" variant={submitVariant} loading={pending}>
-          {submitLabel}
+          {pending ? pendingLabel : submitLabel}
         </Button>
       </div>
     </form>

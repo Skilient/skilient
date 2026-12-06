@@ -86,7 +86,7 @@ export default async function OnboardingStepPage({ params, searchParams }: PageP
       />
     );
   } else if (step === 2) {
-    body = <ProfileStep fullName={user.fullName} username={profile?.username ?? null} bio={profile?.bio ?? null} avatarUrl={user.avatarUrl} />;
+    body = <ProfileStep userId={user.id} fullName={user.fullName} username={profile?.username ?? null} bio={profile?.bio ?? null} avatarUrl={user.avatarUrl} />;
   } else if (step === 3) {
     const { account, sync } = await getGithubOverview(user.id, false);
     const outcome = typeof query.github === "string" ? (GITHUB_OUTCOMES[query.github] ?? null) : null;

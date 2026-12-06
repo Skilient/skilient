@@ -80,6 +80,7 @@ export function RepoList({ repos }: { repos: GithubRepoRow[] }) {
       </ul>
       <p id="repo-switch-help" className="text-body-sm text-text-muted">
         Switch a repository off to keep it out of your skills. Private repository names are only ever shown to you.
+        {repos.some((r) => !r.kind) ? " Repository checks usually take 1–2 minutes." : ""}
       </p>
     </div>
   );

@@ -45,7 +45,7 @@ export function RequestDeletionForm({ username }: { username: string }) {
           data-testid="delete-confirm"
         />
       </Field>
-      <Button type="submit" variant="danger" loading={pending} disabled={typed.trim().toLowerCase() !== username} className="self-start" data-testid="delete-submit">
+      <Button type="submit" variant="danger" loading={pending} loadingText="Starting…" disabled={typed.trim().toLowerCase() !== username} className="self-start" data-testid="delete-submit">
         Start the 14-day countdown
       </Button>
     </form>
@@ -62,6 +62,7 @@ export function CancelDeletionButton() {
       {error ? <FormAlert>{error}</FormAlert> : null}
       <Button
         loading={pending}
+        loadingText="Restoring…"
         className="self-start"
         data-testid="delete-cancel"
         onClick={() =>

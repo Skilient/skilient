@@ -9,12 +9,23 @@ import { USERNAME_HINT, USERNAME_RE } from "@/lib/profile/options";
 type Status = { kind: "idle" | "checking" | "available" | "yours" } | { kind: "error"; message: string };
 
 /** Username with a live availability check (PRD 5.27 step 2). The server re-checks on save. */
-export function UsernameField({ defaultValue, error }: { defaultValue?: string | null; error?: string }) {
-  const [value, setValue] = useState(defaultValue ?? "");
+export function UsernameField({
+  defaultValue,
+  value,
+  onValueChange,
+  error,
+}: {
+  defaultValue?: string | null;
+  value?: string;
+  onValueChange?: (value: string) => void;
+  error?: string;
+}) {
+  const [innerValue, setInnerValue] = useState(defaultValue ?? "");
+  const currentValue = value !== undefined ? value : innerValue;
   const [status, setStatus] = useState<Status>({ kind: defaultValue ? "yours" : "idle" });
 
   useEffect(() => {
-    const name = value.trim().toLowerCase();
+    const name = currentValue.trim().toLowerCase();
     if (!name || name === defaultValue) return;
     if (!USERNAME_RE.test(name)) return;
     let cancelled = false;
@@ -29,9 +40,9 @@ export function UsernameField({ defaultValue, error }: { defaultValue?: string |
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [value, defaultValue]);
+  }, [currentValue, defaultValue]);
 
-  const name = value.trim().toLowerCase();
+  const name = currentValue.trim().toLowerCase();
   const formatError = name && !USERNAME_RE.test(name) ? USERNAME_HINT : null;
   const shown = error ?? formatError ?? (status.kind === "error" ? status.message : null);
 
@@ -50,9 +61,11 @@ export function UsernameField({ defaultValue, error }: { defaultValue?: string |
           spellCheck={false}
           required
           maxLength={30}
-          value={value}
+          value={currentValue}
           onChange={(e) => {
-            setValue(e.target.value.toLowerCase());
+            const next = e.target.value.toLowerCase();
+            if (value === undefined) setInnerValue(next);
+            onValueChange?.(next);
             setStatus({ kind: "idle" });
           }}
           aria-invalid={shown ? true : undefined}

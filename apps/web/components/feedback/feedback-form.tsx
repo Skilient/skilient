@@ -112,7 +112,7 @@ export function FeedbackForm({ from }: { from?: string }) {
       <p className="text-caption text-text-secondary">
         We attach the page you&apos;re on ({page}), your browser and the app version. Nothing else.
       </p>
-      <Button type="submit" loading={pending} className="self-start">
+      <Button type="submit" loading={pending} loadingText="Sending…" className="self-start">
         Send
       </Button>
     </form>

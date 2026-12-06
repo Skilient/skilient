@@ -151,7 +151,7 @@ export function CvSettingsForm({
       </fieldset>
 
       <div className="flex flex-col gap-2">
-        <Button type="submit" loading={pending} disabled={on.size === 0}>
+        <Button type="submit" loading={pending} loadingText="Saving…" disabled={on.size === 0}>
           Save CV settings
         </Button>
         <p role="status" className="text-body-sm text-text-secondary">

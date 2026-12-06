@@ -31,6 +31,7 @@ export function ClaimedSkillsEditor({ options, initial }: { options: SkillOption
           variant="secondary"
           size="sm"
           loading={pending}
+          loadingText="Saving…"
           disabled={!dirty}
           data-testid="save-claimed-skills"
           onClick={() =>

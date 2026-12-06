@@ -151,7 +151,7 @@ export function RegisterSheet({ eventId, society, ticketTypes, questions, team, 
               )}
             </fieldset>
           ) : null}
-          <Button type="submit" loading={pending} data-testid="confirm-register">
+          <Button type="submit" loading={pending} loadingText="Submitting…" data-testid="confirm-register">
             {chosen && chosen.left <= 0 ? "Join the waitlist" : chosen?.pricePkr ? "Hold my seat" : "Register"}
           </Button>
         </form>

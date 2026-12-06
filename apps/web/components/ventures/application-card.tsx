@@ -115,7 +115,7 @@ export function ApplicationCard({ item, side }: { item: ApplicationItem; side: "
               Message
             </label>
             <Textarea id={`reply-${item.id}`} name="body" rows={2} maxLength={1000} required />
-            <Button type="submit" variant="secondary" size="sm" disabled={pending} className="self-start">
+            <Button type="submit" variant="secondary" size="sm" loading={pending && confirmKind === null} loadingText="Sending…" disabled={pending} className="self-start">
               Send message
             </Button>
           </form>
@@ -155,6 +155,7 @@ export function ApplicationCard({ item, side }: { item: ApplicationItem; side: "
                   : `Your application to ${item.venture?.title ?? "this venture"} will be withdrawn.`
             }
             confirmLabel={confirmKind === "accept" ? "Accept" : confirmKind === "decline" ? "Decline" : "Withdraw"}
+            loadingLabel={confirmKind === "accept" ? "Accepting…" : confirmKind === "decline" ? "Declining…" : "Withdrawing…"}
             danger={confirmKind !== "accept"}
             loading={pending}
             error={confirmKind ? error?.message : null}

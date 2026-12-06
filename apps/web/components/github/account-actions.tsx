@@ -19,6 +19,7 @@ export function AccountActions({ syncing }: { syncing: boolean }) {
         <Button
           variant="secondary"
           loading={resyncing}
+          loadingText="Syncing…"
           disabled={syncing}
           onClick={() =>
             startResync(async () => {
@@ -47,6 +48,7 @@ export function AccountActions({ syncing }: { syncing: boolean }) {
               <Button
                 variant="danger"
                 loading={disconnecting}
+                loadingText="Disconnecting…"
                 onClick={() =>
                   startDisconnect(async () => {
                     setError(null);

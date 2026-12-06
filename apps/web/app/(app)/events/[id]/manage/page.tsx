@@ -2,13 +2,14 @@ import { ArrowLeft, Copy, DownloadSimple, PencilSimple, QrCode } from "@phosphor
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CancelEventPanel } from "@/components/events/cancel-event-panel";
 import { CloseoutPanel } from "@/components/events/closeout-panel";
 import { PaymentsReview } from "@/components/events/payments-review";
 import { ActionButton } from "@/components/societies/action-button";
 import { DataTable } from "@/components/uni/page-parts";
 import { RpcForm } from "@/components/uni/rpc-form";
 import { Badge, buttonClass, StatTile } from "@/components/ui";
-import { addEventStaff, cancelSocietyEvent, decideRegistration, messageRegistrants, publishEvent, removeEventStaff } from "@/lib/actions/events";
+import { addEventStaff, decideRegistration, messageRegistrants, publishEvent, removeEventStaff } from "@/lib/actions/events";
 import { getCloseout, getEventManage, getPaymentsReview, type ManageData } from "@/lib/data/events";
 import { isRefusal } from "@/lib/data/service-errors";
 import { cn } from "@/lib/cn";
@@ -207,18 +208,13 @@ export default async function ManageEventPage({ params, searchParams }: PageProp
             ))}
           </ul>
           {active ? (
-            <details className="neu-card max-w-xl p-5">
-              <summary className="cursor-pointer font-semibold text-text-error">Cancel the event</summary>
-              <div className="mt-3">
-                <RpcForm
-                  action={cancelSocietyEvent}
-                  extra={{ eventId: m.id }}
-                  submitLabel="Cancel the event"
-                  testId="cancel-event"
-                  fields={[{ name: "reason", label: "Why (everyone registered reads this)", type: "textarea", rows: 3 }]}
-                />
-              </div>
-            </details>
+            <CancelEventPanel
+              eventId={m.id}
+              paid={m.paid}
+              paidCount={m.paidSummary.paidCount}
+              refundsPkr={m.paidSummary.refundsPkr}
+              activeRegistrations={m.paidSummary.activeRegistrations}
+            />
           ) : null}
         </section>
       ) : null}

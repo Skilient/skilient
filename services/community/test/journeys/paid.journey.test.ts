@@ -102,6 +102,22 @@ describeTransports(
           select r.status, p.status as pay from community.event_registrations r join community.event_payments p on p.registration_id = r.id where r.id = ${lateReg}`;
         expect(freed).toEqual({ status: "cancelled", pay: "released" });
         expect((await eventsOf(w, "event.registered")).filter((e) => e.payload["registration_id"] === lateReg).map((e) => e.payload["reason"])).toEqual(["registered", "hold_expired"]);
+
+        // UX-017: eventManage reports paid refund totals before cancellation, and cancelling marks tickets cancelled with no QR payload.
+        const beforeCancel = h.json<{ paid_summary: { paid_count: number; refunds_pkr: number; active_registrations: number } }>(
+          await community().eventManage({ eventId }, h.read(president.token)),
+        );
+        expect(beforeCancel.paid_summary).toEqual({ paid_count: 1, refunds_pkr: 1500, active_registrations: 2 });
+
+        await community().cancelSocietyEvent({ eventId, reason: "Venue closed" }, h.as(president.token));
+        const cancelledTicket = h.json<{ status: string; event_status: string; cancel_reason: string | null; payload: string | null }>(
+          await community().eventTicket({ eventId }, h.read(buyer.token)),
+        );
+        expect(cancelledTicket.event_status).toBe("cancelled");
+        expect(cancelledTicket.cancel_reason).toBe("Venue closed");
+        expect(cancelledTicket.payload).toBeNull();
+        const afterPayment = h.json<{ refund_status: string | null }>(await community().ticketPayment({ eventId }, h.read(buyer.token)));
+        expect(afterPayment.refund_status).toBe("requested");
       });
 
 

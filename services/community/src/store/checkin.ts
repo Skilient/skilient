@@ -175,7 +175,7 @@ export async function selfCheckIn(tx: Tx, me: string | null, eventId: string, to
   if (!(await rateLimit(tx, `event_checkin:${m.id}`, 20, 600))) throw refused("rate_limited");
   const e = await eventRow(tx, eventId);
   const [r] = e ? await tx<{ x: boolean }[]>`select exists (select 1 from community.event_registrations where event_id = ${eventId} and user_id = ${m.id} and status = 'confirmed') as x` : [{ x: false }];
-  if (!e || !r!.x) throw refused("not_registered_event");
+  if (!e || e.status === "cancelled" || !r!.x) throw refused("not_registered_event");
   const c = await signer.codes(tx, eventId);
   if (token !== c.current && token !== c.previous) throw refused("code_changed");
   const [w] = await tx<{ ok: boolean }[]>`select now() between ${e.starts_at}::timestamptz - interval '2 hours' and ${e.ends_at}::timestamptz + interval '2 hours' as ok`;

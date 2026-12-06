@@ -224,8 +224,14 @@ export async function eventTicket(db: Db, me: string | null, eventId: string, si
   return fill({
     ...(await cards(db, m.id, [eventId]))[0],
     ...doc!.v,
-    payload: r.status === "confirmed" ? await signer.payload(db, eventId, r.id, m.id) : null,
+    payload: r.status === "confirmed" && e.status !== "cancelled" ? await signer.payload(db, eventId, r.id, m.id) : null,
     code: ticketCode(r.id),
     name: `$name:${m.id}`,
   });
+}
+
+/** Event-level status and cancel reason for `eventTicket` (kept separate from the golden store payload). */
+export async function eventTicketMeta(db: Db, eventId: string): Promise<{ event_status: string; cancel_reason: string | null }> {
+  const e = await eventRow(db, eventId);
+  return { event_status: e?.status ?? "published", cancel_reason: e?.cancel_reason ?? null };
 }

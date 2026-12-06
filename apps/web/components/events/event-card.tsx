@@ -7,7 +7,7 @@ import { EVENT_STATUS, eventTypeLabel, REGISTRATION_STATUS } from "@/lib/societi
 
 /** One society event in a list (screen spec 3.14 "Events"): the host, when, where, seats and your status. */
 export function EventCard({ e, href }: { e: EventCardData; href?: string }) {
-  const reg = e.myStatus ? REGISTRATION_STATUS[e.myStatus] : null;
+  const reg = e.status === "cancelled" ? null : e.myStatus ? REGISTRATION_STATUS[e.myStatus] : null;
   const status = e.status !== "published" && e.status !== "live" ? EVENT_STATUS[e.status] : null;
   return (
     <article className="neu-card flex flex-col gap-2 p-4" data-testid="event-card">

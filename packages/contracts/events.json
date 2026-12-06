@@ -958,9 +958,10 @@
         "identity"
       ],
       "consumers": [
-        "credentials"
+        "credentials",
+        "content"
       ],
-      "payload": "user_id, until (null for permanent) (W8): a ban revokes every CV version and share link (cv_on_ban); lifting it restores nothing"
+      "payload": "user_id, until (null for permanent) (W8): a ban revokes every CV version and share link (cv_on_ban), and content marks the member banned so public post previews stop showing"
     },
     "user.created": {
       "producers": [

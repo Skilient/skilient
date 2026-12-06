@@ -126,10 +126,20 @@ function projectDates(p: CvSnapshotV1["projects"][number]): string {
   return p.started ? `${cvDate(p.started)} – Present` : "In progress";
 }
 
+function visibleStandingTier(tier: CvSnapshotV1["standing"]["tier"]): Exclude<CvSnapshotV1["standing"]["tier"], "raw" | null> | null {
+  return tier && tier !== "raw" ? tier : null;
+}
+
+function stripRawTierSummary(text: string): string {
+  return text.replace(/\s+Raw tier on Skilient(?:,\s*top \d+%)?\.\s*$/, "").trim();
+}
+
 function sectionBody(s: CvSnapshotV1, section: CvSection): SectionBody | null {
   switch (section) {
-    case "summary":
-      return s.summary ? { kind: "p", text: s.summary } : null;
+    case "summary": {
+      const text = s.standing.tier === "raw" ? stripRawTierSummary(s.summary) : s.summary;
+      return text ? { kind: "p", text } : null;
+    }
     case "skills":
       return s.skills.length ? skillLines(s.skills) : null;
     case "projects":
@@ -137,7 +147,9 @@ function sectionBody(s: CvSnapshotV1, section: CvSection): SectionBody | null {
       return {
         kind: "projects",
         items: s.projects.map((p) => {
-          const role = [p.owner ? (p.type === "startup" ? "Founder" : "Creator") : null, ROLES[p.role] ?? "Team member"].filter(Boolean).join(", ");
+          const isCreator = p.creator ?? p.owner;
+          const leadLabel = isCreator ? (p.type === "startup" ? "Founder" : "Creator") : p.owner ? "Owner" : null;
+          const role = [leadLabel, ROLES[p.role] ?? "Team member"].filter(Boolean).join(", ");
           return {
             title: p.title,
             dates: projectDates(p),
@@ -214,12 +226,13 @@ export function cvView(input: CvDocumentInput): CvView {
     const body = sectionBody(s, key);
     if (body) sections.push({ key, heading: SECTION_HEADINGS[key], body });
   }
+  const shownTier = visibleStandingTier(s.standing.tier);
   return {
     template: input.template,
     name: s.person.name,
     sub: [s.person.department, s.person.university, s.person.graduation_year ? `Class of ${s.person.graduation_year}` : null].filter(Boolean).join(" · "),
-    standing: s.standing.tier
-      ? `${capitalise(s.standing.tier)} tier on Skilient${s.standing.top_percent ? ` · Top ${s.standing.top_percent}% of students` : ""}`
+    standing: shownTier
+      ? `${capitalise(shownTier)} tier on Skilient${s.standing.top_percent ? ` · Top ${s.standing.top_percent}% of students` : ""}`
       : null,
     contact: s.person.email ? `Email: ${s.person.email}` : "Contact through Skilient",
     sections,

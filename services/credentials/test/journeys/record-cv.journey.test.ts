@@ -169,10 +169,15 @@ describeTransports(
         expect((await cr().openSharedCv({ token: link.token, viewerKey: viewer }, h.as(s.token))).code).toBe(again.code);
       });
 
-      it("share links open at Spark; PDF export is Pro; the render job's PDF verifies and a changed byte doesn't", async () => {
+      it("Raw gets 1 expiring share link and Spark+ gets up to 10; PDF export is Pro; the render job's PDF verifies and a changed byte doesn't", async () => {
         const s = await h.onboarded("Pdf Journey");
         const { code } = await cr().issueCv({ action: "ensure" }, h.as(s.token));
-        expect(await reason(cr().createCvShareLink({ label: "", days: 7 }, h.as(s.token)))).toBe("share_spark");
+        expect(await reason(cr().createCvShareLink({ label: "", days: 0 }, h.as(s.token)))).toBe("share_spark");
+        const rawLink = await cr().createCvShareLink({ label: "First", days: 7 }, h.as(s.token));
+        expect(rawLink.token).not.toBe("");
+        expect(await reason(cr().createCvShareLink({ label: "Second", days: 7 }, h.as(s.token)))).toBe("share_spark");
+        await cr().revokeCvShareLink({ linkId: rawLink.linkId }, h.as(s.token));
+        expect((await cr().createCvShareLink({ label: "Replacement", days: 30 }, h.as(s.token))).token).not.toBe("");
         expect((await cr().cvExportRights({}, h.read(s.token))).pdfExport).toBe(false);
         const record = json<{ records: { id: string }[] }>(await cr().myCv({}, h.read(s.token))).records[0]!;
         expect(await reason(cr().requestPdf({ kind: "cv", recordId: record.id, entryId: "", template: "standard", paper: "a4" }, h.as(s.token)))).toBe("pdf_pro");

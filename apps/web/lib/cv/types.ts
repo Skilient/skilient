@@ -40,6 +40,8 @@ export interface CvSnapshotV1 {
     /** A team role, or "former_member" for a venture the student left with confirmed work. */
     role: string;
     owner: boolean;
+    /** Original founder/creator of the venture (false for later owners after transfer). Added later. */
+    creator?: boolean;
     started: string | null; // YYYY-MM
     completed: string | null; // YYYY-MM
     team_size: number;

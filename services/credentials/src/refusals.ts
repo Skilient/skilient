@@ -23,7 +23,7 @@ export const REFUSALS = {
   refresh_pro: { kind: "not_allowed", text: "refreshing any time is a Student Pro feature", sqlstate: "42501" },
   refresh_limit: { kind: "too_many", text: "up to 10 refreshes a day", sqlstate: "54000" },
   cv_not_found: { kind: "not_found", text: "CV version not found", sqlstate: "P0002" },
-  share_spark: { kind: "not_allowed", text: "share links open at Spark tier", sqlstate: "42501" },
+  share_spark: { kind: "not_allowed", text: "Raw tier includes 1 active expiring share link; reach Spark tier for up to 10 links and no-expiry links", sqlstate: "42501" },
   invalid_share_link: { kind: "invalid_input", text: "invalid share link", sqlstate: "22023" },
   cv_links_max: { kind: "precondition", text: "up to 10 active share links: revoke one first", sqlstate: "23514" },
   share_link_not_found: { kind: "not_found", text: "share link not found", sqlstate: "P0002" },

@@ -105,4 +105,42 @@ describe("CV document", () => {
     expect(cvDate(null)).toBe("");
     for (const t of CV_TEMPLATES) expect(cvCss(t)).toContain("font-variant-ligatures: none");
   });
+
+  it("UX-026: hides tier below Spark (raw / unranked) on header and summary while showing Spark+", () => {
+    const rawSnap = structuredClone(FULL_SNAPSHOT);
+    rawSnap.standing = { tier: "raw", top_percent: null };
+    rawSnap.summary = "Computer Science student at NUST, class of 2027. Raw tier on Skilient.";
+    const rawHtml = cvDocumentHtml(at(rawSnap));
+    expect(rawHtml).not.toContain("cv-standing");
+    expect(text(rawHtml)).not.toContain("Raw tier on Skilient");
+    expect(text(rawHtml)).toContain("Computer Science student at NUST, class of 2027.");
+    expect(renderToStaticMarkup(<CvDocument {...at(rawSnap)} />)).toBe(rawHtml);
+
+    for (const tier of ["spark", "flare", "shine", "radiant", "luminary"] as const) {
+      const s = structuredClone(FULL_SNAPSHOT);
+      s.standing = { tier, top_percent: null };
+      const html = cvDocumentHtml(at(s));
+      expect(html).toContain("cv-standing");
+      expect(text(html)).toContain(`${tier[0].toUpperCase()}${tier.slice(1)} tier on Skilient`);
+    }
+  });
+
+  it("UX-101: shows Creator/Founder only for original creator and Owner for transferred ownership", () => {
+    const s = structuredClone(FULL_SNAPSHOT);
+    s.projects = [
+      { ...s.projects[0], id: "p-orig", title: "Original Project", type: "project", owner: true, creator: true, role: "lead" },
+      { ...s.projects[0], id: "p-xfer", title: "Transferred Project", type: "project", owner: true, creator: false, role: "lead" },
+      { ...s.projects[0], id: "s-xfer", title: "Transferred Startup", type: "startup", owner: true, creator: false, role: "developer" },
+      { ...s.projects[0], id: "s-founder", title: "Founded Startup", type: "startup", owner: false, creator: true, role: "developer" },
+    ];
+    const html = cvDocumentHtml(at(s));
+    const plain = text(html);
+    expect(plain).toContain("Original Project");
+    expect(plain).toContain("Creator, Team lead · Project");
+    expect(plain).toContain("Owner, Team lead · Project");
+    expect(plain).toContain("Owner, Developer · Startup");
+    expect(plain).toContain("Founder, Developer · Startup");
+    expect(plain).not.toContain("Creator, Developer · Startup");
+    expect(renderToStaticMarkup(<CvDocument {...at(s)} />)).toBe(html);
+  });
 });

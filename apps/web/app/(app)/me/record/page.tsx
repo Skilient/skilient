@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ClaimCard } from "@/components/record/claim-card";
 import { EntryActions } from "@/components/record/entry-actions";
 import { RecordShare } from "@/components/record/record-share";
+import { SigningRefresher } from "@/components/record/signing-refresher";
 import { buttonClass, EmptyState, RecordEntry, StatTile } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { siteUrl } from "@/lib/cv/site";
@@ -46,6 +47,7 @@ export default async function MyRecordPage({ searchParams }: PageProps<"/me/reco
       </div>
 
       <ClaimCard waiting={r.waiting} />
+      <SigningRefresher active={r.entries.some((e) => e.status === "pending")} />
 
       {r.entries.length === 0 ? (
         <EmptyState

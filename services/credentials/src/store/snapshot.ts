@@ -1,4 +1,4 @@
-import { ALL_SECTIONS, eligible, summary, topPercent } from "../domain/cv";
+import { ALL_SECTIONS, eligible, summary, topPercent, visibleCvTier } from "../domain/cv";
 import { activityLabel, activityWhen, type Evidence } from "../domain/record";
 import type { Account, Profile, Tier } from "../ports";
 import type { Db, Row } from "./db";
@@ -58,8 +58,8 @@ export async function snapshot(db: Db, userId: string, i: SnapshotInputs): Promi
     select sections, show_percentile, show_email from credentials.cv_settings where user_id = ${userId}`;
   const showPct = s?.show_percentile ?? !p.leaderboardOptOut;
   const showEmail = s?.show_email ?? false;
-  const tier = i.tier?.tier ?? null;
-  const top = topPercent(i.tier ? { ranked: i.tier.ranked, percentile: i.tier.percentile } : null, showPct);
+  const tier = visibleCvTier(i.tier?.tier ?? null);
+  const top = tier ? topPercent(i.tier ? { ranked: i.tier.ranked, percentile: i.tier.percentile } : null, showPct) : null;
   const w = i.work;
   const n = (k: string) => Number(w[k] ?? 0);
   return {

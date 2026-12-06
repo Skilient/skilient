@@ -432,6 +432,10 @@
     "p95Ms": 60,
     "dbTrips": 1
   },
+  "skilient.content.v1.ContentService/PublicPost": {
+    "p95Ms": 60,
+    "dbTrips": 1
+  },
   "skilient.content.v1.ContentService/ListPosts": {
     "p95Ms": 40,
     "dbTrips": 1

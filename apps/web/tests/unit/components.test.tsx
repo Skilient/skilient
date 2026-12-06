@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { FieldError, Input, Textarea } from "@/components/ui/field";
+import { Ladder } from "@/components/ui/ladder";
 import { SkillChip } from "@/components/ui/skill-chip";
 import { TierBadge } from "@/components/ui/tier-badge";
 import { initials } from "@/components/ui/avatar";
@@ -107,5 +108,18 @@ describe("ui primitives", () => {
       root?.unmount();
     });
     container.remove();
+  });
+
+  it("Ladder counts the current tier when includeCurrent is set, without affecting in-progress paths (UX-003)", () => {
+    const steps = [
+      { key: "raw", label: "Raw", state: "done" as const },
+      { key: "spark", label: "Spark", state: "current" as const },
+      { key: "flare", label: "Flare", state: "next" as const },
+      { key: "shine", label: "Shine", state: "later" as const },
+    ];
+    const { rerender } = render(<Ladder steps={steps} label="tiers reached" includeCurrent />);
+    expect(screen.getByText("2 of 4 tiers reached")).toBeInTheDocument();
+    rerender(<Ladder steps={steps} label="proved" />);
+    expect(screen.getByText("1 of 4 proved")).toBeInTheDocument();
   });
 });

@@ -2,10 +2,11 @@ import { BellSimple } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { NotificationRow } from "@/components/notifications/notification-row";
+import { SyncNavBadge } from "@/components/shell/nav-badges";
 import { ConfirmAction } from "@/components/ventures/confirm-action";
 import { Button, EmptyState } from "@/components/ui";
 import { markAllNotificationsRead } from "@/lib/actions/notifications";
-import { getNotifications, PAGE_SIZE, type NotificationItem } from "@/lib/data/notifications";
+import { getNotifications, getUnreadNotificationCount, PAGE_SIZE, type NotificationItem } from "@/lib/data/notifications";
 
 export const metadata: Metadata = { title: "Notifications" };
 
@@ -13,25 +14,33 @@ export const metadata: Metadata = { title: "Notifications" };
 export default async function NotificationsPage({ searchParams }: PageProps<"/notifications">) {
   const sp = await searchParams;
   const before = typeof sp.before === "string" && !Number.isNaN(Date.parse(sp.before)) ? sp.before : null;
-  const items = await getNotifications(before);
+  const [items, unreadTotal] = await Promise.all([getNotifications(before), getUnreadNotificationCount()]);
   const today = items.filter((n) => n.today);
   const earlier = items.filter((n) => !n.today);
-  const unread = items.some((n) => !n.read);
+  const unreadOnPage = items.filter((n) => !n.read).length;
+  const unreadOffPage = Math.max(0, unreadTotal - unreadOnPage);
   const older = items.length === PAGE_SIZE ? items[items.length - 1].createdAt : null;
 
   return (
     <main className="mx-auto flex max-w-[680px] flex-col gap-6 px-[var(--page-gutter)] py-8">
+      <SyncNavBadge badge="notifications" count={unreadTotal} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-h1">Notifications</h1>
           <p className="mt-1 text-body text-text-secondary">
-            Requests, decisions and team news.{" "}
+            <span data-testid="notifications-unread-summary">
+              {unreadTotal === 0
+                ? "All caught up."
+                : unreadOffPage > 0
+                  ? `${unreadTotal} unread (${unreadOnPage} on this page, ${unreadOffPage} older).`
+                  : `${unreadTotal} unread.`}
+            </span>{" "}
             <Link href="/settings/notifications" className="underline underline-offset-4 hover:text-text-primary">
               Email settings
             </Link>
           </p>
         </div>
-        {unread ? <ConfirmAction action={markAllNotificationsRead} label="Mark all read" variant="secondary" /> : null}
+        {unreadTotal > 0 ? <ConfirmAction action={markAllNotificationsRead} label="Mark all read" variant="secondary" /> : null}
       </div>
 
       {items.length === 0 ? (

@@ -141,6 +141,17 @@ describeTransports(
       // The drawer: the three commits, counted.
       const drawer = await work().skillEvidence({ skillId: "python" }, read(dev.token));
       expect([drawer.total, drawer.items.map((i) => i.status)]).toEqual([3, ["counted", "counted", "counted"]]);
+      // A resync with no new commits still reports the canonical total commits analysed and skills found (UX-059).
+      expect((await work().requestGithubResync({}, as(dev.token))).started).toBe(true);
+      await runJobs(w);
+      const afterResync = await work().githubOverview({ withRepos: false }, read(dev.token));
+      expect(afterResync.sync).toMatchObject({ status: "done", reposTotal: 1, commitsAnalysed: 3 });
+      expect(afterResync.sync!.skillsFound).toBeGreaterThanOrEqual(1);
+      // Even without a github_sync_jobs row, extracted commits must never report "Not synced yet" (UX-003).
+      await w.work`delete from work.github_sync_jobs where user_id = ${dev.id}`;
+      const withoutJob = await work().githubOverview({ withRepos: false }, read(dev.token));
+      expect(withoutJob.sync).toMatchObject({ status: "done", reposTotal: 1, commitsAnalysed: 3 });
+      expect(withoutJob.sync!.skillsFound).toBeGreaterThanOrEqual(1);
       // Disconnecting drops the shared repositories and the levels they showed.
       expect((await work().disconnectGithub({}, as(dev.token))).disconnected).toBe(true);
       expect((await work().mySkills({}, read(dev.token))).skills).toEqual([]);

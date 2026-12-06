@@ -18,8 +18,9 @@ export const COMPONENT_KEYS = Object.keys(COMPONENT_INFO) as ComponentKey[];
 /** What the next tier still needs, one line each. */
 export const REQUIREMENT_LABELS: Record<string, (have: number, need: number) => string> = {
   points: (have, need) => {
-    const more = Math.ceil(need - have);
-    return `${more} more ${more === 1 ? "point" : "points"} (${have} of ${need})`;
+    const displayedHave = Math.min(Math.floor(have), Math.max(0, need - 1));
+    const more = Math.max(1, need - displayedHave);
+    return `${points(more)} more ${more === 1 ? "point" : "points"} (${points(displayedHave)} of ${points(need)})`;
   },
   peer_verified_entries: () => "A contribution a teammate has confirmed",
   active_ventures: (have, need) => `A confirmed contribution in ${need} in-progress or completed ventures (you have ${have})`,
@@ -43,5 +44,5 @@ export function weeklyChangeLabel(change: number | null): { text: string; sr: st
 
 export function points(n: number | null | undefined): string {
   if (n === null || n === undefined) return "0";
-  return Number(n).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  return Math.round(Number(n)).toLocaleString("en-US", { maximumFractionDigits: 0 });
 }

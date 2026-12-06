@@ -39,6 +39,11 @@ function parseData(json: string): Record<string, unknown> {
   }
 }
 
+export async function getUnreadNotificationCount(): Promise<number> {
+  const r = await (await notify()).unreadCount({});
+  return r.count;
+}
+
 export async function getNotifications(before: string | null = null): Promise<NotificationItem[]> {
   const r = await (await notify()).myNotifications({ before: before ?? "", limit: PAGE_SIZE });
   const todayKey = dayKey.format(new Date());

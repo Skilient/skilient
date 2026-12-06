@@ -20,8 +20,9 @@ function tierSteps(current: Tier | null, next: Tier | null, needs: number): Ladd
 }
 
 function signed(n: number): string {
-  if (n === 0) return "no change";
-  return `${n > 0 ? "+" : "−"}${points(Math.abs(n))}`;
+  const rounded = Math.round(n);
+  if (rounded === 0) return "no change";
+  return `${rounded > 0 ? "+" : "−"}${points(Math.abs(rounded))}`;
 }
 
 /**
@@ -106,7 +107,7 @@ export default async function ScorePage() {
           <Notices s={s} />
 
           <section aria-labelledby="next-h" className="neu-tile grid gap-6 p-5 sm:grid-cols-2" data-testid="next-tier">
-            <Ladder label="tiers reached" steps={tierSteps(s.tier, s.next.tier, s.next.needs.length)} />
+            <Ladder label="tiers reached" includeCurrent steps={tierSteps(s.tier, s.next.tier, s.next.needs.length)} />
             <div>
               <h2 id="next-h" className="text-h3">
                 {s.next.tier ? `What ${tierLabel[s.next.tier]} needs` : "You're at the top tier"}
@@ -227,7 +228,7 @@ function ComponentSection({ c }: { c: ComponentView }) {
       </div>
       <p className="mt-2 text-body-sm text-text-secondary">
         {c.hint}
-        {c.delta !== null && c.delta !== 0 ? ` This week: ${signed(c.delta)}.` : ""}
+        {c.delta !== null && Math.round(c.delta) !== 0 ? ` This week: ${signed(c.delta)}.` : ""}
       </p>
       {c.lines.length ? <Evidence lines={c.lines} /> : <p className="mt-3 text-body-sm">{c.empty}</p>}
     </section>

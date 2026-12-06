@@ -164,6 +164,13 @@ export function isPublicPath(pathname: string): boolean {
   );
 }
 
+const PUBLIC_POST_PATH = /^\/post\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Signed-out visitors may preview a single post at /post/<uuid> (read-only); signed-in gates still apply. */
+export function isPublicPostPath(pathname: string): boolean {
+  return PUBLIC_POST_PATH.test(pathname);
+}
+
 /** Signed-in users are sent home from these (PRD 5.2). */
 export function isAuthPage(pathname: string): boolean {
   return AUTH_PAGES.some((p) => matches(pathname, p)) && pathname !== "/signin/mfa";
@@ -217,7 +224,7 @@ export function decideRoute({ pathname, path, signedIn, aal, hasVerifiedFactor, 
   }
 
   if (!signedIn) {
-    if (isAuthPage(pathname) || pathname === "/reset-password") return next;
+    if (isAuthPage(pathname) || pathname === "/reset-password" || isPublicPostPath(pathname)) return next;
     return redirect(withNext("/signin", path));
   }
 

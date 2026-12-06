@@ -1,11 +1,11 @@
 "use client";
 
-import { ChatCircle, Globe, Megaphone, PushPin, RocketLaunch, UsersThree } from "@phosphor-icons/react";
+import { CalendarBlank, ChatCircle, Globe, LinkSimple, MapPin, Megaphone, PushPin, RocketLaunch, UsersThree } from "@phosphor-icons/react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { EventBlock } from "@/components/posts/event-block";
-import { InsightsButton } from "@/components/posts/insights-button";
+import { formatPublicLine, InsightsButton } from "@/components/posts/insights-button";
 import { PollBlock } from "@/components/posts/poll-block";
 import { PostMenu } from "@/components/posts/post-menu";
 import { ShareSheet } from "@/components/posts/share-sheet";
@@ -13,7 +13,8 @@ import { SurveyStrip } from "@/components/posts/survey-strip";
 import { useQualifiedView } from "@/components/posts/view-tracker";
 import { FoldedPost, ViewerActions } from "@/components/posts/viewer-actions";
 import { Avatar, Badge, Button, TierBadge } from "@/components/ui";
-import type { PostCardData } from "@/lib/data/posts";
+import { useOptionalToast } from "@/components/ui/toast";
+import type { PostCardData, PostEvent, PostPoll } from "@/lib/data/posts";
 import { SURVEYED_TYPES } from "@/lib/posts/constants";
 import { linkify } from "@/lib/format/linkify";
 import { cn } from "@/lib/cn";
@@ -28,14 +29,27 @@ const TYPE_LABEL: Partial<Record<PostCardData["type"], string>> = {
 
 /**
  * One post (PRD 5.28, phase 14): a raised card, the author's name first, the survey strip in a
- * well, and Comment and Share as the visible actions; Not for me, Mute and Report sit in the `⋯`
- * menu. No like, reaction or save controls exist. Share sends the post into a chat (phase 18).
+ * well, and Comment, Share and Copy link as the visible actions; Not for me, Mute and Report sit
+ * in the `⋯` menu. No like, reaction or save controls exist. Share sends the post into a chat (phase 18).
+ * In `readOnly` mode (signed-out /post/[id] preview), all interactions are omitted.
  */
-export function PostCard({ post, headingLevel = 2, showCommentsLink = true }: { post: PostCardData; headingLevel?: 2 | 3; showCommentsLink?: boolean }) {
+export function PostCard({
+  post,
+  headingLevel = 2,
+  showCommentsLink = true,
+  readOnly = false,
+  showOwnSurveySummary = false,
+}: {
+  post: PostCardData;
+  headingLevel?: 2 | 3;
+  showCommentsLink?: boolean;
+  readOnly?: boolean;
+  showOwnSurveySummary?: boolean;
+}) {
   const [gone, setGone] = useState(false);
   const [folded, setFolded] = useState<"hidden" | "muted" | null>(null);
   const ref = useRef<HTMLElement>(null);
-  const { shownAt, qualified } = useQualifiedView(ref, post.id, !post.isMine);
+  const { shownAt, qualified } = useQualifiedView(ref, post.id, !post.isMine && !readOnly);
   if (gone) return null;
   if (folded) {
     return <FoldedPost state={folded} postId={post.id} authorUsername={post.author.username} authorName={post.author.name} onUndo={() => setFolded(null)} />;
@@ -43,6 +57,7 @@ export function PostCard({ post, headingLevel = 2, showCommentsLink = true }: { 
   const Heading = headingLevel === 2 ? "h2" : "h3";
   const label = TYPE_LABEL[post.type];
   const pinned = post.pinned;
+  const surveyed = (SURVEYED_TYPES as readonly string[]).includes(post.type);
 
   return (
     <article
@@ -58,7 +73,9 @@ export function PostCard({ post, headingLevel = 2, showCommentsLink = true }: { 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <Heading id={`post-${post.id}-by`} className="text-body font-semibold">
-              {post.society ? (
+              {readOnly ? (
+                post.society ? post.society.name : post.author.name
+              ) : post.society ? (
                 <Link href={`/societies/${post.society.slug}` as Route} className="inline-flex min-h-6 items-center underline-offset-4 hover:underline" data-testid="post-society">
                   {post.society.name}
                 </Link>
@@ -73,11 +90,13 @@ export function PostCard({ post, headingLevel = 2, showCommentsLink = true }: { 
             {post.society ? <span className="text-caption text-text-secondary">by {post.author.name}</span> : post.author.tier ? <TierBadge tier={post.author.tier} /> : null}
           </div>
           <p className="flex flex-wrap items-center gap-x-2 text-caption text-text-secondary">
-            <Link href={`/post/${post.id}` as Route} className="inline-flex min-h-6 min-w-6 items-center px-0.5 hover:underline">
-              <time dateTime={post.createdAt}>
-                {post.timeLabel}
-              </time>
-            </Link>
+            {readOnly ? (
+              <time dateTime={post.createdAt}>{post.timeLabel}</time>
+            ) : (
+              <Link href={`/post/${post.id}` as Route} className="inline-flex min-h-6 min-w-6 items-center px-0.5 hover:underline">
+                <time dateTime={post.createdAt}>{post.timeLabel}</time>
+              </Link>
+            )}
             {post.editedAt ? <span>· edited</span> : null}
             <span className="inline-flex items-center gap-1">
               ·{" "}
@@ -108,26 +127,28 @@ export function PostCard({ post, headingLevel = 2, showCommentsLink = true }: { 
         </p>
       ) : null}
 
-      <p className="text-body break-words whitespace-pre-line">
-        {linkify(post.body).map((part, i) =>
-          part.kind === "link" ? (
-            <a key={i} href={part.href} target="_blank" rel="noopener noreferrer nofollow ugc" className="underline underline-offset-4">
-              {part.value}
-            </a>
-          ) : (
-            <span key={i}>{part.value}</span>
-          ),
-        )}
-      </p>
+      {post.body ? (
+        <p className="text-body break-words whitespace-pre-line">
+          {linkify(post.body).map((part, i) =>
+            part.kind === "link" ? (
+              <a key={i} href={part.href} target="_blank" rel="noopener noreferrer nofollow ugc" className="underline underline-offset-4">
+                {part.value}
+              </a>
+            ) : (
+              <span key={i}>{part.value}</span>
+            ),
+          )}
+        </p>
+      ) : null}
 
       {post.images.length ? <PostImages images={post.images} /> : null}
-      {post.event ? <EventBlock postId={post.id} event={post.event} /> : null}
-      {post.poll ? <PollBlock postId={post.id} poll={post.poll} isMine={post.isMine} /> : null}
-      {post.type === "invite" || post.type === "shipped" ? <VentureBlock post={post} /> : null}
+      {post.event ? (readOnly ? <ReadOnlyEventBlock event={post.event} /> : <EventBlock postId={post.id} event={post.event} />) : null}
+      {post.poll ? (readOnly ? <ReadOnlyPollBlock poll={post.poll} /> : <PollBlock postId={post.id} poll={post.poll} isMine={post.isMine} />) : null}
+      {post.type === "invite" || post.type === "shipped" ? <VentureBlock post={post} readOnly={readOnly} /> : null}
 
       {post.link && !post.images.length ? <LinkPreview link={post.link} /> : null}
 
-      {post.survey ? (
+      {!readOnly && post.survey ? (
         <div className="neu-well-s p-3">
           <SurveyStrip postId={post.id} survey={post.survey} shownAt={shownAt} qualified={qualified} publicLine={<PublicLine parts={post.publicLine} />} />
         </div>
@@ -135,11 +156,15 @@ export function PostCard({ post, headingLevel = 2, showCommentsLink = true }: { 
         <p className="text-body-sm text-text-secondary">
           <PublicLine parts={post.publicLine} />
         </p>
+      ) : !readOnly && post.isMine && showOwnSurveySummary && surveyed ? (
+        <p className="text-body-sm text-text-secondary" data-testid="public-line-empty">
+          Public summary appears after 3 answers.
+        </p>
       ) : null}
 
       <footer className="proof-line flex-wrap justify-between gap-2 pt-3">
         <div className="flex flex-wrap items-center gap-2">
-          {showCommentsLink ? (
+          {!readOnly && showCommentsLink ? (
             <Link
               href={`/post/${post.id}#comments` as Route}
               className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-body-sm font-semibold text-text-primary shadow-[var(--raised-s)] active:shadow-[var(--pressed-s)]"
@@ -148,11 +173,12 @@ export function PostCard({ post, headingLevel = 2, showCommentsLink = true }: { 
               {post.commentCount === 0 ? "Comment" : `${post.commentCount} ${post.commentCount === 1 ? "comment" : "comments"}`}
             </Link>
           ) : null}
-          <ShareSheet postId={post.id} />
+          {!readOnly ? <ShareSheet postId={post.id} /> : null}
+          <CopyLinkButton postId={post.id} />
         </div>
-        {post.isMine ? (
+        {readOnly ? null : post.isMine ? (
           <div className="flex flex-wrap items-center gap-1">
-            {(SURVEYED_TYPES as readonly string[]).includes(post.type) ? <InsightsButton postId={post.id} /> : null}
+            {surveyed ? <InsightsButton postId={post.id} publicLine={post.publicLine} /> : null}
             {post.type !== "shipped" ? <PostMenu postId={post.id} body={post.body} canEdit={post.canEdit} onDeleted={() => setGone(true)} /> : null}
           </div>
         ) : (
@@ -163,13 +189,89 @@ export function PostCard({ post, headingLevel = 2, showCommentsLink = true }: { 
   );
 }
 
+function CopyLinkButton({ postId }: { postId: string }) {
+  const toast = useOptionalToast();
+  const copy = async () => {
+    const url = `${window.location.origin}/post/${postId}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast({ title: "Link copied", tone: "success", dedupeKey: `copy-post-${postId}`, duration: 3000 });
+    } catch {
+      toast({
+        title: "Couldn't copy link",
+        description: "Copy the URL from your address bar.",
+        tone: "error",
+        dedupeKey: `copy-post-${postId}`,
+      });
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-body-sm font-semibold text-text-primary shadow-[var(--raised-s)] active:shadow-[var(--pressed-s)]"
+      data-testid="post-copy-link"
+    >
+      <LinkSimple aria-hidden weight="bold" className="size-4" />
+      Copy link
+    </button>
+  );
+}
+
 /** "12 people find this informative · 8 find this interesting" (raw people, 3+ only). */
 function PublicLine({ parts }: { parts: PostCardData["publicLine"] }) {
   if (!parts.length) return null;
+  return <span data-testid="public-line">{formatPublicLine(parts)}</span>;
+}
+
+function ReadOnlyEventBlock({ event }: { event: PostEvent }) {
   return (
-    <span data-testid="public-line">
-      {parts.map((p, i) => `${p.count} ${i === 0 ? (p.count === 1 ? "person " : "people ") : ""}${p.phrase}`).join(" · ")}
-    </span>
+    <div className="flex flex-col gap-3 rounded-md border border-border-default bg-bg-subtle p-3" data-testid="event">
+      <p className="flex items-center gap-2 text-body-sm font-semibold">
+        <CalendarBlank aria-hidden weight="bold" className="size-4 shrink-0" />
+        {event.startsLabel}
+      </p>
+      {event.place ? (
+        <p className="flex items-center gap-2 text-body-sm">
+          <MapPin aria-hidden weight="bold" className="size-4 shrink-0" />
+          {event.place}
+        </p>
+      ) : null}
+      {event.url ? (
+        <a href={event.url} target="_blank" rel="noopener noreferrer nofollow ugc" className="flex items-center gap-2 text-body-sm underline underline-offset-4">
+          <LinkSimple aria-hidden weight="bold" className="size-4 shrink-0" />
+          <span className="truncate">{event.url}</span>
+        </a>
+      ) : null}
+      <p className="text-caption text-text-secondary">
+        {event.going} going · {event.interested} interested
+        {event.past ? " · This event has happened." : " · Sign in to RSVP"}
+      </p>
+    </div>
+  );
+}
+
+function ReadOnlyPollBlock({ poll }: { poll: PostPoll }) {
+  return (
+    <div className="flex flex-col gap-2" data-testid="poll">
+      <ul className="flex flex-col gap-2">
+        {poll.options.map((o) => {
+          const pct = poll.closed && poll.total ? Math.round(((o.votes ?? 0) / poll.total) * 100) : null;
+          return (
+            <li key={o.position} className="relative overflow-hidden rounded-md border border-border-default px-3 py-2">
+              {pct !== null ? <span aria-hidden className="absolute inset-y-0 left-0 bg-primary-subtle" style={{ width: `${pct}%` }} /> : null}
+              <span className="relative flex justify-between gap-3 text-body-sm">
+                <span>{o.label}</span>
+                {pct !== null ? <span className="tabular-nums">{pct}%</span> : null}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="text-caption text-text-secondary">
+        {poll.total} {poll.total === 1 ? "vote" : "votes"} · {poll.closed ? "Closed" : `Closes ${poll.closesLabel} · Sign in to vote`}
+      </p>
+    </div>
   );
 }
 
@@ -215,7 +317,7 @@ function PostImages({ images }: { images: PostCardData["images"] }) {
   );
 }
 
-function VentureBlock({ post }: { post: PostCardData }) {
+function VentureBlock({ post, readOnly }: { post: PostCardData; readOnly: boolean }) {
   const v = post.venture;
   if (!v) {
     return <p className="rounded-md border border-dashed border-border-default px-3 py-2 text-body-sm text-text-secondary">This venture is no longer available.</p>;
@@ -224,16 +326,20 @@ function VentureBlock({ post }: { post: PostCardData }) {
   if (post.type === "shipped") {
     return (
       <div className="neu-well-s flex flex-col gap-2 p-4" data-testid="shipped">
-        <Link href={href} className="inline-flex min-h-6 items-center text-h4 underline-offset-4 hover:underline">
-          {v.title}
-        </Link>
+        {readOnly ? (
+          <p className="text-h4">{v.title}</p>
+        ) : (
+          <Link href={href} className="inline-flex min-h-6 items-center text-h4 underline-offset-4 hover:underline">
+            {v.title}
+          </Link>
+        )}
         {v.team?.length ? (
           <p className="text-body-sm text-text-secondary">
             Built by{" "}
             {v.team.map((m, i) => (
               <span key={`${m.name}-${i}`}>
                 {i > 0 ? (i === v.team!.length - 1 ? " and " : ", ") : ""}
-                {m.username ? (
+                {!readOnly && m.username ? (
                   <Link href={`/profile/${m.username}` as Route} className="font-semibold text-text-primary underline-offset-4 hover:underline">
                     {m.name}
                   </Link>
@@ -258,9 +364,13 @@ function VentureBlock({ post }: { post: PostCardData }) {
   return (
     <div className="neu-well-s flex flex-col gap-3 p-4" data-testid="invite">
       <div>
-        <Link href={href} className="inline-flex min-h-6 items-center text-h4 underline-offset-4 hover:underline">
-          {v.title}
-        </Link>
+        {readOnly ? (
+          <p className="text-h4">{v.title}</p>
+        ) : (
+          <Link href={href} className="inline-flex min-h-6 items-center text-h4 underline-offset-4 hover:underline">
+            {v.title}
+          </Link>
+        )}
         <p className="text-body-sm text-text-secondary">
           {v.type === "startup" ? "Startup" : "Project"} · {v.members} of {v.teamSize} members
           {open ? ` · ${open} open ${open === 1 ? "role" : "roles"}` : ""}
@@ -275,17 +385,19 @@ function VentureBlock({ post }: { post: PostCardData }) {
           ))}
         </ul>
       ) : null}
-      <div>
-        {state ? (
-          <Badge tone={state === "Requested" ? "neutral" : "success"}>{state}</Badge>
-        ) : v.status === "recruiting" || v.status === "in_progress" ? (
-          <Button asChild size="sm">
-            <Link href={href}>Apply</Link>
-          </Button>
-        ) : (
-          <span className="text-body-sm text-text-secondary">Not taking applications.</span>
-        )}
-      </div>
+      {readOnly ? null : (
+        <div>
+          {state ? (
+            <Badge tone={state === "Requested" ? "neutral" : "success"}>{state}</Badge>
+          ) : v.status === "recruiting" || v.status === "in_progress" ? (
+            <Button asChild size="sm">
+              <Link href={href}>Apply</Link>
+            </Button>
+          ) : (
+            <span className="text-body-sm text-text-secondary">Not taking applications.</span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

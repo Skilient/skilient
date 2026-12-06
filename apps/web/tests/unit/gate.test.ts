@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PORTALS, closedPortalDecision, decideRoute, homeFor, isPortalPath, isPublicPath, onboardingPath, requiresTwoFactor, safeNext, type GateInput, type GateState } from "@/lib/auth/gate";
+import { DEFAULT_PORTALS, closedPortalDecision, decideRoute, homeFor, isPortalPath, isPublicPath, isPublicPostPath, onboardingPath, requiresTwoFactor, safeNext, type GateInput, type GateState } from "@/lib/auth/gate";
 
 const done: GateState = {
   has_profile: true,
@@ -243,5 +243,46 @@ describe("closed portals (phase 14, decisions 2026-11-02)", () => {
   });
   it("lists /features with the marketing pages", () => {
     expect(isPublicPath("/features")).toBe(true);
+  });
+});
+
+describe("shareable post previews (/post/<uuid>)", () => {
+  const id = "019a0000-0000-7000-8000-000000000001";
+
+  it("allows signed-out visitors only on canonical /post/<uuid> paths", () => {
+    expect(isPublicPostPath(`/post/${id}`)).toBe(true);
+    expect(isPublicPostPath(`/post/${id.toUpperCase()}`)).toBe(true);
+    expect(decideRoute(at(`/post/${id}`, { signedIn: false, state: null }))).toEqual({ type: "next" });
+    expect(decideRoute(at(`/post/${id}?utm=share`, { signedIn: false, state: null }))).toEqual({ type: "next" });
+  });
+
+  it("refuses non-UUID and sub-paths under /post when signed out", () => {
+    for (const p of ["/post", "/post/not-a-uuid", `/post/${id}/edit`, `/post/${id}-extra`, "/posts"]) {
+      expect(isPublicPostPath(p)).toBe(false);
+      expect(decideRoute(at(p, { signedIn: false, state: null }))).toEqual({
+        type: "redirect",
+        to: `/signin?next=${encodeURIComponent(p)}`,
+      });
+    }
+  });
+
+  it("still applies signed-in gates on /post/<uuid>", () => {
+    expect(decideRoute(at(`/post/${id}`))).toEqual({ type: "next" });
+    expect(decideRoute(at(`/post/${id}`, { hasVerifiedFactor: true, aal: "aal1" }))).toEqual({
+      type: "redirect",
+      to: `/signin/mfa?next=${encodeURIComponent(`/post/${id}`)}`,
+    });
+    expect(decideRoute(at(`/post/${id}`, { state: { ...done, agreement_accepted: false } }))).toEqual({
+      type: "redirect",
+      to: `/agreement?next=${encodeURIComponent(`/post/${id}`)}`,
+    });
+    expect(decideRoute(at(`/post/${id}`, { state: { ...done, onboarding_complete: false, onboarding_step: 2 } }))).toEqual({
+      type: "redirect",
+      to: "/onboarding/profile",
+    });
+    expect(decideRoute(at(`/post/${id}`, { state: { ...done, status: "deleting" } }))).toEqual({
+      type: "redirect",
+      to: "/settings/account/delete",
+    });
   });
 });

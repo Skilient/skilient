@@ -12,10 +12,12 @@ export function LookingForFields({
   defaultValues,
   defaultRecruiterVisible,
   showRecruiter = true,
+  onChange,
 }: {
   defaultValues: LookingFor[];
   defaultRecruiterVisible: boolean;
   showRecruiter?: boolean;
+  onChange?: () => void;
 }) {
   const [selected, setSelected] = useState<Set<string>>(new Set(defaultValues));
   const [recruiters, setRecruiters] = useState(defaultRecruiterVisible);
@@ -30,14 +32,15 @@ export function LookingForFields({
               name="lookingFor"
               value={o.value}
               checked={selected.has(o.value)}
-              onCheckedChange={(checked) =>
+              onCheckedChange={(checked) => {
                 setSelected((prev) => {
                   const next = new Set(prev);
                   if (checked === true) next.add(o.value);
                   else next.delete(o.value);
                   return next;
-                })
-              }
+                });
+                onChange?.();
+              }}
             />
             <label htmlFor={`looking-${o.value}`} className="text-body">
               {o.label}
@@ -62,7 +65,10 @@ export function LookingForFields({
           name="recruiterVisible"
           value="on"
           checked={recruiters}
-          onCheckedChange={setRecruiters}
+          onCheckedChange={(checked) => {
+            setRecruiters(checked);
+            onChange?.();
+          }}
           aria-describedby="recruiterVisible-help"
         />
       </div>

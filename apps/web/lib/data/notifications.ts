@@ -13,6 +13,7 @@ import { publicImageUrl } from "@/lib/storage";
 export interface NotificationItem {
   id: string;
   type: string;
+  category: string;
   text: string;
   href: string;
   actorName: string | null;
@@ -59,6 +60,7 @@ export async function getNotifications(before: string | null = null): Promise<No
     return {
       id: n.id,
       type: n.type,
+      category: n.category,
       text: d.text,
       href: d.href,
       actorName: n.actorName || null,

@@ -59,6 +59,23 @@ function amount(data: Record<string, unknown>): string {
   return `${str(data.currency) ?? "PKR"} ${n.toLocaleString("en-PK", { maximumFractionDigits: 2 })}`;
 }
 
+const RECORD_KIND_LABELS: Record<string, string> = {
+  attended: "Attended",
+  completed: "Completed",
+  result: "Result",
+  office_bearer: "Office bearer",
+  volunteer: "Volunteer",
+  organised: "Organised",
+  venture_completed: "Venture completed",
+  taught: "Taught",
+  proof_task: "Proof task",
+};
+
+function recordKindLabel(value: unknown): string | null {
+  const key = str(value);
+  return key ? (RECORD_KIND_LABELS[key] ?? null) : null;
+}
+
 export function describeNotification(n: NotificationInput): NotificationText {
   const who = n.actorName ?? "Someone";
   const venture = str(n.data.venture_title) ?? "a venture";
@@ -440,11 +457,13 @@ export function describeNotification(n: NotificationInput): NotificationText {
     // Societies and events (PRD 5.31)
     case "society_decided": {
       const name = str(n.data.society) ?? "Your society";
-      const href = `/societies/${str(n.data.slug) ?? ""}`;
+      const slug = str(n.data.slug);
+      const href = slug ? `/societies/${slug}` : "/societies";
+      const reason = str(n.data.reason);
       if (n.data.status === "verified") return { text: `${name} is verified. You're its President: invite your officers and set it up.`, href, subject: `${name} is verified` };
-      if (n.data.status === "more_info") return { text: `Skilient needs more information about ${name}: ${str(n.data.reason) ?? ""}`, href, subject: "Your society request needs more information" };
-      if (n.data.status === "suspended") return { text: `${name} was suspended: ${str(n.data.reason) ?? ""}`, href, subject: `${name} was suspended` };
-      if (n.data.status === "rejected") return { text: `${name} wasn't approved: ${str(n.data.reason) ?? ""}`, href: "/societies", subject: "Your society request wasn't approved" };
+      if (n.data.status === "more_info") return { text: reason ? `Skilient needs more information about ${name}: ${reason}` : `Skilient needs more information about ${name}.`, href, subject: "Your society request needs more information" };
+      if (n.data.status === "suspended") return { text: reason ? `${name} was suspended: ${reason}` : `${name} was suspended.`, href, subject: `${name} was suspended` };
+      if (n.data.status === "rejected") return { text: reason ? `${name} wasn't approved: ${reason}` : `${name} wasn't approved.`, href: "/societies", subject: "Your society request wasn't approved" };
       return { text: `${name} is active again.`, href, subject: `${name} is active again` };
     }
     case "society_invite":
@@ -476,16 +495,27 @@ export function describeNotification(n: NotificationInput): NotificationText {
         subject: "New induction application",
       };
     case "induction_decided":
+      if (n.data.shortlisted === true || n.data.status === "shortlisted") {
+        return {
+          text: `${str(n.data.society) ?? "The society"} shortlisted you in ${str(n.data.round) ?? "its induction round"}.`,
+          href: `/societies/${str(n.data.slug) ?? ""}/inductions/${n.entityId}`,
+          subject: "You're shortlisted",
+        };
+      }
       return n.data.accepted
         ? { text: `${str(n.data.society) ?? "The society"} accepted you in ${str(n.data.round) ?? "its induction round"}. You're a member.`, href: `/societies/${str(n.data.slug) ?? ""}`, subject: "You're in" }
         : { text: `${str(n.data.society) ?? "The society"} didn't take you in ${str(n.data.round) ?? "this round"}${n.data.expired ? " (no decision before it closed)" : ""}. Thanks for applying.`, href: `/societies/${str(n.data.slug) ?? ""}`, subject: "Your induction application" };
     // The Record (phase 16, PRD 5.30)
-    case "record_entry":
+    case "record_entry": {
+      const kind = recordKindLabel(n.data.kind);
+      const title = str(n.data.title) ?? "an entry";
+      const entry = kind ? `${kind} · ${title}` : title;
       return {
-        text: `New on your Record: ${str(n.data.title) ?? "an entry"} · ${str(n.data.issuer) ?? "Skilient"}${str(n.data.date) ? ` · ${str(n.data.date)}` : ""}${n.data.corrected ? " (corrected)" : ""}.`,
+        text: `New on your Record: ${entry} · ${str(n.data.issuer) ?? "Skilient"}${str(n.data.date) ? ` · ${str(n.data.date)}` : ""}${n.data.corrected ? " (corrected)" : ""}.`,
         href: "/me/record",
-        subject: "New on your Record",
+        subject: kind ? `New on your Record (${kind})` : "New on your Record",
       };
+    }
     case "record_revoked":
       return {
         text: `${str(n.data.issuer) ?? "The issuer"} revoked ${str(n.data.title) ?? "an entry"} on your Record: ${str(n.data.reason) ?? "no reason given"}. You can appeal within 30 days.`,

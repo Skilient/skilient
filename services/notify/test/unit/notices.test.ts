@@ -43,12 +43,78 @@ describe("events into notices (the stack's triggers)", () => {
     expect(ops).toEqual([{ op: "notify", user: B, actor: A, type: "application_received", entityType: "application", entityId: X, data: { venture_id: X, venture_title: null } }]);
   });
 
-  it("chat: one collapsing notice per recipient, never the sender", () => {
+  it("chat: individual chat messages stay on the Chat badge and create no bell notification (UX-081)", () => {
+    const w = emptyWants();
+    want({ type: "message.sent", payload: { message_id: X, thread_id: X, sender_id: A, recipient_ids: [A, B] } }, w);
+    expect([...w.messages]).toEqual([]);
     const ops = build(
       { type: "message.sent", payload: { message_id: X, thread_id: X, sender_id: A, recipient_ids: [A, B] } },
       facts({ messages: new Map([[X, { threadId: X, excerpt: "hi", ventureId: null }]]) }),
     );
-    expect(ops).toEqual([{ op: "chat", user: B, actor: A, threadId: X, data: { thread_id: X, venture_title: null, excerpt: "hi" } }]);
+    expect(ops).toEqual([]);
+  });
+
+  it("induction decisions notify the applicant on accept, decline, shortlist and expiry (UX-082)", () => {
+    const community = {
+      ...emptyCommunity(),
+      societies: new Map([[X, { name: "Robotics Club", slug: "robotics", statusReason: null }]]),
+      rounds: new Map([[X, { title: "Fall 2026", deadline: "2026-12-31T00:00:00Z" }]]),
+      applications: new Map([[X, { team: "Design", note: "Welcome aboard!" }]]),
+    };
+    const f = facts({ community });
+
+    const accepted = build(
+      { type: "induction_application.changed", payload: { application_id: X, round_id: X, society_id: X, applicant_id: A, status: "accepted", expired: false, actor_id: B } },
+      f,
+    );
+    expect(accepted).toEqual([
+      { op: "notify", user: A, actor: B, type: "induction_decided", entityType: "induction_round", entityId: X, data: { society: "Robotics Club", slug: "robotics", round: "Fall 2026", accepted: true, team: "Design", note: "Welcome aboard!" } },
+    ]);
+
+    const declined = build(
+      { type: "induction_application.changed", payload: { application_id: X, round_id: X, society_id: X, applicant_id: A, status: "declined", expired: false, actor_id: B } },
+      f,
+    );
+    expect(declined[0]).toMatchObject({ op: "notify", user: A, type: "induction_decided", data: { accepted: false } });
+
+    const shortlisted = build(
+      { type: "induction_application.changed", payload: { application_id: X, round_id: X, society_id: X, applicant_id: A, status: "shortlisted", expired: false, actor_id: B } },
+      f,
+    );
+    expect(shortlisted[0]).toMatchObject({ op: "notify", user: A, type: "induction_decided", data: { accepted: false, shortlisted: true } });
+
+    // Self-actor does not drop the decision notice (actor becomes null).
+    const selfDecided = build(
+      { type: "induction_application.changed", payload: { application_id: X, round_id: X, society_id: X, applicant_id: A, status: "accepted", expired: false, actor_id: A } },
+      f,
+    );
+    expect(selfDecided[0]).toMatchObject({ op: "notify", user: A, actor: null, type: "induction_decided", data: { accepted: true } });
+  });
+
+  it("society request decisions notify the requester for more_info, verified (approved) and rejected (UX-083)", () => {
+    const community = {
+      ...emptyCommunity(),
+      societies: new Map([[X, { name: "Robotics Club", slug: "robotics", statusReason: "Add advisor letter" }]]),
+    };
+    const f = facts({ community });
+
+    for (const status of ["more_info", "verified", "rejected"] as const) {
+      const ops = build(
+        { type: "society.status_changed", payload: { society_id: X, status, previous_status: "pending", requester_id: A, actor_id: B } },
+        f,
+      );
+      expect(ops, status).toEqual([
+        { op: "notify", user: A, actor: null, type: "society_decided", entityType: "society", entityId: X, data: { society: "Robotics Club", slug: "robotics", status, reason: "Add advisor letter" } },
+      ]);
+    }
+
+    // Even when staff reviews their own test request, the requester still receives society_decided.
+    const sameUser = build(
+      { type: "society.status_changed", payload: { society_id: X, status: "more_info", previous_status: "pending", requester_id: A, actor_id: A } },
+      f,
+    );
+    expect(sameUser).toHaveLength(1);
+    expect(sameUser[0]).toMatchObject({ op: "notify", user: A, type: "society_decided", data: { status: "more_info" } });
   });
 
   it("the formula notice: a new ranking formula version starts the job; tiers make no notice", () => {

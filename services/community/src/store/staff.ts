@@ -126,7 +126,8 @@ export async function decideSociety(tx: Tx, me: string, societyId: string, actio
     after: { status: to },
   });
   const next = { ...s, status: to, verified_at: after!.verified_at };
-  events.push(societyStatusChanged(next, s.status, r?.requester_id ?? null, me));
-  if (to === "verified" && s.status !== "verified" && action === "approve") events.push(societyVerified(next, r?.requester_id ?? null));
+  const requester = r?.requester_id ?? s.created_by ?? null;
+  events.push(societyStatusChanged(next, s.status, requester, me));
+  if (to === "verified" && s.status !== "verified" && action === "approve") events.push(societyVerified(next, requester));
   await publish(tx, events);
 }

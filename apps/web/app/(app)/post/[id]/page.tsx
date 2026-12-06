@@ -57,7 +57,12 @@ export default async function PostPage({ params }: PageProps<"/post/[id]">) {
       {post ? (
         <>
           <PostCard post={post} showCommentsLink={false} showOwnSurveySummary />
-          <Comments postId={post.id} comments={comments} isPostAuthor={post.isMine} />
+          <Comments
+            postId={post.id}
+            comments={comments}
+            isPostAuthor={post.isMine}
+            postAuthor={!post.isMine ? post.author : undefined}
+          />
         </>
       ) : (
         <EmptyState

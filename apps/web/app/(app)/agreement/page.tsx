@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { AgreementText } from "@/components/agreement/agreement-text";
 import { getCurrentAgreement } from "@/lib/data/agreement";
 import { getPortals } from "@/lib/data/portals";
@@ -67,6 +68,15 @@ export default async function AgreementPage({ searchParams }: PageProps<"/agreem
         <AgreementText markdown={agreement.body} />
       </section>
       <AcceptAgreementForm version={agreement.version} next={next} />
+      {isUpdate ? (
+        <p className="border-t border-border-muted pt-4 text-body-sm text-text-secondary">
+          Don&apos;t agree?{" "}
+          <Link href="/settings/account/delete" className="font-semibold text-text-primary underline underline-offset-4">
+            Delete your account
+          </Link>
+          . Deleting starts a 14-day cooling-off period during which your account is paused and you can still cancel.
+        </p>
+      ) : null}
     </main>
   );
 }

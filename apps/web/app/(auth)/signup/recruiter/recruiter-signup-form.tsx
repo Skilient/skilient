@@ -41,14 +41,7 @@ export function RecruiterSignupForm({ siteKey, agreement, defaultEmail }: { site
   return (
     <form method="post" onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
       {error && !Object.keys(fields).length ? (
-        <FormAlert requestId={error.requestId}>
-          {error.message}{" "}
-          {error.code === "already_registered" ? (
-            <Link href="/signin" className="font-semibold underline underline-offset-4">
-              Sign in
-            </Link>
-          ) : null}
-        </FormAlert>
+        <FormAlert requestId={error.requestId}>{error.message}</FormAlert>
       ) : null}
 
       <Field id="fullName" label="Full name" error={fields.fullName}>
@@ -72,7 +65,21 @@ export function RecruiterSignupForm({ siteKey, agreement, defaultEmail }: { site
           aria-describedby="email-status"
         />
         <div id="email-status" aria-live="polite">
-          {fields.email ? <FieldError>{fields.email}</FieldError> : <p className="text-body-sm text-text-muted">Personal addresses like Gmail can&apos;t create a recruiter account.</p>}
+          {fields.email ? (
+            <FieldError>
+              {fields.email}
+              {error?.code === "already_registered" ? (
+                <>
+                  {" "}
+                  <Link href="/signin" className="font-semibold underline underline-offset-4">
+                    Sign in
+                  </Link>
+                </>
+              ) : null}
+            </FieldError>
+          ) : (
+            <p className="text-body-sm text-text-muted">Personal addresses like Gmail can&apos;t create a recruiter account.</p>
+          )}
         </div>
       </div>
 
@@ -90,11 +97,11 @@ export function RecruiterSignupForm({ siteKey, agreement, defaultEmail }: { site
             aria-describedby={fields.acceptAgreement ? `${agreeId}-error` : undefined}
             className="mt-0.5"
           />
-          <label htmlFor={agreeId} className="text-body-sm text-text-secondary">
+          <label htmlFor={agreeId} className="min-w-0 flex-1 text-body-sm leading-snug text-text-secondary">
             I agree to the{" "}
             {agreement ? (
               <AgreementSheet version={agreement.version} title={agreement.title} body={agreement.body}>
-                <button type="button" className="font-semibold text-text-primary underline underline-offset-4">
+                <button type="button" className="inline text-left font-semibold text-text-primary underline underline-offset-4">
                   Skilient User Agreement and Privacy Notice
                 </button>
               </AgreementSheet>

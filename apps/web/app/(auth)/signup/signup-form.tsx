@@ -11,7 +11,7 @@ import { Turnstile } from "@/components/auth/turnstile";
 import { Button, Checkbox, Field, FieldError, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui";
 import { signUp, startGoogleSignIn } from "@/lib/actions/auth";
 import type { ActionError } from "@/lib/actions/result";
-import { detectionMessage, detectUniversity } from "@/lib/auth/email-domain";
+import { closestUniversityDomain, detectionMessage, detectUniversity, emailDomain } from "@/lib/auth/email-domain";
 import type { Agreement } from "@/lib/data/agreement";
 import { useDomainDirectory } from "@/lib/hooks/use-domain-directory";
 import { agreementPortalNotice } from "@/lib/portals/copy";
@@ -59,7 +59,25 @@ export function SignupForm({
   const shared = owners.length > 1;
   const chosen = owners.find((u) => u.id === universityId) ?? (owners.length === 1 ? owners[0] : undefined);
   const liveEmailError = detection ? detectionMessage(detection) : null;
+  const typedDomain = useMemo(() => emailDomain(email), [email]);
+  const suggestedDomain = useMemo(() => {
+    if (!directory || !typedDomain) return null;
+    if (detection?.kind !== "unknown" && error?.code !== "not_live") return null;
+    return closestUniversityDomain(typedDomain, directory, { requireLive: role !== "university_admin" });
+  }, [directory, typedDomain, detection, error?.code, role]);
   const fields = error?.fields ?? {};
+  const signInHref = (next ? `/signin?next=${encodeURIComponent(next)}` : "/signin") as Route;
+  const requestUniversityHref = `/request-university?email=${encodeURIComponent(email.trim())}` as Route;
+
+  function applySuggestedDomain(domain: string) {
+    const atIndex = email.indexOf("@");
+    const local = atIndex > 0 ? email.slice(0, atIndex).trim() : "";
+    if (!local) return;
+    setEmail(`${local}@${domain}`);
+    setUniversityId("");
+    setShowPickerNote(false);
+    setError(null);
+  }
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -99,14 +117,7 @@ export function SignupForm({
   return (
     <form method="post" onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
       {error && !Object.keys(fields).length ? (
-        <FormAlert requestId={error.requestId}>
-          {error.message}{" "}
-          {error.code === "already_registered" ? (
-            <Link href={(next ? `/signin?next=${encodeURIComponent(next)}` : "/signin") as Route} className="font-semibold underline underline-offset-4">
-              Sign in
-            </Link>
-          ) : null}
-        </FormAlert>
+        <FormAlert requestId={error.requestId}>{error.message}</FormAlert>
       ) : null}
 
       <Field id="fullName" label="Full name" error={fields.fullName}>
@@ -139,20 +150,68 @@ export function SignupForm({
             setEmail(e.target.value);
             setUniversityId("");
             setShowPickerNote(false);
+            if (error?.fields?.email || error?.code === "already_registered" || error?.code === "not_live") {
+              setError(null);
+            }
           }}
           aria-invalid={fields.email || (liveEmailError && detection?.kind !== "invalid") ? true : undefined}
           aria-describedby="email-status"
         />
         <div id="email-status" aria-live="polite">
           {fields.email ? (
-            <FieldError>{fields.email}</FieldError>
+            <FieldError>
+              {fields.email}
+              {error?.code === "already_registered" ? (
+                <>
+                  {" "}
+                  <Link href={signInHref} className="font-semibold underline underline-offset-4">
+                    Sign in
+                  </Link>
+                </>
+              ) : null}
+              {error?.code === "not_live" || detection?.kind === "not_live" || detection?.kind === "unknown" ? (
+                <>
+                  {suggestedDomain ? (
+                    <>
+                      {" "}
+                      Did you mean{" "}
+                      <button
+                        type="button"
+                        onClick={() => applySuggestedDomain(suggestedDomain)}
+                        className="inline font-semibold text-text-primary underline underline-offset-4"
+                      >
+                        @{suggestedDomain}
+                      </button>
+                      ?
+                    </>
+                  ) : null}{" "}
+                  <Link href={requestUniversityHref} className="font-semibold underline underline-offset-4">
+                    Request it
+                  </Link>
+                </>
+              ) : null}
+            </FieldError>
           ) : liveEmailError && detection?.kind !== "invalid" ? (
             <FieldError>
               {liveEmailError}
+              {detection?.kind === "unknown" && suggestedDomain ? (
+                <>
+                  {" "}
+                  Did you mean{" "}
+                  <button
+                    type="button"
+                    onClick={() => applySuggestedDomain(suggestedDomain)}
+                    className="inline font-semibold text-text-primary underline underline-offset-4"
+                  >
+                    @{suggestedDomain}
+                  </button>
+                  ?
+                </>
+              ) : null}
               {detection?.kind === "not_live" || detection?.kind === "unknown" ? (
                 <>
                   {" "}
-                  <Link href={`/request-university?email=${encodeURIComponent(email.trim())}`} className="font-semibold underline underline-offset-4">
+                  <Link href={requestUniversityHref} className="font-semibold underline underline-offset-4">
                     Request it
                   </Link>
                 </>
@@ -226,7 +285,7 @@ export function SignupForm({
             aria-describedby={fields.acceptAgreement ? `${agreeId}-error` : undefined}
             className="mt-0.5"
           />
-          <label htmlFor={agreeId} className="text-body-sm text-text-secondary">
+          <label htmlFor={agreeId} className="min-w-0 flex-1 text-body-sm leading-snug text-text-secondary">
             I agree to the{" "}
             {agreement ? (
               <AgreementSheet
@@ -235,7 +294,7 @@ export function SignupForm({
                 body={agreement.body}
                 portalNotice={agreementPortalNotice({ recruiter: recruiterPortal, university: universityPortal })}
               >
-                <button type="button" className="font-semibold text-text-primary underline underline-offset-4">
+                <button type="button" className="inline text-left font-semibold text-text-primary underline underline-offset-4">
                   Skilient User Agreement and Privacy Notice
                 </button>
               </AgreementSheet>

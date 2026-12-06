@@ -1,16 +1,29 @@
 "use client";
 
-import { useState, useTransition, type FormEvent } from "react";
+import { useEffect, useState, useTransition, type FormEvent } from "react";
 import { FormAlert } from "@/components/auth/form-alert";
 import { Button, Field, Input } from "@/components/ui";
 import { requestPasswordReset } from "@/lib/actions/auth";
 import type { ActionError } from "@/lib/actions/result";
 
-export function ForgotForm({ expired }: { expired: boolean }) {
-  const [email, setEmail] = useState("");
+export function ForgotForm({ expired, defaultEmail = "" }: { expired: boolean; defaultEmail?: string }) {
+  const [email, setEmail] = useState(defaultEmail);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [error, setError] = useState<ActionError | null>(null);
   const [pending, startTransition] = useTransition();
+
+  useEffect(() => {
+    if (defaultEmail) return;
+    try {
+      const saved = window.sessionStorage.getItem("skilient:forgot-email");
+      if (saved) {
+        setEmail(saved);
+        window.sessionStorage.removeItem("skilient:forgot-email");
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [defaultEmail]);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

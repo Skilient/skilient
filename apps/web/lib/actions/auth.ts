@@ -135,7 +135,10 @@ async function register(
     const reason = reasonOf(error, "identity");
     ctx.done(reason ? "refused" : "error", { error_code: errorCode(error) });
     if (reason === "breached_password") return fail("breached_password", BREACHED, { fields: { password: BREACHED } });
-    if (reason === "already_registered") return fail("already_registered", "This email is already registered. Sign in instead.");
+    if (reason === "already_registered") {
+      const message = "This email already has an account.";
+      return fail("already_registered", `${message} Sign in`, { fields: { email: message } });
+    }
     if (reason === "rate_limited") return fail("rate_limited", "Too many attempts. Wait a few minutes and try again.");
     if (reason === "captcha_required" || reason === "captcha_invalid") return fail("captcha", CAPTCHA, { requestId: ctx.requestId });
     if (reason === "invalid_input") return fail("invalid_input", "Check the highlighted fields.");
@@ -291,7 +294,18 @@ export async function signIn(formData: FormData): Promise<ActionResult> {
     ctx.done(reason ? "refused" : "error", { error_code: errorCode(error) });
     if (reason === "email_not_confirmed") {
       await setPendingVerification(input.email);
-      return fail("email_not_confirmed", "Confirm your email first. We can send you a new code.", { hints: { verify: true } });
+      let resent = false;
+      let rateLimited = false;
+      try {
+        await id.requestEmailCode({ email: input.email, captchaToken: "", verify: true });
+        resent = true;
+      } catch (resendError) {
+        if (reasonOf(resendError, "identity") === "rate_limited") rateLimited = true;
+      }
+      const message = resent
+        ? `Confirm your email first. We sent a new code to ${input.email}.`
+        : "Confirm your email first. Use the code in your inbox or request a new one shortly.";
+      return fail("email_not_confirmed", message, { hints: { verify: true, resent, rateLimited } });
     }
     if (reason === "account_banned") return fail("suspended", "This account is suspended. Check your email for the reason and how to appeal.");
     if (reason === "captcha_required" || reason === "captcha_invalid")

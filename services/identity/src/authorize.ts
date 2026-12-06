@@ -20,7 +20,7 @@ export const callers: CallerPolicy<typeof IdentityService> = {
   opsAccountFacts: WEB,
   getSignupDetails: ["people"],
   checkEmailDomains: ["people", "market"],
-  resolveEmails: ["community", "credentials", "trust", "market"],
+  resolveEmails: ["web", "community", "credentials", "trust", "market"],
   emailsOf: ["credentials", "notify", "trust", "market", "billing"],
   listSecurityEvents: WEB,
   listAuthenticators: WEB,

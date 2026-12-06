@@ -17,7 +17,10 @@ export default async function ForgotPasswordPage({ searchParams }: PageProps<"/f
         </Link>
       }
     >
-      <ForgotForm expired={params.error === "expired"} />
+      <ForgotForm
+        expired={params.error === "expired"}
+        defaultEmail={typeof params.email === "string" ? params.email.trim().slice(0, 254) : ""}
+      />
     </AuthFrame>
   );
 }

@@ -16,6 +16,7 @@ const sections = [
   { href: "/settings/privacy", title: "Privacy centre", description: "Who sees your profile, CV and record, leaderboards and blocked people.", icon: EyeSlash },
   { href: "/settings/billing", title: "Billing", description: "Student Pro, your free trial, payments and receipts.", icon: CreditCard },
   { href: "/settings/security", title: "Security", description: "Two-factor, signed-in devices and recent account activity.", icon: ShieldCheck },
+  { href: "/appeals", title: "Appeals", description: "Check account standing, restrictions or submit an appeal.", icon: Scales },
   { href: "/terms", title: "User agreement", description: "The terms you accepted when you signed up.", icon: Scales },
   { href: "/privacy", title: "Privacy notice", description: "What we collect, how we use and share it, and how to delete it.", icon: Lock },
   { href: "/settings/account/delete", title: "Delete account", description: "Permanently delete your account after a 14-day cooling-off.", icon: Trash },

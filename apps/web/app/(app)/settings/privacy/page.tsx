@@ -197,6 +197,17 @@ export default async function PrivacyCentrePage() {
           <p className="px-5 pb-4 text-body-sm text-text-secondary">You haven&apos;t blocked anyone. Blocking someone hides you from each other everywhere.</p>
         )}
       </Section>
+
+      <Section id="appeals-h" title="Account standing and appeals">
+        <p className="px-5 text-body-sm text-text-secondary">
+          Review any moderation decisions or restrictions on your account, or submit an appeal.
+        </p>
+        <p className="px-5 pb-4 text-body-sm">
+          <Link href="/appeals" className="font-semibold underline underline-offset-4" data-testid="privacy-appeals-link">
+            Open Appeals
+          </Link>
+        </p>
+      </Section>
     </main>
   );
 }

@@ -10,16 +10,8 @@ import { SignOutButton } from "@/components/auth/sign-out-button";
 import { useCurrentUser } from "@/components/providers/current-user-provider";
 import { BadgePill } from "@/components/shell/badge-pill";
 import { useNavBadges } from "@/components/shell/nav-badges";
-import { Avatar, CommandMenu, ThemeToggle, Tooltip, type CommandItem } from "@/components/ui";
-import { ALL_NAV } from "@/lib/nav";
-
-/** Every place and level, for ⌘K. */
-const COMMANDS: CommandItem[] = ALL_NAV.flatMap((item) => [
-  { key: item.key, label: item.label, description: item.description, href: item.href, group: "Places" },
-  ...(item.levels ?? [])
-    .filter((l) => l.href !== item.href)
-    .map((l) => ({ key: `${item.key}-${l.href}`, label: l.label, description: item.label, href: l.href, group: item.label, keywords: l.group ? [...(l.keywords ?? []), l.group.toLowerCase()] : l.keywords })),
-]);
+import { Avatar, CommandMenu, ThemeToggle, Tooltip } from "@/components/ui";
+import { STUDENT_COMMANDS } from "@/lib/command-items";
 
 /** The account menu, top right (Jakob's law): profile, settings, theme, sign out. */
 function AccountMenu() {
@@ -99,7 +91,7 @@ export function TopBar() {
           <Image src="/brand/skilient-icon-white.svg" alt="" width={28} height={28} className="hidden size-7 dark:block" />
         </Link>
         <div className="min-w-0 flex-1 md:max-w-md">
-          <CommandMenu items={COMMANDS} tourAnchor="nav-explore" />
+          <CommandMenu items={STUDENT_COMMANDS} tourAnchor="nav-explore" />
         </div>
         <div className="ml-auto flex items-center gap-2">
           <Tooltip label="Notifications" description="What happened since you were last here." placement="bottom">

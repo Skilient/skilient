@@ -42,6 +42,7 @@ export default async function ExplorePage({ searchParams }: PageProps<"/explore"
   const from = Math.min(Math.max(Number.parseInt(one("from"), 10) || 0, 0), 200);
   const [universities, skills] = await Promise.all([listUniversities(), listTaxonomy()]);
 
+  const hasPeopleFilters = Boolean(state.department || state.batch || state.skill || state.university);
   return (
     <main className="mx-auto flex max-w-[760px] flex-col gap-6 px-[var(--page-gutter)] py-8">
       <div>
@@ -67,7 +68,7 @@ export default async function ExplorePage({ searchParams }: PageProps<"/explore"
           ))}
         </ul>
       </nav>
-      {tab === "people" && !state.q && from === 0 ? (
+      {tab === "people" && !state.q && !hasPeopleFilters && from === 0 ? (
         <Suspense fallback={<Skeleton className="h-32 w-full" />}>
           <Suggestions />
         </Suspense>
@@ -123,12 +124,13 @@ async function IdeasResults({ state }: { state: ExploreState }) {
 
 async function Results({ state, filters }: { state: ExploreState; filters: ExploreFilters }) {
   if (state.tab === "ideas") return <IdeasResults state={state} />;
-  if (state.tab === "people" && filters.q.trim().length < 2) {
+  const filtered = Boolean(state.department || state.batch || state.skill || state.university);
+  if (state.tab === "people" && filters.q.trim().length < 2 && !filtered) {
     return (
       <EmptyState
         icon={<MagnifyingGlass aria-hidden className="size-8" />}
         title="Search for someone"
-        description="Type at least 2 letters of a name, username or department."
+        description="Type at least 2 letters of a name, or pick a department, batch, skill or university filter."
       />
     );
   }
@@ -143,7 +145,6 @@ async function Results({ state, filters }: { state: ExploreState; filters: Explo
       </p>
     );
   }
-  const filtered = Boolean(state.department || state.batch || state.skill || state.university);
   if (!outcome.rows.length) {
     return (
       <EmptyState

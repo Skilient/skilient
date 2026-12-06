@@ -122,7 +122,7 @@ export function ReportButton({
         {done ? (
           <>
             <p className="text-body" role="status">
-              Thanks, we&apos;ll review this.
+              Thanks — we usually review reports within 2 days and notify you of the outcome.
             </p>
             <DialogFooter>
               <DialogClose asChild>

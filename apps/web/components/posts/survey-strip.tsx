@@ -53,17 +53,29 @@ export function SurveyStrip({
 
   if (answer !== null && !changing) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-muted pt-2" data-testid="survey-answered">
-        <div className="min-w-0 text-body-sm text-text-secondary">{publicLine}</div>
-        <span className="inline-flex items-center gap-1.5 text-caption text-text-secondary">
-          <CheckCircle aria-hidden weight="bold" className="size-4 text-success" />
-          Answered
-          {canChange ? (
-            <button type="button" className="inline-flex min-h-6 min-w-6 items-center underline underline-offset-4 hover:text-text-primary" onClick={() => setChanging(true)}>
-              Change
-            </button>
-          ) : null}
-        </span>
+      <div className="flex flex-col gap-1 border-t border-border-muted pt-2" data-testid="survey-answered">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 text-body-sm text-text-secondary">{publicLine}</div>
+          <span className="inline-flex items-center gap-1.5 text-caption text-text-secondary" data-testid="survey-my-answer">
+            <CheckCircle aria-hidden weight="bold" className="size-4 text-success" />
+            <span>You said {answer ? "Yes" : "No"}</span>
+            {canChange ? (
+              <>
+                <span aria-hidden>·</span>
+                <button
+                  type="button"
+                  className="inline-flex min-h-6 min-w-6 items-center underline underline-offset-4 hover:text-text-primary"
+                  onClick={() => setChanging(true)}
+                >
+                  Change
+                </button>
+              </>
+            ) : null}
+          </span>
+        </div>
+        <p className="text-caption text-text-secondary" data-testid="survey-window-note">
+          Answers are final after 10 minutes
+        </p>
         {message ? (
           <p role="alert" className="w-full text-caption text-text-error">
             {message}
@@ -79,7 +91,7 @@ export function SurveyStrip({
         <p className="text-body-sm font-semibold" id={`survey-${postId}`}>
           {survey.question}
         </p>
-        <div className="flex shrink-0 gap-1" role="group" aria-labelledby={`survey-${postId}`}>
+        <div className="flex shrink-0 items-center gap-1" role="group" aria-labelledby={`survey-${postId}`}>
           {([true, false] as const).map((v) => (
             <button
               key={String(v)}
@@ -98,6 +110,21 @@ export function SurveyStrip({
           ))}
         </div>
       </div>
+      {changing ? (
+        <div className="flex items-center justify-between gap-2 text-caption text-text-secondary">
+          <span data-testid="survey-window-note">Answers are final after 10 minutes</span>
+          <button
+            type="button"
+            className="inline-flex min-h-6 items-center underline underline-offset-4 hover:text-text-primary"
+            onClick={() => {
+              setChanging(false);
+              setMessage(null);
+            }}
+          >
+            Cancel
+          </button>
+        </div>
+      ) : null}
       {message ? (
         <p role="alert" className="text-caption text-text-error">
           {message}

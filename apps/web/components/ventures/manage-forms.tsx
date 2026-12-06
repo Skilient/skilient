@@ -166,6 +166,7 @@ function RoleRow({ ventureId, role, skills, index }: { ventureId: string; role: 
   const [title, setTitle] = useState(baseline.title);
   const [slots, setSlots] = useState(baseline.slots);
   const [skillIds, setSkillIds] = useState(baseline.skillIds);
+  const [pendingAction, setPendingAction] = useState<"save" | "delete" | null>(null);
   const { error, saved, pending, run } = useAction();
   const key = role?.id ?? "new";
   const label = role ? `Role ${index + 1}` : "New role";
@@ -197,20 +198,31 @@ function RoleRow({ ventureId, role, skills, index }: { ventureId: string; role: 
       <div className="flex flex-wrap items-center gap-3">
         <Button
           variant="secondary"
-          loading={pending}
+          loading={pending && pendingAction === "save"}
           loadingText={role ? "Saving…" : "Adding…"}
-          onClick={() =>
-            run(() => saveVentureRole({ ventureId, roleId: role?.id ?? null, title, skillIds, slots }), () => {
-              if (!role) {
-                setTitle("");
-                setSlots(1);
-                setSkillIds([]);
-                setBaseline({ title: "", slots: 1, skillIds: [] });
-              } else {
-                setBaseline({ title, slots, skillIds });
-              }
-            })
-          }
+          disabled={pending}
+          onClick={() => {
+            setPendingAction("save");
+            run(
+              async () => {
+                try {
+                  return await saveVentureRole({ ventureId, roleId: role?.id ?? null, title, skillIds, slots });
+                } finally {
+                  setPendingAction(null);
+                }
+              },
+              () => {
+                if (!role) {
+                  setTitle("");
+                  setSlots(1);
+                  setSkillIds([]);
+                  setBaseline({ title: "", slots: 1, skillIds: [] });
+                } else {
+                  setBaseline({ title, slots, skillIds });
+                }
+              },
+            );
+          }}
         >
           {role ? "Save role" : (
             <>
@@ -220,7 +232,23 @@ function RoleRow({ ventureId, role, skills, index }: { ventureId: string; role: 
           )}
         </Button>
         {role ? (
-          <Button variant="ghost" loading={pending} loadingText="Deleting…" onClick={() => run(() => deleteVentureRole(ventureId, role.id))} aria-label={`Delete role ${role.title}`}>
+          <Button
+            variant="ghost"
+            loading={pending && pendingAction === "delete"}
+            loadingText="Deleting…"
+            disabled={pending}
+            onClick={() => {
+              setPendingAction("delete");
+              run(async () => {
+                try {
+                  return await deleteVentureRole(ventureId, role.id);
+                } finally {
+                  setPendingAction(null);
+                }
+              });
+            }}
+            aria-label={`Delete role ${role.title}`}
+          >
             <Trash aria-hidden weight="bold" className="size-4" />
             Delete
           </Button>

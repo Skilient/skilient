@@ -8,6 +8,7 @@ import { RecordEntry } from "@/components/ui/record-entry";
 const refresh = vi.fn();
 const refreshCv = vi.fn();
 const reissueCv = vi.fn();
+const revokeCvVersion = vi.fn();
 const setRecordDisplay = vi.fn();
 
 vi.mock("next/navigation", () => ({
@@ -17,7 +18,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/actions/cv", () => ({
   refreshCv: (...args: unknown[]) => refreshCv(...args),
   reissueCv: (...args: unknown[]) => reissueCv(...args),
-  revokeCvVersion: vi.fn(),
+  revokeCvVersion: (...args: unknown[]) => revokeCvVersion(...args),
 }));
 
 vi.mock("@/lib/actions/record", () => ({
@@ -44,6 +45,7 @@ describe("Pending states and truthful background job ETAs (UX-102)", () => {
     refresh.mockReset();
     refreshCv.mockReset();
     reissueCv.mockReset();
+    revokeCvVersion.mockReset();
     setRecordDisplay.mockReset();
   });
 
@@ -176,6 +178,47 @@ describe("Pending states and truthful background job ETAs (UX-102)", () => {
 
     await act(async () => {
       resolveReissue({ ok: true, data: {} });
+    });
+
+    // Revoking an older version does not flip the reissue button/status to Issuing/Signing
+    cleanup();
+    let resolveRevoke!: (value: unknown) => void;
+    revokeCvVersion.mockReturnValue(
+      new Promise((resolve) => {
+        resolveRevoke = resolve;
+      }),
+    );
+    render(
+      <CvVersions
+        versions={[
+          {
+            id: "v-2",
+            code: "ABCD1234EFGH",
+            version: 2,
+            issuedLabel: "2 Dec",
+            revokedLabel: "3 Dec",
+            revokedReason: "owner",
+          },
+          {
+            id: "v-1",
+            code: "WXYZ5678IJKL",
+            version: 1,
+            issuedLabel: "1 Dec",
+            revokedLabel: null,
+            revokedReason: null,
+          },
+        ]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Revoke" }));
+    fireEvent.click(screen.getByRole("button", { name: "Revoke this version" }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Issue under a new code" })).toBeDisabled();
+    });
+    expect(screen.queryByRole("button", { name: "Issuing…" })).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("Usually ready within a minute.");
+    await act(async () => {
+      resolveRevoke({ ok: true, data: {} });
     });
   });
 

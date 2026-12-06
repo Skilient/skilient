@@ -1,6 +1,7 @@
 "use client";
 
 import { Buildings, GoogleLogo } from "@phosphor-icons/react/dist/ssr";
+import type { Route } from "next";
 import Link from "next/link";
 import { useId, useMemo, useState, useTransition, type FormEvent } from "react";
 import { AgreementSheet } from "@/components/agreement/agreement-sheet";
@@ -20,6 +21,7 @@ export function SignupForm({
   agreement,
   role = "student",
   defaultEmail = "",
+  next = null,
   recruiterPortal = false,
   universityPortal = false,
 }: {
@@ -32,6 +34,8 @@ export function SignupForm({
   universityPortal?: boolean;
   /** Prefilled from the landing page's email field (?email=). */
   defaultEmail?: string;
+  /** Validated post-auth destination preserved from ?next= (e.g. a shared post URL). */
+  next?: string | null;
 }) {
   const directory = useDomainDirectory();
   const [fullName, setFullName] = useState("");
@@ -84,6 +88,7 @@ export function SignupForm({
     const form = new FormData();
     form.set("acceptAgreement", "on");
     if (email) form.set("email", email);
+    if (next) form.set("next", next);
     setError(null);
     startGoogle(async () => {
       const result = await startGoogleSignIn(form);
@@ -97,7 +102,7 @@ export function SignupForm({
         <FormAlert requestId={error.requestId}>
           {error.message}{" "}
           {error.code === "already_registered" ? (
-            <Link href="/signin" className="font-semibold underline underline-offset-4">
+            <Link href={(next ? `/signin?next=${encodeURIComponent(next)}` : "/signin") as Route} className="font-semibold underline underline-offset-4">
               Sign in
             </Link>
           ) : null}

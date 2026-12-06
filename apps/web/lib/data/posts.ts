@@ -5,7 +5,7 @@ import { WorkService } from "@skilient/contracts/work/v1/work_pb";
 import type { Tier } from "@/components/ui/tier-badge";
 import { getTiers } from "@/lib/data/tiers";
 import { eventTime, futureTime, shortTime } from "@/lib/format/time";
-import { content } from "@/lib/services/content";
+import { content, contentPublic } from "@/lib/services/content";
 import { people } from "@/lib/services/people";
 import { svc } from "@/lib/services/server";
 import { publicImageUrl } from "@/lib/storage";
@@ -261,6 +261,23 @@ export async function getPost(id: string): Promise<PostCardData | null> {
   if (!/^[0-9a-f-]{36}$/.test(id)) return null;
   const [card] = await getPostCards([id]);
   return card ?? null;
+}
+
+const PUBLIC_POST_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Fetches a single globally-visible post for a signed-out share preview without viewer claims.
+ * Returns null when the post does not exist or is not publicly viewable (caller renders 404).
+ */
+export async function getPublicPost(id: string): Promise<PostCardData | null> {
+  if (!PUBLIC_POST_UUID.test(id)) return null;
+  const r = await (await contentPublic()).publicPost({ postId: id });
+  if (!r.card) return null;
+  const card = mapCard(r.card, Date.now());
+  card.publicLine = r.publicLine
+    .filter((l) => l.dimension === "informative" || l.dimension === "interesting")
+    .map((l) => ({ phrase: l.phrase, count: l.count }));
+  return card;
 }
 
 /** Ventures the caller owns that can take an invite post (work's list of the caller's own ventures). */

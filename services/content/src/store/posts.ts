@@ -1,5 +1,6 @@
 import { appendEvents, GLOBAL_FEED, publishRealtime, rateLimit, uuidv7 } from "@skilient/platform";
 import { extractLink } from "../domain/links/url";
+import { validatePostBody } from "../domain/posts";
 import { refused } from "../refusals";
 import { canViewPost, type Db, type Tx } from "./db";
 import { queuePreview } from "./links";
@@ -61,9 +62,9 @@ export async function createPost(tx: Tx, me: string | null, p: NewPost, checks: 
   let audience = (p.audience || "university") as (typeof AUDIENCES)[number];
   if (type === "shipped") throw refused("shipped_refused");
   const body = p.body.trim();
-  if (body.length < 1 || body.length > 2000) throw refused("post_length");
   const media = await checkMedia(me, p.media, checks.missing);
-  if (media.length > 0 && !["general", "invite", "event"].includes(type)) throw refused("images_wrong_type");
+  const bodyErr = validatePostBody(body, media.length, type);
+  if (bodyErr) throw refused(bodyErr);
 
   let societyId: string | null = null;
   if (p.society_id) {
@@ -125,8 +126,8 @@ export async function createPost(tx: Tx, me: string | null, p: NewPost, checks: 
   const id = uuidv7();
   const link = extractLink(body);
   await tx`
-    insert into content.posts (id, author_id, university_id, audience, type, body, venture_id, society_id, pinned_until, link_url)
-    values (${id}, ${me}, ${universityId}, ${audience}, ${type}, ${body}, ${ventureId}, ${societyId},
+    insert into content.posts (id, author_id, university_id, audience, type, body, venture_id, society_id, stage, pinned_until, link_url)
+    values (${id}, ${me}, ${universityId}, ${audience}, ${type}, ${body}, ${ventureId}, ${societyId}, 'limited',
             ${pinDays > 0 ? tx`now() + make_interval(days => ${pinDays})` : null}, ${link})`;
   if (pinDays > 0)
     // One pinned platform announcement at a time; a university's own pin stays (keep_university_pin).
@@ -157,13 +158,16 @@ export async function createPost(tx: Tx, me: string | null, p: NewPost, checks: 
 
 /** `edit_post`: the author, within 15 minutes, not a Shipped post. The link is read again from the new text. */
 export async function editPost(tx: Tx, me: string | null, postId: string, body: string): Promise<void> {
-  const [post] = await tx<{ type: string; open: boolean; link_url: string | null }[]>`
-    select type, now() < created_at + interval '15 minutes' as open, link_url from content.posts
-     where id = ${postId} and author_id = ${me}::uuid for update`;
+  const [post] = await tx<{ type: string; open: boolean; link_url: string | null; media_count: number }[]>`
+    select p.type, now() < p.created_at + interval '15 minutes' as open, p.link_url,
+           (select count(*)::int from content.post_media m where m.post_id = p.id) as media_count
+      from content.posts p
+     where p.id = ${postId} and p.author_id = ${me}::uuid for update`;
   if (!post || post.type === "shipped") throw refused("edit_own_only");
   if (!post.open) throw refused("edit_window");
   const text = body.trim();
-  if (text.length < 1 || text.length > 2000) throw refused("post_length");
+  const bodyErr = validatePostBody(text, post.media_count, post.type);
+  if (bodyErr) throw refused(bodyErr);
   const link = extractLink(text);
   await tx`update content.posts set body = ${text}, edited_at = now(), link_url = ${link} where id = ${postId}`;
   if (link && link !== post.link_url) await queuePreview(tx, link);

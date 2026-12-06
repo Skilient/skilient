@@ -152,7 +152,7 @@ export function computeStage(p: StageInputs, now: Date, c: Config): Stage {
     return "global_boost";
   if (p.stage === "full" || p.stage === "global_boost" || p.type === "shipped") return "full";
   if ((p.answers >= s.full_answers && positive >= s.full_positive) || p.nonfriend_commenters >= s.full_commenters) return "full";
-  if (p.created_at.getTime() > now.getTime() - s.seed_hours * 3_600_000 && p.views < s.seed_views) return "seed";
+  // UX-103: 2-hour seed-stage gating removed — new posts start in 'limited' and are visible right away.
   return "limited";
 }
 
@@ -183,6 +183,18 @@ export interface Scored {
   author_id: string;
   score: number;
   created_at: Date;
+}
+
+/**
+ * Selects and scores feed candidates from the reader's eligible posts.
+ * UX-103: posts are never hidden behind a 2-hour seed-stage audience gate (including any legacy 'seed' rows).
+ */
+export function selectFeedCandidates(eligible: readonly FeedPost[], r: Reader, now: Date, c: Config): Scored[] {
+  const w = c["feed.window"];
+  return scorePool(eligible, r, Math.max(w.score_pool, 1))
+    .map((p) => ({ id: p.id, author_id: p.author_id, score: score(p, r, now, c), created_at: p.created_at }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, w.candidates);
 }
 
 /**

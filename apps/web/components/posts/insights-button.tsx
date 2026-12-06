@@ -4,16 +4,24 @@ import { ChartBar } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
 import { Button, Dialog, DialogClose, DialogContent, DialogFooter } from "@/components/ui";
 import { getPostInsights, type InsightRow } from "@/lib/actions/posts";
+import type { PostCardData } from "@/lib/data/posts";
+
+/** Formats the public micro-survey summary parts (3+ positive ticks) for display. */
+export function formatPublicLine(parts: PostCardData["publicLine"]): string {
+  return parts.map((p, i) => `${p.count} ${i === 0 ? (p.count === 1 ? "person " : "people ") : ""}${p.phrase}`).join(" · ");
+}
 
 /**
  * Post insights (PRD 5.28, paid): the author's full tick/cross breakdown. Free authors see
- * what it offers; the server refuses the data without the entitlement.
+ * the public summary first (UX-086) followed by what Student Pro offers; the server refuses the
+ * breakdown without the entitlement.
  */
-export function InsightsButton({ postId }: { postId: string }) {
+export function InsightsButton({ postId, publicLine = [] }: { postId: string; publicLine?: PostCardData["publicLine"] }) {
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<InsightRow[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const publicSummary = publicLine.length ? formatPublicLine(publicLine) : "Public summary appears after 3 answers.";
   return (
     <>
       <Button
@@ -40,12 +48,12 @@ export function InsightsButton({ postId }: { postId: string }) {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
           title="Post insights"
-          description={
-            rows
-              ? "How readers answered each question on this post."
-              : "See how readers answered every question on your posts: informative, interesting, credible, clear and more, with views and commenters. Everyone sees the public line; the full breakdown is part of Student Pro."
-          }
+          description={rows ? "How readers answered each question on this post." : undefined}
         >
+          <div className="neu-well-s flex flex-col gap-1 p-3" data-testid="insights-public-summary">
+            <p className="text-label font-semibold text-text-secondary uppercase">Public summary</p>
+            <p className="text-body-sm text-text-primary">{publicSummary}</p>
+          </div>
           {rows ? (
             <table className="w-full text-body-sm">
               <thead>
@@ -66,9 +74,12 @@ export function InsightsButton({ postId }: { postId: string }) {
               </tbody>
             </table>
           ) : (
-            <p className="text-body-sm text-text-secondary" data-testid="insights-upgrade">
-              {message}
-            </p>
+            <div className="flex flex-col gap-2" data-testid="insights-upgrade">
+              <p className="text-body-sm text-text-secondary">
+                See how readers answered every question on your posts: informative, interesting, credible, clear and more, with views and commenters. Everyone sees the public line; the full breakdown is part of Student Pro.
+              </p>
+              {message ? <p className="text-body-sm font-medium text-text-primary">{message}</p> : null}
+            </div>
           )}
           <DialogFooter>
             <DialogClose asChild>

@@ -18,7 +18,8 @@ import {
 import { callOf, GLOBAL_FEED } from "@skilient/platform";
 import { z } from "zod";
 import type { ApiDeps } from "../deps";
-import { cardRows, cards } from "../store/cards";
+import { sanitizePublicCard } from "../domain/public-post";
+import { cardRows, cards, publicPostRow } from "../store/cards";
 import { canViewPost } from "../store/db";
 import { urlHash } from "../domain/links/url";
 import { queuePreview } from "../store/links";
@@ -99,6 +100,21 @@ export function postsApi(deps: ApiDeps): Partial<ServiceImpl<typeof ContentServi
       const ids = parse(Ids(50), req.postIds);
       const me = meOf(ctx);
       return { cards: (await cards(deps, await cardRows(sql, me, ids), me, onward(ctx))).map(cardMessage) };
+    },
+    async publicPost(req, ctx) {
+      const r = parse(z.object({ postId: Uuid }), req);
+      const c = await deps.config();
+      const row = await publicPostRow(sql, r.postId, c["survey.public_min"]);
+      if (!row) return { publicLine: [] };
+      const [card] = await cards(deps, [row.card], null, onward(ctx));
+      if (!card) return { publicLine: [] };
+      const sanitized = sanitizePublicCard(card);
+      return {
+        card: cardMessage(sanitized),
+        publicLine: Object.entries(row.public_line)
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([dimension, v]) => ({ dimension, count: v.count, phrase: v.phrase })),
+      };
     },
     async listPosts(req, ctx) {
       const r = parse(

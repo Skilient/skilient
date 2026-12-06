@@ -3,8 +3,9 @@
 import { X } from "@phosphor-icons/react";
 import type { Route } from "next";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { AddFriendButton } from "@/components/explore/add-friend-button";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AddFriendButton } from "@/components/friends/add-friend-button";
 import { Avatar, useOptionalToast } from "@/components/ui";
 import { dismissSuggestion } from "@/lib/actions/community";
 import { safeAction } from "@/lib/actions/safe-call";
@@ -17,15 +18,34 @@ export interface SuggestionView {
   reason: string;
 }
 
+const EMPTY_USERNAMES: readonly string[] = [];
+
 /**
  * People you may know (PRD 5.34, screen spec 3.14): cards with the reason they're suggested, Add friend
  * and Dismiss. A dismissed person never comes back. Empty: one line, nothing else.
  */
-export function PeopleYouMayKnow({ initial, headingLevel = 2 }: { initial: SuggestionView[]; headingLevel?: 2 | 3 }) {
-  const [people, setPeople] = useState(initial);
+export function PeopleYouMayKnow({
+  initial,
+  pendingUsernames = EMPTY_USERNAMES,
+  headingLevel = 2,
+}: {
+  initial: SuggestionView[];
+  /** Usernames with a pending friend request in either direction, excluded from suggestions (UX-032). */
+  pendingUsernames?: readonly string[];
+  headingLevel?: 2 | 3;
+}) {
+  const router = useRouter();
+  const pendingKey = pendingUsernames.map((u) => u.toLowerCase()).sort().join("\u0000");
+  const pendingSet = useMemo(() => new Set(pendingKey ? pendingKey.split("\u0000") : []), [pendingKey]);
+  const [people, setPeople] = useState(() => initial.filter((p) => !pendingSet.has(p.username.toLowerCase())));
   const [error, setError] = useState<string | null>(null);
   const toast = useOptionalToast();
   const pendingTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+
+  // Keep suggestions in sync when server data refreshes (e.g. after sending a request via AddByUsername, UX-032).
+  useEffect(() => {
+    setPeople(initial.filter((p) => !pendingSet.has(p.username.toLowerCase()) && !pendingTimers.current.has(p.username)));
+  }, [initial, pendingSet]);
 
   useEffect(() => {
     const timers = pendingTimers.current;
@@ -101,7 +121,7 @@ export function PeopleYouMayKnow({ initial, headingLevel = 2 }: { initial: Sugge
                   {p.reason}
                 </p>
                 <div className="mt-1">
-                  <AddFriendButton username={p.username} name={p.name} />
+                  <AddFriendButton username={p.username} fullName={p.name} onSent={() => router.refresh()} />
                 </div>
               </div>
               <button

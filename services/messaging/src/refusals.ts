@@ -33,6 +33,7 @@ export const REFUSALS = {
   share_max: { kind: "invalid_input", text: "share to up to 5 chats at once", sqlstate: "23514" },
   note_length: { kind: "invalid_input", text: "notes are up to 1,000 characters", sqlstate: "23514" },
   share_where: { kind: "not_allowed", text: "you can share into DMs and venture chats", sqlstate: "42501" },
+  share_rate_limited: { kind: "too_many", text: "you're sharing too fast. Wait a minute before sharing again", sqlstate: "54000" },
   undo_late: { kind: "precondition", text: "too late to undo", sqlstate: "55000" },
 } as const satisfies Record<string, { kind: RefusalKind; text: string; sqlstate: string }>;
 

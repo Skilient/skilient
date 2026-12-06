@@ -49,7 +49,9 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
 
       <AddByUsername />
 
-      {tab === "friends" ? <PeopleYouMayKnow initial={suggestions} /> : null}
+      {tab === "friends" ? (
+        <PeopleYouMayKnow initial={suggestions} pendingUsernames={requests.map((r) => r.username)} />
+      ) : null}
 
       <nav aria-label="Friends" className="border-b border-border-default">
         <ul className="-mb-px flex gap-1 overflow-x-auto">

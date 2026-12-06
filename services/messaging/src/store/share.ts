@@ -1,7 +1,11 @@
-import { appendEvents, publishRealtime } from "@skilient/platform";
+import { appendEvents, publishRealtime, rateLimit } from "@skilient/platform";
 import { refused } from "../refusals";
 import { canViewProfile, dmBlocked, type Db, type Tx } from "./db";
 import { sendMessage } from "./messages";
+
+/** At most 10 shared-post deliveries per user per minute (UX-042). */
+export const SHARE_RATE_LIMIT = 10;
+export const SHARE_RATE_WINDOW_SECONDS = 60;
 
 /**
  * The chat half of sharing a post (ported from 20261114000003_share_reach_push.sql: share_targets, share_post,
@@ -50,10 +54,12 @@ export async function sharePost(
   if (!threads || threads.length === 0) throw refused("pick_chat");
   if (threads.length > 5) throw refused("share_max");
   if ((note ?? "").length > 1000) throw refused("note_length");
+  const uniqueThreads = [...new Set(threads)];
   const ids: string[] = [];
-  for (const t of [...new Set(threads)]) {
+  for (const t of uniqueThreads) {
     const [ok] = await tx`select 1 from messaging.threads where id = ${t} and (type = 'dm' or venture_id is not null)`;
     if (!ok) throw refused("share_where");
+    if (!(await rateLimit(tx, `share:${me}`, SHARE_RATE_LIMIT, SHARE_RATE_WINDOW_SECONDS))) throw refused("share_rate_limited");
     ids.push(await sendMessage(tx, me, t, (note ?? "").trim(), null, null, postId, { restricted, postVisible: true }));
   }
   return ids;

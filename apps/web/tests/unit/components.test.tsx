@@ -85,7 +85,8 @@ describe("ui primitives", () => {
     }
 
     const container = document.createElement("div");
-    container.innerHTML = renderToString(<Form />);
+    const parsed = new DOMParser().parseFromString(renderToString(<Form />), "text/html");
+    container.replaceChildren(...parsed.body.childNodes);
     document.body.appendChild(container);
     // Simulate typing into SSR HTML before React hydrates.
     const input = container.querySelector("input")!;

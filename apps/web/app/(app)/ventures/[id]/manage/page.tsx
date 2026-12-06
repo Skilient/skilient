@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ConfirmAction } from "@/components/ventures/confirm-action";
 import { DetailsForm, InviteForm, QuestionsEditor, RepoForm, RolesEditor } from "@/components/ventures/manage-forms";
+import { UnsavedChangesProvider } from "@/components/ui";
 import { revokeInvite, transitionVenture } from "@/lib/actions/ventures";
 import { getOwnerInvites, getOwnerRepos, getVenture, getVerifiedContributors } from "@/lib/data/ventures";
 import { listTaxonomy } from "@/lib/data/skills";
@@ -49,7 +50,8 @@ export default async function VentureManagePage({ params }: PageProps<"/ventures
   const teamFull = v.counts.members >= MAX_MEMBERS;
 
   return (
-    <div className="flex flex-col gap-10">
+    <UnsavedChangesProvider>
+      <div className="flex flex-col gap-10">
       <Section id="status-heading" title="Status" description="Recruiting, then in progress, then complete. Completed ventures count most on members' profiles.">
         <div className="flex flex-wrap items-center gap-3">
           {v.status === "recruiting" ? (
@@ -149,6 +151,7 @@ export default async function VentureManagePage({ params }: PageProps<"/ventures
       <Section id="details-heading" title="Details">
         <DetailsForm venture={v} skills={options} />
       </Section>
-    </div>
+      </div>
+    </UnsavedChangesProvider>
   );
 }

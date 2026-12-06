@@ -6,7 +6,7 @@ import { useRef, useState, useTransition, type FormEvent } from "react";
 import { FormAlert } from "@/components/auth/form-alert";
 import { Choice } from "@/components/ventures/venture-form";
 import { SkillPicker, type SkillOption } from "@/components/ventures/skill-picker";
-import { Button, Field, Input, Textarea } from "@/components/ui";
+import { Button, Field, Input, Textarea, useTrackDirty } from "@/components/ui";
 import {
   deleteVentureRole,
   inviteToVenture,
@@ -41,41 +41,68 @@ function useAction() {
   return { error, saved, pending, run };
 }
 
-function Saved({ show, children = "Saved." }: { show: boolean; children?: React.ReactNode }) {
+function Saved({ show, dirty = false, children = "Saved." }: { show: boolean; dirty?: boolean; children?: React.ReactNode }) {
   return (
     <p role="status" className="text-body-sm text-text-secondary">
-      {show ? children : null}
+      {dirty ? <span className="font-semibold text-[var(--signal-ink)]">Unsaved changes</span> : show ? children : null}
     </p>
   );
 }
+
+const sameIds = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((v, i) => v === b[i]);
 
 const selectClass = "h-10 w-full rounded-md border border-border-default bg-bg-subtle px-3 text-body";
 
 /** Edit title, description, visibility, skills and team size (the type can't change). */
 export function DetailsForm({ venture, skills }: { venture: VentureDetail; skills: SkillOption[] }) {
-  const [visibility, setVisibility] = useState<VentureVisibility>(venture.visibility);
-  const [stage, setStage] = useState<VentureStage>(venture.stage ?? "idea");
-  const [skillIds, setSkillIds] = useState(venture.skills.map((s) => s.id));
-  const [teamSize, setTeamSize] = useState(venture.teamSize);
+  const initialSkills = venture.skills.map((s) => s.id);
+  const [baseline, setBaseline] = useState({
+    title: venture.title,
+    description: venture.description,
+    visibility: venture.visibility,
+    stage: (venture.stage ?? "idea") as VentureStage,
+    pitchUrl: venture.pitchUrl ?? "",
+    affiliation: venture.affiliation ?? "",
+    skillIds: initialSkills,
+    teamSize: venture.teamSize,
+  });
+  const [title, setTitle] = useState(baseline.title);
+  const [description, setDescription] = useState(baseline.description);
+  const [visibility, setVisibility] = useState<VentureVisibility>(baseline.visibility);
+  const [stage, setStage] = useState<VentureStage>(baseline.stage);
+  const [pitchUrl, setPitchUrl] = useState(baseline.pitchUrl);
+  const [affiliation, setAffiliation] = useState(baseline.affiliation);
+  const [skillIds, setSkillIds] = useState(baseline.skillIds);
+  const [teamSize, setTeamSize] = useState(baseline.teamSize);
   const { error, saved, pending, run } = useAction();
   const fields = error?.fields ?? {};
   const startup = venture.type === "startup";
 
+  const dirty =
+    title !== baseline.title ||
+    description !== baseline.description ||
+    visibility !== baseline.visibility ||
+    (startup && (stage !== baseline.stage || pitchUrl !== baseline.pitchUrl || affiliation !== baseline.affiliation)) ||
+    !sameIds(skillIds, baseline.skillIds) ||
+    teamSize !== baseline.teamSize;
+  useTrackDirty("Details", dirty);
+
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const text = (k: string) => String(form.get(k) ?? "");
-    run(() =>
-      updateVenture(venture.id, {
-        title: text("title"),
-        description: text("description"),
-        visibility,
-        stage: startup ? stage : null,
-        pitchUrl: startup ? text("pitchUrl") : "",
-        affiliation: startup ? text("affiliation") : "",
-        skillIds,
-        teamSize,
-      }),
+    const next = { title, description, visibility, stage, pitchUrl, affiliation, skillIds, teamSize };
+    run(
+      () =>
+        updateVenture(venture.id, {
+          title,
+          description,
+          visibility,
+          stage: startup ? stage : null,
+          pitchUrl: startup ? pitchUrl : "",
+          affiliation: startup ? affiliation : "",
+          skillIds,
+          teamSize,
+        }),
+      () => setBaseline(next),
     );
   }
 
@@ -83,13 +110,14 @@ export function DetailsForm({ venture, skills }: { venture: VentureDetail; skill
     <form method="post" onSubmit={onSubmit} noValidate className="flex flex-col gap-6">
       {error ? <FormAlert requestId={Object.keys(fields).length ? undefined : error.requestId}>{error.message}</FormAlert> : null}
       <Field id="title" label="Title" error={fields.title}>
-        <Input id="title" name="title" defaultValue={venture.title} required maxLength={80} aria-invalid={fields.title ? true : undefined} aria-describedby={fields.title ? "title-error" : undefined} />
+        <Input id="title" name="title" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={80} aria-invalid={fields.title ? true : undefined} aria-describedby={fields.title ? "title-error" : undefined} />
       </Field>
       <Field id="description" label="What are you building?" error={fields.description}>
         <Textarea
           id="description"
           name="description"
-          defaultValue={venture.description}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
           rows={6}
           required
           maxLength={4000}
@@ -101,10 +129,10 @@ export function DetailsForm({ venture, skills }: { venture: VentureDetail; skill
         <div className="flex flex-col gap-5 rounded-lg border border-border-default p-5">
           <Choice legend="Stage" name="stage" value={stage} onChange={setStage} options={STAGE_OPTIONS} />
           <Field id="pitchUrl" label="Pitch deck link (optional)" error={fields.pitchUrl}>
-            <Input id="pitchUrl" name="pitchUrl" type="url" inputMode="url" defaultValue={venture.pitchUrl ?? ""} placeholder="https://" aria-invalid={fields.pitchUrl ? true : undefined} />
+            <Input id="pitchUrl" name="pitchUrl" type="url" inputMode="url" value={pitchUrl} onChange={(e) => setPitchUrl(e.target.value)} placeholder="https://" aria-invalid={fields.pitchUrl ? true : undefined} />
           </Field>
           <Field id="affiliation" label="Incubator or university programme (optional)">
-            <Input id="affiliation" name="affiliation" defaultValue={venture.affiliation ?? ""} maxLength={120} />
+            <Input id="affiliation" name="affiliation" value={affiliation} onChange={(e) => setAffiliation(e.target.value)} maxLength={120} />
           </Field>
         </div>
       ) : null}
@@ -123,19 +151,26 @@ export function DetailsForm({ venture, skills }: { venture: VentureDetail; skill
         <Button type="submit" loading={pending}>
           Save details
         </Button>
-        <Saved show={saved && !pending} />
+        <Saved show={saved && !pending} dirty={dirty} />
       </div>
     </form>
   );
 }
 
 function RoleRow({ ventureId, role, skills, index }: { ventureId: string; role: VentureRole | null; skills: SkillOption[]; index: number }) {
-  const [title, setTitle] = useState(role?.title ?? "");
-  const [slots, setSlots] = useState(role?.slots ?? 1);
-  const [skillIds, setSkillIds] = useState(role?.skills.map((s) => s.id) ?? []);
+  const [baseline, setBaseline] = useState({
+    title: role?.title ?? "",
+    slots: role?.slots ?? 1,
+    skillIds: role?.skills.map((s) => s.id) ?? [],
+  });
+  const [title, setTitle] = useState(baseline.title);
+  const [slots, setSlots] = useState(baseline.slots);
+  const [skillIds, setSkillIds] = useState(baseline.skillIds);
   const { error, saved, pending, run } = useAction();
   const key = role?.id ?? "new";
   const label = role ? `Role ${index + 1}` : "New role";
+  const dirty = title !== baseline.title || slots !== baseline.slots || !sameIds(skillIds, baseline.skillIds);
+  useTrackDirty(label, dirty);
 
   return (
     <div className="flex flex-col gap-4 rounded-lg border border-border-default p-4">
@@ -169,6 +204,9 @@ function RoleRow({ ventureId, role, skills, index }: { ventureId: string; role: 
                 setTitle("");
                 setSlots(1);
                 setSkillIds([]);
+                setBaseline({ title: "", slots: 1, skillIds: [] });
+              } else {
+                setBaseline({ title, slots, skillIds });
               }
             })
           }
@@ -186,7 +224,7 @@ function RoleRow({ ventureId, role, skills, index }: { ventureId: string; role: 
             Delete
           </Button>
         ) : null}
-        <Saved show={saved && !pending && Boolean(role)} />
+        <Saved show={saved && !pending && Boolean(role)} dirty={dirty} />
       </div>
       {role?.filled ? <p className="text-body-sm text-text-secondary">{role.filled} filled. Filled places stay with their members.</p> : null}
     </div>
@@ -207,8 +245,11 @@ export function RolesEditor({ ventureId, roles, skills }: { ventureId: string; r
 
 /** Up to three questions every applicant answers. */
 export function QuestionsEditor({ ventureId, questions: initial }: { ventureId: string; questions: string[] }) {
+  const [baseline, setBaseline] = useState(initial);
   const [questions, setQuestions] = useState(initial);
   const { error, saved, pending, run } = useAction();
+  const dirty = !sameIds(questions, baseline);
+  useTrackDirty("Questions", dirty);
   return (
     <div className="flex flex-col gap-4">
       {error ? <FormAlert requestId={error.fields ? undefined : error.requestId}>{error.message}</FormAlert> : null}
@@ -231,10 +272,19 @@ export function QuestionsEditor({ ventureId, questions: initial }: { ventureId: 
             Add a question
           </Button>
         ) : null}
-        <Button loading={pending} onClick={() => run(() => setVentureQuestions(ventureId, questions.filter((q) => q.trim())))}>
+        <Button
+          loading={pending}
+          onClick={() => {
+            const cleaned = questions.filter((q) => q.trim());
+            run(() => setVentureQuestions(ventureId, cleaned), () => {
+              setQuestions(cleaned);
+              setBaseline(cleaned);
+            });
+          }}
+        >
           Save questions
         </Button>
-        <Saved show={saved && !pending} />
+        <Saved show={saved && !pending} dirty={dirty} />
       </div>
     </div>
   );
@@ -282,8 +332,11 @@ export function InviteForm({ ventureId }: { ventureId: string }) {
 /** Link one of the owner's shared repositories (or unlink). */
 export function RepoForm({ ventureId, repos, current }: { ventureId: string; repos: { id: number; fullName: string }[]; current: string | null }) {
   const currentId = repos.find((r) => r.fullName === current)?.id ?? 0;
+  const [savedRepoId, setSavedRepoId] = useState(currentId);
   const [repoId, setRepoId] = useState(currentId);
   const { error, saved, pending, run } = useAction();
+  const dirty = repoId !== savedRepoId;
+  useTrackDirty("Repository", dirty);
   return (
     <div className="flex flex-col gap-3">
       {error ? <FormAlert requestId={error.requestId}>{error.message}</FormAlert> : null}
@@ -300,11 +353,16 @@ export function RepoForm({ ventureId, repos, current }: { ventureId: string; rep
             </select>
           </Field>
         </div>
-        <Button variant="secondary" loading={pending} disabled={repoId === currentId} onClick={() => run(() => linkVentureRepo(ventureId, repoId || null))}>
+        <Button
+          variant="secondary"
+          loading={pending}
+          disabled={!dirty}
+          onClick={() => run(() => linkVentureRepo(ventureId, repoId || null), () => setSavedRepoId(repoId))}
+        >
           Save
         </Button>
       </div>
-      <Saved show={saved && !pending} />
+      <Saved show={saved && !pending} dirty={dirty} />
     </div>
   );
 }

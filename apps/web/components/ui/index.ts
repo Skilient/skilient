@@ -16,6 +16,7 @@ export * from "./tier-badge";
 export * from "./toast";
 export * from "./verified-stamp";
 export * from "./tooltip";
+export * from "./unsaved-changes";
 export * from "./seal";
 export * from "./domain-card";
 export * from "./venture-card";

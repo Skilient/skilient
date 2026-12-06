@@ -5,6 +5,7 @@ import { parseJson } from "@/lib/data/service-errors";
 import { dayLabel, clockTime } from "@/lib/format/time";
 import { logger, requestIdFrom } from "@/lib/log";
 import { academicYearLabel, KIND_LABELS, KIND_ORDER } from "@/lib/record/constants";
+import { isEventOpenForRegistration, pickOpenUpcomingEvent, type UpcomingEventCandidate } from "@/lib/record/next-event";
 import type { RecordEntryV1, RecordKind } from "@/lib/record/types";
 import { keyedHash } from "@/lib/security/hash";
 import { clientIp, userAgent } from "@/lib/security/request-meta";
@@ -125,12 +126,28 @@ export async function getMyRecord(): Promise<MyRecord> {
     links: { id: string; label: string | null; expires_at: string; view_count: number; created_at: string }[];
     next_event: { id: string; title: string; society: string; starts_at: string } | null;
   }>((await (await credentials()).myRecord({})).json)!;
-  // The empty state's suggestion is community's: the next society event the student can register for.
+  // The empty state's suggestion is community's: only suggest upcoming events still open for registration (UX-029).
   if (!raw.entries.length && !raw.next_event) {
-    const upcoming = parseJson<{ id: string; title: string; starts_at: string; status: string; society: { name: string } | null }[]>(
-      (await (await community()).societyEvents({ when: "upcoming", type: "" }).catch(() => ({ json: "" }))).json,
+    const nowMs = Date.now();
+    const comm = await community();
+    const upcoming =
+      parseJson<UpcomingEventCandidate[]>(
+        (await comm.societyEvents({ when: "upcoming", type: "" }).catch(() => ({ json: "" }))).json,
+      ) ?? [];
+    const candidates = upcoming.filter((e) => isEventOpenForRegistration(e, nowMs)).slice(0, 5);
+    const checked = await Promise.all(
+      candidates.map(async (e) => {
+        const page = parseJson<Partial<UpcomingEventCandidate>>(
+          (await comm.eventPage({ eventId: e.id }).catch(() => ({ json: "" }))).json,
+        );
+        if (!page) return null;
+        return { ...e, ...page, society: e.society };
+      }),
     );
-    const next = upcoming?.find((e) => e.status === "published" && e.society);
+    const next = pickOpenUpcomingEvent(
+      checked.filter((x): x is UpcomingEventCandidate => x !== null),
+      nowMs,
+    );
     raw.next_event = next ? { id: next.id, title: next.title, society: next.society?.name ?? "", starts_at: next.starts_at } : null;
   }
   const entries = raw.entries.map(entryFrom);

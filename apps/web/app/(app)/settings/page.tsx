@@ -2,6 +2,7 @@ import { Bell, CaretRight, Certificate, CloudSun, ChatsCircle, CreditCard, EyeSl
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { ReplayTourButton } from "@/components/learn/replay-tour-button";
+import { ShowChecklistButton } from "@/components/learn/show-checklist-button";
 import { getCurrentUser } from "@/lib/auth/current-user";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -52,6 +53,11 @@ export default async function SettingsPage() {
             <ReplayTourButton />
           </li>
         )}
+        {user?.role === "student" ? (
+          <li>
+            <ShowChecklistButton />
+          </li>
+        ) : null}
         {user?.role === "student" ? (
           <li>
             <Link href={"/onboarding/done?replay=1" as Route} className="flex items-center gap-4 px-5 py-4 hover:bg-bg-subtle" data-testid="replay-welcome">

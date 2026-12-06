@@ -58,12 +58,29 @@ export function ProgressCard({ card, variant = "column" }: { card: ProgressCardD
         <p className="text-label text-text-secondary uppercase">Next step</p>
         <p className="text-h4">{card.action.title}</p>
         <p className="text-body-sm text-text-secondary">{card.action.body}</p>
-        <div>
-          <Button asChild size="sm">
-            <Link href={card.action.href as Route}>
-              Take this step <ArrowRight aria-hidden weight="bold" className="size-4" />
-            </Link>
-          </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          {(() => {
+            // UX-084: "Take this step" should land on an actionable destination rather than only the score explanation page.
+            const fallbackHref =
+              card.action.href === "/me/score" && card.action.key !== "waiting"
+                ? (checklist.items.find((i) => !i.done)?.href ?? "/ventures")
+                : card.action.href;
+            const ctaLabel = card.action.key === "waiting" ? "View your score" : "Take this step";
+            return (
+              <>
+                <Button asChild size="sm">
+                  <Link href={fallbackHref as Route}>
+                    {ctaLabel} <ArrowRight aria-hidden weight="bold" className="size-4" />
+                  </Link>
+                </Button>
+                {card.action.key === "points" || card.action.key === "keep_going" || card.action.key === "top" ? (
+                  <Link href={"/me/score" as Route} className="inline-flex min-h-8 items-center text-caption font-semibold text-text-secondary underline-offset-4 hover:text-text-primary hover:underline">
+                    Score breakdown
+                  </Link>
+                ) : null}
+              </>
+            );
+          })()}
         </div>
       </div>
 

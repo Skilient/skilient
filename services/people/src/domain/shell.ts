@@ -144,6 +144,17 @@ export const UNRANKED = { next: "raw" as const, needs: [{ key: "peer_verified_en
 
 const initcap = (s: string) => s.toLowerCase().replace(/(^|[^a-z0-9])([a-z])/g, (_m, p: string, c: string) => p + c.toUpperCase());
 
+/** Direct actionable destination when the next requirement is generic (points / keep building / top tier; UX-084). */
+function actionableStep(i: ShellInputs, pending: number): { href: string; body: string } {
+  if (pending > 0) return { href: "/requests", body: "Clear your pending requests, confirmations and endorsements." };
+  if (!i.milestones.has("github.connected")) return { href: "/settings/github", body: "Connect GitHub to verify your skills and earn points." };
+  if (!i.milestones.has("venture.member")) return { href: "/ventures", body: "Join or start a venture — verified team work adds the most points." };
+  if (!i.milestones.has("contribution.logged")) return { href: "/ventures", body: "Log a contribution on your venture and ask a teammate to confirm it." };
+  if (!i.milestones.has("endorsement.received")) return { href: "/me/work?tab=endorsements", body: "Ask a teammate to endorse your skills from your venture's Team tab." };
+  if (!i.milestones.has("skills.l2")) return { href: "/me/paths", body: "Follow a skill path or complete a proof task to reach L2." };
+  return { href: "/ventures", body: "Log verified work on a venture or ship a completed project." };
+}
+
 /** `next_best_action` (the paths step first, then `next_best_action_base`). */
 export function nextBestAction(i: ShellInputs): Action {
   const path = i.facts["paths.next"];
@@ -160,7 +171,7 @@ export function nextBestAction(i: ShellInputs): Action {
   const target = next == null ? "" : next === "raw" ? "get ranked" : `reach ${initcap(next)}`;
   const pending = todoCounts(i).total;
   if (next == null)
-    return { key: "top", title: "You're at the top tier", body: "Keep your momentum up: posting, helping your teams and staying active.", href: "/me/score" };
+    return { key: "top", title: "You're at the top tier", body: "Keep your momentum up: posting, helping your teams and staying active.", href: actionableStep(i, pending).href };
   if (!first) return { key: "waiting", title: `You meet every requirement to ${target}`, body: "It shows after tonight's ranking run.", href: "/me/score" };
   switch (first.key) {
     case "peer_verified_entries":
@@ -169,8 +180,10 @@ export function nextBestAction(i: ShellInputs): Action {
       if (!i.milestones.has("contribution.logged"))
         return { key: "log_contribution", title: "Log your first contribution", body: "Write what you did on your venture, then ask a teammate to confirm it.", href: "/ventures" };
       return { key: "get_confirmed", title: `Get 1 teammate to confirm a contribution to ${target}`, body: "A teammate's confirmation turns your entry into verified work.", href: "/ventures" };
-    case "points":
-      return { key: "points", title: `Earn ${Math.ceil(first.need - first.have)} more points to ${target}`, body: "See where your points come from and what would add the most.", href: "/me/score" };
+    case "points": {
+      const step = actionableStep(i, pending);
+      return { key: "points", title: `Earn ${Math.ceil(first.need - first.have)} more points to ${target}`, body: step.body, href: step.href };
+    }
     case "active_ventures":
       return { key: "active_ventures", title: `Get a confirmed contribution in ${first.need} ventures`, body: "Log work on each venture and ask a teammate to confirm it.", href: "/ventures" };
     case "counting_endorsements":
@@ -182,6 +195,9 @@ export function nextBestAction(i: ShellInputs): Action {
     default:
       if (pending > 0)
         return { key: "todo", title: `You have ${pending} thing${pending === 1 ? "" : "s"} waiting`, body: "Requests, contributions to confirm and endorsements.", href: "/requests" };
-      return { key: "keep_going", title: `Keep building toward ${initcap(next)}`, body: "Your score page shows exactly what is left.", href: "/me/score" };
+      {
+        const step = actionableStep(i, pending);
+        return { key: "keep_going", title: `Keep building toward ${initcap(next)}`, body: step.body, href: step.href };
+      }
   }
 }

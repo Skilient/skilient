@@ -65,11 +65,20 @@ export async function dismissProgressCard(): Promise<ActionResult> {
   }, { revalidate: ["/feed"] });
 }
 
-/** Hide the getting-started checklist for good. */
+/** Hide the getting-started checklist. Can be undone or restored from Settings (UX-039). */
 export async function dismissChecklist(): Promise<ActionResult> {
   const ctx = await actionContext("learn.dismiss_checklist");
   return serviceAction(ctx, async () => {
     await (await people()).setUiState({ key: "checklist_dismissed", valueJson: "true" });
     return null;
-  }, { revalidate: ["/feed"] });
+  }, { revalidate: ["/feed", "/settings"] });
+}
+
+/** Restore the getting-started checklist on Home (UX-039). */
+export async function restoreChecklist(): Promise<ActionResult> {
+  const ctx = await actionContext("learn.restore_checklist");
+  return serviceAction(ctx, async () => {
+    await (await people()).setUiState({ key: "checklist_dismissed", valueJson: "false" });
+    return null;
+  }, { revalidate: ["/feed", "/settings"] });
 }

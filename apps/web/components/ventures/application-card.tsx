@@ -149,10 +149,10 @@ export function ApplicationCard({ item, side }: { item: ApplicationItem; side: "
             }
             description={
               confirmKind === "accept"
-                ? `${item.person.name} will join ${item.ventureTitle} and get access to the team workspace.`
+                ? `${item.person.name} will join ${item.venture?.title ?? "this venture"} and get access to the team workspace.`
                 : confirmKind === "decline"
                   ? `${item.person.name} will be notified that their application was declined.`
-                  : `Your application to ${item.ventureTitle} will be withdrawn.`
+                  : `Your application to ${item.venture?.title ?? "this venture"} will be withdrawn.`
             }
             confirmLabel={confirmKind === "accept" ? "Accept" : confirmKind === "decline" ? "Decline" : "Withdraw"}
             danger={confirmKind !== "accept"}

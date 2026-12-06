@@ -5,7 +5,7 @@ import { RevokeEntryButton } from "@/components/record/officer-forms";
 import { Badge, Button, EmptyState, Input, Label } from "@/components/ui";
 import { isRefusal } from "@/lib/data/service-errors";
 import { getOpsRecordEntry } from "@/lib/data/record";
-import { KIND_LABELS, revokeCategoryLabel, STATUS_LABELS } from "@/lib/record/constants";
+import { recordEntryTitle, revokeCategoryLabel, STATUS_LABELS } from "@/lib/record/constants";
 import { formatCode, normaliseCode } from "@/lib/cv/signing/sign.ts";
 
 export const metadata: Metadata = { title: "Record entries" };
@@ -42,7 +42,7 @@ export default async function OpsRecordPage({ searchParams }: PageProps<"/ops/re
       {entry ? (
         <section className="rounded-lg border border-border-default bg-bg-surface p-5" data-testid="ops-record-entry">
           <h2 className="text-h3">
-            {KIND_LABELS[entry.kind]}: {entry.title}
+            {recordEntryTitle(entry.kind, entry.title)}
           </h2>
           <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-body-sm">
             <dt className="text-text-secondary">Code</dt>

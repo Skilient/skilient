@@ -193,13 +193,15 @@ test.describe("Growth: paths, proof tasks, skill swap @slice-c", () => {
     // The learner wants Kotlin, finds the teacher, asks.
     const lPage = await pageFor(browser, learner);
     await lPage.goto("/swaps");
-    await lPage.getByTestId("want-skill").selectOption("kotlin");
+    await lPage.getByTestId("want-skill").fill("Kotlin");
+    await lPage.locator('[data-testid="want-skill-option"][data-skill="kotlin"]').click();
     await lPage.getByTestId("want-add").click();
     const row = lPage.getByTestId("teacher").filter({ hasText: `Ayesha Teach ${tag}` });
     await expect(row).toContainText("L3 Kotlin");
     await axeBothThemes(lPage, "/swaps (learn)");
     await row.getByTestId("swap-ask").click();
     await lPage.getByTestId("swap-note").fill("I want to build an Android app.");
+    await lPage.getByTestId("swap-times").fill("Weekday evenings");
     await lPage.getByTestId("swap-send").click();
     await expect(row.getByText("Asked")).toBeVisible();
 
@@ -247,8 +249,8 @@ test.describe("Growth: paths, proof tasks, skill swap @slice-c", () => {
     await tPage.reload();
     await tPage.getByTestId("note-approve").click();
     await expect(tPage.getByTestId("swap-note")).toContainText("On the profile");
-    tPage.once("dialog", (d) => void d.accept());
     await tPage.getByTestId("swap-end").click();
+    await tPage.getByTestId("confirm-dialog-confirm").click();
     await expect(tPage.getByTestId("swap-closed")).toBeVisible();
 
     const entries = await eventually("the Taught entry", async () => {

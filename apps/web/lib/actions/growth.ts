@@ -124,12 +124,12 @@ const requestSchema = z.object({
   teacher: z.string().regex(/^[a-z0-9_]{3,30}$/, "That teacher isn't recognised."),
   skill,
   note: z.string().trim().max(500, "Keep the note under 500 characters.").optional(),
-  times: z.string().trim().max(200, "Keep the times under 200 characters.").optional(),
+  times: z.string().trim().min(1, "Add at least one time that suits you.").max(200, "Keep the times under 200 characters."),
   offer: z.union([skill, z.literal("")]).optional(),
 });
 
 export const requestSwap = command("swaps.request", requestSchema, SWAPS, async (w, v) =>
-  (await w.requestSwap({ teacherUsername: v.teacher, skillId: v.skill, note: v.note ?? "", preferredTimes: v.times ?? "", offeredSkillId: v.offer ?? "" })).swapId,
+  (await w.requestSwap({ teacherUsername: v.teacher, skillId: v.skill, note: v.note ?? "", preferredTimes: v.times, offeredSkillId: v.offer ?? "" })).swapId,
 );
 
 export const respondSwap = command("swaps.respond", z.object({ swapId: uuid, accept: z.boolean() }), [...SWAPS, "/chat"], async (w, v) => {

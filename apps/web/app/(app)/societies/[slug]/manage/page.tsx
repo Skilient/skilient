@@ -22,7 +22,7 @@ import { getSocietyManage, officerSociety } from "@/lib/data/societies";
 import { getSocietyRecord } from "@/lib/data/record";
 import { MistakeForm, RevokeEntryButton } from "@/components/record/officer-forms";
 import { confirmRecordEntry } from "@/lib/actions/record";
-import { KIND_LABELS, STATUS_LABELS } from "@/lib/record/constants";
+import { recordEntryTitle, STATUS_LABELS } from "@/lib/record/constants";
 import { defaultTerm, MEMBERSHIP_MODES, SOCIETY_CATEGORIES } from "@/lib/societies/constants";
 
 export const metadata: Metadata = { title: "Manage society" };
@@ -202,7 +202,7 @@ export default async function ManageSocietyPage({ params }: PageProps<"/societie
             head={["Student", "Entry", "Evidence", ""]}
             rows={rec.awaiting.map((a) => [
               a.name,
-              `${KIND_LABELS[a.kind]}: ${a.title}`,
+              recordEntryTitle(a.kind, a.title),
               a.line,
               a.canConfirm ? (
                 <ActionButton key="c" action={confirmRecordEntry} args={{ entryId: a.id }} variant="primary" testId="confirm-entry">
@@ -219,7 +219,7 @@ export default async function ManageSocietyPage({ params }: PageProps<"/societie
         {rec.mistakes.map((x) => (
           <div key={x.id} className="neu-card flex flex-col gap-3 p-4" data-testid="record-mistake">
             <p className="text-body">
-              <span className="font-semibold">{x.name}</span> reported a mistake on {KIND_LABELS[x.kind]}: {x.title} (<span className="neu-mono">{x.code}</span>): “{x.note}”
+              <span className="font-semibold">{x.name}</span> reported a mistake on {recordEntryTitle(x.kind, x.title)} (<span className="neu-mono">{x.code}</span>): “{x.note}”
             </p>
             <MistakeForm mistake={x} />
           </div>
@@ -230,7 +230,7 @@ export default async function ManageSocietyPage({ params }: PageProps<"/societie
           head={["Student", "Entry", "Code", "Status", ""]}
           rows={rec.entries.map((e) => [
             e.name,
-            `${KIND_LABELS[e.kind]}: ${e.title}`,
+            recordEntryTitle(e.kind, e.title),
             <span key="c" className="neu-mono">
               {e.code ?? "not sealed"}
             </span>,

@@ -1,7 +1,8 @@
 "use client";
 
+import { X } from "@phosphor-icons/react/dist/ssr";
 import { useRouter } from "next/navigation";
-import { useId, useState, useTransition } from "react";
+import { useId, useMemo, useRef, useState, useTransition, type KeyboardEvent } from "react";
 import {
   Button,
   controlBase,
@@ -32,35 +33,194 @@ function useSubmit() {
       after?.();
       router.refresh();
     });
-  return { error, pending, run };
+  return { error, setError, pending, run };
 }
 
-/** "I want to learn": any skill. */
+const MAX_SUGGESTIONS = 12;
+
+/** "I want to learn": searchable type-ahead combobox over the skill catalogue (UX-154). */
 export function WantForm({ skills }: { skills: { id: string; name: string }[] }) {
   const uid = useId();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState("");
   const [skill, setSkill] = useState("");
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const { error, pending, run } = useSubmit();
+
+  const listId = `${uid}-listbox`;
+  const trimmed = query.trim().toLowerCase();
+
+  const { matches, totalMatches } = useMemo(() => {
+    if (!trimmed) return { matches: skills.slice(0, MAX_SUGGESTIONS), totalMatches: skills.length };
+    const starts: { id: string; name: string }[] = [];
+    const contains: { id: string; name: string }[] = [];
+    for (const s of skills) {
+      const lower = s.name.toLowerCase();
+      if (lower.startsWith(trimmed)) starts.push(s);
+      else if (lower.includes(trimmed)) contains.push(s);
+    }
+    const all = [...starts, ...contains];
+    return { matches: all.slice(0, MAX_SUGGESTIONS), totalMatches: all.length };
+  }, [skills, trimmed]);
+
+  const exactMatch = useMemo(() => {
+    if (!trimmed) return null;
+    return skills.find((s) => s.name.toLowerCase() === trimmed || s.id.toLowerCase() === trimmed) ?? null;
+  }, [skills, trimmed]);
+
+  const selectedId = skill || exactMatch?.id || "";
+
+  function choose(option: { id: string; name: string }) {
+    setSkill(option.id);
+    setQuery(option.name);
+    setOpen(false);
+    setActiveIndex(-1);
+  }
+
+  function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (!open) {
+        setOpen(true);
+        setActiveIndex(matches.length ? 0 : -1);
+      } else if (matches.length) {
+        setActiveIndex((i) => (i + 1) % matches.length);
+      }
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!open) {
+        setOpen(true);
+        setActiveIndex(matches.length ? matches.length - 1 : -1);
+      } else if (matches.length) {
+        setActiveIndex((i) => (i <= 0 ? matches.length - 1 : i - 1));
+      }
+    } else if (e.key === "Enter" && open && activeIndex >= 0 && matches[activeIndex]) {
+      e.preventDefault();
+      choose(matches[activeIndex]);
+    } else if (e.key === "Escape" && open) {
+      e.preventDefault();
+      setOpen(false);
+      setActiveIndex(-1);
+    }
+  }
+
+  const activeOption = open && activeIndex >= 0 ? matches[activeIndex] : undefined;
+
   return (
     <form
       method="post"
       className="flex flex-wrap items-end gap-2"
       onSubmit={(e) => {
         e.preventDefault();
-        run(() => saveSwapWant({ skill, on: true }), () => setSkill(""));
+        if (!selectedId) return;
+        run(
+          () => saveSwapWant({ skill: selectedId, on: true }),
+          () => {
+            setSkill("");
+            setQuery("");
+            setOpen(false);
+            setActiveIndex(-1);
+          },
+        );
       }}
     >
-      <div className="flex min-w-56 flex-1 flex-col gap-2">
+      <div
+        ref={containerRef}
+        className="relative flex min-w-56 flex-1 flex-col gap-2"
+        onBlur={(e) => {
+          if (!containerRef.current?.contains(e.relatedTarget as Node | null)) {
+            setOpen(false);
+            setActiveIndex(-1);
+          }
+        }}
+      >
         <Label htmlFor={`${uid}-skill`}>I want to learn</Label>
-        <select id={`${uid}-skill`} className={cn(controlBase, "h-11")} value={skill} onChange={(e) => setSkill(e.target.value)} required data-testid="want-skill">
-          <option value="">Choose a skill</option>
-          {skills.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
+        <div className="relative">
+          <Input
+            ref={inputRef}
+            id={`${uid}-skill`}
+            role="combobox"
+            aria-expanded={open}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={activeOption ? `${uid}-opt-${activeOption.id}` : undefined}
+            autoComplete="off"
+            value={query}
+            placeholder="Type a skill, e.g. Kotlin or SQL"
+            className={query ? "pr-10" : undefined}
+            onFocus={() => setOpen(true)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setSkill("");
+              setOpen(true);
+              setActiveIndex(-1);
+            }}
+            onKeyDown={onKeyDown}
+            data-testid="want-skill"
+          />
+          {query ? (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery("");
+                setSkill("");
+                setActiveIndex(-1);
+                inputRef.current?.focus();
+              }}
+              className="absolute top-1/2 right-2 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-sm text-text-secondary hover:bg-bg-subtle hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+              aria-label="Clear skill search"
+            >
+              <X aria-hidden weight="bold" className="size-4" />
+            </button>
+          ) : null}
+        </div>
+        {open ? (
+          <div className="absolute top-full right-0 left-0 z-20 mt-1 overflow-hidden rounded-md border border-border-default bg-bg-surface shadow-2">
+            {matches.length ? (
+              <>
+                <ul id={listId} role="listbox" aria-label="Skills" className="max-h-60 overflow-y-auto py-1">
+                  {matches.map((s, idx) => {
+                    const active = idx === activeIndex;
+                    const chosen = s.id === selectedId;
+                    return (
+                      <li
+                        key={s.id}
+                        id={`${uid}-opt-${s.id}`}
+                        role="option"
+                        aria-selected={chosen}
+                        data-testid="want-skill-option"
+                        data-skill={s.id}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onMouseEnter={() => setActiveIndex(idx)}
+                        onClick={() => choose(s)}
+                        className={cn(
+                          "cursor-pointer px-3 py-2 text-body-sm text-text-primary",
+                          active ? "bg-bg-subtle font-semibold" : "hover:bg-bg-subtle",
+                          chosen && "text-signal-ink font-semibold",
+                        )}
+                      >
+                        {s.name}
+                      </li>
+                    );
+                  })}
+                </ul>
+                {totalMatches > MAX_SUGGESTIONS ? (
+                  <p className="border-t border-border-muted px-3 py-1.5 text-caption text-text-secondary">
+                    Showing {MAX_SUGGESTIONS} of {totalMatches} skills — keep typing to narrow.
+                  </p>
+                ) : null}
+              </>
+            ) : (
+              <p id={listId} role="status" className="px-3 py-2 text-body-sm text-text-secondary">
+                No skill matches “{query.trim()}”.
+              </p>
+            )}
+          </div>
+        ) : null}
       </div>
-      <Button type="submit" loading={pending} disabled={!skill} data-testid="want-add">
+      <Button type="submit" loading={pending} disabled={!selectedId} data-testid="want-add">
         Add
       </Button>
       {error ? <FieldError className="w-full">{error}</FieldError> : null}
@@ -68,7 +228,7 @@ export function WantForm({ skills }: { skills: { id: string; name: string }[] })
   );
 }
 
-/** "Ask Ayesha to teach SQL": a note, preferred times and optionally a skill offered back. */
+/** "Ask Ayesha to teach SQL": a note, required preferred times (UX-063) and optionally a skill offered back. */
 export function RequestSwapButton({
   teacher,
   teacherName,
@@ -83,14 +243,25 @@ export function RequestSwapButton({
   offerable: { id: string; name: string }[];
 }) {
   const uid = useId();
+  const timesRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
   const [times, setTimes] = useState("");
+  const [timesError, setTimesError] = useState<string | null>(null);
   const [offer, setOffer] = useState("");
-  const { error, pending, run } = useSubmit();
+  const { error, setError, pending, run } = useSubmit();
   const first = teacherName.split(/\s+/)[0] ?? teacherName;
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) {
+          setTimesError(null);
+          setError(null);
+        }
+      }}
+    >
       <DialogTrigger asChild>
         <Button size="sm" data-testid="swap-ask">
           Ask {first}
@@ -100,19 +271,41 @@ export function RequestSwapButton({
         <form
           method="post"
           id={`${uid}-f`}
+          noValidate
           className="mt-4 flex flex-col gap-3"
           onSubmit={(e) => {
             e.preventDefault();
-            run(() => requestSwap({ teacher, skill, note, times, offer }), () => setOpen(false));
+            if (!times.trim()) {
+              setTimesError("Add at least one time that suits you.");
+              timesRef.current?.focus();
+              return;
+            }
+            setTimesError(null);
+            run(() => requestSwap({ teacher, skill, note, times: times.trim(), offer }), () => setOpen(false));
           }}
         >
           <div className="flex flex-col gap-2">
-            <Label htmlFor={`${uid}-note`}>What do you want to learn?</Label>
+            <Label htmlFor={`${uid}-note`}>What do you want to learn? (optional)</Label>
             <Textarea id={`${uid}-note`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={3} data-testid="swap-note" />
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor={`${uid}-times`}>Times that suit you</Label>
-            <Input id={`${uid}-times`} value={times} onChange={(e) => setTimes(e.target.value)} maxLength={200} placeholder="Weekday evenings, Saturday mornings" />
+            <Input
+              ref={timesRef}
+              id={`${uid}-times`}
+              value={times}
+              onChange={(e) => {
+                setTimes(e.target.value);
+                if (timesError && e.target.value.trim()) setTimesError(null);
+              }}
+              required
+              maxLength={200}
+              placeholder="Weekday evenings, Saturday mornings"
+              aria-invalid={timesError ? true : undefined}
+              aria-describedby={timesError ? `${uid}-times-err` : undefined}
+              data-testid="swap-times"
+            />
+            {timesError ? <FieldError id={`${uid}-times-err`}>{timesError}</FieldError> : null}
           </div>
           {offerable.length ? (
             <div className="flex flex-col gap-2">

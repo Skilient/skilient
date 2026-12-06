@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { launchBrowser } from "@/lib/cv/browser";
 import { esc } from "@/lib/cv/document";
 import { qrDataUri } from "@/lib/cv/qr";
-import { academicYearLabel, KIND_LABELS } from "@/lib/record/constants";
+import { academicYearLabel, KIND_LABELS, recordEntryTitle } from "@/lib/record/constants";
 import type { RecordKind } from "@/lib/record/types";
 import { formatCode } from "@/lib/cv/signing/sign.ts";
 
@@ -113,7 +113,7 @@ export async function transcriptHtml(input: {
         list
           .map(
             (e) => `<div class="row">
-              <p class="title">${esc(KIND_LABELS[e.kind])}: ${esc(e.title)}</p><p class="muted">${esc(e.dateLabel)}</p>
+              <p class="title">${esc(recordEntryTitle(e.kind, e.title))}</p><p class="muted">${esc(e.dateLabel)}</p>
               <p class="muted">${esc(e.issuerName)}${e.line ? ` · ${esc(e.line)}` : ""}</p><p class="mono">${esc(e.code)}</p>
             </div>`,
           )

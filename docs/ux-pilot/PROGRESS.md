@@ -37,7 +37,7 @@ Source ledger: [`docs/ux-pilot/findings.csv`](findings.csv) (158 findings: `UX-0
 
 | Batch | Focus | UX IDs | Count | Status |
 | --- | --- | --- | ---: | --- |
-| **Batch 1** | High: data loss, money, verification trust & one-source-of-truth counts/score | `UX-014`, `UX-007`, `UX-006`, `UX-017`, `UX-004`, `UX-002`, `UX-003`, `UX-025`, `UX-059`, `UX-005` | 10 | In progress |
+| **Batch 1** | High: data loss, money, verification trust & one-source-of-truth counts/score | `UX-014`, `UX-007`, `UX-006`, `UX-017`, `UX-004`, `UX-002`, `UX-003`, `UX-025`, `UX-059`, `UX-005` | 10 | Done (8 Fixed, 1 Rejected, 1 Needs decision) |
 | **Batch 2A** | Shared primitives: confirm/undo, pending/toast/ETAs, unsaved-changes, offline chat | `UX-001`, `UX-102`, `UX-018`, `UX-043`, `UX-049`, `UX-079` | 6 | Pending |
 | **Batch 2B** | Shared primitives: `rem` type scale, a11y (focus/names/hit areas/menus), portal-flag gating | `UX-019`, `UX-021`, `UX-044`, `UX-050`, `UX-080`, `UX-112`, `UX-122`, `UX-145`, `UX-151`, `UX-046`, `UX-048` | 11 | Pending |
 | **Batch 3** | Remaining High rows: onboarding, search/nav, proof tasks, check-in code | `UX-008`, `UX-009`, `UX-010`, `UX-011`, `UX-012`, `UX-013`, `UX-015`, `UX-016` | 8 | Pending |
@@ -82,6 +82,21 @@ Total unique rows: **158 / 158**.
 
 ## Session Log
 
-### Session 1 — Setup & Batch 1 (in progress)
-- Created branch `ux-fixes` from `azure` (`7cfd17b`).
-- Audited Batch 1 code paths; running baseline checks and local stack verification.
+### Session 1 — Setup & Batch 1 (Complete)
+- Created branch `ux-fixes` from `azure` (`7cfd17b`) and recorded baseline checks + 158-row batch plan (`7edc2eb`).
+- **Fixed (8):**
+  - `UX-014` (`aba620c`): Synced pre-hydration DOM values into controlled `Input` / `Textarea` fields on mount (`useLayoutEffect`); added hydration unit test in `apps/web/tests/unit/components.test.tsx` and verified on `/signup` at 390px and 1280px.
+  - `UX-006`, `UX-007` (`548b7d2`): Added `safeAction` offline/network catcher, explicit upload/submit progress states (`Uploading…` / `Uploading N photos…` / disabled submit), draft + image preservation offline with automatic post-on-reconnect and cancel control across feed composer, venture updates, comments, and `RpcForm`; added `apps/web/tests/unit/safe-action.test.ts` and verified in Playwright (390px + 1280px).
+  - `UX-017` (`91c4bec`): Replaced one-tap event cancellation with `CancelEventPanel` dialog showing active registrants and paid refund totals (`PKR ...`); stopped issuing QR payloads for cancelled events, refused self check-in, and rendered `Cancelled` status + cancellation/refund notice on `/events/[id]/ticket` and event cards; added assertions to `services/community/test/journeys/paid.journey.test.ts` and verified in Playwright (390px + 1280px).
+  - `UX-004` (`4c418f6`): Subscribed `credentials` to `venture.updated` (`packages/contracts/events.json`, `services/credentials/src/store/consumers.ts`, `services/credentials/src/store/issue.ts`) so abandoning an `in_progress` venture enqueues an idempotent `cv-issue` refresh that omits it and supersedes the previous CV version; added journey test in `services/credentials/test/journeys/record-cv.journey.test.ts` and verified end-to-end in Playwright (390px + 1280px).
+  - `UX-002` (`2f081f1`): Added `myScoreMeta` (`computed_at`, `held_since`, `current_formula_version`) in `services/ranking`, surfaced a top-level "Score under review" card above the hero showing published vs pending totals, held-since and last-calculated dates, 3-day review expectation, and frozen-breakdown note, rendered the formula version once without v1/v2 contradiction, and updated `/me` score tile hint; added assertions to `services/ranking/test/journeys/ranking.journey.test.ts` and verified in Playwright (390px + 1280px).
+  - `UX-003`, `UX-059` (`8f9971c`): Added `includeCurrent` to `<Ladder>` so tiers reached counts the current tier (Spark = `2 of 6`) without affecting in-progress path ladders; rounded `points()` and next-tier requirement strings to whole numbers; synced `/notifications` with authoritative `notify.unreadCount` (showing older-page unread counts, keeping `Mark all read` available for off-page unread rows, and syncing `NavBadges`); updated `services/work/src/store/github.ts:githubState` to report canonical active repo/commit/skill totals on completed syncs and synthesize a completed status when extracted commits exist without a sync job row; added unit tests (`ranking.test.ts`, `components.test.tsx`), contract assertions (`services/work/test/contract/work.test.ts`), and verified in Playwright (390px + 1280px).
+- **Rejected (1):**
+  - `UX-025`: Already fixed on `azure` in W13 commit `478d1ada82` (`services/credentials/src/store/cv.ts:244` filters `l.revoked_at is null and (l.expires_at is null or l.expires_at > now())`). Verified live in Playwright on both 390px and 1280px after seeding 2 expired `credentials.cv_share_links` rows: `/settings/privacy` shows `0 active share links` and `/me/cv` omits both.
+- **Needs decision (1 in Batch 1):**
+  - `UX-005`: Spark tier requirement for CV share links (documented in Open Decisions above with Option A / B recommendation).
+- **Untested / ops-side caveats:**
+  - `UX-002`: Clearing stale 35-day-old anti-gaming flags in the production ops queue is an ops action (production DB untouched).
+  - `UX-059`: Real GitHub OAuth app installation/resync was not run against GitHub.com; verified against fake GitHub in `work.test.ts` and seeded connected repo/commits in the local stack.
+  - `UX-004`: Re-issuing any pre-existing production CVs that already contain previously abandoned ventures requires running a one-off refresh / waiting for monthly refresh on production (not run against production).
+- **Next session:** Start **Batch 2A** (`UX-001`, `UX-102`, `UX-018`, `UX-043`, `UX-049`, `UX-079`).

@@ -33,7 +33,17 @@ export function PathCards({ roles, current, maxFollows }: { roles: PathCard[]; c
           <div className="mt-auto flex flex-wrap items-center gap-2">
             {r.following ? <Badge tone="verified">Following</Badge> : null}
             {r.following ? (
-              <ActionButton action={followPath} args={{ role: r.role, follow: false }} variant="ghost" testId={`unfollow-${r.role}`}>
+              <ActionButton
+                action={followPath}
+                args={{ role: r.role, follow: false }}
+                variant="ghost"
+                testId={`unfollow-${r.role}`}
+                undo={{
+                  toastTitle: `Unfollowed ${r.name}`,
+                  action: followPath,
+                  args: { role: r.role, follow: true },
+                }}
+              >
                 Unfollow
               </ActionButton>
             ) : following < maxFollows ? (

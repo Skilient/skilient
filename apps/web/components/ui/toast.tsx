@@ -112,3 +112,10 @@ export function useToast() {
   if (!ctx) throw new Error("useToast must be used inside <Toaster>");
   return ctx;
 }
+
+const noopToast = () => undefined;
+
+/** Returns the toast pusher when inside <Toaster>, or a no-op in isolated unit tests. */
+export function useOptionalToast() {
+  return useContext(ToastContext) ?? noopToast;
+}

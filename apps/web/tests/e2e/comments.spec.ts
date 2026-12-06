@@ -75,6 +75,7 @@ test.describe("Comments, hide and mute", () => {
     // B deletes her comment: it stays as a placeholder so the reply keeps its context.
     await bPage.reload();
     await bPage.getByTestId("comment").filter({ hasText: "are you coming?" }).getByRole("button", { name: "Delete" }).click();
+    await bPage.getByTestId("confirm-dialog-confirm").click();
     await expect(bPage.getByTestId("comment-deleted")).toBeVisible();
     await expect(bPage.getByTestId("comment").filter({ hasText: "See you there." })).toBeVisible();
 

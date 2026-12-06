@@ -18,7 +18,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, useTransition } from "react";
-import { Avatar, Button, FieldError, Input, Textarea } from "@/components/ui";
+import { Avatar, Button, FieldError, Input, Textarea, useOptionalToast } from "@/components/ui";
 import {
   deleteMessage,
   editMessage,
@@ -603,13 +603,27 @@ function MessageBubble({
   onPinned: (pins: ChatPin[]) => void;
   earlier: EarlierMessage[];
 }) {
+  const toast = useOptionalToast();
   const [editing, setEditing] = useState(false);
   const [picking, setPicking] = useState(false);
   const [text, setText] = useState(m.body);
+  const [pendingDelete, setPendingDelete] = useState(false);
+  const deleteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  if (m.deleted) {
+  useEffect(() => {
+    const id = m.id;
+    return () => {
+      if (deleteTimer.current) {
+        clearTimeout(deleteTimer.current);
+        deleteTimer.current = null;
+        void deleteMessage(id);
+      }
+    };
+  }, [m.id]);
+
+  if (m.deleted || pendingDelete) {
     return <p className="rounded-lg bg-bg-subtle px-3 py-2 text-body-sm text-text-secondary italic">Message deleted</p>;
   }
   const react = (emoji: string) =>
@@ -765,12 +779,35 @@ function MessageBubble({
             <button
               type="button"
               className="min-h-6 underline-offset-4 hover:underline"
-              onClick={() =>
-                startTransition(async () => {
-                  const result = await deleteMessage(m.id);
-                  if (!result.ok) setError(result.message);
-                })
-              }
+              onClick={() => {
+                setError(null);
+                setPendingDelete(true);
+                deleteTimer.current = setTimeout(() => {
+                  deleteTimer.current = null;
+                  startTransition(async () => {
+                    const result = await deleteMessage(m.id);
+                    if (!result.ok) {
+                      setPendingDelete(false);
+                      setError(result.message);
+                    }
+                  });
+                }, 4000);
+                toast({
+                  title: "Message deleted",
+                  tone: "info",
+                  duration: 4000,
+                  undo: {
+                    label: "Undo",
+                    onUndo: () => {
+                      if (deleteTimer.current) {
+                        clearTimeout(deleteTimer.current);
+                        deleteTimer.current = null;
+                      }
+                      setPendingDelete(false);
+                    },
+                  },
+                });
+              }}
             >
               Delete
             </button>

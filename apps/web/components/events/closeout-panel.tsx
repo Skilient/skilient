@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
-import { Badge, Button, Input, Label } from "@/components/ui";
+import { Badge, Button, ConfirmDialog, Input, Label, useOptionalToast } from "@/components/ui";
 import { controlBase } from "@/components/ui/field";
 import { fixAttendance, issueEventEntries, logVolunteerHours, setEventResult } from "@/lib/actions/events";
 import type { CloseoutData } from "@/lib/data/events";
@@ -16,8 +16,11 @@ import { cn } from "@/lib/cn";
 export function CloseoutPanel({ c, eventId }: { c: CloseoutData; eventId: string }) {
   const id = useId();
   const router = useRouter();
+  const toast = useOptionalToast();
+  const [confirmIssue, setConfirmIssue] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const totalEntries = c.counts.attended + c.counts.completed + c.counts.results + c.counts.volunteer + c.counts.emails;
   const [fix, setFix] = useState({ userId: c.attendees[0]?.userId ?? "", sessionId: c.sessions[0]?.id ?? "", present: true, reason: "" });
   const [result, setResult] = useState({ who: c.teams.length ? `t:${c.teams[0].id}` : `u:${c.attendees[0]?.userId ?? ""}`, place: 1, label: "" });
   const [hours, setHours] = useState({ userId: c.attendees[0]?.userId ?? "", hours: c.activityHours ?? 1 });
@@ -209,9 +212,30 @@ export function CloseoutPanel({ c, eventId }: { c: CloseoutData; eventId: string
       ) : null}
 
       {editable ? (
-        <Button type="button" loading={pending} className="self-start" onClick={() => run(() => issueEventEntries({ eventId }))} data-testid="issue-entries">
-          Issue now
-        </Button>
+        <>
+          <Button type="button" loading={pending && !confirmIssue} className="self-start" onClick={() => { setError(null); setConfirmIssue(true); }} data-testid="issue-entries">
+            Issue now
+          </Button>
+          <ConfirmDialog
+            open={confirmIssue}
+            onOpenChange={setConfirmIssue}
+            title={`Issue ${totalEntries} Record ${totalEntries === 1 ? "entry" : "entries"} now?`}
+            description="Issued Record entries are cryptographically signed and can't be edited afterwards, only corrected with a superseding entry."
+            confirmLabel="Issue entries"
+            loading={pending}
+            error={confirmIssue ? error : null}
+            onConfirm={() =>
+              run(async () => {
+                const r = await issueEventEntries({ eventId });
+                if (r.ok) {
+                  setConfirmIssue(false);
+                  toast({ title: "Record entries issued", tone: "success" });
+                }
+                return r;
+              })
+            }
+          />
+        </>
       ) : null}
     </div>
   );

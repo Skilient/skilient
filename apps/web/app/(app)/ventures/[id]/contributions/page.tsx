@@ -151,6 +151,11 @@ export default async function VentureContributionsPage({ params }: PageProps<"/v
                             label="Confirm"
                             variant="secondary"
                             ariaLabel={`Confirm ${author}'s entry`}
+                            confirm={{
+                              title: `Confirm ${author}'s contribution?`,
+                              description: "This marks the entry as peer-verified and counts toward their skills and rank. Confirmations can't be undone.",
+                            }}
+                            confirmLabel="Confirm entry"
                           />
                         ) : null}
                         {c.confirmedByMe && confirmable ? <span className="text-body-sm text-text-secondary">You confirmed this.</span> : null}

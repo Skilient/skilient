@@ -6,7 +6,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
-import { Avatar, Button, FieldError, Label, Textarea } from "@/components/ui";
+import { Avatar, Button, ConfirmDialog, FieldError, Label, Textarea, useOptionalToast } from "@/components/ui";
 import { addComment, deleteComment, pinComment } from "@/lib/actions/posts";
 import { safeAction } from "@/lib/actions/safe-call";
 import type { CommentItem } from "@/lib/data/posts";
@@ -54,15 +54,19 @@ export function Comments({ postId, comments, isPostAuthor }: { postId: string; c
 
 function CommentRow({ comment: c, postId, isPostAuthor, canReply }: { comment: CommentItem; postId: string; isPostAuthor: boolean; canReply: boolean }) {
   const router = useRouter();
+  const toast = useOptionalToast();
   const [replying, setReplying] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const act = (fn: () => ReturnType<typeof deleteComment>) =>
+  const act = (fn: () => ReturnType<typeof deleteComment>, onOk?: () => void) =>
     startTransition(async () => {
       setError(null);
       const result = await safeAction(fn);
-      if (result.ok) router.refresh();
-      else setError(result.message);
+      if (result.ok) {
+        onOk?.();
+        router.refresh();
+      } else setError(result.message);
     });
 
   if (c.deleted) {
@@ -112,9 +116,27 @@ function CommentRow({ comment: c, postId, isPostAuthor, canReply }: { comment: C
             </Button>
           ) : null}
           {c.canDelete ? (
-            <Button variant="ghost" size="sm" disabled={pending} onClick={() => act(() => deleteComment(c.id))}>
-              Delete
-            </Button>
+            <>
+              <Button variant="ghost" size="sm" disabled={pending} onClick={() => { setError(null); setConfirmDelete(true); }}>
+                Delete
+              </Button>
+              <ConfirmDialog
+                open={confirmDelete}
+                onOpenChange={setConfirmDelete}
+                title="Delete this comment?"
+                description="It will be replaced with 'Comment deleted' and can't be restored."
+                confirmLabel="Delete comment"
+                danger
+                loading={pending}
+                error={confirmDelete ? error : null}
+                onConfirm={() =>
+                  act(() => deleteComment(c.id), () => {
+                    setConfirmDelete(false);
+                    toast({ title: "Comment deleted", tone: "info" });
+                  })
+                }
+              />
+            </>
           ) : null}
           {!c.isMine && !c.deleted ? <ReportButton targetType="comment" targetId={c.id} /> : null}
         </div>

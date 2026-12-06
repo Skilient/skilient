@@ -3,9 +3,10 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { FieldError, Input, Textarea } from "@/components/ui/field";
 import { Ladder } from "@/components/ui/ladder";
@@ -122,5 +123,26 @@ describe("ui primitives", () => {
     expect(screen.getByText("2 of 4 tiers reached")).toBeInTheDocument();
     rerender(<Ladder steps={steps} label="proved" />);
     expect(screen.getByText("1 of 4 proved")).toBeInTheDocument();
+  });
+
+  it("ConfirmDialog renders an accessible confirmation dialog without native confirm() (UX-001)", () => {
+    const onConfirm = vi.fn();
+    const onOpenChange = vi.fn();
+    render(
+      <ConfirmDialog
+        open
+        onOpenChange={onOpenChange}
+        title="Delete this comment?"
+        description="It cannot be restored."
+        confirmLabel="Delete comment"
+        danger
+        onConfirm={onConfirm}
+      />,
+    );
+    expect(screen.getByRole("dialog")).toHaveTextContent("Delete this comment?");
+    fireEvent.click(screen.getByRole("button", { name: "Delete comment" }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });

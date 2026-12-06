@@ -5,8 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type FormEvent } from "react";
 import { FormAlert } from "@/components/auth/form-alert";
-import { Badge, Button, Textarea } from "@/components/ui";
+import { Badge, Button, ConfirmDialog, Textarea, useOptionalToast } from "@/components/ui";
 import { decideApplication, sendApplicationMessage, withdrawApplication } from "@/lib/actions/ventures";
+import { safeAction } from "@/lib/actions/safe-call";
 import type { ActionError, ActionResult } from "@/lib/actions/result";
 import type { ApplicationItem } from "@/lib/data/ventures";
 
@@ -23,7 +24,9 @@ const when = (iso: string) => new Date(iso).toLocaleDateString("en-PK", { day: "
 /** One application: who, which venture and role, the message and answers, and a short thread. */
 export function ApplicationCard({ item, side }: { item: ApplicationItem; side: "received" | "sent" }) {
   const router = useRouter();
+  const toast = useOptionalToast();
   const form = useRef<HTMLFormElement>(null);
+  const [confirmKind, setConfirmKind] = useState<"accept" | "decline" | "withdraw" | null>(null);
   const [error, setError] = useState<ActionError | null>(null);
   const [pending, startTransition] = useTransition();
   const status = STATUS[item.status];
@@ -32,7 +35,7 @@ export function ApplicationCard({ item, side }: { item: ApplicationItem; side: "
   const run = (action: () => Promise<ActionResult>, onOk?: () => void) =>
     startTransition(async () => {
       setError(null);
-      const result = await action();
+      const result = await safeAction(action);
       if (result.ok) {
         onOk?.();
         router.refresh();
@@ -119,19 +122,61 @@ export function ApplicationCard({ item, side }: { item: ApplicationItem; side: "
           <div className="flex flex-wrap gap-3">
             {side === "received" ? (
               <>
-                <Button loading={pending} onClick={() => run(() => decideApplication(item.id, true))}>
+                <Button disabled={pending} onClick={() => { setError(null); setConfirmKind("accept"); }}>
                   Accept
                 </Button>
-                <Button variant="ghost" disabled={pending} onClick={() => run(() => decideApplication(item.id, false))}>
+                <Button variant="ghost" disabled={pending} onClick={() => { setError(null); setConfirmKind("decline"); }}>
                   Decline
                 </Button>
               </>
             ) : (
-              <Button variant="ghost" loading={pending} onClick={() => run(() => withdrawApplication(item.id))}>
+              <Button variant="ghost" disabled={pending} onClick={() => { setError(null); setConfirmKind("withdraw"); }}>
                 Withdraw application
               </Button>
             )}
           </div>
+          <ConfirmDialog
+            open={confirmKind !== null}
+            onOpenChange={(next) => {
+              if (!next) setConfirmKind(null);
+            }}
+            title={
+              confirmKind === "accept"
+                ? `Accept ${item.person.name}?`
+                : confirmKind === "decline"
+                  ? `Decline ${item.person.name}?`
+                  : "Withdraw your application?"
+            }
+            description={
+              confirmKind === "accept"
+                ? `${item.person.name} will join ${item.ventureTitle} and get access to the team workspace.`
+                : confirmKind === "decline"
+                  ? `${item.person.name} will be notified that their application was declined.`
+                  : `Your application to ${item.ventureTitle} will be withdrawn.`
+            }
+            confirmLabel={confirmKind === "accept" ? "Accept" : confirmKind === "decline" ? "Decline" : "Withdraw"}
+            danger={confirmKind !== "accept"}
+            loading={pending}
+            error={confirmKind ? error?.message : null}
+            onConfirm={() => {
+              if (confirmKind === "accept") {
+                run(() => decideApplication(item.id, true), () => {
+                  setConfirmKind(null);
+                  toast({ title: `Accepted ${item.person.name}`, tone: "success" });
+                });
+              } else if (confirmKind === "decline") {
+                run(() => decideApplication(item.id, false), () => {
+                  setConfirmKind(null);
+                  toast({ title: `Declined ${item.person.name}`, tone: "info" });
+                });
+              } else if (confirmKind === "withdraw") {
+                run(() => withdrawApplication(item.id), () => {
+                  setConfirmKind(null);
+                  toast({ title: "Application withdrawn", tone: "info" });
+                });
+              }
+            }}
+          />
         </>
       ) : null}
     </article>

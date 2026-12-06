@@ -91,10 +91,30 @@ export default async function InductionRoundPage({ params }: PageProps<"/societi
                               Shortlist
                             </ActionButton>
                           ) : null}
-                          <ActionButton action={decideInductionApplication} args={{ applicationId: a.id, action: "accept" }} variant="primary" testId="accept-application">
+                          <ActionButton
+                            action={decideInductionApplication}
+                            args={{ applicationId: a.id, action: "accept" }}
+                            variant="primary"
+                            testId="accept-application"
+                            confirm={{
+                              title: `Accept ${a.name}?`,
+                              description: `${a.name} will join the society as ${roleTitle(a.roleId)} and be notified.`,
+                              confirmLabel: "Accept",
+                            }}
+                          >
                             Accept
                           </ActionButton>
-                          <ActionButton action={decideInductionApplication} args={{ applicationId: a.id, action: "decline" }} variant="ghost">
+                          <ActionButton
+                            action={decideInductionApplication}
+                            args={{ applicationId: a.id, action: "decline" }}
+                            variant="ghost"
+                            confirm={{
+                              title: `Decline ${a.name}?`,
+                              description: `${a.name} will be notified that their application was declined.`,
+                              confirmLabel: "Decline",
+                              danger: true,
+                            }}
+                          >
                             Decline
                           </ActionButton>
                         </span>

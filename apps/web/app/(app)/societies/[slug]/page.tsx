@@ -70,7 +70,21 @@ export default async function SocietyPageRoute({ params, searchParams }: PagePro
           </div>
           {verified ? (
             <div className="flex flex-wrap items-start gap-2">
-              <ActionButton action={followSociety} args={{ societyId: s.id, on: !s.following }} variant={s.following ? "ghost" : "secondary"} testId="follow-society">
+              <ActionButton
+                action={followSociety}
+                args={{ societyId: s.id, on: !s.following }}
+                variant={s.following ? "ghost" : "secondary"}
+                testId="follow-society"
+                undo={
+                  s.following
+                    ? {
+                        toastTitle: `Unfollowed ${s.name}`,
+                        action: followSociety,
+                        args: { societyId: s.id, on: true },
+                      }
+                    : undefined
+                }
+              >
                 {s.following ? "Following" : "Follow"}
               </ActionButton>
               {s.myRole ? (

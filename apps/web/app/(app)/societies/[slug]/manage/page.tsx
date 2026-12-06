@@ -177,6 +177,13 @@ export default async function ManageSocietyPage({ params }: PageProps<"/societie
                 submitLabel="Offer the handover"
                 after="reset"
                 testId="handover-form"
+                confirm={{
+                  title: "Offer the presidency?",
+                  description:
+                    "Once the next President accepts, your term ends that day and you lose access to this Manage page. Make sure you have confirmed your officers' terms first.",
+                  confirmLabel: "Offer handover",
+                  danger: true,
+                }}
                 fields={[{ name: "username", label: "Next President's username", type: "text", placeholder: "@username", required: true }]}
               />
             </div>

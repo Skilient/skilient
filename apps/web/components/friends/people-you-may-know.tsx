@@ -3,10 +3,11 @@
 import { X } from "@phosphor-icons/react";
 import type { Route } from "next";
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AddFriendButton } from "@/components/explore/add-friend-button";
-import { Avatar } from "@/components/ui";
+import { Avatar, useOptionalToast } from "@/components/ui";
 import { dismissSuggestion } from "@/lib/actions/community";
+import { safeAction } from "@/lib/actions/safe-call";
 
 export interface SuggestionView {
   username: string;
@@ -23,7 +24,59 @@ export interface SuggestionView {
 export function PeopleYouMayKnow({ initial, headingLevel = 2 }: { initial: SuggestionView[]; headingLevel?: 2 | 3 }) {
   const [people, setPeople] = useState(initial);
   const [error, setError] = useState<string | null>(null);
-  const [, startTransition] = useTransition();
+  const toast = useOptionalToast();
+  const pendingTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+
+  useEffect(() => {
+    const timers = pendingTimers.current;
+    return () => {
+      for (const [username, timer] of timers.entries()) {
+        clearTimeout(timer);
+        void safeAction(() => dismissSuggestion({ username }));
+      }
+      timers.clear();
+    };
+  }, []);
+
+  const dismiss = (person: SuggestionView, index: number) => {
+    setError(null);
+    setPeople((list) => list.filter((x) => x.username !== person.username));
+    const timer = setTimeout(async () => {
+      pendingTimers.current.delete(person.username);
+      const r = await safeAction(() => dismissSuggestion({ username: person.username }));
+      if (!r.ok) {
+        setError(r.message);
+        setPeople((list) => {
+          if (list.some((x) => x.username === person.username)) return list;
+          const next = [...list];
+          next.splice(Math.min(index, next.length), 0, person);
+          return next;
+        });
+      }
+    }, 5000);
+    pendingTimers.current.set(person.username, timer);
+    toast({
+      title: `Dismissed ${person.name}`,
+      tone: "info",
+      duration: 5000,
+      undo: {
+        label: "Undo",
+        onUndo: () => {
+          const active = pendingTimers.current.get(person.username);
+          if (active) {
+            clearTimeout(active);
+            pendingTimers.current.delete(person.username);
+          }
+          setPeople((list) => {
+            if (list.some((x) => x.username === person.username)) return list;
+            const next = [...list];
+            next.splice(Math.min(index, next.length), 0, person);
+            return next;
+          });
+        },
+      },
+    });
+  };
   const Heading = headingLevel === 2 ? "h2" : "h3";
   return (
     <section aria-labelledby="pymk-h" className="flex flex-col gap-3" data-testid="pymk">
@@ -36,7 +89,7 @@ export function PeopleYouMayKnow({ initial, headingLevel = 2 }: { initial: Sugge
         </p>
       ) : (
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {people.map((p) => (
+          {people.map((p, index) => (
             <li key={p.username} className="neu-tile flex items-start gap-3 p-4" data-testid="pymk-card">
               <Avatar name={p.name} src={p.avatarUrl} size="md" />
               <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -56,14 +109,7 @@ export function PeopleYouMayKnow({ initial, headingLevel = 2 }: { initial: Sugge
                 className="neu-icon-btn size-11 shrink-0 text-text-secondary hover:text-text-primary"
                 aria-label={`Dismiss ${p.name}`}
                 data-testid="pymk-dismiss"
-                onClick={() =>
-                  startTransition(async () => {
-                    setError(null);
-                    const r = await dismissSuggestion({ username: p.username });
-                    if (r.ok) setPeople((list) => list.filter((x) => x.username !== p.username));
-                    else setError(r.message);
-                  })
-                }
+                onClick={() => dismiss(p, index)}
               >
                 <X aria-hidden weight="bold" className="size-4" />
               </button>

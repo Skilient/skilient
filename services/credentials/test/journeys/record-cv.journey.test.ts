@@ -198,6 +198,61 @@ describeTransports(
         ).toBe("pdf_missing");
       });
 
+      it("abandoning an in-progress venture re-issues affected CVs without it and supersedes the old version (UX-004)", async () => {
+        const work = () => env().client(WorkService);
+        const founder = await h.onboarded("Abandoned Founder");
+        const teammate = await h.onboarded("Abandoned Teammate");
+        const { ventureId } = await work().createVenture(
+          {
+            type: "project",
+            title: "Evil Genie",
+            description: "Campus experiment",
+            visibility: "university",
+            stage: "",
+            pitchUrl: "",
+            affiliation: "",
+            skillIds: ["typescript"],
+            teamSize: 4,
+            roles: [{ title: "Developer", skillIds: [], slots: 2 }],
+            questions: [],
+          },
+          h.as(founder.token),
+        );
+        const { applicationId } = await work().applyToVenture(
+          { ventureId, roleId: "", message: "Happy to build", answers: [] },
+          h.as(teammate.token),
+        );
+        await work().decideApplication({ applicationId, accept: true }, h.as(founder.token));
+        await work().transitionVenture({ ventureId, to: "in_progress" }, h.as(founder.token));
+        const { contributionId } = await work().logContribution(
+          { ventureId, kind: "code", description: "Built prototype API", evidenceUrl: "", hours: 4, skillIds: ["typescript"] },
+          h.as(founder.token),
+        );
+        await work().confirmContribution({ contributionId }, h.as(teammate.token));
+        await settle();
+
+        // Issue CV while in_progress: the venture appears on the signed CV.
+        const first = await cr().issueCv({ action: "ensure" }, h.as(founder.token));
+        const snap1 = JSON.parse((await cr().verifyCv({ code: first.code, pdfHash: "" }, env().call())).snapshotJson) as {
+          projects: { id: string; title: string; status: string }[];
+        };
+        expect(snap1.projects.map((p) => [p.id, p.status])).toEqual([[ventureId, "in_progress"]]);
+
+        // Abandon the venture: credentials consumes venture.updated, queues cv-issue, re-issues without it.
+        await work().transitionVenture({ ventureId, to: "abandoned" }, h.as(founder.token));
+        await settle();
+        await run();
+        await settle();
+
+        const my = json<{ records: { code: string; version: number; snapshot: { projects: { id: string }[] } }[] }>(
+          await cr().myCv({}, h.read(founder.token)),
+        );
+        expect(my.records[0]!.version).toBe(2);
+        expect(my.records[0]!.code).not.toBe(first.code);
+        expect(my.records[0]!.snapshot.projects).toEqual([]);
+        expect((await cr().verifyCv({ code: first.code, pdfHash: "" }, env().call())).supersededAt).not.toBe("");
+      });
+
       it.todo("W15: move CV and Record PDF rendering from web into credentials' render job (deferred from W14)");
     });
 

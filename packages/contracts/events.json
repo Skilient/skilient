@@ -1106,9 +1106,10 @@
         "messaging",
         "notify",
         "trust",
-        "ranking"
+        "ranking",
+        "credentials"
       ],
-      "payload": "venture_id, owner_id, university_id, status, visibility; previous_owner_id, previous_status, actor_id when they apply (W5): content's invite checks, messaging's team chat and pins, notify's ownership and closing notices (W9), trust's analytics (W10)"
+      "payload": "venture_id, owner_id, university_id, status, visibility; previous_owner_id, previous_status, actor_id when they apply (W5): content's invite checks, messaging's team chat and pins, notify's ownership and closing notices (W9), trust's analytics (W10), credentials' CV refresh when a venture is abandoned (UX-004)"
     },
     "view_as.started": {
       "producers": [

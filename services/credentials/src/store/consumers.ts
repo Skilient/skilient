@@ -5,6 +5,7 @@ import { emailHash } from "../domain/record";
 import type { Ports } from "../ports";
 import { deleteCvs, revokeAll } from "./cv";
 import { publish, type Tx } from "./db";
+import { queueRefreshForVenture } from "./issue";
 import { emptyFacts, eventClosed, S, swapClosed, taskCompleted, termConfirmed, ventureCompleted, wantedFacts, type IssuingFacts } from "./issuing";
 import { deleteRecord, matchClaims } from "./record";
 
@@ -18,6 +19,7 @@ import { deleteRecord, matchClaims } from "./record";
  * | entitlement.changed     | billing   | credentials.copies   | Student Pro features (W12)                          |
  * | user.banned             | identity  | credentials.copies   | every CV version and link revoked (cv_on_ban)       |
  * | user.deleted            | identity  | credentials.copies   | CVs wiped, the Record gone; user.deletion_confirmed |
+ * | venture.updated         | work      | credentials.copies   | queue CV refresh when a listed venture is abandoned |
  * | event.closed            | community | credentials.issuing  | the close-out's entries and held walk-ins           |
  * | society.term_changed    | community | credentials.issuing  | the Office bearer entry (confirmed)                 |
  * | venture.completed       | work      | credentials.issuing  | Venture completed entries                           |
@@ -27,7 +29,7 @@ import { deleteRecord, matchClaims } from "./record";
  */
 export const COPIES_CONSUMER = "credentials.copies";
 export const ISSUING_CONSUMER = "credentials.issuing";
-export const COPY_EVENTS = ["group.member_changed", "entitlement.changed", "user.banned", "user.deleted"] as const;
+export const COPY_EVENTS = ["group.member_changed", "entitlement.changed", "user.banned", "user.deleted", "venture.updated"] as const;
 export const ISSUING_EVENTS = ["event.closed", "society.term_changed", "venture.completed", "task.completed", "swap.closed", "user.created"] as const;
 
 const OWNER: Record<(typeof COPY_EVENTS)[number] | (typeof ISSUING_EVENTS)[number], string> = {
@@ -35,6 +37,7 @@ const OWNER: Record<(typeof COPY_EVENTS)[number] | (typeof ISSUING_EVENTS)[numbe
   "entitlement.changed": "svc_billing",
   "user.banned": "svc_identity",
   "user.deleted": "svc_identity",
+  "venture.updated": "svc_work",
   "event.closed": "svc_community",
   "society.term_changed": "svc_community",
   "venture.completed": "svc_work",
@@ -48,6 +51,7 @@ const C = {
   member: z.object({ kind: z.string().max(40), group_id: id, user_id: id, member: z.boolean(), role: z.string().max(40).optional() }),
   entitlement: z.object({ subject_id: id, key: z.string().regex(/^[a-z_]+\.[a-z_]+$/), value: z.unknown() }),
   user: z.object({ user_id: id }),
+  ventureUpdated: z.object({ venture_id: id, status: z.string().max(40) }),
 };
 
 export type Outcome = "applied" | "ignored" | "wrong_producer" | "invalid_payload" | "unknown_type";
@@ -97,6 +101,13 @@ export async function applyCopyEvent(tx: Tx, event: Event): Promise<Outcome> {
       const user = event.subjects[0] ?? (typeof event.payload["user_id"] === "string" ? event.payload["user_id"] : null);
       if (!user || !id.safeParse(user).success) return "invalid_payload";
       await deleteUser(tx, user);
+      return "applied";
+    }
+    case "venture.updated": {
+      const r = C.ventureUpdated.safeParse(event.payload);
+      if (!r.success) return "invalid_payload";
+      if (r.data.status !== "abandoned") return "ignored";
+      await queueRefreshForVenture(tx, r.data.venture_id);
       return "applied";
     }
     default:

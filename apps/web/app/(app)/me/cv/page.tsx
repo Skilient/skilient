@@ -86,7 +86,13 @@ export default async function MyCvPage() {
           <h2 id="settings-h" className="mb-3 text-h3">
             What your CV shows
           </h2>
-          <CvSettingsForm initial={cv.settings} applyLabel={cv.nextRefreshLabel} recruiterPortal={portals.recruiter} />
+          <CvSettingsForm
+            initial={cv.settings}
+            applyLabel={cv.nextRefreshLabel}
+            recruiterPortal={portals.recruiter}
+            canRefresh={cv.rights.refreshOnDemand}
+            isRevoked={latest.revoked}
+          />
         </section>
 
         <section id="activities" aria-labelledby="activities-h" className="rounded-lg border border-border-default bg-bg-surface p-5">

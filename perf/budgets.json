@@ -2939,6 +2939,10 @@
     "p95Ms": 40,
     "dbTrips": 1
   },
+  "skilient.work.v1.WorkService/SetClaimedSkills": {
+    "p95Ms": 80,
+    "dbTrips": 4
+  },
   "skilient.work.v1.WorkService/MyContributions": {
     "p95Ms": 80,
     "dbTrips": 2

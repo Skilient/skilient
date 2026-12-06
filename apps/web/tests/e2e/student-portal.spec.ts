@@ -156,8 +156,8 @@ test.describe("Student portal", () => {
     const problems = watchConsole(page);
     const me = await createStudent({ domain: "nutech.edu.pk", fullName: "Wajiha Welcome", tour: true });
     await signInWithPassword(page, me.email, me.password);
-    // Signing in lands on Home, where the tour would start: leave it for the welcome screen.
-    await page.getByTestId("tour-skip").click();
+    // Landing on /feed without choosing "Start the tour" does not hijack the page (UX-010).
+    await expect(page.getByTestId("tour-popover")).toHaveCount(0);
 
     // First visit: the film plays to its end by itself and hands the keyboard to the way in.
     await page.goto("/onboarding/done");
@@ -194,8 +194,6 @@ test.describe("Student portal", () => {
     const next = await createStudent({ domain: "nutech.edu.pk", fullName: "Nida Next", tour: true });
     await page.context().clearCookies();
     await signInWithPassword(page, next.email, next.password);
-    await expect(page.getByTestId("tour-progress")).toHaveText("Step 1 of 15");
-    await page.getByTestId("tour-skip").click();
     await page.goto("/onboarding/done");
     await expect(page.getByRole("heading", { name: /Welcome to Skilient, Nida/ })).toBeAttached();
     await expect(page.getByTestId("welcome-skip-intro")).toBeVisible();
@@ -217,6 +215,7 @@ test.describe("Student portal", () => {
     test.setTimeout(90_000);
     const me = await createStudent({ domain: "nutech.edu.pk", fullName: "Phone Tabs", tour: true });
     await signInWithPassword(page, me.email, me.password);
+    await page.goto("/feed?tour=1");
     // Phone: every step but the sidebar's second tier, which only desktop has.
     await expect(page.getByTestId("tour-progress")).toHaveText(/Step 1 of 14/);
     // "Your progress" is a chip above the feed here, not a column.

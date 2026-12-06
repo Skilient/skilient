@@ -103,3 +103,25 @@ export async function loadSkillEvidence(skillId: string): Promise<ActionResult<S
     { wording: { not_signed_in: "Your session expired. Sign in again to see your evidence." } },
   );
 }
+
+const claimedInput = z.object({
+  skillIds: z.array(z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/)).max(10),
+});
+
+/** Save the signed-in student's self-named (L0 claimed) skills (UX-008). */
+export async function saveClaimedSkills(skillIds: string[]): Promise<ActionResult<string[]>> {
+  const ctx = await actionContext("skills.claim");
+  const parsed = claimedInput.safeParse({ skillIds });
+  if (!parsed.success) {
+    ctx.done("refused", { error_code: "invalid_input" });
+    return fail("invalid_input", "Pick up to 10 skills from the list.");
+  }
+  return serviceAction(
+    ctx,
+    async () => {
+      const r = await (await work()).setClaimedSkills({ skillIds: parsed.data.skillIds });
+      return r.skillIds;
+    },
+    { revalidate: ["/me/skills", "/onboarding/skills"] },
+  );
+}

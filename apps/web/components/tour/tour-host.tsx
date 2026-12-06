@@ -69,16 +69,26 @@ export function TourHost({ tourId, initial }: { tourId: keyof typeof TOURS; init
   const ended = useRef(initial.completed || initial.skipped);
   /** Which way the person is moving, so a step that can't be shown is passed in that direction. */
   const direction = useRef<1 | -1>(1);
+  /** Path the tour itself explicitly navigated to (via Next/Back), so external deep links are never hijacked (UX-010). */
+  const expectedPath = useRef<string | null>(null);
 
-  // Start, or resume.
+  // Start only by explicit choice (?tour=1 on startPath) or resume on the exact path of the active step (UX-010).
   useEffect(() => {
     if (index !== null || tour.steps.length === 0) return;
     if (!userId) return;
-    const forced = forcedParam && !forceUsed.current;
+    const forced = forcedParam && !forceUsed.current && pathname === tour.startPath;
     if ((ended.current || tourEnded(userId)) && !forced) return;
-    // The step this tab was showing before a reload, if a tour was running in it.
     const resumeAt = forced ? null : tourStep(userId);
-    if (pathname !== tour.startPath && resumeAt === null) return;
+    // Never auto-start unrequested, and never hijack deep links to other pages.
+    if (!forced) {
+      if (resumeAt === null) return;
+      const clamped = Math.min(Math.max(resumeAt, 0), tour.steps.length - 1);
+      const stepPath = tour.steps[clamped]?.path ?? tour.startPath;
+      if (stepPath !== pathname) {
+        setTourActive(userId, null);
+        return;
+      }
+    }
     // Wait a frame so the shell's anchors are laid out.
     const frame = requestAnimationFrame(() => {
       ended.current = false;
@@ -87,14 +97,14 @@ export function TourHost({ tourId, initial }: { tourId: keyof typeof TOURS; init
         forceUsed.current = true;
         window.history.replaceState(null, "", pathname);
       }
-      // The tab's own note beats the account's saved step, which may still be a request in flight.
-      const at = forced ? 0 : Math.min(Math.max(resumeAt ?? initial.step, 0), tour.steps.length - 1);
+      const at = forced ? 0 : Math.min(Math.max(resumeAt ?? 0, 0), tour.steps.length - 1);
+      expectedPath.current = tour.steps[at]?.path ?? pathname;
       setTourActive(userId, at);
       direction.current = 1;
       setIndex(at);
     });
     return () => cancelAnimationFrame(frame);
-  }, [pathname, forcedParam, tour, initial.step, index, userId]);
+  }, [pathname, forcedParam, tour, index, userId]);
 
   const finish = useCallback(
     (outcome: "completed" | "skipped", at: number, focus?: string) => {
@@ -128,6 +138,7 @@ export function TourHost({ tourId, initial }: { tourId: keyof typeof TOURS; init
       if (i >= tour.steps.length) return finish("completed", tour.steps.length - 1);
       if (i < 0) return;
       setIndex(i);
+      expectedPath.current = tour.steps[i]?.path ?? null;
       setTourActive(userId, i);
       void saveTourProgress({ tour: tourId, step: i, outcome: "progress" });
     },
@@ -143,9 +154,19 @@ export function TourHost({ tourId, initial }: { tourId: keyof typeof TOURS; init
       return () => cancelAnimationFrame(frame);
     }
     if (step.path && step.path !== pathname) {
-      router.push(step.path as Route);
-      return;
+      if (expectedPath.current === step.path) {
+        router.push(step.path as Route);
+        return;
+      }
+      // The user navigated away directly (deep link / address bar): yield instead of redirecting back (UX-010).
+      setTourActive(userId, null);
+      const frame = requestAnimationFrame(() => {
+        setIndex(null);
+        setTarget(null);
+      });
+      return () => cancelAnimationFrame(frame);
     }
+    expectedPath.current = null;
     let done = false;
     const started = performance.now();
     const look = () => {
@@ -172,7 +193,7 @@ export function TourHost({ tourId, initial }: { tourId: keyof typeof TOURS; init
       done = true;
       window.clearTimeout(timer);
     };
-  }, [index, pathname, tour.steps, router, go]);
+  }, [index, pathname, tour.steps, router, go, userId]);
 
   if (index === null) return null;
   const shown = tour.steps.map((s, i) => ({ s, i })).filter(({ s }) => exists(s));

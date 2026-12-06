@@ -12,8 +12,10 @@ import { DepartmentSelect } from "@/components/profile/department-select";
 import { ImageUpload } from "@/components/profile/image-upload";
 import { LookingForFields } from "@/components/profile/looking-for-fields";
 import { UsernameField } from "@/components/profile/username-field";
+import { SkillPicker, type SkillOption } from "@/components/ventures/skill-picker";
 import {
   Avatar,
+  Badge,
   Button,
   EmptyState,
   Field,
@@ -190,7 +192,18 @@ export function GithubStep({
 
 // Step 4 ------------------------------------------------------------------------------
 
-export function SkillsStep({ skills, githubConnected }: { skills: { name: string; level: 1 | 2 | 3 | 4 }[]; githubConnected: boolean }) {
+export function SkillsStep({
+  skills,
+  githubConnected,
+  options,
+  initialClaimed,
+}: {
+  skills: { name: string; level: 1 | 2 | 3 | 4 }[];
+  githubConnected: boolean;
+  options: SkillOption[];
+  initialClaimed: string[];
+}) {
+  const [claimed, setClaimed] = useState<string[]>(initialClaimed);
   return (
     <StepForm action={saveSkillsStep}>
       {() => (
@@ -226,6 +239,21 @@ export function SkillsStep({ skills, githubConnected }: { skills: { name: string
               }
             />
           )}
+          <div className="neu-tile flex flex-col gap-2 p-4" data-testid="onboarding-claimed-skills">
+            <input type="hidden" name="claimedSkillsSubmitted" value="1" />
+            {claimed.map((id) => (
+              <input key={id} type="hidden" name="claimedSkills" value={id} />
+            ))}
+            <SkillPicker
+              id="onboarding-claimed"
+              label="Add a skill you have (optional, shown as claimed)"
+              options={options}
+              value={claimed}
+              onChange={setClaimed}
+              max={10}
+            />
+            <p className="text-caption text-text-secondary">Private to you until verified by GitHub, a teammate, or a proof task.</p>
+          </div>
         </div>
       )}
     </StepForm>
@@ -252,7 +280,25 @@ export interface ClassmateCard {
   avatarUrl: string | null;
 }
 
-export function PeopleStep({ classmates, universityName }: { classmates: ClassmateCard[]; universityName: string | null }) {
+export interface OpenVentureCard {
+  id: string;
+  title: string;
+  type: "project" | "startup";
+  summary: string;
+  openSlots: number;
+  universityName: string;
+  skills: string[];
+}
+
+export function PeopleStep({
+  classmates,
+  universityName,
+  ventures,
+}: {
+  classmates: ClassmateCard[];
+  universityName: string | null;
+  ventures: OpenVentureCard[];
+}) {
   const [error, setError] = useState<ActionError | null>(null);
   const [pending, startTransition] = useTransition();
   return (
@@ -285,13 +331,35 @@ export function PeopleStep({ classmates, universityName }: { classmates: Classma
           />
         )}
       </section>
-      <section aria-labelledby="ventures">
+      <section aria-labelledby="ventures" data-testid="onboarding-open-ventures">
         <h2 id="ventures" className="text-h4">
           Open ventures{universityName ? ` at ${universityName}` : ""}
         </h2>
-        <p className="mt-2 text-body-sm text-text-secondary">
-          No open ventures yet. Ventures are projects you build with others, and finished ones count most toward your rank.
-        </p>
+        {ventures.length ? (
+          <ul className="mt-3 flex flex-col gap-2">
+            {ventures.map((v) => (
+              <li key={v.id} className="neu-tile flex flex-col gap-1.5 p-4" data-testid="onboarding-venture-card">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-body font-semibold text-text-primary">{v.title}</span>
+                  <div className="flex items-center gap-1.5">
+                    <Badge tone="neutral">{v.type === "startup" ? "Startup" : "Project"}</Badge>
+                    <Badge tone="info">
+                      {v.openSlots} open {v.openSlots === 1 ? "place" : "places"}
+                    </Badge>
+                  </div>
+                </div>
+                {v.summary ? <p className="line-clamp-2 text-body-sm text-text-secondary">{v.summary}</p> : null}
+                {v.skills.length ? (
+                  <p className="text-caption text-text-secondary">{v.skills.join(" · ")}</p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-body-sm text-text-secondary">
+            No open ventures yet. Ventures are projects you build with others, and finished ones count most toward your rank.
+          </p>
+        )}
       </section>
       {error ? <FormAlert requestId={error.requestId}>{error.message}</FormAlert> : null}
       <p className="text-body-sm text-text-secondary sm:text-right">Nothing here is required: you can add people any time from Friends.</p>

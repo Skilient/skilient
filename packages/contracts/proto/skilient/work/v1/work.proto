@@ -177,6 +177,8 @@ service WorkService {
   rpc GithubLoginOf(GithubLoginOfRequest) returns (GithubLoginOfResponse);
   // ClaimedSkills lists the reader's own L0 skills (named, no points).
   rpc ClaimedSkills(ClaimedSkillsRequest) returns (ClaimedSkillsResponse);
+  // SetClaimedSkills replaces the reader's own L0 claimed skills without affecting verified L1+ skills.
+  rpc SetClaimedSkills(SetClaimedSkillsRequest) returns (SetClaimedSkillsResponse);
   // MyContributions lists the reader's own entries across their ventures, newest 50, with the ventures' titles.
   rpc MyContributions(MyContributionsRequest) returns (MyContributionsResponse);
   // EndorsementsGiven lists the endorsements the reader gave, newest 50.
@@ -1684,6 +1686,12 @@ message GithubLoginOfResponse {
 }
 message ClaimedSkillsRequest {}
 message ClaimedSkillsResponse {
+  repeated string skill_ids = 1;
+}
+message SetClaimedSkillsRequest {
+  repeated string skill_ids = 1;
+}
+message SetClaimedSkillsResponse {
   repeated string skill_ids = 1;
 }
 message MyContributionsRequest {}

@@ -98,6 +98,10 @@ describeTransports(
       expect(mine.ventureTitles[ventureId]).toBe("Pages Robotics");
       expect((await work().myContributions({}, read(other.token))).contributions).toEqual([]);
       expect((await work().claimedSkills({}, read(owner.token))).skillIds).toEqual([]);
+      expect((await work().setClaimedSkills({ skillIds: ["python", "typescript"] }, as(owner.token))).skillIds).toEqual(["python", "typescript"]);
+      expect((await work().claimedSkills({}, read(owner.token))).skillIds).toEqual(["python", "typescript"]);
+      expect((await work().setClaimedSkills({ skillIds: ["python"] }, as(owner.token))).skillIds).toEqual(["python"]);
+      await expect(work().setClaimedSkills({ skillIds: ["nonexistent-skill-xyz"] }, as(owner.token))).rejects.toSatisfy((e) => reason(e) === "unknown_skill");
       expect((await work().endorsementsGiven({}, read(owner.token))).endorsements).toEqual([]);
       expect((await work().githubLoginOf({ userId: owner.id }, read(other.token))).login).toBe("");
       await expect(work().opsProofTasks({}, read(owner.token))).rejects.toSatisfy((e) => reason(e) === "trust_only");

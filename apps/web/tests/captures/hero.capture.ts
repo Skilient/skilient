@@ -127,13 +127,13 @@ test("hero: the University Feed on a phone, before and after the tick", async ({
   const shotB = await shoot(page, "hero-post-b", cardB);
   await cardA.scrollIntoViewIfNeeded();
   const before = await shoot(page, "hero-post-a-before", cardA);
-  const yes = (await cardA.getByTestId("survey-strip").getByRole("button", { name: "Yes", exact: true }).boundingBox())!;
+  const yes = (await cardA.getByTestId("survey-strip").getByRole("button", { name: /^Yes:/ }).boundingBox())!;
   const aBox = (await cardA.boundingBox())!;
   const tick = { x: Math.round(yes.x + yes.width / 2 - aBox.x), y: Math.round(yes.y + yes.height / 2 - aBox.y) };
 
   // Answer like a reader: after a real read, tap the tick. The line still reads 11 until reload.
   await page.waitForTimeout(6000);
-  await cardA.getByTestId("survey-strip").getByRole("button", { name: "Yes", exact: true }).click();
+  await cardA.getByTestId("survey-strip").getByRole("button", { name: /^Yes:/ }).click();
   const answered = cardA.getByTestId("survey-answered");
   await expect(answered).toContainText("11 people");
   // The public line's box, a little wider so "12" fits too (the Answered mark sits far right).

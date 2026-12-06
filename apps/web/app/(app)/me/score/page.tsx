@@ -31,6 +31,9 @@ function signed(n: number): string {
  */
 export default async function ScorePage() {
   const s = await getMyScore();
+  const activeFormula = s.currentFormulaVersion ?? s.formulaVersion ?? 2;
+  const publishedFormula = s.formulaVersion ?? activeFormula;
+  const formulaPendingUpgrade = s.scored && publishedFormula < activeFormula;
   return (
     <main className="mx-auto flex w-full max-w-[680px] flex-col gap-6 px-[var(--page-gutter)] py-8">
       <FirstVisitTip id="score" />
@@ -42,17 +45,6 @@ export default async function ScorePage() {
         </p>
       </div>
 
-      {/* PRD 5.13: a formula change is announced in-app and applied in one recompute (formula v2, PRD 5.30). */}
-      <aside aria-labelledby="formula-h" className="neu-well flex flex-col gap-1 p-4" data-testid="formula-v2">
-        <h2 id="formula-h" className="text-body font-semibold">
-          New in formula v2: the Record counts
-        </h2>
-        <p className="text-body-sm text-text-secondary">
-          Office-bearer terms, competition results (5 or more entrants) and volunteer hours from verified societies add up to 100 points, at most
-          50 from one society. Attendance and paid tickets never add rank, and no score went down: every other weight is unchanged.
-        </p>
-      </aside>
-
       {!s.scored ? (
         <EmptyState
           object="medallion-raw"
@@ -61,6 +53,28 @@ export default async function ScorePage() {
         />
       ) : (
         <>
+          {s.heldTotal !== null ? (
+            <aside aria-labelledby="held-h" className="neu-well flex flex-col gap-2 border-l-4 border-accent p-4" data-testid="score-held">
+              <h2 id="held-h" className="text-h4">
+                Score under review: {points(s.total)} published · {points(s.heldTotal)} pending
+              </h2>
+              <p className="text-body-sm text-text-secondary">
+                Your score rose quickly to {points(s.heldTotal)}, so a Skilient reviewer is checking it
+                {s.heldSinceLabel ? ` (held since ${s.heldSinceLabel})` : ""}. Reviews usually finish within 3 days; if yours has been waiting
+                longer,{" "}
+                <Link href="/feedback?from=/me/score" className="underline underline-offset-4 hover:text-text-primary">
+                  let us know
+                </Link>
+                .
+              </p>
+              <p className="text-body-sm text-text-secondary">
+                Until the review finishes, your published total ({points(s.total)}), tier and the breakdown below stay frozen
+                {s.updatedLabel ? ` as of ${s.updatedLabel}` : ""}
+                {s.computedLabel ? ` (last calculated ${s.computedLabel})` : ""}. New skills and work since then are included in your pending total.
+              </p>
+            </aside>
+          ) : null}
+
           <section aria-labelledby="total-h" className="neu-card flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:p-6" data-testid="score-total">
             <h2 id="total-h" className="sr-only">
               Total
@@ -75,10 +89,17 @@ export default async function ScorePage() {
                 <p className="text-body text-text-secondary">points</p>
                 {s.tier ? <TierBadge tier={s.tier} size="md" /> : <span className="text-body-sm font-semibold text-text-secondary">Not ranked yet</span>}
               </div>
-              <p className="neu-mono text-text-secondary">
-                {s.weekDelta !== null ? `This week: ${signed(s.weekDelta)} since ${s.lastWeekLabel}.` : "Your weekly change shows after your first Sunday."}
-                {s.updatedLabel ? ` Updated ${s.updatedLabel}.` : ""}
-              </p>
+              {s.heldTotal !== null ? (
+                <p className="neu-mono text-text-secondary">
+                  {s.updatedLabel ? `Published ${s.updatedLabel} (frozen during review).` : "Published score frozen during review."}
+                  {s.computedLabel ? ` Last calculated ${s.computedLabel}.` : ""}
+                </p>
+              ) : (
+                <p className="neu-mono text-text-secondary">
+                  {s.weekDelta !== null ? `This week: ${signed(s.weekDelta)} since ${s.lastWeekLabel}.` : "Your weekly change shows after your first Sunday."}
+                  {s.updatedLabel ? ` Updated ${s.updatedLabel}.` : ""}
+                </p>
+              )}
             </div>
           </section>
 
@@ -124,28 +145,35 @@ export default async function ScorePage() {
               <Evidence lines={s.adjustments} />
             </section>
           ) : null}
-
-          <p className="text-caption text-text-secondary">
-            Formula v{s.formulaVersion}. The same rules apply to every student;{" "}
-            <Link href="/leaderboard" className="underline underline-offset-4">
-              see the leaderboard
-            </Link>
-            .
-          </p>
         </>
       )}
+
+      {/* Formula version shown once so published version and formula v2 rules never contradict (UX-002). */}
+      <aside aria-labelledby="formula-h" className="neu-well flex flex-col gap-1.5 p-4" data-testid="formula-v2">
+        <h2 id="formula-h" className="text-body font-semibold">
+          {formulaPendingUpgrade
+            ? `Formula v${publishedFormula} (v${activeFormula} applies after review)`
+            : `Formula v${publishedFormula}: the Record counts`}
+        </h2>
+        <p className="text-body-sm text-text-secondary">
+          {formulaPendingUpgrade
+            ? `Your published score uses formula v${publishedFormula} while it is under review. Once cleared, formula v${activeFormula} applies: office-bearer terms, competition results (5 or more entrants) and volunteer hours from verified societies add up to 100 points, at most 50 from one society. Attendance and paid tickets never add rank, and no score went down: every other weight is unchanged.`
+            : "Office-bearer terms, competition results (5 or more entrants) and volunteer hours from verified societies add up to 100 points, at most 50 from one society. Attendance and paid tickets never add rank, and no score went down: every other weight is unchanged."}
+        </p>
+        <p className="text-caption text-text-secondary">
+          The same rules apply to every student;{" "}
+          <Link href="/leaderboard" className="underline underline-offset-4">
+            see the leaderboard
+          </Link>
+          .
+        </p>
+      </aside>
     </main>
   );
 }
 
 function Notices({ s }: { s: Awaited<ReturnType<typeof getMyScore>> }) {
   const notes: { key: string; text: string }[] = [];
-  if (s.heldTotal !== null) {
-    notes.push({
-      key: "held",
-      text: `Your score rose quickly, to ${points(s.heldTotal)}, so a Skilient reviewer is checking it. Until then your score and tier stay where they were.`,
-    });
-  }
   if (s.exam) notes.push({ key: "exam", text: `Exam period (${s.exam.startsLabel} to ${s.exam.endsLabel}): Momentum doesn't fade on these days.` });
   if (s.decay && s.decay.weeks > 0) {
     notes.push({

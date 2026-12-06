@@ -46,7 +46,17 @@ export default async function MePage() {
         </div>
         {score?.scored ? (
           <div className="grid grid-cols-2 gap-4">
-            <StatTile label="Score" value={points(score.total)} hint={score.updatedLabel ? `updated ${score.updatedLabel}` : undefined} />
+            <StatTile
+              label="Score"
+              value={points(score.total)}
+              hint={
+                score.heldTotal !== null
+                  ? `under review · ${points(score.heldTotal)} pending`
+                  : score.updatedLabel
+                    ? `updated ${score.updatedLabel}`
+                    : undefined
+              }
+            />
             <StatTile label="Next tier" value={score.next.tier ? tierLabel[score.next.tier] : "Top"} hint={score.next.tier ? `${score.next.needs.length} to go` : "nothing left to climb"} />
           </div>
         ) : null}

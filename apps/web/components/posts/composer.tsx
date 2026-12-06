@@ -4,10 +4,11 @@ import { CalendarPlus, ImageSquare, X } from "@phosphor-icons/react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { FormAlert } from "@/components/auth/form-alert";
 import { Button, FieldError, HelperText, Input, Label, Textarea } from "@/components/ui";
 import { createPost } from "@/lib/actions/posts";
+import { safeAction } from "@/lib/actions/safe-call";
 import { prepareImages } from "@/lib/images/downscale";
 import { useMounted } from "@/lib/hooks/use-mounted";
 import { cn } from "@/lib/cn";
@@ -26,6 +27,10 @@ interface Draft {
   kind: Kind;
   audience: "university" | "global";
   body: string;
+  options?: string[];
+  days?: number;
+  ventureId?: string;
+  asSociety?: string;
 }
 
 function readDraft(key: string): Draft | null {
@@ -77,25 +82,37 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
   const [audience, setAudience] = useState<"university" | "global">(draft?.audience ?? defaultAudience);
   const [body, setBody] = useState(draft?.body ?? "");
   const [images, setImages] = useState<{ file: File; url: string }[]>([]);
-  const [ventureId, setVentureId] = useState(ventures[0]?.id ?? "");
-  const [asSociety, setAsSociety] = useState("");
-  const [options, setOptions] = useState(["", ""]);
-  const [days, setDays] = useState(3);
+  const [ventureId, setVentureId] = useState(
+    draft?.ventureId && ventures.some((v) => v.id === draft.ventureId) ? draft.ventureId : (ventures[0]?.id ?? ""),
+  );
+  const [asSociety, setAsSociety] = useState(
+    draft?.asSociety && societies.some((s) => s.id === draft.asSociety) ? draft.asSociety : "",
+  );
+  const [options, setOptions] = useState(
+    Array.isArray(draft?.options) && draft.options.length >= 2 && draft.options.length <= 4 ? draft.options : ["", ""],
+  );
+  const [days, setDays] = useState(typeof draft?.days === "number" && draft.days >= 1 && draft.days <= 7 ? draft.days : 3);
   const [pinDays, setPinDays] = useState(0);
   const [error, setError] = useState<{ message: string; fields?: Record<string, string>; requestId?: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [preparing, setPreparing] = useState(false);
-  const [pending, startTransition] = useTransition();
+  const [preparing, setPreparing] = useState<{ done: number; total: number } | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [queuedOffline, setQueuedOffline] = useState(false);
+  const inFlightRef = useRef(false);
 
-  // Keep the text draft (PRD 5.28 "Drafts save automatically").
+  // Keep the text and poll draft (PRD 5.28 "Drafts save automatically").
   useEffect(() => {
     try {
-      if (body.trim()) localStorage.setItem(draftKey, JSON.stringify({ kind, audience, body } satisfies Draft));
-      else localStorage.removeItem(draftKey);
+      const hasContent = body.trim().length > 0 || (kind === "poll" && options.some((o) => o.trim().length > 0));
+      if (hasContent) {
+        localStorage.setItem(draftKey, JSON.stringify({ kind, audience, body, options, days, ventureId, asSociety } satisfies Draft));
+      } else {
+        localStorage.removeItem(draftKey);
+      }
     } catch {
       /* storage unavailable */
     }
-  }, [draftKey, kind, audience, body]);
+  }, [draftKey, kind, audience, body, options, days, ventureId, asSociety]);
   useEffect(() => () => images.forEach((i) => URL.revokeObjectURL(i.url)), [images]);
 
   const kinds = KINDS.filter((k) => (k.value !== "announcement" || isStaff) && (k.value !== "invite" || ventures.length > 0));
@@ -109,41 +126,49 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
   const effective: "university" | "global" = society ? "university" : graduate ? "global" : globalAllowed ? audience : "university";
 
   async function addFiles(list: FileList | null) {
-    if (!list?.length) return;
+    if (!list?.length || submitting) return;
     setError(null);
-    setPreparing(true);
+    setQueuedOffline(false);
+    const addedFiles = Array.from(list);
+    setPreparing({ done: 1, total: addedFiles.length });
     try {
       const existing = images.map((i) => i.file);
-      const all = await prepareImages(existing, Array.from(list));
+      const all = await prepareImages(existing, addedFiles, 4, (done, total) => setPreparing({ done, total }));
       const added = all.slice(existing.length).map((file) => ({ file, url: URL.createObjectURL(file) }));
       setImages([...images, ...added]);
     } catch (err) {
       setError({ message: err instanceof Error ? err.message : "That image couldn't be added." });
     } finally {
-      setPreparing(false);
+      setPreparing(null);
       if (fileInput.current) fileInput.current.value = "";
     }
   }
 
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
+  const sendPost = useCallback(async () => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
+    setSubmitting(true);
     setError(null);
     setNotice(null);
-    const effectiveAudience = effective;
-    const data: Record<string, unknown> = { type: kind, body, audience: effectiveAudience };
-    if (kind === "invite") data.ventureId = ventureId;
-    if (kind === "announcement") data.pinDays = pinDays;
-    if (society) data.societyId = society.id;
-    if (kind === "poll") {
-      data.options = options;
-      data.days = days;
-    }
-    const form = new FormData();
-    form.set("data", JSON.stringify(data));
-    if (allowsImages) images.forEach((i) => form.append("images", i.file));
-    startTransition(async () => {
-      const result = await createPost(form);
+    setQueuedOffline(false);
+    try {
+      const data: Record<string, unknown> = { type: kind, body, audience: effective };
+      if (kind === "invite") data.ventureId = ventureId;
+      if (kind === "announcement") data.pinDays = pinDays;
+      if (society) data.societyId = society.id;
+      if (kind === "poll") {
+        data.options = options;
+        data.days = days;
+      }
+      const form = new FormData();
+      form.set("data", JSON.stringify(data));
+      if (allowsImages) images.forEach((i) => form.append("images", i.file));
+      const result = await safeAction(() => createPost(form), {
+        offlineMessage: "You're offline. Your draft is saved here — it'll post when you're back.",
+        networkMessage: "Couldn't reach Skilient. Your draft is still here — try posting again.",
+      });
       if (!result.ok) {
+        if (result.code === "offline") setQueuedOffline(true);
         setError({ message: result.message, fields: result.fields, requestId: result.requestId });
         return;
       }
@@ -157,7 +182,24 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
       }
       setNotice("Posted.");
       router.refresh();
-    });
+    } finally {
+      inFlightRef.current = false;
+      setSubmitting(false);
+    }
+  }, [allowsImages, body, days, draftKey, effective, images, kind, options, pinDays, router, society, ventureId]);
+
+  useEffect(() => {
+    if (!queuedOffline) return;
+    const onOnline = () => {
+      void sendPost();
+    };
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [queuedOffline, sendPost]);
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    void sendPost();
   }
 
   const fieldError = (name: string) => error?.fields?.[name];
@@ -185,7 +227,26 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
         ))}
       </div>
 
-      {error && !error.fields ? <FormAlert requestId={error.requestId}>{error.message}</FormAlert> : null}
+      {error && !error.fields ? (
+        <FormAlert requestId={error.requestId}>
+          <span>{error.message}</span>
+          {queuedOffline ? (
+            <>
+              {" "}
+              <button
+                type="button"
+                onClick={() => {
+                  setQueuedOffline(false);
+                  setError(null);
+                }}
+                className="font-semibold underline underline-offset-4"
+              >
+                Cancel auto-post
+              </button>
+            </>
+          ) : null}
+        </FormAlert>
+      ) : null}
 
       {canPostAsSociety ? (
         <div className="flex flex-wrap items-end gap-3">
@@ -239,7 +300,10 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
         <Textarea
           id={`${id}-body`}
           value={body}
-          onChange={(e) => setBody(e.target.value)}
+          onChange={(e) => {
+            setBody(e.target.value);
+            if (queuedOffline) setQueuedOffline(false);
+          }}
           rows={kind === "poll" ? 2 : 4}
           maxLength={2000}
           aria-invalid={fieldError("body") ? true : undefined}
@@ -262,7 +326,10 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
                 aria-label={`Option ${i + 1}`}
                 value={o}
                 maxLength={80}
-                onChange={(e) => setOptions(options.map((x, j) => (j === i ? e.target.value : x)))}
+                onChange={(e) => {
+                  setOptions(options.map((x, j) => (j === i ? e.target.value : x)));
+                  if (queuedOffline) setQueuedOffline(false);
+                }}
               />
               {options.length > 2 ? (
                 <Button type="button" variant="ghost" size="sm" aria-label={`Remove option ${i + 1}`} onClick={() => setOptions(options.filter((_, j) => j !== i))}>
@@ -315,8 +382,12 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
               <button
                 type="button"
                 aria-label={`Remove image ${i + 1}`}
-                onClick={() => setImages(images.filter((_, j) => j !== i))}
-                className="absolute top-1 right-1 inline-flex size-7 items-center justify-center rounded-full bg-bg-page/90 text-text-primary focus-visible:outline-2 focus-visible:outline-focus-ring"
+                disabled={submitting}
+                onClick={() => {
+                  setImages(images.filter((_, j) => j !== i));
+                  if (queuedOffline) setQueuedOffline(false);
+                }}
+                className="absolute top-1 right-1 inline-flex size-7 items-center justify-center rounded-full bg-bg-page/90 text-text-primary focus-visible:outline-2 focus-visible:outline-focus-ring disabled:opacity-50"
               >
                 <X aria-hidden weight="bold" className="size-4" />
               </button>
@@ -339,10 +410,10 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
                 tabIndex={-1}
                 aria-label="Add images"
                 onChange={(e) => void addFiles(e.target.files)}
-                disabled={images.length >= 4 || preparing}
+                disabled={images.length >= 4 || Boolean(preparing) || submitting}
                 data-testid="post-images"
               />
-              <Button type="button" variant="ghost" size="sm" loading={preparing} disabled={images.length >= 4} onClick={() => fileInput.current?.click()}>
+              <Button type="button" variant="ghost" size="sm" loading={Boolean(preparing)} disabled={images.length >= 4 || submitting} onClick={() => fileInput.current?.click()}>
                 <ImageSquare aria-hidden weight="bold" className="size-4" />
                 Images ({images.length}/4)
               </Button>
@@ -372,13 +443,28 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
             <span className="text-body-sm text-text-secondary">Platform news, seen by everyone</span>
           )}
         </div>
-        <Button type="submit" loading={pending} disabled={preparing}>
-          Post
+        <Button type="submit" loading={submitting} disabled={Boolean(preparing) || submitting}>
+          {preparing ? "Preparing…" : submitting ? (allowsImages && images.length > 0 ? "Uploading…" : "Posting…") : "Post"}
         </Button>
       </div>
-      <p role="status" className="sr-only">
-        {notice}
-      </p>
+      {preparing || submitting ? (
+        <div role="status" aria-live="polite" className="flex flex-col gap-1.5 text-body-sm text-text-secondary" data-testid="composer-status">
+          <span>
+            {preparing
+              ? `Preparing ${preparing.done} of ${preparing.total} ${preparing.total === 1 ? "photo" : "photos"}…`
+              : allowsImages && images.length > 0
+                ? `Uploading ${images.length} ${images.length === 1 ? "photo" : "photos"}…`
+                : "Posting…"}
+          </span>
+          <span aria-hidden className="neu-well-s block h-1.5 w-full overflow-hidden rounded-full">
+            <span className="neu-fill block h-full w-full rounded-full bg-primary" />
+          </span>
+        </div>
+      ) : notice ? (
+        <p role="status" aria-live="polite" className="text-body-sm text-text-secondary" data-testid="composer-status">
+          {notice}
+        </p>
+      ) : null}
     </form>
   );
 }

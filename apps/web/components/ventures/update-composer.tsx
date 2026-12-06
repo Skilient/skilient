@@ -1,11 +1,12 @@
 "use client";
 
 import { ImageSquare, X } from "@phosphor-icons/react";
-import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { FormAlert } from "@/components/auth/form-alert";
 import { Button, Field, Textarea } from "@/components/ui";
 import { postVentureUpdate } from "@/lib/actions/ventures";
+import { safeAction } from "@/lib/actions/safe-call";
 import type { ActionError } from "@/lib/actions/result";
 import { prepareImages } from "@/lib/images/downscale";
 
@@ -14,37 +15,42 @@ export function UpdateComposer({ ventureId }: { ventureId: string }) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const inFlightRef = useRef(false);
   const [images, setImages] = useState<{ file: File; url: string }[]>([]);
-  const [preparing, setPreparing] = useState(false);
+  const [preparing, setPreparing] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<ActionError | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [submitting, setSubmitting] = useState(false);
   useEffect(() => () => images.forEach((i) => URL.revokeObjectURL(i.url)), [images]);
 
   async function addFiles(list: FileList | null) {
-    if (!list?.length) return;
+    if (!list?.length || submitting) return;
     setError(null);
-    setPreparing(true);
+    const added = Array.from(list);
+    setPreparing({ done: 1, total: added.length });
     try {
       const existing = images.map((i) => i.file);
-      const all = await prepareImages(existing, Array.from(list));
+      const all = await prepareImages(existing, added, 4, (done, total) => setPreparing({ done, total }));
       setImages([...images, ...all.slice(existing.length).map((file) => ({ file, url: URL.createObjectURL(file) }))]);
     } catch (err) {
       setError({ ok: false, code: "invalid_input", message: err instanceof Error ? err.message : "That image couldn't be added." });
     } finally {
-      setPreparing(false);
+      setPreparing(null);
       if (fileInput.current) fileInput.current.value = "";
     }
   }
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
+    setSubmitting(true);
+    setError(null);
     const data = new FormData();
     data.set("ventureId", ventureId);
     data.set("body", String(new FormData(event.currentTarget).get("body") ?? ""));
     images.forEach((i) => data.append("images", i.file));
-    startTransition(async () => {
-      setError(null);
-      const result = await postVentureUpdate(data);
+    try {
+      const result = await safeAction(() => postVentureUpdate(data));
       if (result.ok) {
         form.current?.reset();
         setImages([]);
@@ -52,7 +58,10 @@ export function UpdateComposer({ ventureId }: { ventureId: string }) {
       } else {
         setError(result);
       }
-    });
+    } finally {
+      inFlightRef.current = false;
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -88,8 +97,8 @@ export function UpdateComposer({ ventureId }: { ventureId: string }) {
         </ul>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" loading={pending} disabled={preparing}>
-          Post update
+        <Button type="submit" loading={submitting} disabled={Boolean(preparing) || submitting}>
+          {preparing ? "Preparing…" : submitting ? (images.length > 0 ? "Uploading…" : "Posting…") : "Post update"}
         </Button>
         <input
           ref={fileInput}
@@ -99,14 +108,29 @@ export function UpdateComposer({ ventureId }: { ventureId: string }) {
           className="sr-only"
           tabIndex={-1}
           aria-label="Add images"
+          disabled={images.length >= 4 || Boolean(preparing) || submitting}
           onChange={(e) => void addFiles(e.target.files)}
           data-testid="update-images"
         />
-        <Button type="button" variant="ghost" loading={preparing} disabled={images.length >= 4} onClick={() => fileInput.current?.click()}>
+        <Button type="button" variant="ghost" loading={Boolean(preparing)} disabled={images.length >= 4 || submitting} onClick={() => fileInput.current?.click()}>
           <ImageSquare aria-hidden weight="bold" className="size-4" />
           Images ({images.length}/4)
         </Button>
       </div>
+      {preparing || submitting ? (
+        <div role="status" aria-live="polite" className="flex flex-col gap-1.5 text-body-sm text-text-secondary">
+          <span>
+            {preparing
+              ? `Preparing ${preparing.done} of ${preparing.total} ${preparing.total === 1 ? "photo" : "photos"}…`
+              : images.length > 0
+                ? `Uploading ${images.length} ${images.length === 1 ? "photo" : "photos"}…`
+                : "Posting update…"}
+          </span>
+          <span aria-hidden className="neu-well-s block h-1.5 w-full overflow-hidden rounded-full">
+            <span className="neu-fill block h-full w-full rounded-full bg-primary" />
+          </span>
+        </div>
+      ) : null}
     </form>
   );
 }

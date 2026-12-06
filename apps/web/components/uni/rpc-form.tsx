@@ -7,6 +7,7 @@ import { useId, useState, useTransition } from "react";
 import { Button, FieldError, HelperText, Input, Label, Textarea } from "@/components/ui";
 import { controlBase } from "@/components/ui/field";
 import type { ActionResult } from "@/lib/actions/result";
+import { safeAction } from "@/lib/actions/safe-call";
 import { cn } from "@/lib/cn";
 
 export type FieldSpec =
@@ -83,7 +84,7 @@ export function RpcForm({
           setError(null);
           setFieldErrors({});
           setDone(null);
-          const result = await action(values);
+          const result = await safeAction(() => action(values));
           if (!result.ok) {
             if (showUpgrade(result)) return;
             setError(result.message);

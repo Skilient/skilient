@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 import { Avatar, Button, FieldError, Label, Textarea } from "@/components/ui";
 import { addComment, deleteComment, pinComment } from "@/lib/actions/posts";
+import { safeAction } from "@/lib/actions/safe-call";
 import type { CommentItem } from "@/lib/data/posts";
 import { linkify } from "@/lib/format/linkify";
 import { cn } from "@/lib/cn";
@@ -59,7 +60,7 @@ function CommentRow({ comment: c, postId, isPostAuthor, canReply }: { comment: C
   const act = (fn: () => ReturnType<typeof deleteComment>) =>
     startTransition(async () => {
       setError(null);
-      const result = await fn();
+      const result = await safeAction(fn);
       if (result.ok) router.refresh();
       else setError(result.message);
     });
@@ -137,7 +138,7 @@ function CommentForm({ postId, parentId, label, onDone, autoFocus }: { postId: s
         e.preventDefault();
         startTransition(async () => {
           setError(null);
-          const result = await addComment(postId, parentId, text);
+          const result = await safeAction(() => addComment(postId, parentId, text));
           if (result.ok) {
             setText("");
             onDone?.();

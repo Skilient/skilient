@@ -230,7 +230,15 @@ export function CheckInConsole({
         >
           <div className="flex min-w-64 flex-1 flex-col gap-1.5">
             <Label htmlFor={`${id}-code`}>Ticket code</Label>
-            <Input id={`${id}-code`} value={code} onChange={(e) => setCode(e.target.value)} className="font-mono" autoComplete="off" data-testid="ticket-code" />
+            <Input
+              id={`${id}-code`}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              placeholder="Scan QR or enter 8-character code"
+              className="font-mono"
+              autoComplete="off"
+              data-testid="ticket-code"
+            />
           </div>
           <Button type="submit" variant="secondary" loading={pending}>
             Check in

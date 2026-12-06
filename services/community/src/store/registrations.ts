@@ -1,5 +1,5 @@
 import { uuidv7 } from "@skilient/platform";
-import { teamCode, ticketCode } from "../domain/names";
+import { teamCode } from "../domain/names";
 import { refused, refusedWith } from "../refusals";
 import { event as eventRow, eventLimits, requireEventOfficer, requireUser, type Db, type Filler, type Row, type Tx } from "./db";
 import { blockReason, cards } from "./events";
@@ -225,7 +225,7 @@ export async function eventTicket(db: Db, me: string | null, eventId: string, si
     ...(await cards(db, m.id, [eventId]))[0],
     ...doc!.v,
     payload: r.status === "confirmed" && e.status !== "cancelled" ? await signer.payload(db, eventId, r.id, m.id) : null,
-    code: ticketCode(r.id),
+    code: await signer.shortCode(db, eventId, r.id, m.id),
     name: `$name:${m.id}`,
   });
 }

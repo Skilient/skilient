@@ -2,7 +2,7 @@ import { createHmac, randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { nameKey, pktShort, referenceCode, slugBase, teamCode, ticketCode } from "../../src/domain/names";
 import { fill, wanted } from "../../src/domain/people";
-import { eventCode, newSecret, openSecret, payloadMatches, sealSecret, ticketPayload, windowOf } from "../../src/domain/ticket";
+import { eventCode, newSecret, openSecret, payloadMatches, sealSecret, shortCodeMatches, ticketPayload, ticketShortCode, windowOf } from "../../src/domain/ticket";
 import { REFUSALS, refusalText } from "../../src/refusals";
 
 describe("society names (society_name_key, society_slug)", () => {
@@ -54,6 +54,11 @@ describe("signed tickets", () => {
     expect(payloadMatches(secret, event, reg, user, payload)).toBe(true);
     expect(payloadMatches(secret, event, reg, user, `${payload.slice(0, -4)}0000`)).toBe(false);
     expect(payloadMatches(secret, event, reg, event, payload)).toBe(false);
+    const short = ticketShortCode(secret, event, reg, user);
+    expect(short).toBe(want.slice(0, 8).toUpperCase());
+    expect(shortCodeMatches(secret, event, reg, user, short)).toBe(true);
+    expect(shortCodeMatches(secret, event, reg, user, short.toLowerCase())).toBe(true);
+    expect(shortCodeMatches(secret, event, reg, user, "00000000")).toBe(false);
   });
 
   it("rotates the self check-in code every 30 seconds (private.event_code)", () => {

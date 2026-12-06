@@ -7,30 +7,17 @@ import { Button } from "@/components/ui";
 const DEFAULT_INTERVAL_MS = 8_000;
 const DEFAULT_MAX_TICKS = 30;
 
-/**
- * Gently refreshes /me/record while any entry is pending signature (UX-027), pausing in hidden
- * tabs and stopping automatically once every entry is sealed (or after maxTicks).
- */
-export function SigningRefresher({
-  active,
-  intervalMs = DEFAULT_INTERVAL_MS,
-  maxTicks = DEFAULT_MAX_TICKS,
-}: {
-  active: boolean;
-  intervalMs?: number;
-  maxTicks?: number;
-}) {
+function ActiveSigningRefresher({ intervalMs, maxTicks }: { intervalMs: number; maxTicks: number }) {
   const router = useRouter();
   const routerRef = useRef(router);
-  routerRef.current = router;
   const [timedOut, setTimedOut] = useState(false);
   const [cycle, setCycle] = useState(0);
 
   useEffect(() => {
-    if (!active) {
-      setTimedOut(false);
-      return;
-    }
+    routerRef.current = router;
+  }, [router]);
+
+  useEffect(() => {
     if (timedOut) return;
     let ticks = 0;
     const poll = () => {
@@ -53,9 +40,9 @@ export function SigningRefresher({
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [active, timedOut, intervalMs, maxTicks, cycle]);
+  }, [timedOut, intervalMs, maxTicks, cycle]);
 
-  if (!active || !timedOut) return null;
+  if (!timedOut) return null;
 
   return (
     <div role="status" className="neu-well-s flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-body-sm text-text-secondary" data-testid="signing-refresh-fallback">
@@ -67,11 +54,28 @@ export function SigningRefresher({
         onClick={() => {
           setTimedOut(false);
           setCycle((c) => c + 1);
-          router.refresh();
+          routerRef.current.refresh();
         }}
       >
         Check again
       </Button>
     </div>
   );
+}
+
+/**
+ * Gently refreshes /me/record while any entry is pending signature (UX-027), pausing in hidden
+ * tabs and stopping automatically once every entry is sealed (or after maxTicks).
+ */
+export function SigningRefresher({
+  active,
+  intervalMs = DEFAULT_INTERVAL_MS,
+  maxTicks = DEFAULT_MAX_TICKS,
+}: {
+  active: boolean;
+  intervalMs?: number;
+  maxTicks?: number;
+}) {
+  if (!active) return null;
+  return <ActiveSigningRefresher intervalMs={intervalMs} maxTicks={maxTicks} />;
 }

@@ -108,6 +108,7 @@ export function VerifyPdfUpload() {
 
       {pendingPdf ? (
         <form
+          method="post"
           className="mt-4 flex flex-col gap-3 rounded-md border border-border-strong bg-bg-subtle p-4"
           data-testid="verify-pdf-manual-code"
           onSubmit={(e) => {

@@ -39,7 +39,7 @@ export function WizardFrame({
 }) {
   const total = ONBOARDING_STEPS.length;
   return (
-    <main className={cn("mx-auto flex w-full flex-col gap-6 px-[var(--page-gutter)] py-8 sm:py-12", preview ? "max-w-5xl" : "max-w-2xl")}>
+    <main id="main-content" tabIndex={-1} className={cn("mx-auto flex w-full flex-col gap-6 px-[var(--page-gutter)] py-8 sm:py-12", preview ? "max-w-5xl" : "max-w-2xl")}>
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between text-body-sm text-text-secondary">
           {step > 1 ? (

@@ -90,7 +90,7 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
     // "Your progress" is a column beside the feed from 1244 px (960 px of page once the sidebar
     // has taken its 284), and a chip above the feed below that (2026-11-15).
     <div className="mx-auto flex w-full max-w-[1112px] justify-center gap-8 px-[var(--page-gutter)]">
-      <main className="flex w-full max-w-[680px] min-w-0 flex-col gap-5 py-8">
+      <main id="main-content" tabIndex={-1} className="flex w-full max-w-[680px] min-w-0 flex-col gap-5 py-8">
         <h1 className="sr-only">Home</h1>
         <nav aria-label="Feeds" data-tour="feed-tabs">
           <div className="neu-track">

@@ -31,6 +31,7 @@ export function CvVersions({ versions }: { versions: CvVersion[] }) {
           <Button
             size="sm"
             loading={pending}
+            loadingText="Issuing…"
             onClick={() =>
               startTransition(async () => {
                 setError(null);
@@ -41,6 +42,9 @@ export function CvVersions({ versions }: { versions: CvVersion[] }) {
           >
             Issue under a new code
           </Button>
+          <p role="status" className="text-caption text-text-secondary">
+            {pending ? "Signing your CV — usually ready within a minute." : "Usually ready within a minute."}
+          </p>
         </div>
       ) : null}
       <ul className="flex flex-col divide-y divide-border-default rounded-md border border-border-default" aria-label="CV versions">
@@ -73,6 +77,8 @@ export function CvVersions({ versions }: { versions: CvVersion[] }) {
                       <DialogClose asChild>
                         <Button
                           variant="danger"
+                          loading={pending}
+                          loadingText="Revoking…"
                           onClick={() =>
                             startTransition(async () => {
                               setError(null);

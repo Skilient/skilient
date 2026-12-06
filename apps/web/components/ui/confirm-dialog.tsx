@@ -8,6 +8,7 @@ export interface ConfirmDialogProps {
   title: string;
   description?: string;
   confirmLabel?: string;
+  loadingLabel?: string;
   cancelLabel?: string;
   danger?: boolean;
   loading?: boolean;
@@ -26,6 +27,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel = "Confirm",
+  loadingLabel = "Working…",
   cancelLabel = "Cancel",
   danger = false,
   loading = false,
@@ -41,7 +43,14 @@ export function ConfirmDialog({
           <Button type="button" variant="ghost" disabled={loading} onClick={() => onOpenChange(false)} data-testid="confirm-dialog-cancel">
             {cancelLabel}
           </Button>
-          <Button type="button" variant={danger ? "danger" : "primary"} loading={loading} onClick={onConfirm} data-testid="confirm-dialog-confirm">
+          <Button
+            type="button"
+            variant={danger ? "danger" : "primary"}
+            loading={loading}
+            loadingText={loadingLabel}
+            onClick={onConfirm}
+            data-testid="confirm-dialog-confirm"
+          >
             {confirmLabel}
           </Button>
         </DialogFooter>

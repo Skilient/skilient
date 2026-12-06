@@ -31,6 +31,7 @@ export function PdfButton({
         variant={variant}
         size={size}
         loading={pending}
+        loadingText="Preparing PDF…"
         data-testid={testId}
         aria-label={label}
         onClick={() =>

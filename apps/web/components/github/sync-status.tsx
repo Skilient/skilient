@@ -31,8 +31,8 @@ export function SyncStatus({ sync }: { sync: GithubSync | null }) {
     icon = <ArrowsClockwise aria-hidden weight="bold" className="mt-0.5 size-4 shrink-0 animate-spin text-text-muted motion-reduce:animate-none" />;
     text =
       sync.reposTotal > 0
-        ? `Reading your repositories: ${sync.reposDone} of ${plural(sync.reposTotal, "repo")} · ${plural(sync.commitsAnalysed, "commit")} analysed · ${plural(sync.skillsFound, "skill")}`
-        : "Finding the repositories you shared…";
+        ? `Reading your repositories: ${sync.reposDone} of ${plural(sync.reposTotal, "repo")} · ${plural(sync.commitsAnalysed, "commit")} analysed · ${plural(sync.skillsFound, "skill")}. Usually takes 1–2 minutes.`
+        : "Finding the repositories you shared… Usually takes 1–2 minutes.";
   } else if (sync?.status === "done") {
     text = `Up to date: ${plural(sync.reposTotal, "repo")} · ${plural(sync.commitsAnalysed, "commit")} analysed · ${plural(sync.skillsFound, "skill")}. Last synced ${when.format(new Date(sync.finishedAt ?? sync.createdAt))}.`;
   } else if (sync?.status === "failed") {

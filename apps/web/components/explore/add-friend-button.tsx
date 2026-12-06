@@ -18,6 +18,7 @@ export function AddFriendButton({ username, name }: { username: string; name: st
         size="sm"
         variant="secondary"
         loading={pending}
+        loadingText="Sending…"
         aria-label={`Add friend: ${name}`}
         onClick={() =>
           startTransition(async () => {

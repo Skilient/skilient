@@ -58,7 +58,7 @@ export function DeliverableForm({ ventureId }: { ventureId: string }) {
           aria-describedby={fields.url ? "deliverable-url-error" : undefined}
         />
       </Field>
-      <Button type="submit" loading={pending} className="self-start">
+      <Button type="submit" loading={pending} loadingText="Adding…" className="self-start">
         Add deliverable
       </Button>
     </form>

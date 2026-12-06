@@ -148,7 +148,7 @@ export function DetailsForm({ venture, skills }: { venture: VentureDetail; skill
       </Field>
       <Choice legend="Who can see it" name="visibility" value={visibility} onChange={setVisibility} options={VISIBILITY_OPTIONS} />
       <div className="flex items-center gap-4">
-        <Button type="submit" loading={pending}>
+        <Button type="submit" loading={pending} loadingText="Saving…">
           Save details
         </Button>
         <Saved show={saved && !pending} dirty={dirty} />
@@ -198,6 +198,7 @@ function RoleRow({ ventureId, role, skills, index }: { ventureId: string; role: 
         <Button
           variant="secondary"
           loading={pending}
+          loadingText={role ? "Saving…" : "Adding…"}
           onClick={() =>
             run(() => saveVentureRole({ ventureId, roleId: role?.id ?? null, title, skillIds, slots }), () => {
               if (!role) {
@@ -219,7 +220,7 @@ function RoleRow({ ventureId, role, skills, index }: { ventureId: string; role: 
           )}
         </Button>
         {role ? (
-          <Button variant="ghost" disabled={pending} onClick={() => run(() => deleteVentureRole(ventureId, role.id))} aria-label={`Delete role ${role.title}`}>
+          <Button variant="ghost" loading={pending} loadingText="Deleting…" onClick={() => run(() => deleteVentureRole(ventureId, role.id))} aria-label={`Delete role ${role.title}`}>
             <Trash aria-hidden weight="bold" className="size-4" />
             Delete
           </Button>
@@ -274,6 +275,7 @@ export function QuestionsEditor({ ventureId, questions: initial }: { ventureId: 
         ) : null}
         <Button
           loading={pending}
+          loadingText="Saving…"
           onClick={() => {
             const cleaned = questions.filter((q) => q.trim());
             run(() => setVentureQuestions(ventureId, cleaned), () => {
@@ -320,7 +322,7 @@ export function InviteForm({ ventureId }: { ventureId: string }) {
             />
           </Field>
         </div>
-        <Button type="submit" loading={pending}>
+        <Button type="submit" loading={pending} loadingText="Sending…">
           Send invite
         </Button>
       </div>
@@ -356,6 +358,7 @@ export function RepoForm({ ventureId, repos, current }: { ventureId: string; rep
         <Button
           variant="secondary"
           loading={pending}
+          loadingText="Saving…"
           disabled={!dirty}
           onClick={() => run(() => linkVentureRepo(ventureId, repoId || null), () => setSavedRepoId(repoId))}
         >

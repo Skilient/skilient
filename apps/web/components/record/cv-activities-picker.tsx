@@ -68,7 +68,7 @@ export function CvActivitiesPicker({
         ))}
       </fieldset>
       <div>
-        <Button type="submit" variant="secondary" loading={pending} data-testid="save-cv-activities">
+        <Button type="submit" variant="secondary" loading={pending} loadingText="Saving…" data-testid="save-cv-activities">
           Save activities
         </Button>
       </div>

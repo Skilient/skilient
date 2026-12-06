@@ -116,7 +116,7 @@ export function CredentialForm() {
       <Field id={`${id}-verify`} label="Verification link (optional)" error={fields.verifyUrl} helper="A link where the issuer confirms it, such as Credly. It speeds up review.">
         <Input id={`${id}-verify`} name="verifyUrl" type="url" inputMode="url" maxLength={500} placeholder="https://" aria-invalid={fields.verifyUrl ? true : undefined} aria-describedby={described("verifyUrl", true)} />
       </Field>
-      <Button type="submit" loading={pending} className="self-start">
+      <Button type="submit" loading={pending} loadingText="Submitting…" className="self-start">
         Send for review
       </Button>
     </form>

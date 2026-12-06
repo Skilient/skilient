@@ -35,15 +35,19 @@ export function EntryActions({
   const [copied, setCopied] = useState(false);
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
+  const [pendingAction, setPendingAction] = useState<"pin" | "hide" | "mistake" | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const display = (pinned: boolean, hidden: boolean) =>
+  const display = (action: "pin" | "hide", pinned: boolean, hidden: boolean) => {
+    setPendingAction(action);
     startTransition(async () => {
       setError(null);
       const r = await setRecordDisplay({ entryId: entry.id, pinned, hidden });
       if (!r.ok) setError(r.message);
       else router.refresh();
+      setPendingAction(null);
     });
+  };
 
   if (entry.status === "revoked") {
     return entry.appealable ? <AppealButton type="record_revocation" id={entry.id} title={`Revoked: ${entry.title}`} /> : null;
@@ -59,8 +63,10 @@ export function EntryActions({
         aria-pressed={entry.pinned}
         aria-label={`${entry.pinned ? "Unpin" : "Pin"} ${entry.title} ${entry.pinned ? "from" : "to"} your profile`}
         data-testid="entry-pin"
-        disabled={entry.hidden}
-        onClick={() => display(!entry.pinned, false)}
+        loading={pending && pendingAction === "pin"}
+        loadingText={entry.pinned ? "Unpinning…" : "Pinning…"}
+        disabled={entry.hidden || pending}
+        onClick={() => display("pin", !entry.pinned, false)}
       >
         {entry.pinned ? "Unpin" : "Pin"}
       </Button>
@@ -70,7 +76,10 @@ export function EntryActions({
         aria-pressed={entry.hidden}
         aria-label={`${entry.hidden ? "Show" : "Hide"} ${entry.title} on your profile and share links`}
         data-testid="entry-hide"
-        onClick={() => display(false, !entry.hidden)}
+        loading={pending && pendingAction === "hide"}
+        loadingText={entry.hidden ? "Showing…" : "Hiding…"}
+        disabled={pending}
+        onClick={() => display("hide", false, !entry.hidden)}
       >
         {entry.hidden ? "Show" : "Hide"}
       </Button>
@@ -115,8 +124,11 @@ export function EntryActions({
                   <Button variant="secondary">Cancel</Button>
                 </DialogClose>
                 <Button
-                  loading={pending}
-                  onClick={() =>
+                  loading={pending && pendingAction === "mistake"}
+                  loadingText="Sending…"
+                  disabled={pending}
+                  onClick={() => {
+                    setPendingAction("mistake");
                     startTransition(async () => {
                       setError(null);
                       const r = await reportRecordMistake({ entryId: entry.id, note });
@@ -125,8 +137,9 @@ export function EntryActions({
                         setOpen(false);
                         router.refresh();
                       }
-                    })
-                  }
+                      setPendingAction(null);
+                    });
+                  }}
                 >
                   Send to the society
                 </Button>

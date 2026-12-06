@@ -23,6 +23,7 @@ export function ShareLinks({ links, canShare, paused }: { links: CvShareLink[]; 
   const [made, setMade] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [revokingId, setRevokingId] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const active = links.filter((l) => !l.revoked && !l.expired);
 
@@ -62,7 +63,7 @@ export function ShareLinks({ links, canShare, paused }: { links: CvShareLink[]; 
               </label>
             ))}
           </fieldset>
-          <Button type="submit" variant="secondary" loading={pending} disabled={active.length >= 10}>
+          <Button type="submit" variant="secondary" loading={pending && revokingId === null} loadingText="Creating link…" disabled={pending || active.length >= 10}>
             Make a share link
           </Button>
           {active.length >= 10 ? <p className="text-body-sm text-text-secondary">You have 10 active links. Revoke one to make another.</p> : null}
@@ -110,13 +111,17 @@ export function ShareLinks({ links, canShare, paused }: { links: CvShareLink[]; 
                 <Button
                   size="sm"
                   variant="ghost"
+                  loading={pending && revokingId === l.id}
+                  loadingText="Revoking…"
                   disabled={pending}
-                  onClick={() =>
+                  onClick={() => {
+                    setRevokingId(l.id);
                     startTransition(async () => {
                       const result = await revokeShareLink(l.id);
                       if (!result.ok) setError(result.message);
-                    })
-                  }
+                      setRevokingId(null);
+                    });
+                  }}
                 >
                   Revoke
                 </Button>

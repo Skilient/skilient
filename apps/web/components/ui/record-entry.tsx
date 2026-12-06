@@ -49,7 +49,11 @@ export function RecordEntry({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body-sm text-text-secondary">
         {evidence}
         {code ? <span className="neu-mono">{code}</span> : null}
-        {status === "signing" ? <span className="neu-mono">Signing…</span> : null}
+        {status === "signing" ? (
+          <span role="status" className="neu-mono">
+            Signing — usually within a minute
+          </span>
+        ) : null}
         {status === "revoked" ? <span className="font-semibold text-text-error">Revoked</span> : null}
         {status === "superseded" ? <span className="font-semibold">Superseded</span> : null}
         {action ? <span className="ml-auto">{action}</span> : null}

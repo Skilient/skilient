@@ -275,6 +275,7 @@ export function GithubStep({
       <StepForm
         action={saveGithubStep}
         submitLabel={connected ? "Continue" : "Skip for now"}
+        pendingLabel={connected ? "Saving…" : "Skipping…"}
         submitVariant={connected ? "primary" : "secondary"}
       >
         {() => <input type="hidden" name="choice" value={connected ? "connected" : "skipped"} />}
@@ -460,6 +461,7 @@ export function PeopleStep({
         size="lg"
         className="sm:self-end"
         loading={pending}
+        loadingText="Finishing…"
         onClick={() =>
           startTransition(async () => {
             setError(null);

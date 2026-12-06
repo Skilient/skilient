@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { FieldError } from "@/components/ui";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { FieldError, useOptionalToast } from "@/components/ui";
 import { setNotificationPref } from "@/lib/actions/notifications";
 import type { EmailChannel } from "@/lib/data/notifications";
 import { cn } from "@/lib/cn";
@@ -12,6 +12,8 @@ const OPTIONS: { value: EmailChannel; label: string }[] = [
   { value: "off", label: "Off" },
 ];
 
+export const NOTIFICATION_SAVED_TOAST_KEY = "notification-settings-saved";
+
 /** Email channel for one category; saves on change. In-app notifications always stay on. */
 export function ChannelPicker({
   category,
@@ -19,21 +21,42 @@ export function ChannelPicker({
   description,
   channel,
   allowInstant,
+  savedMessage,
+  onSaveStart,
+  onSaved,
 }: {
   category: string;
   label: string;
   description: string;
   channel: EmailChannel;
   allowInstant: boolean;
+  /** Controlled status line from `NotificationPrefsList` so only the last-changed row announces. */
+  savedMessage?: string | null;
+  onSaveStart?: (category: string) => void;
+  onSaved?: (category: string, channelLabel: string, categoryLabel: string) => void;
 }) {
+  const toast = useOptionalToast();
   const [value, setValue] = useState(channel);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [localSaved, setLocalSaved] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const clearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const options = OPTIONS.filter((o) => allowInstant || o.value !== "instant_email");
+  const controlled = onSaved !== undefined;
+  const statusText = controlled ? (savedMessage ?? "") : (localSaved ?? "");
+
+  useEffect(() => {
+    return () => {
+      if (clearTimerRef.current) clearTimeout(clearTimerRef.current);
+    };
+  }, []);
 
   return (
-    <fieldset className="flex flex-col gap-3 px-5 py-4" data-testid={`pref-${category}`} aria-busy={pending || undefined}>
+    <fieldset
+      className={cn("flex flex-col gap-3 px-5 py-4 transition-opacity", pending && "opacity-75")}
+      data-testid={`pref-${category}`}
+      aria-busy={pending || undefined}
+    >
       <legend className="sr-only">{label}</legend>
       <div aria-hidden>
         <p className="text-h4">{label}</p>
@@ -58,12 +81,31 @@ export function ChannelPicker({
               onChange={() => {
                 const previous = value;
                 setValue(o.value);
-                setSaved(false);
+                if (controlled) {
+                  onSaveStart?.(category);
+                } else {
+                  setLocalSaved(null);
+                  if (clearTimerRef.current) clearTimeout(clearTimerRef.current);
+                }
                 startTransition(async () => {
                   setError(null);
                   const result = await setNotificationPref(category, o.value);
-                  if (result.ok) setSaved(true);
-                  else {
+                  if (result.ok) {
+                    if (controlled) {
+                      onSaved(category, o.label, label);
+                    } else {
+                      const msg = `Saved: ${o.label.toLowerCase()} for ${label.toLowerCase()}.`;
+                      setLocalSaved(msg);
+                      toast({
+                        dedupeKey: NOTIFICATION_SAVED_TOAST_KEY,
+                        title: "Saved",
+                        description: `${o.label} for ${label.toLowerCase()}.`,
+                        tone: "success",
+                        duration: 3000,
+                      });
+                      clearTimerRef.current = setTimeout(() => setLocalSaved(null), 4000);
+                    }
+                  } else {
                     setValue(previous);
                     setError(result.message);
                   }
@@ -74,8 +116,8 @@ export function ChannelPicker({
           </label>
         ))}
       </div>
-      <p role="status" className="min-h-5 text-caption text-text-secondary">
-        {saved ? `Saved: ${OPTIONS.find((o) => o.value === value)?.label.toLowerCase()} for ${label.toLowerCase()}.` : ""}
+      <p role="status" className="sr-only">
+        {statusText}
       </p>
       {error ? <FieldError>{error}</FieldError> : null}
     </fieldset>

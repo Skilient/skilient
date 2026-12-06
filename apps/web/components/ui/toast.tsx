@@ -2,7 +2,7 @@
 
 import * as ToastPrimitive from "@radix-ui/react-toast";
 import { CheckCircle, Info, WarningCircle, X } from "@phosphor-icons/react/dist/ssr";
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 export type ToastTone = "info" | "success" | "error";
@@ -19,6 +19,8 @@ export interface ToastInput {
   at?: Date;
   /** How long it stays, in ms (default 6 s); an undo window sets its own. */
   duration?: number;
+  /** Replaces any active toast carrying the same key instead of stacking duplicates (UX-048). */
+  dedupeKey?: string;
 }
 
 interface ToastItem extends ToastInput {
@@ -35,10 +37,12 @@ const toneIcon = {
 
 const timeLabel = (at: Date) => at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Karachi" });
 
-export function ToastCard({ title, description, tone = "info", requestId, undo, at, className, ...props }: ToastInput & ToastPrimitive.ToastProps) {
+export function ToastCard({ title, description, tone = "info", requestId, undo, at, dedupeKey, className, ...props }: ToastInput & ToastPrimitive.ToastProps) {
+  void dedupeKey;
   return (
     <ToastPrimitive.Root
       type={tone === "error" ? "foreground" : "background"}
+      data-testid="toast-card"
       className={cn(
         "flex w-full items-start gap-3 rounded-lg border border-[var(--card-border)] bg-bg-elevated p-4 shadow-3",
         className,
@@ -83,8 +87,15 @@ export function ToastViewport({ className }: { className?: string }) {
 
 export function Toaster({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
+  const seqRef = useRef(0);
   const push = useCallback((toast: ToastInput) => {
-    setItems((prev) => [...prev, { at: new Date(), ...toast, id: Date.now() + Math.random() }]);
+    seqRef.current += 1;
+    const id = seqRef.current;
+    setItems((prev) => {
+      const next: ToastItem = { at: new Date(), ...toast, id };
+      if (!toast.dedupeKey) return [...prev, next];
+      return [...prev.filter((t) => t.dedupeKey !== toast.dedupeKey), next];
+    });
   }, []);
   const value = useMemo(() => push, [push]);
 
@@ -92,15 +103,18 @@ export function Toaster({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={value}>
       <ToastPrimitive.Provider swipeDirection="right" duration={6000}>
         {children}
-        {items.map(({ id, ...toast }) => (
-          <ToastCard
-            key={id}
-            {...toast}
-            onOpenChange={(open) => {
-              if (!open) setItems((prev) => prev.filter((t) => t.id !== id));
-            }}
-          />
-        ))}
+        {items.map(({ id, dedupeKey, ...toast }) => {
+          void dedupeKey;
+          return (
+            <ToastCard
+              key={id}
+              {...toast}
+              onOpenChange={(open) => {
+                if (!open) setItems((prev) => prev.filter((t) => t.id !== id));
+              }}
+            />
+          );
+        })}
         <ToastViewport />
       </ToastPrimitive.Provider>
     </ToastContext.Provider>

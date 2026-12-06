@@ -1,13 +1,17 @@
 import type { Metadata } from "next";
-import { ChannelPicker } from "@/components/notifications/channel-picker";
+import { NotificationPrefsList } from "@/components/notifications/notification-prefs";
 import { PushSettings } from "@/components/notifications/push-settings";
 import { getNotificationSettings, getPushSettings } from "@/lib/data/notifications";
+import { getPortals } from "@/lib/data/portals";
+import { filterNotificationCategories } from "@/lib/notifications/categories";
 
 export const metadata: Metadata = { title: "Notification settings" };
 
 /** /settings/notifications (screen spec 3.10): per category, instant email / daily digest / off; phone push per category (PRD 5.34). */
 export default async function NotificationSettingsPage() {
-  const [settings, push] = await Promise.all([getNotificationSettings(), getPushSettings()]);
+  const [settings, push, portals] = await Promise.all([getNotificationSettings(), getPushSettings(), getPortals()]);
+  const visibleSettings = filterNotificationCategories(settings, portals);
+  const visiblePushCategories = filterNotificationCategories(push.categories, portals);
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-6 px-[var(--page-gutter)] py-8">
       <div>
@@ -18,20 +22,8 @@ export default async function NotificationSettingsPage() {
           that need an answer.
         </p>
       </div>
-      <div className="divide-y divide-border-muted overflow-hidden rounded-lg border border-border-default bg-bg-surface">
-        {settings.map((s) =>
-          // Billing notices are transactional (decisions.md 2026-10-05): always emailed at once, not a choice.
-          s.category === "billing" ? (
-            <div key={s.category} className="flex flex-col gap-1 px-5 py-4" data-testid="pref-billing">
-              <p className="text-body font-semibold">{s.label}</p>
-              <p className="text-body-sm text-text-secondary">{s.description}</p>
-            </div>
-          ) : (
-            <ChannelPicker key={s.category} {...s} />
-          ),
-        )}
-      </div>
-      <PushSettings devices={push.devices} categories={push.categories} />
+      <NotificationPrefsList settings={visibleSettings} />
+      <PushSettings devices={push.devices} categories={visiblePushCategories} />
     </main>
   );
 }

@@ -83,7 +83,7 @@ export default async function PathsPage({ searchParams }: PageProps<"/me/paths">
           ) : (
             <EmptyState
               title="Pick a path"
-              description="Follow a role above to see its ladder: what to prove next, and a task for it."
+              description={`Open a role to see its ladder; follow up to ${mine.maxFollows} to track them.`}
             />
           )}
         </section>

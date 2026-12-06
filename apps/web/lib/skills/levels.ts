@@ -29,30 +29,38 @@ export const CATEGORY_NAMES: Record<SkillCategory, string> = {
   practice: "Practice",
 };
 
-export const LEVELS: Record<ShownLevel, { name: string; own: string; other: string; rule: string }> = {
+/**
+ * `rule` is written about someone else (CV evidence, other people's drawers); `ownRule` is the same
+ * rule in second person for the owner's own drawer, so one view never switches between "you" and "they".
+ */
+export const LEVELS: Record<ShownLevel, { name: string; own: string; other: string; rule: string; ownRule: string }> = {
   1: {
     name: "Present",
     own: "Found in your repos",
     other: "Found in their repos",
     rule: "Detected in a repository they own or have committed to.",
+    ownRule: "Detected in a repository you own or have committed to.",
   },
   2: {
     name: "Authored",
     own: "You've written this",
     other: "Written by them",
     rule: "Their own commits on 3 or more separate days, with 150+ lines of code (languages) or 3+ imports (frameworks, libraries, tools).",
+    ownRule: "Your own commits on 3 or more separate days, with 150+ lines of code (languages) or 3+ imports (frameworks, libraries, tools).",
   },
   3: {
     name: "Corroborated",
     own: "Accepted by others",
     other: "Accepted by others",
     rule: "A pull request using it was merged or approved by someone else in a repository they don't own, or a teammate confirmed a contribution tagged with it.",
+    ownRule: "A pull request of yours using it was merged or approved by someone else in a repository you don't own, or a teammate confirmed your contribution tagged with it.",
   },
   4: {
     name: "Demonstrated",
     own: "Vouched for",
     other: "Vouched for",
     rule: "Two different teammates vouched for it, each tied to a contribution that shows it.",
+    ownRule: "Two different teammates vouched for you, each tied to one of your contributions that shows it.",
   },
 };
 

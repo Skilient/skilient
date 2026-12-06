@@ -4,11 +4,11 @@ import { Lightbulb, X } from "@phosphor-icons/react/dist/ssr";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui";
 import { dismissTip } from "@/lib/actions/learn";
-import { TIPS, type TipId } from "@/lib/tips";
+import { tipFor, type TipId } from "@/lib/tips";
 
 /** The dismissible first-visit card (PRD 5.27): two lines, "Show me more" expands inline. */
-export function TipCard({ tipId }: { tipId: TipId }) {
-  const tip = TIPS[tipId];
+export function TipCard({ tipId, recruiterPortal = false }: { tipId: TipId; recruiterPortal?: boolean }) {
+  const tip = tipFor(tipId, { recruiter: recruiterPortal });
   const [gone, setGone] = useState(false);
   const [more, setMore] = useState(false);
   const [pending, startTransition] = useTransition();

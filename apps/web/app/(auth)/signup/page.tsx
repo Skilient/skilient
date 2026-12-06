@@ -44,6 +44,7 @@ export default async function SignupPage({ searchParams }: PageProps<"/signup">)
         role={official ? "university_admin" : faculty ? "faculty" : "student"}
         defaultEmail={typeof sp.email === "string" ? sp.email.trim().slice(0, 254) : ""}
         recruiterPortal={portals.recruiter}
+        universityPortal={portals.university}
       />
     </AuthFrame>
   );

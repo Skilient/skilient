@@ -12,15 +12,19 @@ import { Rules } from "@/components/marketing/story/rules";
 import { StorySignedFound } from "@/components/marketing/story/signed-found";
 import { StoryRecord } from "@/components/marketing/story/the-record";
 import type { InitialEmailState } from "@/components/marketing/uni-email-field";
-import { hero } from "@/content/marketing";
 import { getLandingStats, getViewer } from "@/lib/data/marketing";
+import { getPortals } from "@/lib/data/portals";
+import { landingCopy } from "@/lib/portals/copy";
 import { turnstileSiteKey } from "@/lib/security/turnstile";
 
-export const metadata: Metadata = {
-  title: { absolute: "Skilient: prove your skills with real work" },
-  description: hero.subline,
-  alternates: { canonical: "/" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const portals = await getPortals();
+  return {
+    title: { absolute: "Skilient: prove your skills with real work" },
+    description: landingCopy(portals).heroSubline,
+    alternates: { canonical: "/" },
+  };
+}
 
 /**
  * The landing page (PRD 5.1, decisions 2026-10-31): one story told as you scroll. The hero's proof
@@ -30,25 +34,25 @@ export const metadata: Metadata = {
  * was sent without JavaScript.
  */
 export default async function LandingPage({ searchParams }: PageProps<"/">) {
-  const [viewer, stats, sp] = await Promise.all([getViewer(), getLandingStats(), searchParams]);
+  const [viewer, stats, portals, sp] = await Promise.all([getViewer(), getLandingStats(), getPortals(), searchParams]);
   const email = typeof sp.email === "string" ? sp.email.trim().slice(0, 254) : "";
   const state: InitialEmailState = sp.state === "personal" || sp.state === "invalid" ? sp.state : null;
   const home = viewer?.home ?? null;
   const siteKey = turnstileSiteKey();
   return (
     <>
-      <Hero home={home} siteKey={siteKey} defaultEmail={email} initialState={state} />
+      <Hero home={home} siteKey={siteKey} defaultEmail={email} initialState={state} recruiterPortal={portals.recruiter} />
       <LiveAt stats={stats} />
-      <Prologue />
+      <Prologue recruiterPortal={portals.recruiter} />
       <StoryChapters />
-      <Climb />
-      <StorySignedFound />
+      <Climb recruiterPortal={portals.recruiter} />
+      <StorySignedFound recruiterPortal={portals.recruiter} />
       <StoryRecord />
       <Rules />
       <Finale home={home} siteKey={siteKey} />
-      <ForOrgs />
+      <ForOrgs portals={portals} />
       <PricingTeaser />
-      <Faq />
+      <Faq portals={portals} />
     </>
   );
 }

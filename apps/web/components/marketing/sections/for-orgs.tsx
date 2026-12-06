@@ -1,5 +1,6 @@
 import { ArrowRight, Buildings, ChalkboardTeacher, MagnifyingGlass } from "@phosphor-icons/react/dist/ssr";
 import { forOrgs, isBuilt } from "@/content/marketing";
+import { landingCopy, type PortalFlags } from "@/lib/portals/copy";
 import Link from "next/link";
 import { Section, SectionHeading } from "./section";
 
@@ -14,12 +15,13 @@ const DOMAIN: Record<string, { band: string; Icon: typeof Buildings }> = {
  * Landing section 11 (PRD 5.1): recruiters, universities and faculty as full-width domain rows
  * (not three equal cards; decisions 2026-10-02). A row links to its page once that page ships.
  */
-export function ForOrgs() {
+export function ForOrgs({ portals }: { portals?: PortalFlags }) {
+  const rows = landingCopy(portals).forOrgsRows;
   return (
     <Section labelledBy="orgs-title" step="Epilogue · For organisations" className="epilogue">
       <SectionHeading id="orgs-title">{forOrgs.heading}</SectionHeading>
       <ul className="mt-8 flex flex-col gap-5">
-        {forOrgs.rows.map((row) => {
+        {rows.map((row) => {
           const d = DOMAIN[row.label] ?? DOMAIN.Recruiters;
           return (
             <li key={row.label}>

@@ -11,6 +11,7 @@ import { qrDataUri } from "@/lib/cv/qr";
 import { siteUrl } from "@/lib/cv/site";
 import { verifyUrl } from "@/lib/cv/document";
 import { getMyCv } from "@/lib/data/cv";
+import { getPortals } from "@/lib/data/portals";
 import { getCvActivityChoices } from "@/lib/data/record";
 import { CvActivitiesPicker } from "@/components/record/cv-activities-picker";
 import { formatCode } from "@/lib/cv/signing/sign.ts";
@@ -22,7 +23,7 @@ export const metadata: Metadata = { title: "Your verified CV", robots: { index: 
  * rail: sections and order, share links (Spark+), versions, PDF export (Pro) and views.
  */
 export default async function MyCvPage() {
-  const [cv, activities] = await Promise.all([getMyCv(), getCvActivityChoices()]);
+  const [cv, activities, portals] = await Promise.all([getMyCv(), getCvActivityChoices(), getPortals()]);
   if (cv.state === "not_eligible") {
     return (
       <main className="mx-auto w-full max-w-[680px] px-[var(--page-gutter)] py-8">
@@ -85,7 +86,7 @@ export default async function MyCvPage() {
           <h2 id="settings-h" className="mb-3 text-h3">
             What your CV shows
           </h2>
-          <CvSettingsForm initial={cv.settings} applyLabel={cv.nextRefreshLabel} />
+          <CvSettingsForm initial={cv.settings} applyLabel={cv.nextRefreshLabel} recruiterPortal={portals.recruiter} />
         </section>
 
         <section id="activities" aria-labelledby="activities-h" className="rounded-lg border border-border-default bg-bg-surface p-5">

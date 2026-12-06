@@ -18,7 +18,7 @@ export const TIPS: Record<TipId, { title: string; body: string; more: string }> 
   },
   cv: {
     title: "Your verified CV",
-    body: "Everything on it is checked and signed, so a recruiter can confirm it wasn't edited. You choose which sections to show.",
+    body: "Everything on it is checked and signed, so anyone can confirm it wasn't edited. You choose which sections to show.",
     more: "Each version has a code anyone can look up at the verify page. Share links open your newest version; revoking one stops it working straight away.",
   },
   score: {
@@ -28,7 +28,26 @@ export const TIPS: Record<TipId, { title: string; body: string; more: string }> 
   },
   privacy: {
     title: "Your privacy controls",
-    body: "You decide who sees your profile, whether recruiters can find you and whether you appear on leaderboards.",
+    body: "You decide who sees your profile and whether you appear on leaderboards.",
     more: "Changes apply straight away. Blocking someone hides you from each other everywhere; you can undo it here.",
   },
 };
+
+/** Portal-aware wording for first-visit tips (UX-046): mentions recruiters only while the recruiter portal is open. */
+export function tipFor(id: TipId, portals?: { recruiter: boolean }): { title: string; body: string; more: string } {
+  const base = TIPS[id];
+  if (!portals?.recruiter) return base;
+  if (id === "cv") {
+    return {
+      ...base,
+      body: "Everything on it is checked and signed, so a recruiter can confirm it wasn't edited. You choose which sections to show.",
+    };
+  }
+  if (id === "privacy") {
+    return {
+      ...base,
+      body: "You decide who sees your profile, whether recruiters can find you and whether you appear on leaderboards.",
+    };
+  }
+  return base;
+}

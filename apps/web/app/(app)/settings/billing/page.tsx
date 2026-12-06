@@ -9,7 +9,9 @@ import { cancelSubscription, schedulePlanChange, startTrial } from "@/lib/action
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { money } from "@/lib/billing/constants";
 import { getBillingOverview, paymentOptions } from "@/lib/data/billing";
+import { getPortals } from "@/lib/data/portals";
 import { dayLabel } from "@/lib/format/time";
+import { billingSubtitle, isStudentProKeyVisible, visibleStudentProKeys } from "@/lib/portals/copy";
 
 export const metadata: Metadata = { title: "Billing" };
 
@@ -19,13 +21,15 @@ const PRO_KEYS = ["cv.pdf_export", "cv.refresh_on_demand", "cv.templates", "cv.i
 export default async function StudentBillingPage() {
   const user = await getCurrentUser();
   if (user?.role !== "student") notFound();
-  const [b, options] = await Promise.all([getBillingOverview("user"), paymentOptions()]);
+  const [b, options, portals] = await Promise.all([getBillingOverview("user"), paymentOptions(), getPortals()]);
+  const visibleProKeys = visibleStudentProKeys(PRO_KEYS, portals);
+  const visibleBetaFeatures = b.beta.features.filter((f) => isStudentProKeyVisible(f.key, portals));
   const sub = b.subscription;
   const paid = sub && sub.status !== "trialing";
   const pro = b.plans.filter((p) => p.self_serve);
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-[var(--page-gutter)] py-8">
-      <PageTitle title="Billing">Proof stays free for everyone: verification, levels, ranking and being found. Student Pro adds polish and convenience.</PageTitle>
+      <PageTitle title="Billing">{billingSubtitle(portals.recruiter)}</PageTitle>
       <TestModeBanner show={options.testMode} />
       {b.sponsored ? (
         <p className="flex items-start gap-2 rounded-md border border-verified bg-verified-subtle px-3 py-2 text-body-sm" data-testid="sponsored-banner">
@@ -46,13 +50,13 @@ export default async function StudentBillingPage() {
             )
           ) : null}
         </PlanSummary>
-        <QuotaList overview={b} keys={PRO_KEYS} />
+        <QuotaList overview={b} keys={visibleProKeys} />
       </Section>
       {b.beta.free_pro ? (
         <Section title="Student Pro is free during the beta" id="beta-h">
           <p className="text-body" data-testid="beta-message">{b.beta.message}</p>
           <ul className="grid gap-2 sm:grid-cols-2" data-testid="beta-features">
-            {b.beta.features.map((f) => (
+            {visibleBetaFeatures.map((f) => (
               <li key={f.key} className="rounded-md border border-border-default bg-bg-surface px-3 py-2 text-body-sm">{f.label}</li>
             ))}
           </ul>

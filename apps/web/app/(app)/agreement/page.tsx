@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { AgreementText } from "@/components/agreement/agreement-text";
 import { getCurrentAgreement } from "@/lib/data/agreement";
+import { getPortals } from "@/lib/data/portals";
 import { safeNext } from "@/lib/auth/gate";
+import { agreementPortalNotice } from "@/lib/portals/copy";
 import { identity } from "@/lib/services/identity";
 import { viewerClaims } from "@/lib/services/server";
 import { AcceptAgreementForm } from "./accept-form";
@@ -15,7 +17,8 @@ export const metadata: Metadata = { title: "User Agreement" };
 export default async function AgreementPage({ searchParams }: PageProps<"/agreement">) {
   const params = await searchParams;
   const next = safeNext(typeof params.next === "string" ? params.next : null);
-  const [agreement, claims] = await Promise.all([getCurrentAgreement(), viewerClaims()]);
+  const [agreement, claims, portals] = await Promise.all([getCurrentAgreement(), viewerClaims(), getPortals()]);
+  const portalNotice = agreementPortalNotice(portals);
   // Live check from identity so Google sign-ups and newly published versions get the exact "What changed" state (W13 Q4).
   const isUpdate = claims
     ? await (await identity())
@@ -56,6 +59,11 @@ export default async function AgreementPage({ searchParams }: PageProps<"/agreem
         className="max-h-[50dvh] overflow-y-auto rounded-lg border border-border-default bg-bg-surface p-5"
         tabIndex={0}
       >
+        {portalNotice ? (
+          <p className="mb-4 rounded-md border border-border-default bg-bg-subtle px-3 py-2 text-body-sm text-text-secondary" data-testid="agreement-portal-notice">
+            {portalNotice}
+          </p>
+        ) : null}
         <AgreementText markdown={agreement.body} />
       </section>
       <AcceptAgreementForm version={agreement.version} next={next} />

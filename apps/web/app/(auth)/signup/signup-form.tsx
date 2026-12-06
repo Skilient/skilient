@@ -13,6 +13,7 @@ import type { ActionError } from "@/lib/actions/result";
 import { detectionMessage, detectUniversity } from "@/lib/auth/email-domain";
 import type { Agreement } from "@/lib/data/agreement";
 import { useDomainDirectory } from "@/lib/hooks/use-domain-directory";
+import { agreementPortalNotice } from "@/lib/portals/copy";
 
 export function SignupForm({
   siteKey,
@@ -20,12 +21,15 @@ export function SignupForm({
   role = "student",
   defaultEmail = "",
   recruiterPortal = false,
+  universityPortal = false,
 }: {
   siteKey: string | null;
   agreement: Agreement | null;
   role?: "student" | "faculty" | "university_admin";
   /** The recruiter portal is open (phase 14): only then does the form point hiring visitors to it. */
   recruiterPortal?: boolean;
+  /** The university portal is open: used to clarify agreement scope while closed (UX-046). */
+  universityPortal?: boolean;
   /** Prefilled from the landing page's email field (?email=). */
   defaultEmail?: string;
 }) {
@@ -220,7 +224,12 @@ export function SignupForm({
           <label htmlFor={agreeId} className="text-body-sm text-text-secondary">
             I agree to the{" "}
             {agreement ? (
-              <AgreementSheet version={agreement.version} title={agreement.title} body={agreement.body}>
+              <AgreementSheet
+                version={agreement.version}
+                title={agreement.title}
+                body={agreement.body}
+                portalNotice={agreementPortalNotice({ recruiter: recruiterPortal, university: universityPortal })}
+              >
                 <button type="button" className="font-semibold text-text-primary underline underline-offset-4">
                   Skilient User Agreement and Privacy Notice
                 </button>

@@ -21,7 +21,7 @@ export const metadata: Metadata = {
     template: "%s · Skilient",
   },
   description:
-    "Build with classmates, prove your skills with real work, and get recognised by recruiters.",
+    "Build with classmates, prove your skills with real work, and carry a signed CV anyone can verify.",
   applicationName: "Skilient",
   icons: {
     icon: [{ url: "/icon.svg", type: "image/svg+xml" }],

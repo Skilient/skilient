@@ -12,7 +12,7 @@ type Visibility = "private" | "link" | "recruiters";
 const VISIBILITY: { value: Visibility; label: string; hint: string }[] = [
   { value: "private", label: "Only me", hint: "Share links are paused." },
   { value: "link", label: "Anyone with a share link", hint: "Links you make open your newest version." },
-  { value: "recruiters", label: "Share links and recruiters on Skilient", hint: "Recruiters come to Skilient later this year." },
+  { value: "recruiters", label: "Share links and recruiters on Skilient", hint: "Verified recruiters on Skilient and anyone with a share link." },
 ];
 
 /**
@@ -22,10 +22,15 @@ const VISIBILITY: { value: Visibility; label: string; hint: string }[] = [
 export function CvSettingsForm({
   initial,
   applyLabel,
+  recruiterPortal = false,
 }: {
   initial: { sections: CvSection[]; showPercentile: boolean; showEmail: boolean; visibility: Visibility };
   applyLabel: string;
+  recruiterPortal?: boolean;
 }) {
+  const visibleOptions = VISIBILITY.filter((v) => v.value !== "recruiters" || recruiterPortal || initial.visibility === "recruiters").map((v) =>
+    v.value === "recruiters" && !recruiterPortal ? { ...v, hint: "Recruiter accounts aren't open on Skilient yet." } : v,
+  );
   const id = useId();
   const [order, setOrder] = useState<CvSection[]>([...initial.sections, ...CV_SECTIONS.filter((s) => !initial.sections.includes(s))]);
   const [on, setOn] = useState<Set<CvSection>>(new Set(initial.sections));
@@ -119,7 +124,7 @@ export function CvSettingsForm({
 
       <fieldset className="flex flex-col gap-2">
         <legend className="text-h4">Who can open your web CV</legend>
-        {VISIBILITY.map((v) => (
+        {visibleOptions.map((v) => (
           <label key={v.value} className="flex items-start gap-3 text-body">
             <input
               type="radio"

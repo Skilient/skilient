@@ -128,11 +128,11 @@ test.describe("New look: the shell", () => {
     const card = page.getByTestId("post").first();
     // Share opens the share-to-chat sheet (phase 18).
     await expect(card.getByTestId("post-share")).toHaveAttribute("aria-haspopup", "dialog");
-    await expect(card.getByRole("button", { name: "Not for me" })).toHaveCount(0);
+    await expect(card.getByRole("menuitem", { name: "Not for me" })).toHaveCount(0);
     await card.getByRole("button", { name: "More for this post" }).click();
     await expect(card.getByRole("button", { name: "More for this post" })).toHaveAttribute("aria-expanded", "true");
-    for (const name of ["Not for me", "Mute Neha", "Report"]) await expect(card.getByRole("button", { name })).toBeVisible();
+    for (const name of ["Not for me", "Mute Neha", "Report"]) await expect(card.getByRole("menuitem", { name })).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(card.getByRole("button", { name: "Not for me" })).toHaveCount(0);
+    await expect(card.getByRole("menuitem", { name: "Not for me" })).toHaveCount(0);
   });
 });

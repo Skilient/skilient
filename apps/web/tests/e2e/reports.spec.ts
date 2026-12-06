@@ -45,10 +45,10 @@ test.describe("Reports and /ops @slice-d", () => {
     await page.goto("/feed");
     const card = page.getByTestId("post").filter({ hasText: `Buy exam leaks ${tag}` });
     await expect(async () => {
-      if (!(await card.getByRole("button", { name: "Report" }).isVisible())) await card.getByRole("button", { name: "More for this post" }).click();
-      await expect(card.getByRole("button", { name: "Report" })).toBeVisible({ timeout: 2_000 });
+      if (!(await card.getByRole("menuitem", { name: "Report" }).isVisible())) await card.getByRole("button", { name: "More for this post" }).click();
+      await expect(card.getByRole("menuitem", { name: "Report" })).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 20_000 });
-    await card.getByRole("button", { name: "Report" }).click();
+    await card.getByRole("menuitem", { name: "Report" }).click();
     const dialog = page.getByRole("dialog", { name: "Report this post" });
     await dialog.getByRole("radio", { name: "Spam" }).check();
     await dialog.getByLabel("Anything else?").fill("Selling leaked papers");
@@ -58,7 +58,7 @@ test.describe("Reports and /ops @slice-d", () => {
     await page.getByRole("button", { name: "Close" }).first().click();
     // A second report on the same post is refused politely.
     await card.getByRole("button", { name: "More for this post" }).click();
-    await card.getByRole("button", { name: "Report" }).click();
+    await card.getByRole("menuitem", { name: "Report" }).click();
     await page.getByRole("dialog").getByRole("radio", { name: "Other" }).check();
     await page.getByRole("dialog").getByRole("button", { name: "Send report" }).click();
     await expect(page.getByRole("dialog").getByRole("alert")).toContainText("already reported");

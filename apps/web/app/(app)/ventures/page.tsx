@@ -9,7 +9,7 @@ import { STATUS_LABELS, TYPE_LABELS } from "@/lib/ventures/labels";
 
 export const metadata: Metadata = { title: "Ventures" };
 
-const STATUSES: VentureStatus[] = ["recruiting", "in_progress", "completed"];
+const STATUSES: VentureStatus[] = ["recruiting", "in_progress", "completed", "abandoned"];
 
 type Params = { type: VentureType; status: VentureStatus | null; open: boolean; mine: boolean; before: string | null };
 

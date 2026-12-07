@@ -4,10 +4,12 @@ import { Check, SealCheck } from "@phosphor-icons/react/dist/ssr";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 import { FormAlert } from "@/components/auth/form-alert";
-import { Button, Dialog, DialogClose, DialogContent, DialogFooter, DialogTrigger, Field, SheetContent, Textarea } from "@/components/ui";
+import { Button, Dialog, DialogClose, DialogContent, DialogFooter, DialogTrigger, Field, SheetContent, Textarea, useOptionalToast } from "@/components/ui";
 import { applyToVenture, followVenture, leaveVenture, respondInvite, withdrawApplication } from "@/lib/actions/ventures";
 import type { ActionError, ActionResult } from "@/lib/actions/result";
-import type { VentureDetail, VentureStatus, VentureVisibility } from "@/lib/data/ventures";
+import type { DeclinedApplication, VentureDetail, VentureStatus, VentureVisibility } from "@/lib/data/ventures";
+
+const shortDate = (iso: string) => new Date(iso).toLocaleDateString("en-PK", { day: "numeric", month: "short" });
 
 /**
  * What the viewer can do on a venture page (screen spec: visitor, applied, member, owner,
@@ -16,6 +18,7 @@ import type { VentureDetail, VentureStatus, VentureVisibility } from "@/lib/data
 export function VentureActions({
   ventureId,
   title,
+  ownerName,
   status,
   visibility,
   viewer,
@@ -26,6 +29,7 @@ export function VentureActions({
 }: {
   ventureId: string;
   title: string;
+  ownerName?: string | null;
   status: VentureStatus;
   visibility: VentureVisibility;
   viewer: VentureDetail["viewer"];
@@ -35,10 +39,20 @@ export function VentureActions({
   openSlots: number;
 }) {
   const router = useRouter();
+  const toast = useOptionalToast();
   const [error, setError] = useState<ActionError | null>(null);
   const [pendingAction, setPendingAction] = useState<"follow" | "leave" | "accept" | "decline" | "withdraw" | null>(null);
   const [pending, startTransition] = useTransition();
   const open = status === "recruiting" || status === "in_progress";
+  const declined = viewer.declinedApplications ?? [];
+  const leadName = ownerName || "The owner";
+
+  const roleCooldown = (roleId: string): DeclinedApplication | null =>
+    declined.find((d) => d.inCooldown && (d.roleId === roleId || d.roleId === null)) ?? null;
+  const generalCooldown = declined.find((d) => d.inCooldown) ?? null;
+  const availableRoles = roles.filter((r) => !roleCooldown(r.id));
+  const blockedByCooldown = roles.length > 0 ? availableRoles.length === 0 && Boolean(generalCooldown) : Boolean(generalCooldown);
+  const latestDecline = declined[0] ?? null;
 
   const run = (which: "follow" | "leave" | "accept" | "decline" | "withdraw", action: () => Promise<ActionResult>) => {
     setPendingAction(which);
@@ -54,7 +68,7 @@ export function VentureActions({
   const follow =
     visibility === "public" && !viewer.isMember ? (
       <Button
-        variant="secondary"
+        variant={teamFull && !viewer.following ? "primary" : "secondary"}
         loading={pending && pendingAction === "follow"}
         loadingText={viewer.following ? "Unfollowing…" : "Following…"}
         disabled={pending}
@@ -142,7 +156,7 @@ export function VentureActions({
       <div className="flex flex-wrap items-center gap-3">
         <p className="inline-flex items-center gap-2 text-body font-semibold">
           <Check aria-hidden weight="bold" className="size-5 text-success" />
-          Application sent
+          Application pending
         </p>
         <Button
           variant="ghost"
@@ -163,9 +177,40 @@ export function VentureActions({
   } else if (visibility === "university" && !viewer.sameUniversity) {
     primary = <p className="text-body text-text-secondary">Only students at its university can join.</p>;
   } else if (teamFull) {
-    primary = <p className="text-body text-text-secondary">The team is full (6 of 6).</p>;
+    primary = (
+      <p className="text-body text-text-secondary">
+        {visibility === "public" ? "Team full · Follow for updates" : "Team full"}
+      </p>
+    );
+  } else if (blockedByCooldown && generalCooldown) {
+    primary = (
+      <p className="text-body text-text-secondary" data-testid="reapply-cooldown">
+        {leadName} declined this on {shortDate(generalCooldown.decidedAt)}. You can reapply on {shortDate(generalCooldown.cooldownUntil)}.
+      </p>
+    );
   } else {
-    primary = <ApplySheet ventureId={ventureId} title={title} roles={roles} questions={questions} openSlots={openSlots} onDone={() => router.refresh()} />;
+    primary = (
+      <div className="flex flex-wrap items-center gap-3">
+        <ApplySheet
+          ventureId={ventureId}
+          title={title}
+          roles={roles}
+          questions={questions}
+          openSlots={openSlots}
+          roleCooldown={roleCooldown}
+          generalCooldown={generalCooldown}
+          onDone={() => {
+            toast({ title: "Application sent. You'll get a notification when they decide.", tone: "success" });
+            router.refresh();
+          }}
+        />
+        {latestDecline ? (
+          <p className="text-body-sm text-text-secondary" data-testid="decline-history">
+            {leadName} declined {latestDecline.roleTitle ? `your ${latestDecline.roleTitle} application` : "this"} on {shortDate(latestDecline.decidedAt)}.
+          </p>
+        ) : null}
+      </div>
+    );
   }
 
   if (!primary && !follow) return null;
@@ -186,6 +231,8 @@ function ApplySheet({
   roles,
   questions,
   openSlots,
+  roleCooldown,
+  generalCooldown,
   onDone,
 }: {
   ventureId: string;
@@ -193,10 +240,13 @@ function ApplySheet({
   roles: { id: string; title: string }[];
   questions: { position: number; body: string }[];
   openSlots: number;
+  roleCooldown: (roleId: string) => DeclinedApplication | null;
+  generalCooldown: DeclinedApplication | null;
   onDone: () => void;
 }) {
+  const firstAvailableRoleId = roles.find((r) => !roleCooldown(r.id))?.id ?? "";
   const [open, setOpen] = useState(false);
-  const [roleId, setRoleId] = useState<string>(roles[0]?.id ?? "");
+  const [roleId, setRoleId] = useState<string>(firstAvailableRoleId);
   const [error, setError] = useState<ActionError | null>(null);
   const [pending, startTransition] = useTransition();
   const fields = error?.fields ?? {};
@@ -232,15 +282,42 @@ function ApplySheet({
           {roles.length ? (
             <fieldset className="flex flex-col gap-2">
               <legend className="mb-1 text-label text-text-secondary uppercase">Role</legend>
-              {roles.map((r) => (
-                <label key={r.id} className="flex items-center gap-3 text-body">
-                  <input type="radio" name="role" value={r.id} checked={roleId === r.id} onChange={() => setRoleId(r.id)} className="size-4" />
-                  {r.title}
-                </label>
-              ))}
-              <label className="flex items-center gap-3 text-body">
-                <input type="radio" name="role" value="" checked={roleId === ""} onChange={() => setRoleId("")} className="size-4" />
-                Any role
+              {roles.map((r) => {
+                const cool = roleCooldown(r.id);
+                return (
+                  <label key={r.id} className={`flex items-center gap-3 text-body ${cool ? "text-text-secondary" : ""}`}>
+                    <input
+                      type="radio"
+                      name="role"
+                      value={r.id}
+                      checked={roleId === r.id}
+                      disabled={Boolean(cool)}
+                      onChange={() => setRoleId(r.id)}
+                      className="size-4"
+                    />
+                    <span>
+                      {r.title}
+                      {cool ? <span className="ml-2 text-caption text-text-secondary">(declined · reapply {shortDate(cool.cooldownUntil)})</span> : null}
+                    </span>
+                  </label>
+                );
+              })}
+              <label className={`flex items-center gap-3 text-body ${generalCooldown ? "text-text-secondary" : ""}`}>
+                <input
+                  type="radio"
+                  name="role"
+                  value=""
+                  checked={roleId === ""}
+                  disabled={Boolean(generalCooldown)}
+                  onChange={() => setRoleId("")}
+                  className="size-4"
+                />
+                <span>
+                  Any role
+                  {generalCooldown ? (
+                    <span className="ml-2 text-caption text-text-secondary">(reapply {shortDate(generalCooldown.cooldownUntil)})</span>
+                  ) : null}
+                </span>
               </label>
             </fieldset>
           ) : null}

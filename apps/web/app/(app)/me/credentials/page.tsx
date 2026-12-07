@@ -80,7 +80,7 @@ export default async function CredentialsPage() {
       </section>
 
       <section className="rounded-lg border border-border-default bg-bg-surface p-5">
-        <CredentialForm />
+        <CredentialForm existing={credentials.map((c) => ({ title: c.title, issuer: c.issuer, status: c.status }))} />
       </section>
     </main>
   );

@@ -3,6 +3,7 @@
 import { IdentityService, AccountRole, SignOutScope } from "@skilient/contracts/identity/v1/identity_pb";
 import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
 import type { Route } from "next";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { actionContext, type ActionContext } from "@/lib/actions/context";
@@ -23,7 +24,7 @@ import { passwordSchema } from "@/lib/auth/password";
 import { deviceHash } from "@/lib/auth/sign-in-record";
 import { reasonOf } from "@/lib/services/refusals";
 import { callIdentity } from "@/lib/services/server";
-import { endSession, startSession } from "@/lib/services/session-actions";
+import { endSession, refreshGate, startSession } from "@/lib/services/session-actions";
 import type { AccessClaims } from "@/lib/services/session";
 import { bind, ServiceError } from "@/lib/services/transport";
 
@@ -565,6 +566,27 @@ export async function signOut(): Promise<ActionResult> {
   }
   await endSession();
   ctx.done(failed ? "error" : "ok", { user_id: who.claims?.sub });
+  return ok(null);
+}
+
+export async function signOutOtherDevices(): Promise<ActionResult> {
+  const ctx = await actionContext("auth.sign_out_others");
+  const who = await callIdentity();
+  if (!who.claims) {
+    ctx.done("refused", { error_code: "no_session" });
+    return fail("no_session", "You're already signed out.");
+  }
+  try {
+    const id = await identity();
+    await id.signOut({ scope: SignOutScope.OTHERS });
+    // Revoking other sessions bumps token_version; rotate this device's tokens immediately so it stays signed in.
+    await refreshGate();
+  } catch (error) {
+    ctx.done("error", { user_id: who.claims.sub, error_code: errorCode(error) });
+    return fail("unavailable", UNAVAILABLE, { requestId: ctx.requestId });
+  }
+  revalidatePath("/settings/security");
+  ctx.done("ok", { user_id: who.claims.sub });
   return ok(null);
 }
 

@@ -44,6 +44,14 @@ export async function verifiedAuthenticators(db: postgres.Sql, userId: string) {
      where user_id = ${userId} and status = 'verified' order by created_at`;
 }
 
+/** The user's active (unrevoked) sessions for Settings → Security (UX-089): newest activity first, at most 20. */
+export async function activeSessions(db: postgres.Sql, userId: string) {
+  return db<{ id: string; user_agent: string | null; created_at: string; last_seen_at: string }[]>`
+    select id::text, user_agent, created_at::text, last_seen_at::text from identity.sessions
+     where user_id = ${userId} and revoked_at is null
+     order by last_seen_at desc limit 20`;
+}
+
 /** MyAccount: the caller's own address and whether a password is set. One trip. */
 export async function myAccount(db: postgres.Sql | postgres.TransactionSql, userId: string): Promise<{ email: string; has_password: boolean } | null> {
   const [row] = await db<{ email: string; has_password: boolean }[]>`

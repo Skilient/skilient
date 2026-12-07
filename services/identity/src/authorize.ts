@@ -24,6 +24,7 @@ export const callers: CallerPolicy<typeof IdentityService> = {
   emailsOf: ["credentials", "notify", "trust", "market", "billing"],
   listSecurityEvents: WEB,
   listAuthenticators: WEB,
+  listSessions: WEB,
   signUp: WEB,
   verifyEmail: WEB,
   requestEmailCode: WEB,

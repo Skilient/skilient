@@ -32,7 +32,10 @@ export function FeedbackForm({ from }: { from?: string }) {
       return null;
     }
   });
-  const page = from && from.startsWith("/") && !from.startsWith("//") ? from : (referrerPath ?? pathname);
+  const page =
+    from && from.startsWith("/") && !from.startsWith("//") && from !== "/feedback"
+      ? from
+      : (referrerPath ?? pathname);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -110,7 +113,9 @@ export function FeedbackForm({ from }: { from?: string }) {
         />
       </Field>
       <p className="text-caption text-text-secondary">
-        We attach the page you&apos;re on ({page}), your browser and the app version. Nothing else.
+        {page !== "/feedback"
+          ? `We attach the page you came from (${page}), your browser and the app version. Nothing else.`
+          : "We attach your browser and the app version. Nothing else."}
       </p>
       <Button type="submit" loading={pending} loadingText="Sending…" className="self-start">
         Send

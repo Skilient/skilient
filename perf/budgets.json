@@ -40,6 +40,10 @@
     "p95Ms": 60,
     "dbTrips": 1
   },
+  "skilient.identity.v1.IdentityService/ListSessions": {
+    "p95Ms": 30,
+    "dbTrips": 1
+  },
   "skilient.identity.v1.IdentityService/SignUp": {
     "p95Ms": 250,
     "dbTrips": 8

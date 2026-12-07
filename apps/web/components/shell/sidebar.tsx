@@ -18,11 +18,15 @@ function RailLink({ item, pathname }: { item: NavItem; pathname: string }) {
   const count = item.badge ? badges[item.badge] : 0;
   const active = isActive(item, pathname);
   const Icon = item.icon;
+  const href =
+    item.key === "feedback" && pathname && pathname !== "/feedback"
+      ? (`/feedback?from=${encodeURIComponent(pathname)}` as Route)
+      : (item.href as Route);
   return (
     <li>
       <Tooltip label={item.label} description={item.description} placement="right" className="block">
         <Link
-          href={item.href as Route}
+          href={href}
           aria-current={active ? "page" : undefined}
           aria-label={count > 0 ? `${item.label}, ${count} ${item.badge === "notifications" || item.badge === "chat" ? "unread" : "waiting"}` : item.label}
           data-tour={`nav-${item.key}`}

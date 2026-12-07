@@ -11,7 +11,7 @@ import {
 import { callOf, refuse, withWrite } from "@skilient/platform";
 import { z } from "zod";
 import type { ApiDeps } from "../deps";
-import { allPersonalDomains, currentAgreement, myAccount, backupCodesRemaining, currentAgreementVersion, personalDomains, recentSecurityEvents, resolveEmails, emailsOf, staffRolesOf, verifiedAuthenticators } from "../store/reads";
+import { activeSessions, allPersonalDomains, currentAgreement, myAccount, backupCodesRemaining, currentAgreementVersion, personalDomains, recentSecurityEvents, resolveEmails, emailsOf, staffRolesOf, verifiedAuthenticators } from "../store/reads";
 import { logSecurityEvent, securityNotMe, signinStatus } from "../store/signin";
 
 
@@ -105,6 +105,21 @@ export function coreApi({ sql }: ApiDeps): Partial<ServiceImpl<typeof IdentitySe
       if (!user) throw refuse("not_signed_in", "not signed in");
       const rows = await verifiedAuthenticators(sql, user.id);
       return { authenticators: rows.map((r) => ({ factorId: r.id, createdAt: r.created_at, verifiedAt: r.verified_at ?? "" })) };
+    },
+
+    async listSessions(_req, ctx) {
+      const user = callOf(ctx).user;
+      if (!user) throw refuse("not_signed_in", "not signed in");
+      const rows = await activeSessions(sql, user.id);
+      return {
+        sessions: rows.map((r) => ({
+          sessionId: r.id,
+          userAgent: r.user_agent ?? "",
+          createdAt: r.created_at,
+          lastSeenAt: r.last_seen_at,
+          current: Boolean(user.sessionId && r.id === user.sessionId),
+        })),
+      };
     },
 
     async logSecurityEvent(req, ctx) {

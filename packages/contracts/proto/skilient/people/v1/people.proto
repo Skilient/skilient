@@ -386,6 +386,8 @@ message GetProfileResponse {
     string full_name = 3;
     string department = 4;
     int32 graduation_year = 5;
+    // The profile's visibility setting ("friends" or "university") so the restricted card explains why it is hidden (UX-052).
+    string visibility = 6;
   }
   oneof result {
     Full full = 1;

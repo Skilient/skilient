@@ -5,11 +5,13 @@ import { ProfileFriendActions } from "@/components/friends/profile-friend-action
 import { ReportButton } from "@/components/reports/report-button";
 import { ProfileHeader } from "@/components/profile/profile-header";
 import { ProfileTabs } from "@/components/profile/profile-tabs";
+import { ProfileViewAs } from "@/components/profile/profile-view-as";
 import { EmptyState } from "@/components/ui";
 import { getFriendshipState } from "@/lib/data/friends";
 import { getProfile } from "@/lib/data/profiles";
 import { getTiers } from "@/lib/data/tiers";
 import { getGithubLogin } from "@/lib/data/skills";
+import { restrictedProfileNote } from "@/lib/profile/visibility-copy";
 
 export async function generateMetadata({ params }: LayoutProps<"/profile/[username]">): Promise<Metadata> {
   const { username } = await params;
@@ -52,7 +54,7 @@ export default async function ProfileLayout({ params, children }: LayoutProps<"/
           note={
             <p className="flex items-start gap-2 rounded-md border border-border-default bg-bg-surface px-3 py-2.5 text-body-sm text-text-secondary" data-testid="restricted-card">
               <LockSimple aria-hidden weight="bold" className="mt-0.5 size-4 shrink-0" />
-              {card.fullName} shares their full profile with their university or friends only.
+              {restrictedProfileNote(card.fullName, card.visibility)}
             </p>
           }
         />
@@ -66,6 +68,66 @@ export default async function ProfileLayout({ params, children }: LayoutProps<"/
     profile.isOwner ? null : getFriendshipState(profile.username),
     getTiers([profile.userId]),
   ]);
+  const tier = tiers.get(profile.userId) ?? null;
+  if (profile.isOwner) {
+    const ownerHeader = (
+      <ProfileHeader
+        fullName={profile.fullName}
+        username={profile.username}
+        universityName={profile.universityName}
+        department={profile.department}
+        graduationYear={profile.graduationYear}
+        avatarUrl={profile.avatarUrl}
+        coverUrl={profile.coverUrl}
+        isOwner
+        githubLogin={githubLogin}
+        tier={tier}
+      />
+    );
+    const visitorHeader = (
+      <ProfileHeader
+        fullName={profile.fullName}
+        username={profile.username}
+        universityName={profile.universityName}
+        department={profile.department}
+        graduationYear={profile.graduationYear}
+        avatarUrl={profile.avatarUrl}
+        coverUrl={profile.coverUrl}
+        isOwner={false}
+        githubLogin={githubLogin}
+        tier={tier}
+      />
+    );
+    const restrictedHeader = (
+      <ProfileHeader
+        fullName={profile.fullName}
+        username={profile.username}
+        department={profile.department}
+        graduationYear={profile.graduationYear}
+        tier={tier}
+        note={
+          <p className="flex items-start gap-2 rounded-md border border-border-default bg-bg-surface px-3 py-2.5 text-body-sm text-text-secondary" data-testid="restricted-card">
+            <LockSimple aria-hidden weight="bold" className="mt-0.5 size-4 shrink-0" />
+            {restrictedProfileNote(profile.fullName, profile.visibility)}
+          </p>
+        }
+      />
+    );
+    return (
+      <main className="mx-auto flex max-w-[680px] flex-col gap-6 px-[var(--page-gutter)] py-8">
+        <ProfileViewAs
+          visibility={profile.visibility}
+          ownerHeader={ownerHeader}
+          visitorHeader={visitorHeader}
+          restrictedHeader={restrictedHeader}
+          tabs={<ProfileTabs username={profile.username} />}
+        >
+          {children}
+        </ProfileViewAs>
+      </main>
+    );
+  }
+
   return (
     <main className="mx-auto flex max-w-[680px] flex-col gap-6 px-[var(--page-gutter)] py-8">
       <ProfileHeader
@@ -76,9 +138,9 @@ export default async function ProfileLayout({ params, children }: LayoutProps<"/
         graduationYear={profile.graduationYear}
         avatarUrl={profile.avatarUrl}
         coverUrl={profile.coverUrl}
-        isOwner={profile.isOwner}
+        isOwner={false}
         githubLogin={githubLogin}
-        tier={tiers.get(profile.userId) ?? null}
+        tier={tier}
         actions={relationActions(profile.userId, profile.username, profile.fullName, relation)}
       />
       <ProfileTabs username={profile.username} />

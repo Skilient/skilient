@@ -110,7 +110,7 @@ export function profilesApi(deps: ApiDeps): Partial<ServiceImpl<typeof PeopleSer
         }
         if (r.kind === "card")
           return create(GetProfileResponseSchema, {
-            result: { case: "card", value: { userId: r.card.user_id, username: r.card.username, fullName: r.card.full_name, department: r.card.department ?? "", graduationYear: r.card.graduation_year ?? 0 } },
+            result: { case: "card", value: { userId: r.card.user_id, username: r.card.username, fullName: r.card.full_name, department: r.card.department ?? "", graduationYear: r.card.graduation_year ?? 0, visibility: r.card.visibility } },
           });
         return create(GetProfileResponseSchema, { result: { case: "notFound", value: true } });
       });

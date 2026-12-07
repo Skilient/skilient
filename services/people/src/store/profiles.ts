@@ -57,7 +57,7 @@ export async function requireOnboarded(db: Db, userId: string | null, plain = tr
 
 export type ProfileLookup =
   | { kind: "full"; profile: Omit<ProfileRow, "email_domain" | "department_id" | "role" | "recruiter_visible" | "onboarding_complete" | "chat_read_receipts" | "leaderboard_opt_out" | "status" | "delete_after" | "university_id"> & { is_owner: boolean } }
-  | { kind: "card"; card: { user_id: string; username: string; full_name: string; department: string | null; graduation_year: number | null } }
+  | { kind: "card"; card: { user_id: string; username: string; full_name: string; department: string | null; graduation_year: number | null; visibility: Visibility } }
   | { kind: "not_found" };
 
 /** The profile page's read in one query: the target, the viewer's university, and friendship and blocks. */
@@ -110,7 +110,7 @@ export async function getProfile(tx: Tx, viewerId: string | null, raw: string): 
       },
     };
   if (row.blocked) return { kind: "not_found" };
-  return { kind: "card", card: { user_id: row.user_id, username: row.username!, full_name: row.full_name, department: row.department, graduation_year: row.graduation_year } };
+  return { kind: "card", card: { user_id: row.user_id, username: row.username!, full_name: row.full_name, department: row.department, graduation_year: row.graduation_year, visibility: row.visibility } };
 }
 
 /** `get_profile_card`: the restricted card, unless blocked either way (signed in only). */

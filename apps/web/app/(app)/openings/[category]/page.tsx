@@ -59,8 +59,21 @@ export default async function OpeningsCategoryPage({ params, searchParams }: Pag
           <EmptyState
             object="page"
             title="A quiet week"
-            description="Nothing new this week yet: no informative posts, upcoming events, inductions or new ventures. It's rebuilt every night."
-            action={<Link href="/feed" className={buttonClass("secondary")}>Post something useful</Link>}
+            description={
+              week.upcomingEventsCount > 0
+                ? `Nothing scheduled in the next 7 days yet, though ${week.upcomingEventsCount} upcoming ${week.upcomingEventsCount === 1 ? "event is" : "events are"} listed on Events. Posts, inductions and ventures update nightly.`
+                : "Nothing new this week yet: no informative posts, events in the next 7 days, inductions or new ventures. Posts, inductions and ventures update nightly."
+            }
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                <Link href="/events" className={buttonClass("primary")}>
+                  Browse events
+                </Link>
+                <Link href="/feed" className={buttonClass("secondary")}>
+                  Post something useful
+                </Link>
+              </div>
+            }
           />
         ) : (
           <>
@@ -72,7 +85,19 @@ export default async function OpeningsCategoryPage({ params, searchParams }: Pag
                 </li>
               ))}
             </WeekSection>
-            <WeekSection title="Upcoming events" empty="No society events in the next 7 days.">
+            <WeekSection
+              title="Upcoming events"
+              empty={
+                week.upcomingEventsCount > 0
+                  ? `No society events in the next 7 days — ${week.upcomingEventsCount} upcoming ${week.upcomingEventsCount === 1 ? "event is" : "events are"} scheduled later.`
+                  : "No society events in the next 7 days."
+              }
+              footer={
+                <Link href="/events" className="self-start text-body-sm font-semibold underline-offset-4 hover:underline">
+                  See all upcoming events
+                </Link>
+              }
+            >
               {week.events.map((e) => (
                 <li key={e.id} className="neu-tile p-4">
                   <Link href={e.href as Route} className="text-h4 underline-offset-4 hover:underline">{e.title}</Link>
@@ -163,7 +188,17 @@ export default async function OpeningsCategoryPage({ params, searchParams }: Pag
   );
 }
 
-function WeekSection({ title, empty, children }: { title: string; empty: string; children: React.ReactNode[] }) {
+function WeekSection({
+  title,
+  empty,
+  footer,
+  children,
+}: {
+  title: string;
+  empty: string;
+  footer?: React.ReactNode;
+  children: React.ReactNode[];
+}) {
   const id = title.toLowerCase().replace(/[^a-z]+/g, "-");
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
@@ -171,6 +206,7 @@ function WeekSection({ title, empty, children }: { title: string; empty: string;
         {title}
       </h2>
       {children.length ? <ul className="flex flex-col gap-3">{children}</ul> : <p className="text-body-sm text-text-secondary">{empty}</p>}
+      {footer ?? null}
     </section>
   );
 }

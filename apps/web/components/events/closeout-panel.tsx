@@ -220,7 +220,7 @@ export function CloseoutPanel({ c, eventId }: { c: CloseoutData; eventId: string
             open={confirmIssue}
             onOpenChange={setConfirmIssue}
             title={`Issue ${totalEntries} Record ${totalEntries === 1 ? "entry" : "entries"} now?`}
-            description="Issued Record entries are cryptographically signed and can't be edited afterwards, only corrected with a superseding entry."
+            description="Issued entries can't be edited, only corrected. Each entry is cryptographically signed and added to attendees' Records."
             confirmLabel="Issue entries"
             loading={pending}
             error={confirmIssue ? error : null}

@@ -1,24 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getAttendeeRows } from "@/lib/data/events";
+import { buildEventAttendeesCsv } from "@/lib/events/export-csv";
 import { logger, requestIdFrom } from "@/lib/log";
 import { community } from "@/lib/services/community";
 import { viewerId } from "@/lib/services/server";
-import { toCsv } from "@/lib/uni/csv";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 type Raw = Record<string, unknown>;
-
-function answer(a: unknown): string {
-  if (typeof a !== "string") return "";
-  if (!a.startsWith("[")) return a;
-  try {
-    return (JSON.parse(a) as string[]).join("; ");
-  } catch {
-    return a;
-  }
-}
 
 /**
  * GET /api/events/[id]/export (PRD 5.31): the host's registrations as CSV, for its officers only
@@ -41,21 +31,7 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/events/[id]/
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
   const questions = (m.questions ?? []) as string[];
-  const csv = toCsv([
-    ["Name", "Username", "Department", "Batch", "Status", "Ticket", "Team", "Registered at", "Sessions checked in", ...questions],
-    ...data.map((r) => [
-      r.name,
-      r.username,
-      r.department,
-      r.batch,
-      r.status,
-      r.ticket,
-      r.team,
-      r.registered_at,
-      r.checked_in_sessions,
-      ...questions.map((_, i) => answer(((r.answers ?? []) as unknown[])[i])),
-    ]),
-  ]);
+  const csv = buildEventAttendeesCsv(questions, data);
   logger.info("events.export", { request_id: requestId, user_id: userId, outcome: "ok", rows: data.length });
   return new NextResponse(csv, {
     headers: {

@@ -4,12 +4,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CancelEventPanel } from "@/components/events/cancel-event-panel";
 import { CloseoutPanel } from "@/components/events/closeout-panel";
+import { EventMessageForm } from "@/components/events/event-message-form";
 import { PaymentsReview } from "@/components/events/payments-review";
 import { ActionButton } from "@/components/societies/action-button";
 import { DataTable } from "@/components/uni/page-parts";
 import { RpcForm } from "@/components/uni/rpc-form";
 import { Badge, buttonClass, StatTile } from "@/components/ui";
-import { addEventStaff, decideRegistration, messageRegistrants, publishEvent, removeEventStaff } from "@/lib/actions/events";
+import { addEventStaff, decideRegistration, publishEvent, removeEventStaff } from "@/lib/actions/events";
 import { getCloseout, getEventManage, getPaymentsReview, type ManageData } from "@/lib/data/events";
 import { isRefusal } from "@/lib/data/service-errors";
 import { cn } from "@/lib/cn";
@@ -99,7 +100,7 @@ export default async function ManageEventPage({ params, searchParams }: PageProp
             Duplicate
           </Link>
           {m.status !== "draft" && m.status !== "cancelled" ? (
-            <Link href={`/events/${m.id}/check-in` as Route} className={buttonClass("accent", "md")} data-testid="open-check-in">
+            <Link href={`/events/${m.id}/check-in` as Route} className={buttonClass("primary", "md")} data-testid="open-check-in">
               <QrCode aria-hidden weight="bold" className="size-4" />
               Check-in
             </Link>
@@ -190,14 +191,7 @@ export default async function ManageEventPage({ params, searchParams }: PageProp
       {tab === "messages" ? (
         <section className="flex flex-col gap-4">
           <div className="neu-card max-w-xl p-5">
-            <RpcForm
-              action={messageRegistrants}
-              extra={{ eventId: m.id }}
-              submitLabel="Send to everyone registered"
-              after="reset"
-              testId="message-form"
-              fields={[{ name: "body", label: "Message", type: "textarea", rows: 4, help: "Goes to everyone confirmed, waiting or on the waitlist, as a notification." }]}
-            />
+            <EventMessageForm eventId={m.id} />
           </div>
           <ul className="flex flex-col gap-2">
             {m.messages.map((x, i) => (

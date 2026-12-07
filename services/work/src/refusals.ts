@@ -12,7 +12,9 @@ export const REFUSALS = {
   sign_in_first: { kind: "not_signed_in", text: "sign in first", sqlstate: "42501" },
   finish_onboarding: { kind: "not_allowed", text: "finish onboarding first", sqlstate: "42501" },
   invalid_input: { kind: "invalid_input", text: "invalid input", sqlstate: "22023" },
-  rate_limited: { kind: "too_many", text: "rate limited", sqlstate: "54000" },
+  rate_limited: { kind: "too_many", text: "you're doing that too often. Wait a few minutes and try again", sqlstate: "54000" },
+  venture_create_rate_limited: { kind: "too_many", text: "you can start up to 5 ventures every 24 hours. Wait 24 hours and try again", sqlstate: "54000" },
+  reapply_cooldown: { kind: "precondition", text: "your last application was declined recently. You can reapply in %", sqlstate: "55000" },
   searching_too_fast: { kind: "too_many", text: "you're searching too fast", sqlstate: "54000" },
   unknown_skill: { kind: "invalid_input", text: "unknown skill", sqlstate: "22023" },
 

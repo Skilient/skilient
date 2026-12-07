@@ -255,7 +255,8 @@ export const REFUSAL_WORDING: Record<string, Record<string, readonly [string, st
     "path_not_found": ["not_found", "path not found", "P0002"],
     "paths_max": ["too_many", "you can follow up to % paths; unfollow one first", "23514"],
     "pdf_or_image": ["invalid_input", "upload a PDF or an image", "22023"],
-    "rate_limited": ["too_many", "rate limited", "54000"],
+    "rate_limited": ["too_many", "you're doing that too often. Wait a few minutes and try again", "54000"],
+    "reapply_cooldown": ["precondition", "your last application was declined recently. You can reapply in %", "55000"],
     "repo_not_found": ["not_found", "that repository isn't shared with Skilient", "P0002"],
     "review_accept_first": ["precondition", "accept the review before you decide", "55000"],
     "review_all_met": ["invalid_input", "confirm only when every item is met", "22023"],
@@ -354,6 +355,7 @@ export const REFUSAL_WORDING: Record<string, Record<string, readonly [string, st
     "upload_first": ["invalid_input", "upload the file first", "22023"],
     "venture_abandoned": ["precondition", "this venture is abandoned", "55000"],
     "venture_completed": ["precondition", "this venture is completed", "55000"],
+    "venture_create_rate_limited": ["too_many", "you can start up to 5 ventures every 24 hours. Wait 24 hours and try again", "54000"],
     "venture_not_found": ["not_found", "venture not found", "P0002"],
   },
   "ranking": {

@@ -147,15 +147,16 @@ export default async function VentureContributionsPage({ params }: PageProps<"/v
                       <div className="mt-3 flex flex-wrap items-center gap-3">
                         {canConfirm ? (
                           <ConfirmAction
-                            action={confirmContribution.bind(null, v.id, c.id)}
+                            action={confirmContribution.bind(null, v.id, c.currentId)}
                             label="Confirm"
                             variant="secondary"
                             ariaLabel={`Confirm ${author}'s entry`}
                             confirm={{
                               title: `Confirm ${author}'s contribution?`,
-                              description: "This marks the entry as peer-verified and counts toward their skills and rank. Confirmations can't be undone.",
+                              description: `You confirm ${author} did this. This can't be undone.`,
                             }}
                             confirmLabel="Confirm entry"
+                            toastMessage="Confirmed."
                           />
                         ) : null}
                         {c.confirmedByMe && confirmable ? <span className="text-body-sm text-text-secondary">You confirmed this.</span> : null}

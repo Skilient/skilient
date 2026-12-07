@@ -96,7 +96,7 @@ export async function browseVentures(
     select ${summaryColumns(db)}
       from work.ventures v
      where v.type = ${f.type} and v.visibility <> 'unlisted' and ${canViewVenture(db, me)}
-       and (${f.status}::text is null or v.status = ${f.status})
+       and ((${f.status}::text is null and v.status <> 'abandoned') or v.status = ${f.status})
        and (not ${f.open_roles} or exists (select 1 from work.venture_roles r where r.venture_id = v.id and r.filled < r.slots))
        and (not ${f.my_university} or v.university_id = ${myUniversity(db, me)})
        and (${f.before}::timestamptz is null or v.created_at < ${f.before}::text::timestamptz)

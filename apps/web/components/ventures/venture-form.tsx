@@ -91,6 +91,7 @@ function findFirstInvalidField(form: HTMLFormElement, fields: Record<string, str
 export function VentureForm({ skills, defaultType, idea }: { skills: SkillOption[]; defaultType: VentureType; idea?: IdeaPrefill }) {
   const formRef = useRef<HTMLFormElement>(null);
   const [type, setType] = useState<VentureType>(idea ? "project" : defaultType);
+  const [title, setTitle] = useState(idea?.title ?? "");
   const [visibility, setVisibility] = useState<VentureVisibility>("public");
   const [stage, setStage] = useState<VentureStage>("idea");
   const [skillIds, setSkillIds] = useState<string[]>(idea?.skillIds ?? []);
@@ -159,7 +160,26 @@ export function VentureForm({ skills, defaultType, idea }: { skills: SkillOption
       )}
 
       <Field id="title" label="Title" error={fields.title}>
-        <Input id="title" name="title" required maxLength={80} defaultValue={idea?.title} aria-invalid={fields.title ? true : undefined} aria-describedby={fields.title ? "title-error" : undefined} />
+        <Input
+          id="title"
+          name="title"
+          required
+          maxLength={80}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          aria-invalid={fields.title ? true : undefined}
+          aria-describedby={fields.title ? "title-error" : title.length >= 60 ? "title-counter" : undefined}
+        />
+        {title.length >= 60 ? (
+          <p
+            id="title-counter"
+            data-testid="title-counter"
+            aria-live="polite"
+            className={cn("neu-mono mt-1 text-right text-caption", title.length >= 80 ? "font-semibold text-text-error" : "text-text-secondary")}
+          >
+            {title.length}/80 characters{title.length >= 80 ? " (limit reached)" : ""}
+          </p>
+        ) : null}
       </Field>
       <Field id="description" label="What are you building?" error={fields.description} helper="The problem, what you'll make, and who it's for.">
         <Textarea

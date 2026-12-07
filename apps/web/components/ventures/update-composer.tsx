@@ -4,7 +4,7 @@ import { ImageSquare, X } from "@phosphor-icons/react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { FormAlert } from "@/components/auth/form-alert";
-import { Button, Field, Textarea } from "@/components/ui";
+import { Button, Field, Textarea, useOptionalToast } from "@/components/ui";
 import { postVentureUpdate } from "@/lib/actions/ventures";
 import { safeAction } from "@/lib/actions/safe-call";
 import type { ActionError } from "@/lib/actions/result";
@@ -13,6 +13,7 @@ import { prepareImages } from "@/lib/images/downscale";
 /** Members post short progress updates with up to 4 images (PRD 5.28 "Updates"). */
 export function UpdateComposer({ ventureId }: { ventureId: string }) {
   const router = useRouter();
+  const toast = useOptionalToast();
   const form = useRef<HTMLFormElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const inFlightRef = useRef(false);
@@ -54,6 +55,7 @@ export function UpdateComposer({ ventureId }: { ventureId: string }) {
       if (result.ok) {
         form.current?.reset();
         setImages([]);
+        toast({ title: "Posted.", tone: "success" });
         router.refresh();
       } else {
         setError(result);

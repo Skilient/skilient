@@ -1,4 +1,5 @@
 import { ArrowSquareOut } from "@phosphor-icons/react/dist/ssr";
+import { formatRoleAvailability } from "@/components/ventures/role-availability";
 import { SkillChip } from "@/components/ui";
 import { getVenture } from "@/lib/data/ventures";
 
@@ -60,28 +61,25 @@ export default async function VentureAboutPage({ params }: PageProps<"/ventures/
       <Section title="Roles">
         {v.roles.length ? (
           <ul className="flex flex-col gap-3">
-            {v.roles.map((r) => {
-              const left = Math.max(0, r.slots - r.filled);
-              return (
-                <li key={r.id} className="rounded-lg border border-border-default p-4">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h3 className="text-body font-semibold">{r.title}</h3>
-                    <span className="text-body-sm text-text-secondary">
-                      {left && open ? `${left} of ${r.slots} ${r.slots === 1 ? "place" : "places"} open` : "Filled"}
-                    </span>
-                  </div>
-                  {r.skills.length ? (
-                    <ul className="mt-2 flex flex-wrap gap-2" aria-label={`Skills for ${r.title}`}>
-                      {r.skills.map((s) => (
-                        <li key={s.id}>
-                          <SkillChip name={s.name} />
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </li>
-              );
-            })}
+            {v.roles.map((r) => (
+              <li key={r.id} className="rounded-lg border border-border-default p-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="text-body font-semibold">{r.title}</h3>
+                  <span className="text-body-sm text-text-secondary">
+                    {formatRoleAvailability(r.slots, r.filled, open)}
+                  </span>
+                </div>
+                {r.skills.length ? (
+                  <ul className="mt-2 flex flex-wrap gap-2" aria-label={`Skills for ${r.title}`}>
+                    {r.skills.map((s) => (
+                      <li key={s.id}>
+                        <SkillChip name={s.name} />
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </li>
+            ))}
           </ul>
         ) : (
           <p className="text-body text-text-secondary">No specific roles. Anyone with the skills above can apply.</p>

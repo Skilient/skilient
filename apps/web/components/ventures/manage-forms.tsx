@@ -6,7 +6,7 @@ import { useRef, useState, useTransition, type FormEvent } from "react";
 import { FormAlert } from "@/components/auth/form-alert";
 import { Choice } from "@/components/ventures/venture-form";
 import { SkillPicker, type SkillOption } from "@/components/ventures/skill-picker";
-import { Button, Field, Input, Textarea, useTrackDirty } from "@/components/ui";
+import { Button, Field, Input, Textarea, useOptionalToast, useTrackDirty } from "@/components/ui";
 import {
   deleteVentureRole,
   inviteToVenture,
@@ -19,19 +19,21 @@ import type { ActionError, ActionResult } from "@/lib/actions/result";
 import type { VentureDetail, VentureRole, VentureStage, VentureVisibility } from "@/lib/data/ventures";
 import { MAX_MEMBERS, STAGE_OPTIONS, VISIBILITY_OPTIONS } from "@/lib/ventures/labels";
 
-/** Runs an action, refreshes on success, keeps the error for the form to show. */
-function useAction() {
+/** Runs an action, refreshes on success, shows a toast, and keeps the error for the form to show (UX-146). */
+function useAction(defaultToast = "Saved.") {
   const router = useRouter();
+  const toast = useOptionalToast();
   const [error, setError] = useState<ActionError | null>(null);
   const [saved, setSaved] = useState(false);
   const [pending, startTransition] = useTransition();
-  const run = (action: () => Promise<ActionResult>, onOk?: () => void) =>
+  const run = (action: () => Promise<ActionResult>, onOk?: () => void, toastMessage: string = defaultToast) =>
     startTransition(async () => {
       setError(null);
       setSaved(false);
       const result = await action();
       if (result.ok) {
         setSaved(true);
+        if (toastMessage) toast({ title: toastMessage, tone: "success" });
         onOk?.();
         router.refresh();
       } else {
@@ -110,7 +112,25 @@ export function DetailsForm({ venture, skills }: { venture: VentureDetail; skill
     <form method="post" onSubmit={onSubmit} noValidate className="flex flex-col gap-6">
       {error ? <FormAlert requestId={Object.keys(fields).length ? undefined : error.requestId}>{error.message}</FormAlert> : null}
       <Field id="title" label="Title" error={fields.title}>
-        <Input id="title" name="title" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={80} aria-invalid={fields.title ? true : undefined} aria-describedby={fields.title ? "title-error" : undefined} />
+        <Input
+          id="title"
+          name="title"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          required
+          maxLength={80}
+          aria-invalid={fields.title ? true : undefined}
+          aria-describedby={fields.title ? "title-error" : title.length >= 60 ? "details-title-counter" : undefined}
+        />
+        {title.length >= 60 ? (
+          <p
+            id="details-title-counter"
+            aria-live="polite"
+            className={`neu-mono mt-1 text-right text-caption ${title.length >= 80 ? "font-semibold text-text-error" : "text-text-secondary"}`}
+          >
+            {title.length}/80 characters{title.length >= 80 ? " (limit reached)" : ""}
+          </p>
+        ) : null}
       </Field>
       <Field id="description" label="What are you building?" error={fields.description}>
         <Textarea
@@ -239,13 +259,17 @@ function RoleRow({ ventureId, role, skills, index }: { ventureId: string; role: 
             disabled={pending}
             onClick={() => {
               setPendingAction("delete");
-              run(async () => {
-                try {
-                  return await deleteVentureRole(ventureId, role.id);
-                } finally {
-                  setPendingAction(null);
-                }
-              });
+              run(
+                async () => {
+                  try {
+                    return await deleteVentureRole(ventureId, role.id);
+                  } finally {
+                    setPendingAction(null);
+                  }
+                },
+                undefined,
+                "Role deleted.",
+              );
             }}
             aria-label={`Delete role ${role.title}`}
           >
@@ -323,7 +347,7 @@ export function QuestionsEditor({ ventureId, questions: initial }: { ventureId: 
 /** Invite a student by username; they accept on the venture page or in Requests. */
 export function InviteForm({ ventureId }: { ventureId: string }) {
   const form = useRef<HTMLFormElement>(null);
-  const { error, saved, pending, run } = useAction();
+  const { error, saved, pending, run } = useAction("Invite sent.");
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

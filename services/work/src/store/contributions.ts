@@ -81,19 +81,21 @@ export async function correctContribution(tx: Tx, meId: string | null, originalI
   return id;
 }
 
-/** `confirm_contribution(entry)`: a teammate confirms the entry's current text. */
+/** `confirm_contribution(entry)`: a teammate confirms the entry's current version (original or latest correction; UX-100). */
 export async function confirmContribution(tx: Tx, meId: string | null, entryId: string, recompute: Recompute): Promise<boolean> {
   const me = await requireUser(tx, meId);
   const [o] = await tx<{ venture_id: string; user_id: string; source: string; corrects_id: string | null; before_venture: boolean; visible: boolean }[]>`
     select o.venture_id::text, o.user_id::text, o.source, o.corrects_id::text, o.before_venture, ${canViewVenture(tx, me.id)} as visible
       from work.contributions o join work.ventures v on v.id = o.venture_id where o.id = ${entryId}`;
   if (!o || !o.visible) throw refused("contribution_not_found");
-  if (o.corrects_id) throw refused("confirm_original");
   if (o.source === "github" && !o.before_venture) throw refused("github_verified");
   if (o.user_id === me.id) throw refused("confirm_own");
   await requireContributor(tx, me.id, o.venture_id);
+  const rootId = o.corrects_id ?? entryId;
   const [cur] = await tx<{ id: string }[]>`
-    select c.id::text from work.contributions c where c.id = ${entryId} or c.corrects_id = ${entryId} order by c.created_at desc, (c.id = ${entryId}) limit 1`;
+    select c.id::text from work.contributions c where c.id = ${rootId} or c.corrects_id = ${rootId} order by c.created_at desc, (c.id = ${rootId}) limit 1`;
+  // Allow confirming either the original entry id or the latest corrected version; only refuse superseded corrections.
+  if (o.corrects_id && cur?.id !== entryId) throw refused("confirm_original");
   const r = await tx<{ created_at: Date }[]>`
     insert into work.contribution_confirmations (contribution_id, confirmer_id) values (${cur!.id}, ${me.id}) on conflict do nothing returning created_at`;
   if (r.length) await publish(tx, [contributionConfirmed(cur!.id, me.id, r[0]!.created_at)]);

@@ -34,7 +34,7 @@ export function ProgressCard({ card, variant = "column" }: { card: ProgressCardD
     <section
       aria-labelledby={sheet ? undefined : "progress-h"}
       aria-label={sheet ? "Your progress" : undefined}
-      className={sheet ? "flex flex-col gap-4" : "neu-flat flex flex-col gap-4 p-4"}
+      className={sheet ? "flex min-w-0 flex-col gap-4" : "neu-flat flex min-w-0 flex-col gap-4 p-4"}
       data-testid={sheet ? "progress-sheet" : "progress-card"}
       // The tour's "Your progress" step lights the column; on narrow screens it lights the chip.
       data-tour={sheet ? undefined : "progress"}
@@ -54,10 +54,10 @@ export function ProgressCard({ card, variant = "column" }: { card: ProgressCardD
         {sheet ? null : <DismissCardButton />}
       </div>
 
-      <div className="neu-well flex flex-col gap-2 p-3" data-testid="next-step">
+      <div className="neu-well flex min-w-0 flex-col gap-2 p-3" data-testid="next-step">
         <p className="text-label text-text-secondary uppercase">Next step</p>
-        <p className="text-h4">{card.action.title}</p>
-        <p className="text-body-sm text-text-secondary">{card.action.body}</p>
+        <p className="text-h4 break-words">{card.action.title}</p>
+        <p className="text-body-sm break-words text-text-secondary">{card.action.body}</p>
         <div className="flex flex-wrap items-center gap-3">
           {(() => {
             // UX-084: "Take this step" should land on an actionable destination rather than only the score explanation page.

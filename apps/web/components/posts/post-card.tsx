@@ -39,12 +39,14 @@ export function PostCard({
   showCommentsLink = true,
   readOnly = false,
   showOwnSurveySummary = false,
+  priority = false,
 }: {
   post: PostCardData;
   headingLevel?: 2 | 3;
   showCommentsLink?: boolean;
   readOnly?: boolean;
   showOwnSurveySummary?: boolean;
+  priority?: boolean;
 }) {
   const [gone, setGone] = useState(false);
   const [folded, setFolded] = useState<"hidden" | "muted" | null>(null);
@@ -62,13 +64,13 @@ export function PostCard({
   return (
     <article
       ref={ref}
-      className={cn("neu-card flex flex-col gap-3 p-4 sm:p-5", pinned && "ring-2 ring-primary/60")}
+      className={cn("neu-card flex min-w-0 flex-col gap-3 p-4 sm:p-5", pinned && "ring-2 ring-primary/60")}
       aria-labelledby={`post-${post.id}-by`}
       data-testid="post"
       data-post-id={post.id}
       data-type={post.type}
     >
-      <header className="flex items-start gap-3">
+      <header className="flex flex-wrap items-start gap-3">
         <Avatar name={post.society?.name ?? post.author.name} src={post.society ? post.society.logoUrl : post.author.avatarUrl} size="md" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -128,10 +130,10 @@ export function PostCard({
       ) : null}
 
       {post.body ? (
-        <p className="text-body break-words whitespace-pre-line">
+        <p className="text-body break-words [overflow-wrap:anywhere] whitespace-pre-line">
           {linkify(post.body).map((part, i) =>
             part.kind === "link" ? (
-              <a key={i} href={part.href} target="_blank" rel="noopener noreferrer nofollow ugc" className="underline underline-offset-4">
+              <a key={i} href={part.href} target="_blank" rel="noopener noreferrer nofollow ugc" className="break-all underline underline-offset-4">
                 {part.value}
               </a>
             ) : (
@@ -141,7 +143,7 @@ export function PostCard({
         </p>
       ) : null}
 
-      {post.images.length ? <PostImages images={post.images} /> : null}
+      {post.images.length ? <PostImages images={post.images} priority={priority} /> : null}
       {post.event ? (readOnly ? <ReadOnlyEventBlock event={post.event} /> : <EventBlock postId={post.id} event={post.event} />) : null}
       {post.poll ? (readOnly ? <ReadOnlyPollBlock poll={post.poll} /> : <PollBlock postId={post.id} poll={post.poll} isMine={post.isMine} />) : null}
       {post.type === "invite" || post.type === "shipped" ? <VentureBlock post={post} readOnly={readOnly} /> : null}
@@ -295,20 +297,21 @@ function LinkPreview({ link }: { link: NonNullable<PostCardData["link"]> }) {
   );
 }
 
-function PostImages({ images }: { images: PostCardData["images"] }) {
+function PostImages({ images, priority = false }: { images: PostCardData["images"]; priority?: boolean }) {
   return (
-    <div className={cn("grid gap-1 overflow-hidden rounded-md", images.length > 1 ? "grid-cols-2" : "grid-cols-1")}>
+    <div className={cn("grid max-w-full gap-1 overflow-hidden rounded-md", images.length > 1 ? "grid-cols-2" : "grid-cols-1")}>
       {images.map((img, i) => (
-        <a key={img.url} href={img.url} target="_blank" rel="noopener noreferrer" className={cn(images.length === 3 && i === 0 && "row-span-2")}>
+        <a key={img.url} href={img.url} target="_blank" rel="noopener noreferrer" className={cn("min-w-0", images.length === 3 && i === 0 && "row-span-2")}>
           {/* eslint-disable-next-line @next/next/no-img-element -- user image from our public bucket, already sized */}
           <img
             src={img.url}
             alt=""
             width={img.width}
             height={img.height}
-            loading="lazy"
+            loading={priority && i === 0 ? "eager" : "lazy"}
+            fetchPriority={priority && i === 0 ? "high" : undefined}
             decoding="async"
-            className={cn("size-full bg-bg-subtle object-cover", images.length > 1 ? "aspect-square" : "max-h-[520px]")}
+            className={cn("size-full max-w-full bg-bg-subtle object-cover", images.length > 1 ? "aspect-square" : "max-h-[520px]")}
           />
           <span className="sr-only">Open image {i + 1} of {images.length}</span>
         </a>

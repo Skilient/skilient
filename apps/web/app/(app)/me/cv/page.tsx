@@ -49,27 +49,27 @@ export default async function MyCvPage() {
   const latest = cv.latest;
   const qr = latest.snapshot && !latest.revoked ? await qrDataUri(verifyUrl(site, latest.code)) : undefined;
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto grid w-full max-w-[1200px] gap-8 px-[var(--page-gutter)] py-8 lg:grid-cols-[minmax(0,1fr)_360px]">
+    <main id="main-content" tabIndex={-1} className="mx-auto grid w-full max-w-[1200px] min-w-0 gap-8 px-[var(--page-gutter)] py-6 sm:py-8 lg:grid-cols-[minmax(0,1fr)_360px]">
       <div className="flex min-w-0 flex-col gap-4">
-        <FirstVisitTip id="cv" />
         <div>
           <h1 className="font-display text-h1">Your verified CV</h1>
           <p className="mt-1 text-body text-text-secondary">
-            Built from your verified work only and signed by Skilient, so anyone can check it with its code. Code{" "}
-            <span className="font-mono">{formatCode(latest.code)}</span>, issued {latest.issuedLabel}.
+            Built from your verified work and signed by Skilient. Anyone can verify code{" "}
+            <span className="font-mono">{formatCode(latest.code)}</span> (issued {latest.issuedLabel}).
           </p>
         </div>
+        <FirstVisitTip id="cv" />
         {latest.revoked || !latest.snapshot ? (
           <EmptyState
             title="Your newest version is revoked"
-            description="Anyone who checks its code sees Revoked, and your share links say the CV is no longer available. Issue it again under a new code from Versions."
+            description="Checking its code shows Revoked, and share links stop working. Issue a new code under Versions."
           />
         ) : (
           <CvPaper snapshot={latest.snapshot} code={latest.code} issuedAt={latest.issuedAt} siteUrl={site} qrDataUri={qr} />
         )}
       </div>
 
-      <aside className="flex flex-col gap-6" aria-label="CV controls">
+      <aside className="flex min-w-0 flex-col gap-6" aria-label="CV controls">
         <section aria-labelledby="refresh-h" className="rounded-lg border border-border-default bg-bg-surface p-5">
           <h2 id="refresh-h" className="text-h3">
             Updates

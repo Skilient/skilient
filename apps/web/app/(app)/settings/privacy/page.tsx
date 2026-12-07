@@ -67,9 +67,8 @@ export default async function PrivacyCentrePage() {
   const looking = (profile?.looking_for ?? []) as string[];
 
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto flex max-w-2xl flex-col gap-6 px-[var(--page-gutter)] py-8">
+    <main id="main-content" tabIndex={-1} className="mx-auto flex w-full max-w-2xl min-w-0 flex-col gap-6 px-[var(--page-gutter)] py-6 sm:py-8">
       <h1 className="font-display text-h1">Privacy</h1>
-      <FirstVisitTip id="privacy" />
 
       <Section id="profile-h" title="Profile visibility">
         <p className="px-5 text-body-sm text-text-secondary" data-testid="profile-visibility">
@@ -81,6 +80,8 @@ export default async function PrivacyCentrePage() {
           </Link>
         </p>
       </Section>
+
+      <FirstVisitTip id="privacy" />
 
       {portals.recruiter && prefs && viewers ? (
         <>

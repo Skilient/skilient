@@ -29,8 +29,7 @@ export default async function VentureLayout({ params, children }: LayoutProps<"/
   const teamFull = v.counts.members >= v.teamSize || v.counts.members >= MAX_MEMBERS || allRolesFilled;
 
   return (
-    <main className="mx-auto flex max-w-[760px] flex-col gap-6 px-[var(--page-gutter)] py-8">
-      <FirstVisitTip id="venture" />
+    <main className="mx-auto flex w-full max-w-[760px] min-w-0 flex-col gap-6 px-[var(--page-gutter)] py-6 sm:py-8">
       <div>
         <Link href={(v.type === "startup" ? "/ventures?type=startup" : "/ventures") as Route} className="text-body-sm text-text-secondary underline underline-offset-4">
           {TYPE_LABELS[v.type].many}
@@ -93,6 +92,7 @@ export default async function VentureLayout({ params, children }: LayoutProps<"/
         teamFull={teamFull}
         openSlots={openSlots}
       />
+      <FirstVisitTip id="venture" />
       {!v.viewer.isOwner ? <ReportButton targetType="venture" targetId={v.id} className="self-start" /> : null}
 
       {v.viewer.byLinkOnly ? (

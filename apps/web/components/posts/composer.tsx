@@ -60,7 +60,7 @@ type ComposerProps = {
 export function Composer(props: ComposerProps) {
   const mounted = useMounted();
   if (!mounted) {
-    return <div aria-hidden className="h-[68px] rounded-lg border border-border-default bg-bg-surface" data-testid="composer-placeholder" />;
+    return <div aria-hidden className="h-[58px] rounded-lg border border-border-default bg-bg-surface sm:h-[68px]" data-testid="composer-placeholder" />;
   }
   return <ComposerForm {...props} draft={readDraft(`sk:draft:${props.userId}`)} />;
 }
@@ -271,8 +271,8 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
       onSubmit={submit}
       noValidate
       className={cn(
-        "flex flex-col rounded-lg border border-border-default bg-bg-surface",
-        isExpanded ? "gap-4 p-4" : "gap-2 p-3",
+        "flex min-w-0 flex-col rounded-lg border border-border-default bg-bg-surface",
+        isExpanded ? "gap-4 p-4" : "gap-2 p-2.5 sm:p-3",
       )}
       aria-label="New post"
       data-testid="composer"
@@ -309,7 +309,7 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
                   setError(null);
                 }}
                 className={cn(
-                  "h-9 rounded-md border px-3 text-body-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
+                  "min-h-9 rounded-md border px-3 py-1.5 text-body-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
                   kind === k.value ? "border-primary bg-primary-subtle text-text-primary" : "border-border-default text-text-secondary hover:border-border-strong",
                 )}
               >
@@ -354,7 +354,7 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
               id={`${id}-as`}
               value={asSociety}
               onChange={(e) => setAsSociety(e.target.value)}
-              className="h-10 rounded-md border border-border-default bg-bg-subtle px-3 text-body"
+              className="min-h-10 max-w-full rounded-md border border-border-default bg-bg-subtle px-3 py-1.5 text-body"
               data-testid="post-as"
             >
               <option value="">Yourself</option>
@@ -381,7 +381,7 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
             id={`${id}-venture`}
             value={ventureId}
             onChange={(e) => setVentureId(e.target.value)}
-            className="h-10 rounded-md border border-border-default bg-bg-subtle px-3 text-body"
+            className="min-h-10 max-w-full rounded-md border border-border-default bg-bg-subtle px-3 py-1.5 text-body"
           >
             {ventures.map((v) => (
               <option key={v.id} value={v.id}>
@@ -393,7 +393,7 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
         </div>
       ) : null}
 
-      <div className={cn(isExpanded ? "flex flex-col gap-1.5" : "flex items-center gap-2")}>
+      <div className={cn("min-w-0", isExpanded ? "flex flex-col gap-1.5" : "flex flex-wrap items-center gap-2 sm:flex-nowrap")}>
         <Label htmlFor={`${id}-body`} className={isExpanded ? undefined : "sr-only"}>
           {kind === "poll" ? "Question" : "What's on your mind?"}
         </Label>
@@ -433,7 +433,7 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
           aria-expanded={isExpanded}
           aria-invalid={fieldError("body") ? true : undefined}
           aria-describedby={isExpanded ? `${id}-count` : undefined}
-          className={cn(!isExpanded && "min-h-10 flex-1 resize-none py-2")}
+          className={cn(!isExpanded && "min-h-10 min-w-0 flex-1 resize-none py-2")}
         />
         {!isExpanded && allowsImages ? (
           <Button
@@ -488,7 +488,7 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
             ) : null}
             <label className="flex items-center gap-2 text-body-sm">
               Closes after
-              <select value={days} onChange={(e) => setDays(Number(e.target.value))} className="h-9 rounded-md border border-border-default bg-bg-subtle px-2">
+              <select value={days} onChange={(e) => setDays(Number(e.target.value))} className="min-h-9 rounded-md border border-border-default bg-bg-subtle px-2 py-1">
                 {[1, 2, 3, 4, 5, 6, 7].map((d) => (
                   <option key={d} value={d}>
                     {d} {d === 1 ? "day" : "days"}
@@ -503,7 +503,7 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
       {isExpanded && kind === "announcement" ? (
         <label className="flex items-center gap-2 text-body-sm">
           Pin to the top for
-          <select value={pinDays} onChange={(e) => setPinDays(Number(e.target.value))} className="h-9 rounded-md border border-border-default bg-bg-subtle px-2">
+          <select value={pinDays} onChange={(e) => setPinDays(Number(e.target.value))} className="min-h-9 rounded-md border border-border-default bg-bg-subtle px-2 py-1">
             <option value={0}>Don&apos;t pin</option>
             {[1, 2, 3, 4, 5, 6, 7].map((d) => (
               <option key={d} value={d}>
@@ -595,7 +595,7 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
                       title={a === "university" && !universityAllowed ? "Graduates post to the Global Feed" : undefined}
                       onClick={() => setAudience(a)}
                       className={cn(
-                        "h-9 px-3 text-body-sm font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring disabled:opacity-50",
+                        "min-h-9 px-3 py-1.5 text-body-sm font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring disabled:opacity-50",
                         effective === a ? "bg-primary-subtle text-text-primary" : "text-text-secondary",
                       )}
                     >

@@ -46,7 +46,7 @@ export default async function LeaderboardPage({ searchParams }: PageProps<"/lead
   const smallBoard = me.size < MIN_RANKED_FOR_BOARD;
   const hasFilters = Boolean(f.department || f.batch);
   return (
-    <main className="mx-auto flex w-full max-w-[760px] flex-col gap-5 px-[var(--page-gutter)] py-8">
+    <main className="mx-auto flex w-full max-w-[760px] min-w-0 flex-col gap-5 px-[var(--page-gutter)] py-8">
       <div>
         <h1 className="font-display text-h1">Leaderboard</h1>
         <p className="mt-1 text-body text-text-secondary">
@@ -60,15 +60,15 @@ export default async function LeaderboardPage({ searchParams }: PageProps<"/lead
 
       <LeaderboardPlace me={me} scope={f.scope} universityName={user?.universityName ?? null} hasFilters={hasFilters} />
 
-      <nav aria-label="Leaderboard scope" className="border-b border-border-default">
-        <ul className="-mb-px flex gap-1">
+      <nav aria-label="Leaderboard scope" className="max-w-full border-b border-border-default">
+        <ul className="-mb-px flex flex-wrap gap-1">
           {(Object.keys(SCOPE_LABELS) as Scope[]).map((s) => (
             <li key={s}>
               <Link
                 href={href({ scope: s, department: null, batch: null, after: 0 }, {})}
                 aria-current={f.scope === s ? "page" : undefined}
                 className={cn(
-                  "inline-flex h-11 items-center border-b-2 px-3 text-body font-semibold",
+                  "inline-flex min-h-11 items-center border-b-2 px-3 py-2 text-body font-semibold whitespace-nowrap",
                   f.scope === s ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary",
                 )}
               >
@@ -81,11 +81,11 @@ export default async function LeaderboardPage({ searchParams }: PageProps<"/lead
 
       {f.scope === "university" ? (
         <form method="get" action="/leaderboard" className="flex flex-wrap items-end gap-3" aria-label="Filter the university board">
-          <div className="flex min-w-[180px] flex-1 flex-col gap-1">
+          <div className="flex min-w-0 flex-1 basis-44 flex-col gap-1">
             <label htmlFor="lb-department" className="text-body-sm font-semibold">
               Department
             </label>
-            <select id="lb-department" name="department" defaultValue={f.department ?? ""} className={cn(controlBase, "h-10")}>
+            <select id="lb-department" name="department" defaultValue={f.department ?? ""} className={cn(controlBase, "min-h-10 py-1.5")}>
               <option value="">All departments</option>
               {filters.departments.map((d) => (
                 <option key={d} value={d}>
@@ -94,11 +94,11 @@ export default async function LeaderboardPage({ searchParams }: PageProps<"/lead
               ))}
             </select>
           </div>
-          <div className="flex min-w-[140px] flex-col gap-1">
+          <div className="flex min-w-0 basis-32 flex-col gap-1">
             <label htmlFor="lb-batch" className="text-body-sm font-semibold">
               Batch
             </label>
-            <select id="lb-batch" name="batch" defaultValue={f.batch ? String(f.batch) : ""} className={cn(controlBase, "h-10")}>
+            <select id="lb-batch" name="batch" defaultValue={f.batch ? String(f.batch) : ""} className={cn(controlBase, "min-h-10 py-1.5")}>
               <option value="">All batches</option>
               {filters.batches.map((b) => (
                 <option key={b} value={b}>
@@ -119,7 +119,7 @@ export default async function LeaderboardPage({ searchParams }: PageProps<"/lead
       ) : null}
 
       {smallBoard ? null : rows.length ? (
-        <div className="overflow-x-auto rounded-lg border border-border-default bg-bg-surface">
+        <div className="max-w-full overflow-x-auto rounded-lg border border-border-default bg-bg-surface">
           <table className="w-full text-left text-body-sm" data-testid="leaderboard">
             <caption className="sr-only">
               {SCOPE_LABELS[f.scope]} leaderboard{f.department ? `, ${f.department}` : ""}
@@ -127,13 +127,13 @@ export default async function LeaderboardPage({ searchParams }: PageProps<"/lead
             </caption>
             <thead className="border-b border-border-default bg-bg-subtle text-caption text-text-secondary">
               <tr>
-                <th scope="col" className="w-16 px-3 py-2 font-semibold">
+                <th scope="col" className="w-12 px-2 py-2 font-semibold sm:w-16 sm:px-3">
                   Rank
                 </th>
-                <th scope="col" className="px-3 py-2 font-semibold">
+                <th scope="col" className="px-2 py-2 font-semibold sm:px-3">
                   Student
                 </th>
-                <th scope="col" className="w-24 px-3 py-2 text-right font-semibold">
+                <th scope="col" className="w-20 px-2 py-2 text-right font-semibold sm:w-24 sm:px-3">
                   This week
                 </th>
               </tr>
@@ -143,18 +143,18 @@ export default async function LeaderboardPage({ searchParams }: PageProps<"/lead
                 const change = weeklyChangeLabel(r.weeklyChange);
                 return (
                   <tr key={r.position} data-testid="leaderboard-row" className={r.isMe ? "bg-bg-subtle" : undefined}>
-                    <td className="px-3 py-2 align-middle text-h4 tabular-nums">{r.rank}</td>
-                    <td className="px-3 py-2 align-middle">
-                      <div className="flex min-w-0 items-center gap-3">
+                    <td className="px-2 py-2 align-middle text-h4 tabular-nums sm:px-3">{r.rank}</td>
+                    <td className="px-2 py-2 align-middle sm:px-3">
+                      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
                         <Avatar name={r.name} src={r.avatarUrl} size="sm" />
                         <div className="min-w-0">
                           <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
                             {r.username ? (
-                              <Link href={`/profile/${r.username}` as Route} className="font-semibold underline-offset-4 hover:underline">
+                              <Link href={`/profile/${r.username}` as Route} className="font-semibold break-words underline-offset-4 hover:underline">
                                 {r.name}
                               </Link>
                             ) : (
-                              <span className="font-semibold">{r.name}</span>
+                              <span className="font-semibold break-words">{r.name}</span>
                             )}
                             {r.isMe ? <span className="text-text-secondary">(you)</span> : null}
                             {r.tier ? <TierBadge tier={r.tier} /> : null}
@@ -166,7 +166,7 @@ export default async function LeaderboardPage({ searchParams }: PageProps<"/lead
                         </div>
                       </div>
                     </td>
-                    <td className="px-3 py-2 text-right align-middle tabular-nums">
+                    <td className="px-2 py-2 text-right align-middle tabular-nums sm:px-3">
                       <span aria-hidden>{change.text}</span>
                       <span className="sr-only">{change.sr}</span>
                     </td>

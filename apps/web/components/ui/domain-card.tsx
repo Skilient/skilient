@@ -49,14 +49,14 @@ export function DomainCard({
 }) {
   const Heading = `h${headingLevel}` as "h2" | "h3" | "h4";
   return (
-    <article className={cn("neu-tile relative flex flex-col overflow-hidden", className)}>
+    <article className={cn("neu-tile relative flex min-w-0 flex-col overflow-hidden", className)}>
       <span aria-hidden className={cn("h-2 w-full", band[tone])} />
-      <div className="flex flex-1 flex-col gap-3 p-5">
-        <div className="flex items-center gap-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-3 p-5">
+        <div className="flex min-w-0 items-center gap-3">
           <span aria-hidden className="neu-icon-btn size-12 text-[var(--signal-ink)]">
             {pictogram}
           </span>
-          <Heading className="min-w-0 text-h4 text-text-primary">
+          <Heading className="min-w-0 text-h4 break-words text-text-primary">
             {href ? (
               <Link href={href as Route} className="after:absolute after:inset-0 after:rounded-[inherit] after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-focus-ring">
                 {name}

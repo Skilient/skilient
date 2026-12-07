@@ -77,7 +77,7 @@ export default async function SettingsPage() {
   });
 
   return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-8 px-[var(--page-gutter)] py-8">
+    <main className="mx-auto flex w-full max-w-2xl min-w-0 flex-col gap-8 px-[var(--page-gutter)] py-8">
       <h1 className="font-display text-h1">Settings</h1>
       {GROUPS.map((group) => {
         const items = visibleItems.filter((item) => item.group === group.key);

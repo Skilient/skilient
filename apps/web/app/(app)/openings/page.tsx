@@ -29,7 +29,7 @@ export default async function OpeningsPage() {
   const cards = overview ? gridOrder(overview.cards) : [];
 
   return (
-    <main className="mx-auto flex w-full max-w-page flex-col gap-6 px-[var(--page-gutter)] py-8" data-testid="openings-page">
+    <main className="mx-auto flex w-full max-w-page min-w-0 flex-col gap-6 px-[var(--page-gutter)] py-6 sm:py-8" data-testid="openings-page">
       <header className="flex flex-col gap-1">
         <h1 className="text-h1">Openings</h1>
         <p className="max-w-prose text-body text-text-secondary">

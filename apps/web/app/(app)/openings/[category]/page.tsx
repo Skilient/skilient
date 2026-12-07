@@ -52,7 +52,7 @@ export default async function OpeningsCategoryPage({ params, searchParams }: Pag
     const week = await getThisWeek();
     const quiet = !week.posts.length && !week.events.length && !week.inductions.length && !week.ventures.length;
     return (
-      <main className="mx-auto flex w-full max-w-[760px] flex-col gap-6 px-[var(--page-gutter)] py-8" data-testid="this-week">
+      <main className="mx-auto flex w-full max-w-[760px] min-w-0 flex-col gap-6 px-[var(--page-gutter)] py-8" data-testid="this-week">
         {heading}
         {week.builtLabel ? <p className="neu-mono text-caption text-text-secondary">{week.builtLabel}</p> : null}
         {quiet ? (
@@ -141,7 +141,7 @@ export default async function OpeningsCategoryPage({ params, searchParams }: Pag
   const filtered = filters.q !== "" || filters.matched;
 
   return (
-    <main className="mx-auto flex w-full max-w-[760px] flex-col gap-5 px-[var(--page-gutter)] py-8" data-testid="openings-category">
+    <main className="mx-auto flex w-full max-w-[760px] min-w-0 flex-col gap-5 px-[var(--page-gutter)] py-8" data-testid="openings-category">
       {heading}
       {data.total > 0 || filtered ? <OpeningsFilters base={categoryHref(category)} state={filters} showMatch={MATCHABLE.includes(category)} /> : null}
       {data.items.length === 0 ? (

@@ -56,7 +56,7 @@ function AccountMenu() {
         <Avatar name={user.fullName} src={user.avatarUrl} size="sm" decorative />
       </button>
       {open ? (
-        <div id={id} className="absolute top-13 right-0 z-40 flex w-64 flex-col gap-1 rounded-lg bg-bg-elevated p-2 shadow-[var(--raised-l)]">
+        <div id={id} className="absolute top-13 right-0 z-40 flex w-64 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-lg bg-bg-elevated p-2 shadow-[var(--raised-l)]">
           <p className="truncate px-3 pt-2 pb-1 text-body font-semibold">{user.fullName}</p>
           <Link href={(user.username ? `/profile/${user.username}` : "/me") as Route} className="flex min-h-11 items-center gap-2 rounded-md px-3 hover:bg-bg-subtle">
             <User aria-hidden weight="bold" className="size-5" /> Your profile
@@ -90,8 +90,8 @@ function AccountMenu() {
 export function TopBar() {
   const { notifications } = useNavBadges();
   return (
-    <header className="sticky top-0 z-20 bg-bg-page/90 backdrop-blur-md md:static md:bg-transparent md:backdrop-blur-none">
-      <div className="flex min-h-16 items-center gap-3 px-[var(--page-gutter)] py-2">
+    <header className="sticky top-0 z-20 max-w-full bg-bg-page/90 backdrop-blur-md md:static md:bg-transparent md:backdrop-blur-none">
+      <div className="flex min-h-14 items-center gap-2 px-[var(--page-gutter)] py-1.5 sm:gap-3 md:min-h-16 md:py-2">
         <Link href="/feed" aria-label="Skilient home" className="inline-flex size-10 shrink-0 items-center justify-center rounded-full md:hidden">
           <Image src="/brand/skilient-icon.svg" alt="" width={28} height={28} className="size-7 dark:hidden" />
           <Image src="/brand/skilient-icon-white.svg" alt="" width={28} height={28} className="hidden size-7 dark:block" />

@@ -31,7 +31,7 @@ function Chip({ to, active, children }: { to: Route; active: boolean; children: 
       href={to}
       aria-current={active ? "true" : undefined}
       className={cn(
-        "inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-body-sm font-semibold transition-shadow duration-[140ms] ease-out",
+        "inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 py-1.5 text-body-sm font-semibold transition-shadow duration-[140ms] ease-out",
         active ? "bg-bg-surface text-text-primary shadow-[var(--pressed-s)]" : "text-text-secondary shadow-[var(--raised-s)] hover:text-text-primary",
       )}
     >
@@ -56,7 +56,7 @@ export default async function VenturesPage({ searchParams }: PageProps<"/venture
   const filtered = p.status || p.open || p.mine;
 
   return (
-    <main className="mx-auto flex max-w-[960px] flex-col gap-6 px-[var(--page-gutter)] py-8">
+    <main className="mx-auto flex w-full max-w-[960px] min-w-0 flex-col gap-6 px-[var(--page-gutter)] py-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-h1">Ventures</h1>

@@ -31,7 +31,7 @@ export default async function ProfileLayout({ params, children }: LayoutProps<"/
   if (lookup.kind === "not-found") notFound();
   if (lookup.kind === "rate-limited") {
     return (
-      <main className="mx-auto max-w-[680px] px-[var(--page-gutter)] py-10">
+      <main className="mx-auto w-full max-w-[680px] min-w-0 px-[var(--page-gutter)] py-10">
         <EmptyState
           title="That's a lot of profiles for one day"
           description="To protect students from scraping, you can open 300 profiles a day. Try again tomorrow."
@@ -43,7 +43,7 @@ export default async function ProfileLayout({ params, children }: LayoutProps<"/
     const { card } = lookup;
     const [relation, tiers] = await Promise.all([getFriendshipState(card.username), getTiers([card.userId])]);
     return (
-      <main className="mx-auto flex max-w-[680px] flex-col gap-6 px-[var(--page-gutter)] py-8">
+      <main className="mx-auto flex w-full max-w-[680px] min-w-0 flex-col gap-6 px-[var(--page-gutter)] py-8">
         <ProfileHeader
           fullName={card.fullName}
           username={card.username}
@@ -114,7 +114,7 @@ export default async function ProfileLayout({ params, children }: LayoutProps<"/
       />
     );
     return (
-      <main className="mx-auto flex max-w-[680px] flex-col gap-6 px-[var(--page-gutter)] py-8">
+      <main className="mx-auto flex w-full max-w-[680px] min-w-0 flex-col gap-6 px-[var(--page-gutter)] py-8">
         <ProfileViewAs
           visibility={profile.visibility}
           ownerHeader={ownerHeader}
@@ -129,7 +129,7 @@ export default async function ProfileLayout({ params, children }: LayoutProps<"/
   }
 
   return (
-    <main className="mx-auto flex max-w-[680px] flex-col gap-6 px-[var(--page-gutter)] py-8">
+    <main className="mx-auto flex w-full max-w-[680px] min-w-0 flex-col gap-6 px-[var(--page-gutter)] py-8">
       <ProfileHeader
         fullName={profile.fullName}
         username={profile.username}
@@ -144,7 +144,7 @@ export default async function ProfileLayout({ params, children }: LayoutProps<"/
         actions={relationActions(profile.userId, profile.username, profile.fullName, relation)}
       />
       <ProfileTabs username={profile.username} />
-      <div>{children}</div>
+      <div className="min-w-0">{children}</div>
     </main>
   );
 }

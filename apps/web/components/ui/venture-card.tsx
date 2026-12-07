@@ -43,7 +43,7 @@ export function TeamTray({
   const total = members.length + extra;
   const holes = Math.min(open, 4);
   return (
-    <div className={cn("neu-well-s inline-flex items-center gap-1 rounded-full p-1.5 pr-3", className)} data-testid="team-tray">
+    <div className={cn("neu-well-s inline-flex max-w-full flex-wrap items-center gap-1 rounded-full p-1.5 pr-3", className)} data-testid="team-tray">
       <span className="flex items-center">
         {shown.map((m, i) => (
           <span key={`${m.name}-${i}`} className={cn("relative", i > 0 && "-ml-2")} style={{ zIndex: shown.length - i }} title={m.role ? `${m.name} · ${m.role}` : m.name}>
@@ -103,22 +103,22 @@ export function VentureCard({
   const others = members.length - 1 + extra;
   const byline = lead ? (others > 0 ? `${lead.name} and ${others} ${others === 1 ? "other" : "others"}` : lead.name) : null;
   return (
-    <article className={cn("neu-tile relative flex flex-col overflow-hidden", className)}>
+    <article className={cn("neu-tile relative flex min-w-0 flex-col overflow-hidden", className)}>
       <span aria-hidden className={cn("h-2 w-full", band[tone])} />
-      <div className="flex flex-1 flex-col gap-3 p-5">
+      <div className="flex min-w-0 flex-1 flex-col gap-3 p-5">
         <div className="flex flex-wrap items-center gap-2">
           {kind ? <span className="neu-mono text-text-secondary">{kind}</span> : null}
           {status}
         </div>
-        <h3 className="text-h4 text-text-primary">
+        <h3 className="text-h4 break-words text-text-primary">
           <Link href={href as Route} className="underline-offset-4 hover:underline">
             {title}
           </Link>
         </h3>
-        {byline ? <p className="text-body-sm text-text-secondary">{byline}</p> : null}
+        {byline ? <p className="text-body-sm break-words text-text-secondary">{byline}</p> : null}
         <TeamTray members={members} open={open} extra={extra} />
-        {highlight ? <div className="neu-well-s px-4 py-3 text-body-sm text-text-primary">{highlight}</div> : null}
-        <div className="proof-line mt-auto justify-between">
+        {highlight ? <div className="neu-well-s px-4 py-3 text-body-sm break-words text-text-primary">{highlight}</div> : null}
+        <div className="proof-line mt-auto flex-wrap justify-between">
           <span className="neu-mono text-text-secondary">{lastActive ?? ""}</span>
           {action}
         </div>

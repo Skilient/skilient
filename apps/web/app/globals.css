@@ -155,11 +155,13 @@
     font-size: 93.75%;
     line-height: 1.6;
     -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
   }
 
   body {
     background-color: var(--bg-page);
     color: var(--text-primary);
+    overflow-x: clip;
   }
 
   /* /ops keeps PRD 9 (decision 15): the scope re-declares the font and the ground it inherits. */

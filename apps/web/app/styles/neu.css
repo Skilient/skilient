@@ -110,9 +110,11 @@
   .neu-btn {
     display: inline-flex;
     min-height: 3rem;
+    max-width: 100%;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
+    padding-block: 0.5rem;
     padding-inline: 1.5rem;
     border-radius: 999px;
     background: var(--signal);
@@ -133,9 +135,11 @@
   .neu-btn-2 {
     display: inline-flex;
     min-height: 3rem;
+    max-width: 100%;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
+    padding-block: 0.5rem;
     padding-inline: 1.5rem;
     border-radius: 999px;
     background: var(--surface);
@@ -167,8 +171,10 @@
   .neu-btn-3 {
     display: inline-flex;
     min-height: 2.75rem;
+    max-width: 100%;
     align-items: center;
     gap: 0.375rem;
+    padding-block: 0.5rem;
     padding-inline: 1rem;
     border: 1px solid var(--border-strong);
     border-radius: 999px;
@@ -190,6 +196,8 @@
   /* Tabs as an inset track; the active tab is raised out of it. */
   .neu-track {
     display: inline-flex;
+    max-width: 100%;
+    overflow-x: auto;
     gap: 4px;
     padding: 5px;
     border-radius: 999px;
@@ -199,8 +207,10 @@
   .neu-track > :is(a, button) {
     display: inline-flex;
     min-height: 2.5rem;
+    flex-shrink: 0;
     align-items: center;
     gap: 0.375rem;
+    padding-block: 0.375rem;
     padding-inline: 1rem;
     border-radius: 999px;
     font-weight: 600;

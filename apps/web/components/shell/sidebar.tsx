@@ -1,5 +1,6 @@
 "use client";
 
+import { SidebarSimple } from "@phosphor-icons/react/dist/ssr";
 import type { Route } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -8,12 +9,28 @@ import { SignOutButton } from "@/components/auth/sign-out-button";
 import { useCurrentUser } from "@/components/providers/current-user-provider";
 import { BadgePill } from "@/components/shell/badge-pill";
 import { useNavBadges } from "@/components/shell/nav-badges";
+import { toggleSidebarExpanded, useSidebarExpanded } from "@/components/shell/sidebar-state";
 import { Avatar, Tooltip } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { activeLevel, currentPlace, isActive, levelGroups, PRIMARY_NAV, SECONDARY_NAV, type NavItem, type NavLevel } from "@/lib/nav";
+import { activeLevel, ALL_NAV, currentPlace, isActive, levelGroups, type NavItem, type NavLevel } from "@/lib/nav";
 
-/** One place on the rail: raised at rest, pressed in when you are there (with a filled icon and a label change). */
-function RailLink({ item, pathname }: { item: NavItem; pathname: string }) {
+/** Grouped rail sections (UX-088): Do, Proof, and People, using the shared nav config. */
+const RAIL_GROUP_KEYS: { id: string; heading: string; keys: readonly string[] }[] = [
+  { id: "rail-do", heading: "Do", keys: ["home", "openings", "ventures", "chat"] },
+  { id: "rail-proof", heading: "Proof", keys: ["me", "swaps", "leaderboard"] },
+  { id: "rail-people", heading: "People", keys: ["societies", "events", "explore", "friends", "notifications", "feedback"] },
+];
+
+const NAV_BY_KEY = new Map(ALL_NAV.map((item) => [item.key, item]));
+
+export const RAIL_GROUPS: { id: string; heading: string; items: NavItem[] }[] = RAIL_GROUP_KEYS.map((g) => ({
+  id: g.id,
+  heading: g.heading,
+  items: g.keys.map((k) => NAV_BY_KEY.get(k)).filter((item): item is NavItem => Boolean(item)),
+}));
+
+/** One place on the rail: raised at rest, pressed in when you are there, always carrying a visible label (UX-088). */
+function RailLink({ item, pathname, expanded }: { item: NavItem; pathname: string; expanded: boolean }) {
   const badges = useNavBadges();
   const count = item.badge ? badges[item.badge] : 0;
   const active = isActive(item, pathname);
@@ -22,24 +39,30 @@ function RailLink({ item, pathname }: { item: NavItem; pathname: string }) {
     item.key === "feedback" && pathname && pathname !== "/feedback"
       ? (`/feedback?from=${encodeURIComponent(pathname)}` as Route)
       : (item.href as Route);
+  const srSuffix = item.badge === "notifications" || item.badge === "chat" ? "unread" : "waiting";
+
   return (
-    <li>
-      <Tooltip label={item.label} description={item.description} placement="right" className="block">
+    <li className="w-full">
+      <Tooltip label={item.label} description={item.description} placement="right" className="block w-full">
         <Link
           href={href}
           aria-current={active ? "page" : undefined}
-          aria-label={count > 0 ? `${item.label}, ${count} ${item.badge === "notifications" || item.badge === "chat" ? "unread" : "waiting"}` : item.label}
           data-tour={`nav-${item.key}`}
           data-testid={`nav-${item.key}`}
           className={cn(
-            "relative flex size-12 flex-col items-center [@media(max-height:880px)]:size-10 justify-center rounded-[14px] transition-shadow duration-[140ms] ease-out",
+            "relative flex w-full rounded-[14px] transition-shadow duration-[140ms] ease-out",
+            expanded
+              ? "min-h-10 items-center gap-2.5 px-3 py-1.5 text-left text-body-sm font-semibold"
+              : "min-h-12 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-center text-[0.6875rem] leading-tight font-semibold",
             active ? "bg-bg-surface text-[var(--signal-ink)] shadow-[var(--pressed)]" : "text-text-secondary shadow-[var(--raised-s)] hover:text-text-primary",
           )}
         >
-          <Icon aria-hidden weight={active ? "fill" : "bold"} className="size-6 shrink-0" />
+          <Icon aria-hidden weight={active ? "fill" : "bold"} className={cn("shrink-0", expanded ? "size-5" : "size-5")} />
+          <span className={cn("min-w-0", expanded ? "flex-1 truncate" : "max-w-full truncate")}>{item.label}</span>
           <BadgePill
             count={count}
-            className="absolute -top-1.5 -right-1.5"
+            srSuffix={srSuffix}
+            className={expanded ? "shrink-0" : "absolute -top-1 -right-1"}
             testId={item.key === "notifications" ? "notification-count" : `${item.key}-badge`}
           />
         </Link>
@@ -69,7 +92,7 @@ function LevelGroup({ id, heading, levels, active }: { id: string; heading: stri
                 aria-current={on ? "page" : undefined}
                 className={cn(
                   // Short laptop screens get tighter rows, so Me's ten levels fit without scrolling the panel.
-                  "flex min-h-10 items-center gap-2 rounded-[12px] px-3 text-body-sm font-semibold transition-shadow duration-[140ms] ease-out [@media(max-height:880px)]:min-h-8",
+                  "flex min-h-10 items-center gap-2 rounded-[12px] px-3 py-1.5 text-body-sm font-semibold transition-shadow duration-[140ms] ease-out [@media(max-height:880px)]:min-h-8",
                   on ? "bg-bg-surface text-text-primary shadow-[var(--pressed-s)]" : "text-text-secondary hover:text-text-primary hover:shadow-[var(--raised-s)]",
                 )}
               >
@@ -86,39 +109,69 @@ function LevelGroup({ id, heading, levels, active }: { id: string; heading: stri
 }
 
 /**
- * The two-tier sidebar (the brief §3 "Shell", phase 14): a raised rail of places (72 px, also the
- * tablet's whole sidebar) plus, from 1024 px, the levels inside the place you are in. Hidden on
- * phones, which get the dock.
+ * The two-tier sidebar (the brief §3 "Shell", phase 14, UX-088): a grouped, labeled rail of places
+ * (Do / Proof / People, with a persisted Compact / Expanded toggle) plus, from 1024 px, the levels
+ * inside the place you are in. Hidden on phones, which get the dock.
  */
 export function Sidebar() {
   const user = useCurrentUser();
   const pathname = usePathname();
+  const expanded = useSidebarExpanded();
   const place = currentPlace(pathname);
   const level = place ? activeLevel(place, pathname) : null;
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden md:flex" aria-label="Sidebar">
-      {/* Short laptop screens (≤ 880 px tall) get 40 px buttons and tighter gaps, so all 13 fit without a cut-off
-          last item (design gates 2026-11-04); the list still scrolls below that. */}
-      <div className="flex w-[76px] flex-col items-center gap-4 bg-bg-surface py-4 [@media(max-height:880px)]:gap-2 [@media(max-height:880px)]:py-3 shadow-[var(--raised-m)]">
-        <Link href="/feed" aria-label="Skilient home" className="flex size-11 items-center justify-center rounded-full">
-          <Image src="/brand/skilient-icon.svg" alt="" width={28} height={28} className="size-7 dark:hidden" />
-          <Image src="/brand/skilient-icon-white.svg" alt="" width={28} height={28} className="hidden size-7 dark:block" />
-        </Link>
-        <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col items-center gap-4 overflow-y-auto [@media(max-height:880px)]:gap-2 px-2 pt-1 pb-2">
-          <ul className="flex flex-col gap-3 [@media(max-height:880px)]:gap-2">
-            {PRIMARY_NAV.map((item) => (
-              <RailLink key={item.key} item={item} pathname={pathname} />
-            ))}
-          </ul>
-          <span aria-hidden className="neu-hole h-1 w-8 shrink-0" />
-          <ul className="flex flex-col gap-3 [@media(max-height:880px)]:gap-2">
-            {SECONDARY_NAV.map((item) => (
-              <RailLink key={item.key} item={item} pathname={pathname} />
-            ))}
-          </ul>
+      <div
+        className={cn(
+          "flex flex-col gap-3 bg-bg-surface py-3 shadow-[var(--raised-m)] transition-[width] duration-[140ms] ease-out",
+          expanded ? "w-[176px] px-2.5" : "w-[88px] items-center px-1.5",
+        )}
+        data-expanded={expanded ? "true" : "false"}
+      >
+        <div className={cn("flex w-full items-center", expanded ? "justify-between px-1" : "flex-col gap-2")}>
+          <Link href="/feed" aria-label="Skilient home" className="flex size-10 items-center justify-center rounded-full">
+            <Image src="/brand/skilient-icon.svg" alt="" width={28} height={28} className="size-7 dark:hidden" />
+            <Image src="/brand/skilient-icon-white.svg" alt="" width={28} height={28} className="hidden size-7 dark:block" />
+          </Link>
+          <button
+            type="button"
+            onClick={toggleSidebarExpanded}
+            aria-pressed={expanded}
+            aria-label={expanded ? "Use compact navigation labels" : "Expand navigation labels"}
+            data-testid="sidebar-rail-toggle"
+            className={cn(
+              "inline-flex min-h-8 items-center justify-center gap-1 rounded-full px-2 py-1 text-[0.6875rem] font-semibold text-text-secondary shadow-[var(--raised-s)] hover:text-text-primary active:shadow-[var(--pressed-s)]",
+              expanded && "px-2.5",
+            )}
+          >
+            <SidebarSimple aria-hidden weight="bold" className="size-3.5 shrink-0" />
+            <span>{expanded ? "Compact" : "Expand"}</span>
+          </button>
+        </div>
+
+        <nav aria-label="Main" className="flex min-h-0 w-full flex-1 flex-col gap-3 overflow-y-auto px-0.5 pt-1 pb-2">
+          {RAIL_GROUPS.map((group, idx) => (
+            <div key={group.id} className="flex w-full flex-col gap-1.5">
+              {idx > 0 ? <span aria-hidden className="neu-hole mx-auto h-0.5 w-8 shrink-0" /> : null}
+              <p
+                id={group.id}
+                className={cn(
+                  "text-[0.6875rem] font-semibold tracking-wider text-text-secondary uppercase",
+                  expanded ? "px-2.5 text-left" : "text-center",
+                )}
+              >
+                {group.heading}
+              </p>
+              <ul aria-labelledby={group.id} className="flex w-full flex-col gap-1.5">
+                {group.items.map((item) => (
+                  <RailLink key={item.key} item={item} pathname={pathname} expanded={expanded} />
+                ))}
+              </ul>
+            </div>
+          ))}
         </nav>
       </div>
-      <div className="hidden w-[208px] flex-col gap-4 px-3 py-4 lg:flex" data-testid="sidebar-levels">
+      <div className="hidden w-[200px] flex-col gap-4 px-3 py-4 lg:flex" data-testid="sidebar-levels">
         {place ? (
           // One panel for the place you are in: its name, what it is for, then its levels under
           // headings (2026-11-15: a bare list beside the rail read as stranded).

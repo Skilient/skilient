@@ -30,7 +30,7 @@ export function ProfileViewAs({
   const isFull = canAudienceViewFullProfile(visibility, audience);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-6">
       <div
         className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-default bg-bg-surface px-3 py-2"
         data-testid="profile-view-as"
@@ -49,9 +49,9 @@ export function ProfileViewAs({
                 aria-pressed={active}
                 onClick={() => setAudience(opt.value)}
                 className={cn(
-                  "min-h-8 rounded-full px-3 text-body-sm font-semibold transition-colors",
+                  "min-h-8 rounded-full px-3 py-1 text-body-sm font-semibold transition-colors",
                   active
-                    ? "bg-primary text-primary-ink"
+                    ? "bg-primary text-text-on-primary"
                     : "text-text-secondary hover:bg-bg-subtle hover:text-text-primary",
                 )}
               >
@@ -94,13 +94,13 @@ export function ProfileViewAs({
         <>
           {ownerHeader}
           {tabs}
-          <div>{children}</div>
+          <div className="min-w-0">{children}</div>
         </>
       ) : isFull ? (
         <>
           {visitorHeader}
           {tabs}
-          <div>{children}</div>
+          <div className="min-w-0">{children}</div>
         </>
       ) : (
         restrictedHeader

@@ -308,17 +308,17 @@ function StepperForm({
   const field = (name: string) => (fields[name] ? <FieldError>{fields[name]}</FieldError> : null);
 
   return (
-    <form method="post" noValidate className="flex flex-col gap-5" onSubmit={(e) => e.preventDefault()} aria-label="Event" data-testid="event-stepper">
+    <form method="post" noValidate className="flex min-w-0 flex-col gap-5" onSubmit={(e) => e.preventDefault()} aria-label="Event" data-testid="event-stepper">
       <Stepper steps={STEPS} current={step} />
       {error ? <FormAlert>{error}</FormAlert> : null}
       {editingLive ? <p className="text-body-sm text-text-secondary">This event is published. Changing the time or place tells everyone registered.</p> : null}
 
       {step === 0 ? (
-        <fieldset className="neu-card flex flex-col gap-4 p-5">
+        <fieldset className="neu-card flex min-w-0 flex-col gap-4 p-4 sm:p-5">
           <legend className="sr-only">Basics</legend>
-          <div className="flex flex-col gap-1.5">
+          <div className="flex min-w-0 flex-col gap-1.5">
             <Label htmlFor={`${id}-type`}>Type</Label>
-            <select id={`${id}-type`} value={d.type} onChange={(e) => set("type", e.target.value)} className={cn(controlBase, "h-10")}>
+            <select id={`${id}-type`} value={d.type} onChange={(e) => set("type", e.target.value)} className={cn(controlBase, "min-h-10 py-1.5")}>
               {EVENT_TYPES.map((t) => (
                 <option key={t.value} value={t.value}>
                   {t.label}
@@ -341,41 +341,41 @@ function StepperForm({
               // eslint-disable-next-line @next/next/no-img-element -- preview of the uploaded cover
               <img src={d.coverUrl} alt="" className="h-32 w-full max-w-md rounded-lg object-cover" />
             ) : null}
-            <input id={`${id}-cover`} type="file" accept="image/jpeg,image/png,image/webp" className="text-body-sm" disabled={uploading} onChange={(e) => void addCover(e.target.files?.[0])} />
+            <input id={`${id}-cover`} type="file" accept="image/jpeg,image/png,image/webp" className="w-full max-w-full text-body-sm" disabled={uploading} onChange={(e) => void addCover(e.target.files?.[0])} />
             {fields.cover ? <FieldError>{fields.cover}</FieldError> : <HelperText>{uploading ? "Uploading…" : "Wide images work best. JPEG, PNG or WebP up to 5 MB."}</HelperText>}
           </div>
         </fieldset>
       ) : null}
 
       {step === 1 ? (
-        <fieldset className="neu-card flex flex-col gap-4 p-5">
+        <fieldset className="neu-card flex min-w-0 flex-col gap-4 p-4 sm:p-5">
           <legend className="sr-only">When and where</legend>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
+            <div className="flex min-w-0 flex-col gap-1.5">
               <Label htmlFor={`${id}-loc`}>Place</Label>
               <Input id={`${id}-loc`} value={d.location} maxLength={200} onChange={(e) => set("location", e.target.value)} placeholder="Auditorium, Block C" aria-invalid={Boolean(fields.location)} />
               {field("location")}
             </div>
-            <div className="flex flex-col gap-1.5">
+            <div className="flex min-w-0 flex-col gap-1.5">
               <Label htmlFor={`${id}-link`}>Or a link (online)</Label>
               <Input id={`${id}-link`} type="url" inputMode="url" placeholder="https://" value={d.link} onChange={(e) => set("link", e.target.value)} />
               {field("link")}
             </div>
           </div>
-          <fieldset className="flex flex-col gap-3">
+          <fieldset className="flex min-w-0 flex-col gap-3">
             <legend className="text-label text-text-secondary uppercase">Sessions</legend>
             <HelperText>One session for a single talk; several for a multi-day event. Check-in counts each session.</HelperText>
             {d.sessions.map((s, i) => (
-              <div key={i} className="neu-tile grid gap-2 p-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
-                <div className="flex flex-col gap-1">
+              <div key={i} className="neu-tile grid min-w-0 gap-2 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+                <div className="flex min-w-0 flex-col gap-1">
                   <Label htmlFor={`${id}-s${i}-t`}>Session {i + 1} name (optional)</Label>
                   <Input id={`${id}-s${i}-t`} value={s.title} maxLength={80} onChange={(e) => set("sessions", d.sessions.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
                 </div>
-                <div className="flex flex-col gap-1">
+                <div className="flex min-w-0 flex-col gap-1">
                   <Label htmlFor={`${id}-s${i}-a`}>Starts</Label>
                   <Input id={`${id}-s${i}-a`} type="datetime-local" value={s.startsAt} onChange={(e) => set("sessions", d.sessions.map((x, j) => (j === i ? { ...x, startsAt: e.target.value } : x)))} />
                 </div>
-                <div className="flex flex-col gap-1">
+                <div className="flex min-w-0 flex-col gap-1">
                   <Label htmlFor={`${id}-s${i}-b`}>Ends</Label>
                   <Input id={`${id}-s${i}-b`} type="datetime-local" value={s.endsAt} onChange={(e) => set("sessions", d.sessions.map((x, j) => (j === i ? { ...x, endsAt: e.target.value } : x)))} />
                 </div>
@@ -398,15 +398,15 @@ function StepperForm({
       ) : null}
 
       {step === 2 ? (
-        <fieldset className="neu-card flex flex-col gap-4 p-5">
+        <fieldset className="neu-card flex min-w-0 flex-col gap-4 p-4 sm:p-5">
           <legend className="sr-only">Tickets</legend>
           {d.tickets.map((t, i) => (
-            <div key={i} className="neu-tile grid gap-2 p-3 sm:grid-cols-[2fr_1fr_auto_1fr_auto] sm:items-end">
-              <div className="flex flex-col gap-1">
+            <div key={i} className="neu-tile grid min-w-0 gap-2 p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto_minmax(0,1fr)_auto] sm:items-end">
+              <div className="flex min-w-0 flex-col gap-1">
                 <Label htmlFor={`${id}-t${i}-n`}>Ticket type {i + 1}</Label>
                 <Input id={`${id}-t${i}-n`} value={t.name} maxLength={60} onChange={(e) => set("tickets", d.tickets.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
               </div>
-              <div className="flex flex-col gap-1">
+              <div className="flex min-w-0 flex-col gap-1">
                 <Label htmlFor={`${id}-t${i}-c`}>Seats</Label>
                 <Input
                   id={`${id}-t${i}-c`}
@@ -417,11 +417,11 @@ function StepperForm({
                   onChange={(e) => set("tickets", d.tickets.map((x, j) => (j === i ? { ...x, capacity: Number(e.target.value) || 1 } : x)))}
                 />
               </div>
-              <label className="flex h-10 items-center gap-2 text-body-sm">
+              <label className="flex min-h-10 items-center gap-2 text-body-sm">
                 <Checkbox checked={t.paid} onCheckedChange={(v) => set("tickets", d.tickets.map((x, j) => (j === i ? { ...x, paid: v === true } : x)))} />
                 Paid
               </label>
-              <div className="flex flex-col gap-1">
+              <div className="flex min-w-0 flex-col gap-1">
                 <Label htmlFor={`${id}-t${i}-p`}>Price (PKR)</Label>
                 <Input
                   id={`${id}-t${i}-p`}
@@ -456,7 +456,7 @@ function StepperForm({
               <div className="flex flex-wrap items-end gap-3">
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor={`${id}-refund`}>Refunds</Label>
-                  <select id={`${id}-refund`} value={d.refundPolicy} onChange={(e) => set("refundPolicy", e.target.value as EventDraft["refundPolicy"])} className={cn(controlBase, "h-10")}>
+                  <select id={`${id}-refund`} value={d.refundPolicy} onChange={(e) => set("refundPolicy", e.target.value as EventDraft["refundPolicy"])} className={cn(controlBase, "min-h-10 py-1.5")}>
                     <option value="none">No refunds</option>
                     <option value="until">Refund until some days before</option>
                   </select>
@@ -475,9 +475,9 @@ function StepperForm({
       ) : null}
 
       {step === 3 ? (
-        <fieldset className="neu-card flex flex-col gap-4 p-5">
+        <fieldset className="neu-card flex min-w-0 flex-col gap-4 p-4 sm:p-5">
           <legend className="sr-only">Who can come</legend>
-          <fieldset className="flex flex-col gap-2">
+          <fieldset className="flex min-w-0 flex-col gap-2">
             <legend className="text-label text-text-secondary uppercase">Eligibility</legend>
             {(
               [
@@ -504,7 +504,7 @@ function StepperForm({
                     if (!picked || d.departments.includes(picked)) return;
                     set("departments", [...d.departments, picked]);
                   }}
-                  className={cn(controlBase, "h-10")}
+                  className={cn(controlBase, "min-h-10 py-1.5")}
                   data-testid="department-picker"
                 >
                   <option value="">{availableDepartments.length ? "Add a department…" : "All departments selected"}</option>
@@ -583,23 +583,23 @@ function StepperForm({
       ) : null}
 
       {step === 4 ? (
-        <fieldset className="neu-card flex flex-col gap-4 p-5">
+        <fieldset className="neu-card flex min-w-0 flex-col gap-4 p-4 sm:p-5">
           <legend className="sr-only">Registration form</legend>
           <p className="text-body-sm text-text-secondary">Up to 8 questions. Ask only what you need; answers are visible to the society&apos;s officers.</p>
           {d.questions.map((q, i) => (
-            <div key={i} className="neu-tile flex flex-col gap-2 p-3">
-              <div className="grid gap-2 sm:grid-cols-[2fr_1fr_auto] sm:items-end">
-                <div className="flex flex-col gap-1">
+            <div key={i} className="neu-tile flex min-w-0 flex-col gap-2 p-3">
+              <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] sm:items-end">
+                <div className="flex min-w-0 flex-col gap-1">
                   <Label htmlFor={`${id}-q${i}`}>Question {i + 1}</Label>
                   <Input id={`${id}-q${i}`} value={q.label} maxLength={200} onChange={(e) => set("questions", d.questions.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
                 </div>
-                <div className="flex flex-col gap-1">
+                <div className="flex min-w-0 flex-col gap-1">
                   <Label htmlFor={`${id}-q${i}-k`}>Answer</Label>
                   <select
                     id={`${id}-q${i}-k`}
                     value={q.kind}
                     onChange={(e) => set("questions", d.questions.map((x, j) => (j === i ? { ...x, kind: e.target.value } : x)))}
-                    className={cn(controlBase, "h-10")}
+                    className={cn(controlBase, "min-h-10 py-1.5")}
                   >
                     {QUESTION_KINDS.map((k) => (
                       <option key={k.value} value={k.value}>
@@ -636,10 +636,10 @@ function StepperForm({
       ) : null}
 
       {step === 5 ? (
-        <fieldset className="neu-card flex flex-col gap-4 p-5">
+        <fieldset className="neu-card flex min-w-0 flex-col gap-4 p-4 sm:p-5">
           <legend className="sr-only">Record</legend>
           <p className="text-body-sm text-text-secondary">What attendees can earn on their Record after close-out. Attendance never adds rank.</p>
-          <fieldset className="flex flex-col gap-2">
+          <fieldset className="flex min-w-0 flex-col gap-2">
             <legend className="text-label text-text-secondary uppercase">Record entries</legend>
             {RECORD_KINDS.map((k) => (
               <label key={k.value} className="flex items-start gap-2 text-body">
@@ -662,7 +662,7 @@ function StepperForm({
             {field("record")}
           </fieldset>
           {d.recordKinds.includes("completed") ? (
-            <div className="flex w-56 flex-col gap-1.5">
+            <div className="flex w-full max-w-56 flex-col gap-1.5">
               <Label htmlFor={`${id}-cmin`}>Sessions needed to complete</Label>
               <Input id={`${id}-cmin`} type="number" min={1} max={20} value={d.completedMin ?? d.sessions.length} onChange={(e) => set("completedMin", Number(e.target.value) || 1)} />
             </div>
@@ -680,18 +680,18 @@ function StepperForm({
       ) : null}
 
       {step === 6 ? (
-        <section className="neu-card flex flex-col gap-3 p-5" aria-label="Review">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-body-sm">
+        <section className="neu-card flex min-w-0 flex-col gap-3 p-4 sm:p-5" aria-label="Review">
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-body-sm">
             <dt className="text-text-secondary">Event</dt>
-            <dd className="font-semibold">
+            <dd className="min-w-0 font-semibold break-words">
               {d.title || "Untitled"} · {eventTypeLabel(d.type)}
             </dd>
             <dt className="text-text-secondary">Where</dt>
-            <dd>{d.location || d.link || "Not set"}</dd>
+            <dd className="min-w-0 break-words [overflow-wrap:anywhere]">{d.location || d.link || "Not set"}</dd>
             <dt className="text-text-secondary">Sessions</dt>
-            <dd className="neu-mono">{d.sessions.map((s) => s.startsAt.replace("T", " ")).join(" · ") || "Not set"}</dd>
+            <dd className="neu-mono min-w-0 break-words">{d.sessions.map((s) => s.startsAt.replace("T", " ")).join(" · ") || "Not set"}</dd>
             <dt className="text-text-secondary">Tickets</dt>
-            <dd>{d.tickets.map((t) => `${t.name} (${t.capacity}, ${t.paid ? pkr(t.price) : "free"})`).join(" · ")}</dd>
+            <dd className="min-w-0 break-words">{d.tickets.map((t) => `${t.name} (${t.capacity}, ${t.paid ? pkr(t.price) : "free"})`).join(" · ")}</dd>
             {anyPaid ? (
               <>
                 <dt className="text-text-secondary">Refund policy</dt>

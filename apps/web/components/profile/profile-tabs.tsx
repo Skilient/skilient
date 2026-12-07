@@ -16,8 +16,8 @@ export function ProfileTabs({ username }: { username: string }) {
     { href: `${base}/activity`, label: "Activity" },
   ];
   return (
-    <nav aria-label="Profile sections" className="border-b border-border-default">
-      <ul className="-mb-px flex gap-1 overflow-x-auto">
+    <nav aria-label="Profile sections" className="max-w-full border-b border-border-default">
+      <ul className="-mb-px flex flex-wrap gap-1">
         {tabs.map((t) => {
           const active = pathname === t.href;
           return (
@@ -26,7 +26,7 @@ export function ProfileTabs({ username }: { username: string }) {
                 href={t.href as Route}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "inline-flex h-11 items-center border-b-2 px-3 text-body font-semibold whitespace-nowrap transition-colors duration-[120ms]",
+                  "inline-flex min-h-11 items-center border-b-2 px-3 py-2 text-body font-semibold whitespace-nowrap transition-colors duration-[120ms]",
                   active ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary",
                 )}
               >

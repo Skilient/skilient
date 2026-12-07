@@ -43,7 +43,7 @@ export default async function NewEventPage({ params, searchParams }: PageProps<"
   const usedDepts = (deptReply?.usedDepartments ?? []).map((d) => d.trim()).filter(Boolean);
   const departmentOptions = uniDepts.length > 0 ? [...new Set([...uniDepts, ...usedDepts])].sort((a, b) => a.localeCompare(b)) : [...new Set([...DEPARTMENTS, ...usedDepts])];
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-[var(--page-gutter)] py-6">
+    <main className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-6 px-[var(--page-gutter)] py-6">
       <Link href={`/societies/${slug}` as Route} className="inline-flex items-center gap-1 text-body-sm font-semibold underline-offset-4 hover:underline">
         <ArrowLeft aria-hidden weight="bold" className="size-4" />
         {s.name}

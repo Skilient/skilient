@@ -31,7 +31,7 @@ export function RecordEntry({
   className?: string;
 }) {
   return (
-    <li className={cn("grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-b border-border-muted py-4 last:border-b-0", className)} data-testid="record-entry">
+    <li className={cn("grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 border-b border-border-muted py-4 last:border-b-0", className)} data-testid="record-entry">
       <span className="row-span-3 pt-0.5">
         {status === "sealed" ? (
           <Seal size={28} label="Sealed" />
@@ -41,12 +41,12 @@ export function RecordEntry({
           <span aria-hidden className="neu-hole inline-block size-7" />
         )}
       </span>
-      <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-body-sm font-semibold text-text-secondary">
-        {issuer}
+      <p className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 text-body-sm font-semibold text-text-secondary">
+        <span className="min-w-0 break-words">{issuer}</span>
         <time className="neu-mono">{date}</time>
       </p>
-      <p className={cn("text-body font-semibold text-text-primary", status === "revoked" && "line-through decoration-1")}>{title}</p>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body-sm text-text-secondary">
+      <p className={cn("min-w-0 text-body font-semibold break-words text-text-primary", status === "revoked" && "line-through decoration-1")}>{title}</p>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-body-sm break-words text-text-secondary">
         {evidence}
         {code ? <span className="neu-mono">{code}</span> : null}
         {status === "signing" ? (

@@ -25,7 +25,7 @@ export function CvPaper({
   className?: string;
 }) {
   return (
-    <div className={cn("overflow-x-auto rounded-lg border border-border-default bg-white p-6 text-[#0e0d0b] shadow-2 sm:p-10", className)} data-testid="cv-paper">
+    <div className={cn("max-w-full overflow-x-auto rounded-lg border border-border-default bg-white p-4 text-[#0e0d0b] shadow-2 sm:p-10", className)} data-testid="cv-paper">
       <style>{cvCss(template)}</style>
       <CvDocument snapshot={snapshot} code={code} issuedAt={issuedAt} template={template} siteUrl={siteUrl} qrDataUri={qrDataUri} />
     </div>

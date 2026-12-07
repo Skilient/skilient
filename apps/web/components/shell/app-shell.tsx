@@ -7,6 +7,8 @@ import { useCurrentUser } from "@/components/providers/current-user-provider";
 import { BottomTabs } from "@/components/shell/bottom-tabs";
 import { NavBadgesSync } from "@/components/shell/nav-badges";
 import { Sidebar } from "@/components/shell/sidebar";
+import { useSidebarExpanded } from "@/components/shell/sidebar-state";
+import { cn } from "@/lib/cn";
 import { MAIN_CONTENT_ID, SkipLink } from "@/components/shell/skip-link";
 import { TopBar } from "@/components/shell/top-bar";
 import { TourHost, type TourInitial } from "@/components/tour/tour-host";
@@ -21,6 +23,7 @@ import type { TourNextAction } from "@/lib/tours/student";
 export function AppShell({ children, tour, nextAction = null }: { children: ReactNode; tour: TourInitial; nextAction?: TourNextAction | null }) {
   const user = useCurrentUser();
   const pathname = usePathname();
+  const sidebarExpanded = useSidebarExpanded();
   const contentRef = useRef<HTMLDivElement>(null);
 
   // Ensure whichever `<main>` landmark the active route renders can receive skip-link focus (UX-044).
@@ -53,9 +56,9 @@ export function AppShell({ children, tour, nextAction = null }: { children: Reac
       <SkipLink />
       <NavBadgesSync userId={user.id} />
       <Sidebar />
-      <div className="md:pl-[76px] lg:pl-[284px]">
+      <div className={cn("min-w-0 max-w-full transition-[padding] duration-[140ms] ease-out", sidebarExpanded ? "md:pl-[176px] lg:pl-[376px]" : "md:pl-[88px] lg:pl-[288px]")}>
         <TopBar />
-        <div ref={contentRef} className="pb-28 md:pb-0">
+        <div ref={contentRef} className="min-w-0 max-w-full pb-28 md:pb-0">
           {children}
         </div>
       </div>

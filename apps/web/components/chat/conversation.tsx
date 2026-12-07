@@ -381,10 +381,10 @@ export function Conversation({
   const seenId = thread.type === "dm" && receipt && lastMine && receipt >= lastMine.createdAt ? lastMine.id : null;
 
   return (
-    <section className="neu-card flex h-[calc(100dvh-9rem)] min-h-[420px] flex-col overflow-hidden" aria-labelledby="thread-title">
-      <header className="flex items-center justify-between gap-3 border-b border-border-muted px-4 py-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <Link href="/chat" className="inline-flex min-h-8 items-center text-body-sm text-text-secondary underline-offset-4 hover:underline md:hidden">
+    <section className="neu-card flex h-[calc(100dvh-11rem)] min-h-[400px] min-w-0 flex-col overflow-hidden md:h-[calc(100dvh-9rem)] md:min-h-[420px]" aria-labelledby="thread-title">
+      <header className="flex items-center justify-between gap-2 border-b border-border-muted px-3 py-3 sm:gap-3 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <Link href="/chat" className="inline-flex min-h-8 shrink-0 items-center text-body-sm text-text-secondary underline-offset-4 hover:underline md:hidden">
             All chats
           </Link>
           {thread.type === "group" ? <UsersThree aria-hidden weight="bold" className="size-5 shrink-0 text-text-secondary" /> : null}
@@ -474,7 +474,7 @@ export function Conversation({
               key={m.clientId ?? m.id}
               id={`m-${m.id}`}
               className={cn(
-                "flex max-w-[85%] flex-col gap-0.5 rounded-lg transition-shadow",
+                "flex max-w-[85%] min-w-0 flex-col gap-0.5 rounded-lg transition-shadow",
                 mine ? "self-end items-end" : "self-start items-start",
                 highlight === m.id && "ring-2 ring-focus-ring ring-offset-2 ring-offset-bg-surface",
               )}
@@ -672,7 +672,7 @@ function MessageBubble({
   const sent = m.status === "sent";
   return (
     <>
-      <div className={cn("rounded-[18px] px-3.5 py-2.5", mine ? "rounded-br-md bg-primary-subtle shadow-[var(--raised-s)]" : "rounded-bl-md bg-bg-surface shadow-[var(--raised-s)]", m.status === "failed" && "border border-error")}>
+      <div className={cn("max-w-full min-w-0 rounded-[18px] px-3.5 py-2.5", mine ? "rounded-br-md bg-primary-subtle shadow-[var(--raised-s)]" : "rounded-bl-md bg-bg-surface shadow-[var(--raised-s)]", m.status === "failed" && "border border-error")}>
         {m.replyTo ? (
           <button
             type="button"
@@ -686,7 +686,7 @@ function MessageBubble({
         ) : null}
         {m.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- signed URL from our private bucket, already sized
-          <img src={m.imageUrl} alt="" width={m.imageWidth ?? undefined} height={m.imageHeight ?? undefined} className="mb-1 max-h-72 w-auto rounded-md object-contain" />
+          <img src={m.imageUrl} alt="" width={m.imageWidth ?? undefined} height={m.imageHeight ?? undefined} className="mb-1 max-h-72 max-w-full w-auto rounded-md object-contain" />
         ) : null}
         {editing ? (
           <form method="post"
@@ -711,10 +711,10 @@ function MessageBubble({
             </div>
           </form>
         ) : m.body ? (
-          <p className="text-body-sm break-words whitespace-pre-wrap">
+          <p className="text-body-sm break-words [overflow-wrap:anywhere] whitespace-pre-wrap">
             {linkify(m.body).map((part, i) =>
               part.kind === "link" ? (
-                <a key={i} href={part.href} target="_blank" rel="noopener noreferrer nofollow ugc" className="underline underline-offset-4">
+                <a key={i} href={part.href} target="_blank" rel="noopener noreferrer nofollow ugc" className="break-all underline underline-offset-4">
                   {part.value}
                 </a>
               ) : (

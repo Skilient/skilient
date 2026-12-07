@@ -17,8 +17,8 @@ export function BottomTabs() {
   const pathname = usePathname();
   const badges = useNavBadges();
   return (
-    <nav aria-label="Main" className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 md:hidden">
-      <ul className="grid grid-cols-5 gap-1 rounded-[22px] bg-bg-surface p-1.5 shadow-[var(--raised-m)]">
+    <nav aria-label="Main" className="fixed inset-x-2 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 sm:inset-x-3 md:hidden">
+      <ul className="grid grid-cols-5 gap-0.5 rounded-[22px] bg-bg-surface p-1.5 shadow-[var(--raised-m)] sm:gap-1">
         {PRIMARY_NAV.map((item) => {
           const active = isActive(item, pathname);
           const count = item.badge ? badges[item.badge] : 0;

@@ -59,7 +59,7 @@ export function VentureTabs({ id, isOwner, isMember = false }: { id: string; isO
                 href={t.href as Route}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "inline-flex h-11 items-center border-b-2 px-2.5 text-body font-semibold whitespace-nowrap transition-colors duration-[120ms] sm:px-3",
+                  "inline-flex min-h-11 items-center border-b-2 px-2.5 py-2 text-body font-semibold whitespace-nowrap transition-colors duration-[120ms] sm:px-3",
                   active ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary",
                 )}
               >
@@ -76,7 +76,7 @@ export function VentureTabs({ id, isOwner, isMember = false }: { id: string; isO
                 href={t.href as Route}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "inline-flex h-11 items-center border-b-2 px-3 text-body font-semibold whitespace-nowrap transition-colors duration-[120ms]",
+                  "inline-flex min-h-11 items-center border-b-2 px-3 py-2 text-body font-semibold whitespace-nowrap transition-colors duration-[120ms]",
                   active ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary",
                 )}
               >
@@ -93,7 +93,7 @@ export function VentureTabs({ id, isOwner, isMember = false }: { id: string; isO
             aria-label={activeSecondary ? `More sections (${activeSecondary.label} selected)` : "More sections"}
             onClick={() => setMoreOpen((v) => !v)}
             className={cn(
-              "inline-flex h-11 items-center gap-1 border-b-2 px-2.5 text-body font-semibold whitespace-nowrap transition-colors duration-[120ms] focus-visible:outline-2 focus-visible:outline-focus-ring",
+              "inline-flex min-h-11 items-center gap-1 border-b-2 px-2.5 py-2 text-body font-semibold whitespace-nowrap transition-colors duration-[120ms] focus-visible:outline-2 focus-visible:outline-focus-ring",
               activeSecondary ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary",
             )}
           >

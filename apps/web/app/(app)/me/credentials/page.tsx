@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { CredentialForm } from "@/components/credentials/credential-form";
 import { DeleteCredential } from "@/components/credentials/delete-credential";
+import { FirstVisitTip } from "@/components/learn/first-visit-tip";
 import { Badge, EmptyState } from "@/components/ui";
 import { CREDENTIAL_STATUS_LABELS } from "@/lib/credentials/constants";
 import { getMyCredentials } from "@/lib/data/credentials";
@@ -31,6 +32,8 @@ export default async function CredentialsPage() {
           the file stays private to you and the reviewer.
         </p>
       </div>
+
+      <FirstVisitTip id="credentials" />
 
       <section aria-labelledby="yours" className="flex flex-col gap-3">
         <h2 id="yours" className="text-h3">
@@ -80,7 +83,7 @@ export default async function CredentialsPage() {
       </section>
 
       <section className="rounded-lg border border-border-default bg-bg-surface p-5">
-        <CredentialForm />
+        <CredentialForm existing={credentials.map((c) => ({ title: c.title, issuer: c.issuer, status: c.status }))} />
       </section>
     </main>
   );

@@ -59,7 +59,8 @@ export async function proxy(request: NextRequest) {
     return busyWithCookies(session.response);
   };
   const { pathname, search } = request.nextUrl;
-  if (isPublicPath(pathname)) return session.response;
+  // UX-117: signed-in visitors on `/` pass through decideRoute so they redirect to onboarding or /feed.
+  if (isPublicPath(pathname) && !(pathname === "/" && session.claims)) return session.response;
   // A failed refresh is not a signed-out account: answer 503 and keep the session.
   if (session.unavailable) return busy("identity.refresh", "unavailable");
 

@@ -1,14 +1,24 @@
 import {
   Bell,
   CalendarBlank,
+  Certificate,
+  ChartLineUp,
   ChatCircleDots,
   ChatsCircle,
   Compass,
+  EyeSlash,
+  FileText,
+  Gear,
   House,
+  IdentificationCard,
   MagnifyingGlass,
   Medal,
   RocketLaunch,
+  SealCheck,
+  Sparkle,
+  Stack,
   Swap,
+  Ticket,
   UserCircle,
   UsersFour,
   UsersThree,
@@ -32,6 +42,10 @@ export const NO_BADGES: NavBadges = { chat: 0, notifications: 0, friends: 0, ven
 export interface NavLevel {
   label: string;
   href: string;
+  /** Optional one-line description used when the level is rendered as a hub tile (/me, UX-123). */
+  description?: string;
+  /** Optional icon used when the level is rendered as a hub tile (/me, UX-123). */
+  icon?: Icon;
   /** Path prefixes that count as being on this level (defaults to href). */
   match?: string[];
   /** Extra words the command menu matches. */
@@ -125,16 +139,17 @@ export const PRIMARY_NAV: NavItem[] = [
     icon: UserCircle,
     match: ["/me", "/profile", "/settings", "/appeals", "/billing"],
     levels: [
-      { label: "Overview", href: "/me", match: ["/me", "/profile"], group: "You" },
-      { label: "Skills", href: "/me/skills", group: "You" },
-      { label: "Work", href: "/me/work", group: "You" },
-      { label: "Record", href: "/me/record", keywords: ["transcript", "certificates", "entries", "activities"], group: "Proof" },
-      { label: "Credentials", href: "/me/credentials", keywords: ["certificates"], group: "Proof" },
-      { label: "Score", href: "/me/score", keywords: ["rank", "tier"], group: "Proof" },
-      { label: "CV", href: "/me/cv", keywords: ["resume", "verified"], group: "Career" },
-      { label: "Paths", href: "/me/paths", match: ["/me/paths", "/me/tasks"], keywords: ["roadmap", "what to learn", "proof tasks", "ladder"], group: "Career" },
-      { label: "Tickets", href: "/me/tickets", keywords: ["events", "registrations", "qr"], group: "Account" },
-      { label: "Settings", href: "/settings", keywords: ["account", "privacy", "security"], group: "Account" },
+      { label: "Overview", href: "/me", match: ["/me", "/profile"], group: "You", description: "How others see you. Edit your bio, photo and looking-for line.", icon: IdentificationCard },
+      { label: "Skills", href: "/me/skills", group: "You", description: "Every skill with its level, the evidence and how to reach the next level.", icon: Sparkle },
+      { label: "Work", href: "/me/work", group: "You", description: "Ventures, contributions, reviews, endorsements and credentials.", icon: Stack },
+      { label: "Record", href: "/me/record", keywords: ["transcript", "certificates", "entries", "activities"], group: "Proof", description: "Your verified society roles, competition results and event attendance.", icon: SealCheck },
+      { label: "Credentials", href: "/me/credentials", keywords: ["certificates"], group: "Proof", description: "Certificates you have added and their review status.", icon: Certificate },
+      { label: "Score", href: "/me/score", keywords: ["rank", "tier"], group: "Proof", description: "Exactly how your rank is calculated.", icon: ChartLineUp },
+      { label: "CV", href: "/me/cv", keywords: ["resume", "verified"], group: "Career", description: "Your signed, verifiable CV.", icon: FileText },
+      { label: "Paths", href: "/me/paths", match: ["/me/paths", "/me/tasks"], keywords: ["roadmap", "what to learn", "proof tasks", "ladder"], group: "Career", description: "Role ladders, proof tasks and what to prove next.", icon: Compass },
+      { label: "Tickets", href: "/me/tickets", keywords: ["events", "registrations", "qr"], group: "Account", description: "Your event registrations, QR tickets and payment receipts.", icon: Ticket },
+      { label: "Privacy", href: "/settings/privacy", keywords: ["visibility", "blocked", "leaderboard"], group: "Account", description: "Who sees your profile, CV and record, leaderboards and blocked people.", icon: EyeSlash },
+      { label: "Settings", href: "/settings", keywords: ["account", "privacy", "security"], group: "Account", description: "Account, notifications, privacy, GitHub, appeals and deleting your account.", icon: Gear },
     ],
   },
 ];
@@ -151,7 +166,52 @@ export const SECONDARY_NAV: NavItem[] = [
   { key: "feedback", label: "Feedback", description: "Tell us what is confusing or broken.", href: "/feedback", icon: ChatCircleDots, match: ["/feedback"] },
 ];
 
+export const ME_NAV: NavItem = PRIMARY_NAV.find((item) => item.key === "me")!;
+
 export const ALL_NAV: NavItem[] = [...PRIMARY_NAV, ...SECONDARY_NAV];
+
+export interface MeHubTile {
+  href: string;
+  title: string;
+  description: string;
+  icon: Icon;
+}
+
+/**
+ * Builds the /me hub tiles directly from the shared nav config (ME_NAV.levels + SECONDARY_NAV, UX-123)
+ * so Record, Paths, Tickets, Privacy and Feedback never drift out of sync with the sidebar.
+ */
+export function meHubLinks(username: string | null): MeHubTile[] {
+  const fromMe: MeHubTile[] = (ME_NAV.levels ?? []).map((level) => {
+    if (level.href === "/me") {
+      return {
+        href: username ? `/profile/${username}` : "/settings/profile",
+        title: "Profile",
+        description: level.description ?? "How others see you. Edit your bio, photo and looking-for line.",
+        icon: level.icon ?? IdentificationCard,
+      };
+    }
+    return {
+      href: level.href,
+      title: level.label === "Work" ? "My work" : level.label,
+      description: level.description ?? "",
+      icon: level.icon ?? Gear,
+    };
+  });
+
+  // Secondary rail items (excluding Notifications, which already has its bell in the phone top bar).
+  const fromSecondary: MeHubTile[] = SECONDARY_NAV.filter((item) => item.key !== "notifications").map((item) => ({
+    href: item.key === "feedback" ? "/feedback?from=/me" : item.href,
+    title: item.label,
+    description: item.description,
+    icon: item.icon,
+  }));
+
+  // Keep Privacy & Settings at the end after secondary places, matching the phone menu layout.
+  const accountEnd = fromMe.filter((t) => t.href === "/settings/privacy" || t.href === "/settings");
+  const coreMe = fromMe.filter((t) => t.href !== "/settings/privacy" && t.href !== "/settings");
+  return [...coreMe, ...fromSecondary, ...accountEnd];
+}
 
 export function isActive(item: NavItem, pathname: string): boolean {
   // Feedback and the leaderboard have their own rail items: the more specific wins.

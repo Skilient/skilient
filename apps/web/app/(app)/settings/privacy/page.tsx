@@ -9,6 +9,7 @@ import { ConfirmAction } from "@/components/ventures/confirm-action";
 import { unblockCompany } from "@/lib/features/privacy/actions";
 import { unblockUser } from "@/lib/actions/friends";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { getBillingOverview } from "@/lib/data/billing";
 import { readMyCvDoc } from "@/lib/data/cv";
 import { getBlocks } from "@/lib/data/friends";
 import { ageLabel } from "@/lib/format/time";
@@ -46,7 +47,7 @@ export default async function PrivacyCentrePage() {
   if (!user) redirect("/signin?next=/settings/privacy");
   // Recruiter and university parts wait for their portals (phase 14); nothing of theirs is read meanwhile.
   const portals = await getPortals();
-  const [mine, cvDoc, blocks, companies, viewers, prefs, recordViewers] = await Promise.all([
+  const [mine, cvDoc, blocks, companies, viewers, prefs, recordViewers, billingOverview] = await Promise.all([
     (await people()).getMyProfile({}).catch(() => null),
     readMyCvDoc().catch(() => null),
     getBlocks(),
@@ -54,7 +55,10 @@ export default async function PrivacyCentrePage() {
     portals.recruiter ? getProfileViewers() : null,
     portals.recruiter ? getRecruiterPrefs() : null,
     portals.university ? getMyRecordViewers().catch(() => ({ locked: true as const })) : null,
+    user.role === "student" ? getBillingOverview("user").catch(() => null) : null,
   ]);
+  const hasCvViewerNames =
+    Boolean(billingOverview?.entitlements?.values?.["cv.viewer_names"]) || Boolean(billingOverview?.beta?.free_pro);
   const cv = cvDoc?.settings ?? null;
   const links = cvDoc?.links.length ?? 0;
   const views = cvDoc?.views.last_30_days ?? 0;
@@ -152,7 +156,10 @@ export default async function PrivacyCentrePage() {
 
       <Section id="viewers-h" title="Who viewed my CV">
         <p className="px-5 pb-4 text-body-sm text-text-secondary" data-testid="cv-views">
-          {views ?? 0} {views === 1 ? "view" : "views"} in the last 30 days. Names of the people who viewed it are a Pro feature.
+          {views ?? 0} {views === 1 ? "view" : "views"} in the last 30 days.{" "}
+          {hasCvViewerNames
+            ? "Student Pro is active — named viewer tracking is enabled for your account."
+            : "Names of the people who viewed it are a Pro feature."}
         </p>
       </Section>
 

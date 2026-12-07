@@ -55,6 +55,9 @@ export default async function StudentBillingPage() {
       {b.beta.free_pro ? (
         <Section title="Student Pro is free during the beta" id="beta-h">
           <p className="text-body" data-testid="beta-message">{b.beta.message}</p>
+          <p className="text-body-sm text-text-secondary" data-testid="beta-end-note">
+            When the free beta ends, your account returns to the Free plan automatically with no surprise charges—you&apos;ll only pay if you choose to upgrade.
+          </p>
           <ul className="grid gap-2 sm:grid-cols-2" data-testid="beta-features">
             {visibleBetaFeatures.map((f) => (
               <li key={f.key} className="rounded-md border border-border-default bg-bg-surface px-3 py-2 text-body-sm">{f.label}</li>

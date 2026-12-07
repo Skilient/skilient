@@ -92,10 +92,10 @@ describe("decideRoute", () => {
     expect(decideRoute(at("/signin/mfa", { aal: "aal2", hasVerifiedFactor: true }))).toEqual({ type: "redirect", to: "/feed" });
   });
 
-  it("requires two-factor for staff, recruiter and university portals", () => {
-    expect(requiresTwoFactor("/ops/queues")).toBe(true);
+  it("requires two-factor for recruiter and university portals, while /ops checks staff role before 2FA (UX-022)", () => {
+    expect(requiresTwoFactor("/ops/queues")).toBe(false);
     expect(requiresTwoFactor("/opsx")).toBe(false);
-    expect(decideRoute(at("/ops"))).toEqual({ type: "redirect", to: "/settings/security?required=1" });
+    expect(decideRoute(at("/ops"))).toEqual({ type: "next" });
     const official = { ...done, role: "university_admin" };
     expect(decideRoute(at("/uni/students", { aal: "aal2", state: official }))).toEqual({ type: "next" });
     expect(decideRoute(at("/uni/students", { state: official }))).toEqual({ type: "redirect", to: "/settings/security?required=1" });
@@ -110,11 +110,25 @@ describe("decideRoute", () => {
     expect(decideRoute(at("/fairs/x", { aal: "aal2", state: { ...done, role: "recruiter" } }))).toEqual({ type: "next" });
   });
 
-  it("blocks everything behind a new agreement version", () => {
+  it("blocks everything behind a new agreement version except account deletion (UX-091)", () => {
     const state = { ...done, agreement_accepted: false };
     expect(decideRoute(at("/feed", { state }))).toEqual({ type: "redirect", to: "/agreement?next=%2Ffeed" });
     expect(decideRoute(at("/agreement", { state }))).toEqual({ type: "next" });
+    expect(decideRoute(at("/settings/account/delete", { state }))).toEqual({ type: "next" });
     expect(decideRoute(at("/agreement"))).toEqual({ type: "redirect", to: "/feed" });
+  });
+
+  it("redirects signed-in visitors away from / to onboarding or /feed while keeping / public when signed out (UX-117)", () => {
+    expect(decideRoute(at("/", { signedIn: false, state: null }))).toEqual({ type: "next" });
+    expect(decideRoute(at("/"))).toEqual({ type: "redirect", to: "/feed" });
+    expect(decideRoute(at("/", { state: { ...done, onboarding_complete: false, onboarding_step: 2 } }))).toEqual({
+      type: "redirect",
+      to: "/onboarding/profile",
+    });
+    expect(decideRoute(at("/", { state: { ...done, agreement_accepted: false } }))).toEqual({
+      type: "redirect",
+      to: "/agreement",
+    });
   });
 
   it("routes incomplete onboarding to the saved step; Back works, skipping ahead doesn't", () => {

@@ -18,6 +18,7 @@ const ERRORS: Record<string, string> = {
 export default async function SigninPage({ searchParams }: PageProps<"/signin">) {
   const params = await searchParams;
   const errorKey = typeof params.error === "string" ? params.error : null;
+  const confirmed = params.confirmed === "1";
   const next = safeNext(typeof params.next === "string" ? params.next : null);
   const signUpHref = (next ? `/signup?next=${encodeURIComponent(next)}` : "/signup") as Route;
   return (
@@ -32,7 +33,12 @@ export default async function SigninPage({ searchParams }: PageProps<"/signin">)
         </>
       }
     >
-      <SigninForm siteKey={turnstileSiteKey()} next={next} initialError={errorKey ? (ERRORS[errorKey] ?? null) : null} />
+      <SigninForm
+        siteKey={turnstileSiteKey()}
+        next={next}
+        initialError={errorKey ? (ERRORS[errorKey] ?? null) : null}
+        initialNotice={confirmed ? "Your email is confirmed. Sign in to continue." : null}
+      />
     </AuthFrame>
   );
 }

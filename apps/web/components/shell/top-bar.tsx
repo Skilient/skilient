@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, ChatCircleDots, Gear, User } from "@phosphor-icons/react/dist/ssr";
+import { Bell, ChatCircleDots, EyeSlash, Gear, User } from "@phosphor-icons/react/dist/ssr";
 import type { Route } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -61,10 +61,16 @@ function AccountMenu() {
           <Link href={(user.username ? `/profile/${user.username}` : "/me") as Route} className="flex min-h-11 items-center gap-2 rounded-md px-3 hover:bg-bg-subtle">
             <User aria-hidden weight="bold" className="size-5" /> Your profile
           </Link>
+          <Link href="/settings/privacy" className="flex min-h-11 items-center gap-2 rounded-md px-3 hover:bg-bg-subtle">
+            <EyeSlash aria-hidden weight="bold" className="size-5" /> Privacy
+          </Link>
           <Link href="/settings" className="flex min-h-11 items-center gap-2 rounded-md px-3 hover:bg-bg-subtle">
             <Gear aria-hidden weight="bold" className="size-5" /> Settings
           </Link>
-          <Link href="/feedback" className="flex min-h-11 items-center gap-2 rounded-md px-3 hover:bg-bg-subtle">
+          <Link
+            href={(pathname && pathname !== "/feedback" ? `/feedback?from=${encodeURIComponent(pathname)}` : "/feedback") as Route}
+            className="flex min-h-11 items-center gap-2 rounded-md px-3 hover:bg-bg-subtle"
+          >
             <ChatCircleDots aria-hidden weight="bold" className="size-5" /> Feedback
           </Link>
           <div className="flex items-center justify-between gap-2 border-t border-border-muted px-1 pt-2">
@@ -91,7 +97,7 @@ export function TopBar() {
           <Image src="/brand/skilient-icon-white.svg" alt="" width={28} height={28} className="hidden size-7 dark:block" />
         </Link>
         <div className="min-w-0 flex-1 md:max-w-md">
-          <CommandMenu items={STUDENT_COMMANDS} tourAnchor="nav-explore" />
+          <CommandMenu items={STUDENT_COMMANDS} tourAnchor="search" />
         </div>
         <div className="ml-auto flex items-center gap-2">
           <Tooltip label="Notifications" description="What happened since you were last here." placement="bottom">

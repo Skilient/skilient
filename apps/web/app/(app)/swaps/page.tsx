@@ -2,6 +2,7 @@ import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { ActionButton } from "@/components/societies/action-button";
 import { RequestSwapButton, WantForm } from "@/components/growth/swap-forms";
+import { FirstVisitTip } from "@/components/learn/first-visit-tip";
 import { Avatar, Badge, EmptyState, Tabs, TabCount, TabsContent, TabsList, TabsTrigger } from "@/components/ui";
 import { cancelSwapRequest, respondSwap, saveSwapOffer, saveSwapWant } from "@/lib/actions/growth";
 import { getSkillOptions, getSwapsPage } from "@/lib/data/growth";
@@ -33,6 +34,8 @@ export default async function SwapsPage({ searchParams }: PageProps<"/swaps">) {
         </p>
         {p.minutesTaught ? <p className="neu-mono text-text-secondary">You&apos;ve taught {hoursLabel(p.minutesTaught)}</p> : null}
       </header>
+
+      <FirstVisitTip id="swaps" />
 
       <Tabs defaultValue={tab}>
         <TabsList aria-label="Skill swap">

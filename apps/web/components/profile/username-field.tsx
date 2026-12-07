@@ -6,9 +6,11 @@ import { FieldError, HelperText, Input, Label } from "@/components/ui";
 import { checkUsername } from "@/lib/actions/profile";
 import { USERNAME_HINT, USERNAME_RE } from "@/lib/profile/options";
 
-type Status = { kind: "idle" | "checking" | "available" | "yours" } | { kind: "error"; message: string };
+type Status =
+  | { kind: "idle" | "checking" | "available" | "yours" }
+  | { kind: "error"; message: string; suggestions?: string[] };
 
-/** Username with a live availability check (PRD 5.27 step 2). The server re-checks on save. */
+/** Username with a live availability check (PRD 5.27 step 2, UX-115). The server re-checks on save. */
 export function UsernameField({
   defaultValue,
   value,
@@ -34,7 +36,12 @@ export function UsernameField({
       const result = await checkUsername(name);
       if (cancelled) return;
       if (!result.ok) setStatus({ kind: "error", message: result.message });
-      else setStatus(result.data.available ? { kind: "available" } : { kind: "error", message: "That username is taken. Try another." });
+      else
+        setStatus(
+          result.data.available
+            ? { kind: "available" }
+            : { kind: "error", message: "That username is taken. Try another.", suggestions: result.data.suggestions ?? [] },
+        );
     }, 400);
     return () => {
       cancelled = true;
@@ -45,6 +52,13 @@ export function UsernameField({
   const name = currentValue.trim().toLowerCase();
   const formatError = name && !USERNAME_RE.test(name) ? USERNAME_HINT : null;
   const shown = error ?? formatError ?? (status.kind === "error" ? status.message : null);
+  const suggestions = status.kind === "error" ? (status.suggestions ?? []) : [];
+
+  function applySuggestion(suggestion: string) {
+    if (value === undefined) setInnerValue(suggestion);
+    onValueChange?.(suggestion);
+    setStatus({ kind: "available" });
+  }
 
   return (
     <div className="flex flex-col gap-2">
@@ -75,7 +89,24 @@ export function UsernameField({
       </div>
       <div id="username-status" aria-live="polite">
         {shown ? (
-          <FieldError>{shown}</FieldError>
+          <div className="flex flex-col gap-2">
+            <FieldError>{shown}</FieldError>
+            {suggestions.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-2" data-testid="username-suggestions">
+                <span className="text-caption text-text-secondary">Available:</span>
+                {suggestions.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => applySuggestion(s)}
+                    className="inline-flex min-h-8 items-center rounded-full border border-border-default bg-bg-surface px-3 text-body-sm font-semibold text-text-primary hover:bg-bg-subtle"
+                  >
+                    @{s}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
         ) : status.kind === "available" ? (
           <p className="flex items-center gap-1 text-body-sm text-text-primary">
             <CheckCircle aria-hidden weight="bold" className="size-4 text-success" />

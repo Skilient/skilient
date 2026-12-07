@@ -26,10 +26,14 @@ export const STAFF_ROLE_NAMES: Partial<Record<WireStaffRole, StaffRole>> = {
   [WireStaffRole.SUPER_ADMIN]: "super_admin",
 };
 
-/** The staff roles that count right now (two-factor on); super_admin implies every role. */
-export const staffRoles = cache(async (): Promise<Set<StaffRole>> => {
+/**
+ * Staff roles held by the signed-in user regardless of two-factor level.
+ * Used ONLY by OpsLayout (UX-022) so non-staff users receive a 404 BEFORE any two-factor redirect.
+ * Every operational read and mutation still checks `staffRoles()` (aal2 required) and service-side RBAC.
+ */
+export const heldStaffRoles = cache(async (): Promise<Set<StaffRole>> => {
   const claims = await viewerClaims();
-  if (!claims || claims.aal !== "aal2") return new Set();
+  if (!claims) return new Set();
   const r = await (await identity()).staffRolesOf({ userIds: [claims.sub] });
   const roles = new Set<StaffRole>();
   for (const role of r.users[0]?.roles ?? []) {
@@ -38,6 +42,13 @@ export const staffRoles = cache(async (): Promise<Set<StaffRole>> => {
   }
   if (roles.has("super_admin")) return new Set<StaffRole>(["moderator", "trust_reviewer", "accounts", "super_admin"]);
   return roles;
+});
+
+/** The staff roles that count right now (two-factor on); super_admin implies every role. */
+export const staffRoles = cache(async (): Promise<Set<StaffRole>> => {
+  const claims = await viewerClaims();
+  if (!claims || claims.aal !== "aal2") return new Set();
+  return heldStaffRoles();
 });
 
 export interface CredentialQueueRow {

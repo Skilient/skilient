@@ -1,6 +1,7 @@
 "use client";
 
 import { GoogleLogo } from "@phosphor-icons/react/dist/ssr";
+import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type FormEvent } from "react";
@@ -15,10 +16,12 @@ export function SigninForm({
   siteKey,
   next,
   initialError,
+  initialNotice = null,
 }: {
   siteKey: string | null;
   next: string | null;
   initialError: string | null;
+  initialNotice?: string | null;
 }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -34,6 +37,21 @@ export function SigninForm({
   const [resetKey, setResetKey] = useState(0);
   const [pending, startTransition] = useTransition();
   const [googlePending, startGoogle] = useTransition();
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      try {
+        const saved = window.sessionStorage.getItem("skilient:signin-email");
+        if (saved) {
+          setEmail(saved);
+          window.sessionStorage.removeItem("skilient:signin-email");
+        }
+      } catch {
+        // ignore storage errors
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
   useEffect(() => {
     if (wait <= 0) return;
@@ -53,7 +71,8 @@ export function SigninForm({
       const result = await signIn(form);
       if (!result || result.ok) return;
       if (result.hints?.verify) {
-        router.push("/signup/verify");
+        const suffix = result.hints.resent ? "&resent=1" : result.hints.rateLimited ? "&resent=limited" : "";
+        router.push(`/signup/verify?from=signin${suffix}` as Route);
         return;
       }
       if (result.hints?.captcha) setCaptcha(true);
@@ -89,6 +108,7 @@ export function SigninForm({
       </div>
 
       <form method="post" onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
+        {initialNotice && !error ? <FormAlert tone="success">{initialNotice}</FormAlert> : null}
         {error && !Object.keys(fields).length ? (
           <FormAlert requestId={error.requestId}>
             {error.message}{" "}
@@ -117,7 +137,18 @@ export function SigninForm({
 
         <div className="flex flex-col gap-2">
           <PasswordField id="password" value={password} onChange={setPassword} autoComplete="current-password" error={fields.password} />
-          <Link href="/forgot-password" className="self-end text-body-sm font-semibold text-text-primary underline underline-offset-4">
+          <Link
+            href={(email.trim() ? `/forgot-password?email=${encodeURIComponent(email.trim())}` : "/forgot-password") as Route}
+            onClick={() => {
+              if (!email.trim()) return;
+              try {
+                window.sessionStorage.setItem("skilient:forgot-email", email.trim());
+              } catch {
+                // ignore storage errors
+              }
+            }}
+            className="self-end text-body-sm font-semibold text-text-primary underline underline-offset-4"
+          >
             Forgot password?
           </Link>
         </div>

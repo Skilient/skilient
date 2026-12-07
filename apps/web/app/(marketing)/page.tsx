@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
+import { redirect } from "next/navigation";
 import { Hero } from "@/components/marketing/hero";
 import { LiveAt } from "@/components/marketing/live-at";
 import { Faq } from "@/components/marketing/sections/faq";
@@ -34,10 +35,13 @@ export async function generateMetadata(): Promise<Metadata> {
  * was sent without JavaScript.
  */
 export default async function LandingPage({ searchParams }: PageProps<"/">) {
-  const [viewer, stats, portals, sp] = await Promise.all([getViewer(), getLandingStats(), getPortals(), searchParams]);
+  // UX-117: signed-in visitors opening `/` go straight to their current onboarding step or home (/feed).
+  const viewer = await getViewer();
+  if (viewer) redirect(viewer.home as Route);
+  const [stats, portals, sp] = await Promise.all([getLandingStats(), getPortals(), searchParams]);
   const email = typeof sp.email === "string" ? sp.email.trim().slice(0, 254) : "";
   const state: InitialEmailState = sp.state === "personal" || sp.state === "invalid" ? sp.state : null;
-  const home = viewer?.home ?? null;
+  const home = null;
   const siteKey = turnstileSiteKey();
   return (
     <>

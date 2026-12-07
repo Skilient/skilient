@@ -58,6 +58,10 @@ service IdentityService {
   rpc ListAuthenticators(ListAuthenticatorsRequest) returns (ListAuthenticatorsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // ListSessions lists the signed-in user's active sessions, marking the current device (Settings → Security, UX-089).
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // GetSignupDetails gives people what a new account entered at sign-up (its name), for user.created.
   // Event payloads never carry names, so people reads them here, in one batch call.
   rpc GetSignupDetails(GetSignupDetailsRequest) returns (GetSignupDetailsResponse) {
@@ -309,6 +313,19 @@ message ListAuthenticatorsResponse {
     string verified_at = 3;
   }
   repeated Authenticator authenticators = 1;
+}
+
+message ListSessionsRequest {}
+
+message ListSessionsResponse {
+  message ActiveSession {
+    string session_id = 1;
+    string user_agent = 2;
+    string created_at = 3;
+    string last_seen_at = 4;
+    bool current = 5;
+  }
+  repeated ActiveSession sessions = 1;
 }
 
 message GetSignupDetailsRequest {

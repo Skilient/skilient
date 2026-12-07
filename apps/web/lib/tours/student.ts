@@ -12,7 +12,7 @@ export const studentTour: TourDefinition = {
   startPath: "/feed",
   steps: [
     { anchor: "nav-home", path: "/feed", title: "Home", body: "Your university's feed, with your progress beside it. You always land here." },
-    { anchor: "nav-explore", title: "Search, or jump anywhere", body: "Find people, ventures and skills, or press Ctrl K to go straight to any page." },
+    { anchor: "search", title: "Search, or jump anywhere", body: "Find people, ventures and skills, or press Ctrl K to go straight to any page." },
     { anchor: "feed-tabs", path: "/feed", title: "Two feeds", body: "University Feed is your campus. Global Feed is every university on Skilient." },
     { anchor: "composer", path: "/feed", title: "Share what you're building", body: "Post an update, a question or a poll. Posts get comments and one honest question, never likes." },
     { anchor: "progress", path: "/feed", title: "Your progress", body: "Your tier, the one next step worth taking, and a getting-started checklist. Only you see your points." },
@@ -40,3 +40,35 @@ export const studentTour: TourDefinition = {
     },
   ],
 };
+
+export interface TourNextAction {
+  key: string;
+  title: string;
+  body: string;
+  href: string;
+}
+
+/**
+ * Derive the final student tour step's CTA from `nextBestAction` (UX-120) so students who already
+ * posted don't get a hardcoded "Write your first post" button.
+ */
+export function resolveTourStepWithNextAction(
+  step: TourDefinition["steps"][number],
+  isLast: boolean,
+  nextAction?: TourNextAction | null,
+): TourDefinition["steps"][number] {
+  if (!isLast || !step.cta || !nextAction) return step;
+  const isPostAction = nextAction.href === "/feed" || nextAction.key.includes("post");
+  if (isPostAction) {
+    return {
+      ...step,
+      cta: { label: nextAction.title || step.cta.label, focus: "composer" },
+    };
+  }
+  return {
+    ...step,
+    anchor: "progress",
+    body: nextAction.body || "That's everything. Your next best step is waiting in Your progress.",
+    cta: { label: nextAction.title, href: nextAction.href },
+  };
+}

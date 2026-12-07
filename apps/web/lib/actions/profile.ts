@@ -66,13 +66,38 @@ export async function updateProfile(formData: FormData): Promise<ActionResult> {
   return ok(null);
 }
 
-/** Live username check (onboarding step 2, Settings). */
-export async function checkUsername(value: string): Promise<ActionResult<{ available: boolean }>> {
+/** Candidate username variants when a requested handle is already taken (UX-115). */
+function usernameVariants(base: string): string[] {
+  const shortYear = String(new Date().getFullYear()).slice(-2);
+  const suffixes = ["_1", "_2", shortYear, "_pk", "_dev", "_01"];
+  const seen = new Set<string>([base]);
+  const out: string[] = [];
+  for (const suffix of suffixes) {
+    const trimmed = base.slice(0, Math.max(3, 30 - suffix.length)).replace(/_+$/, "") || base.slice(0, 3);
+    const candidate = `${trimmed}${suffix}`.slice(0, 30);
+    if (!seen.has(candidate) && usernameSchema.safeParse(candidate).success) {
+      seen.add(candidate);
+      out.push(candidate);
+    }
+  }
+  return out;
+}
+
+/** Live username check (onboarding step 2, Settings). Suggests 2 available variants when taken (UX-115). */
+export async function checkUsername(value: string): Promise<ActionResult<{ available: boolean; suggestions?: string[] }>> {
   const parsed = usernameSchema.safeParse(value);
   if (!parsed.success) return fail("invalid_input", parsed.error.issues[0]?.message ?? USERNAME_HINT);
   try {
-    const r = await (await people()).usernameAvailable({ username: parsed.data });
-    return ok({ available: r.available });
+    const client = await people();
+    const r = await client.usernameAvailable({ username: parsed.data });
+    if (r.available) return ok({ available: true });
+    const suggestions: string[] = [];
+    for (const candidate of usernameVariants(parsed.data)) {
+      if (suggestions.length >= 2) break;
+      const check = await client.usernameAvailable({ username: candidate }).catch(() => null);
+      if (check?.available) suggestions.push(candidate);
+    }
+    return ok({ available: false, suggestions });
   } catch (error) {
     return reasonOf(error, "people") === "username_rate_limited" ? fail("rate_limited", "Too many checks. Wait a minute.") : fail("unavailable", "Couldn't check right now.");
   }

@@ -4,7 +4,7 @@
 /* eslint-disable react-hooks/refs */
 
 import { arrow, autoUpdate, flip, FloatingArrow, FloatingFocusManager, FloatingPortal, offset, shift, useDismiss, useFloating, useInteractions, useRole } from "@floating-ui/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { Route } from "next";
 import { useCurrentUser } from "@/components/providers/current-user-provider";
@@ -12,6 +12,7 @@ import { Button } from "@/components/ui";
 import { saveTourProgress } from "@/lib/actions/learn";
 import { TOURS, type TourStep } from "@/lib/tours";
 import { markTourEnded, setTourActive, tourEnded, tourStep } from "@/lib/tours/active";
+import { resolveTourStepWithNextAction, type TourNextAction } from "@/lib/tours/student";
 
 export interface TourInitial {
   started: boolean;
@@ -47,8 +48,22 @@ function exists(step: TourStep): boolean {
  * (in the same tab from anywhere; in a new session only from Home, so nobody is pulled back into
  * a tour days later). Finishing or skipping means it never starts by itself again.
  */
-export function TourHost({ tourId, initial }: { tourId: keyof typeof TOURS; initial: TourInitial }) {
-  const tour = TOURS[tourId];
+export function TourHost({
+  tourId,
+  initial,
+  nextAction = null,
+}: {
+  tourId: keyof typeof TOURS;
+  initial: TourInitial;
+  nextAction?: TourNextAction | null;
+}) {
+  const baseTour = TOURS[tourId];
+  const tour = useMemo(() => {
+    const steps = baseTour.steps.map((s, i) =>
+      tourId === "student" ? resolveTourStepWithNextAction(s, i === baseTour.steps.length - 1, nextAction) : s,
+    );
+    return { ...baseTour, steps };
+  }, [baseTour, tourId, nextAction]);
   // The tab's own flags are kept per account (lib/tours/active.ts).
   const userId = useCurrentUser()?.id ?? "";
   const pathname = usePathname();
@@ -107,7 +122,7 @@ export function TourHost({ tourId, initial }: { tourId: keyof typeof TOURS; init
   }, [pathname, forcedParam, tour, index, userId]);
 
   const finish = useCallback(
-    (outcome: "completed" | "skipped", at: number, focus?: string) => {
+    (outcome: "completed" | "skipped", at: number, cta?: { focus?: string; href?: string }) => {
       ended.current = true;
       setTourActive(userId, null);
       // This component remounts when the shell does (the welcome screen has none); the tab remembers.
@@ -116,9 +131,13 @@ export function TourHost({ tourId, initial }: { tourId: keyof typeof TOURS; init
       const back = target?.el;
       setIndex(null);
       setTarget(null);
+      if (cta?.href && cta.href !== pathname) {
+        router.push(cta.href as Route);
+        return;
+      }
       // Give focus to the thing the last step offered, or back to the page, never to a removed button.
       requestAnimationFrame(() => {
-        const wanted = focus ? findAnchor(focus) : null;
+        const wanted = cta?.focus ? findAnchor(cta.focus) : null;
         const field = wanted?.querySelector<HTMLElement>("textarea, input:not([type=hidden]), [contenteditable=true]") ?? wanted;
         if (field) {
           field.scrollIntoView({ block: "center" });
@@ -126,7 +145,7 @@ export function TourHost({ tourId, initial }: { tourId: keyof typeof TOURS; init
         } else back?.focus?.();
       });
     },
-    [target, tourId, userId],
+    [pathname, router, target, tourId, userId],
   );
 
   const go = useCallback(
@@ -213,7 +232,7 @@ export function TourHost({ tourId, initial }: { tourId: keyof typeof TOURS; init
           onBack={() => go(index - 1, -1)}
           onNext={() => go(index + 1, 1)}
           onSkip={() => finish("skipped", index)}
-          onCta={(focus) => finish("completed", index, focus)}
+          onCta={(cta) => finish("completed", index, cta)}
         />
       ) : (
         // Between pages: the page stays dimmed, so the tour doesn't flash off and on.
@@ -263,7 +282,7 @@ function CoachMark({
   onBack: () => void;
   onNext: () => void;
   onSkip: () => void;
-  onCta: (focus: string) => void;
+  onCta: (cta: { focus?: string; href?: string }) => void;
 }) {
   const arrowRef = useRef<SVGSVGElement>(null);
   const spot = useSpot(el);
@@ -337,7 +356,7 @@ function CoachMark({
                     <Button variant="secondary" size="sm" onClick={onNext} data-testid="tour-next">
                       Done
                     </Button>
-                    <Button size="sm" onClick={() => onCta(step.cta!.focus)} autoFocus data-testid="tour-cta">
+                    <Button size="sm" onClick={() => onCta({ focus: step.cta!.focus, href: step.cta!.href })} autoFocus data-testid="tour-cta">
                       {step.cta.label}
                     </Button>
                   </>

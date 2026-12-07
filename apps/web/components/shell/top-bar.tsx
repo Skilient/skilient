@@ -97,7 +97,7 @@ export function TopBar() {
           <Image src="/brand/skilient-icon-white.svg" alt="" width={28} height={28} className="hidden size-7 dark:block" />
         </Link>
         <div className="min-w-0 flex-1 md:max-w-md">
-          <CommandMenu items={STUDENT_COMMANDS} tourAnchor="nav-explore" />
+          <CommandMenu items={STUDENT_COMMANDS} tourAnchor="search" />
         </div>
         <div className="ml-auto flex items-center gap-2">
           <Tooltip label="Notifications" description="What happened since you were last here." placement="bottom">

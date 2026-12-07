@@ -10,6 +10,7 @@ import { Sidebar } from "@/components/shell/sidebar";
 import { MAIN_CONTENT_ID, SkipLink } from "@/components/shell/skip-link";
 import { TopBar } from "@/components/shell/top-bar";
 import { TourHost, type TourInitial } from "@/components/tour/tour-host";
+import type { TourNextAction } from "@/lib/tours/student";
 
 /**
  * The five-area student shell (PRD 5.25, phase 14): the two-tier sidebar on desktop (rail plus
@@ -17,7 +18,7 @@ import { TourHost, type TourInitial } from "@/components/tour/tour-host";
  * deletion keep the plain header, and so do the other portals until they get their own
  * shells (phases 7-9). /ops has its own staff shell (phase 11).
  */
-export function AppShell({ children, tour }: { children: ReactNode; tour: TourInitial }) {
+export function AppShell({ children, tour, nextAction = null }: { children: ReactNode; tour: TourInitial; nextAction?: TourNextAction | null }) {
   const user = useCurrentUser();
   const pathname = usePathname();
   const contentRef = useRef<HTMLDivElement>(null);
@@ -60,7 +61,7 @@ export function AppShell({ children, tour }: { children: ReactNode; tour: TourIn
       </div>
       <BottomTabs />
       <Suspense fallback={null}>
-        <TourHost tourId="student" initial={tour} />
+        <TourHost tourId="student" initial={tour} nextAction={nextAction} />
       </Suspense>
     </>
   );

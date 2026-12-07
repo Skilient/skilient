@@ -78,6 +78,12 @@ export interface ProgressCard {
 
 const NO_TODO: TodoCounts = { total: 0, requests: 0, applications: 0, invites: 0, confirm: 0, endorse: 0 };
 
+export const getNextBestAction = cache(async (): Promise<NextAction | null> => {
+  const a = await (await people()).nextBestAction({}).catch(orNull);
+  if (!a || !a.title) return null;
+  return { key: a.key, title: a.title, body: a.body, href: a.href };
+});
+
 export const getProgressCard = cache(async (userId: string): Promise<ProgressCard> => {
   void userId;
   const p = await people();

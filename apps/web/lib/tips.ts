@@ -2,7 +2,7 @@
  * First-visit tip cards (PRD 5.27): two lines on what a page is for, with "Show me more"
  * expanding inline. Ids match public.tips_seen's check constraint. Client-safe.
  */
-export const TIP_IDS = ["opportunities", "venture", "cv", "score", "privacy"] as const;
+export const TIP_IDS = ["opportunities", "venture", "cv", "score", "privacy", "swaps", "paths", "credentials"] as const;
 export type TipId = (typeof TIP_IDS)[number];
 
 export const TIPS: Record<TipId, { title: string; body: string; more: string }> = {
@@ -30,6 +30,21 @@ export const TIPS: Record<TipId, { title: string; body: string; more: string }> 
     title: "Your privacy controls",
     body: "You decide who sees your profile and whether you appear on leaderboards.",
     more: "Changes apply straight away. Blocking someone hides you from each other everywhere; you can undo it here.",
+  },
+  swaps: {
+    title: "How skill swaps work",
+    body: "Add skills you want to learn to find seniors at your university, or offer any skill you have proved at L2 or higher.",
+    more: "After each session, the learner confirms the time spent. Confirmed teaching hours land on the teacher's Record once the swap closes.",
+  },
+  paths: {
+    title: "How paths work",
+    body: "Paths show the skills seniors proved for a role, in order. Follow a path to turn each next square into a proof task.",
+    more: "Opening a square shows what you need to prove it and starts a short task checked against your work. Completed tasks count toward your skill levels.",
+  },
+  credentials: {
+    title: "How credentials work",
+    body: "Upload a PDF or clear photo of a course or exam certificate. A Skilient reviewer checks it before it shows on your profile.",
+    more: "Your certificate file stays private to you and the reviewer. Approved certificates from recognised issuers count 1.5x toward your score.",
   },
 };
 

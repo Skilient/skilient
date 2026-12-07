@@ -3,6 +3,7 @@ import Link from "next/link";
 import { PathCards } from "@/components/growth/path-cards";
 import { PathLadder } from "@/components/growth/path-ladder";
 import { Pictogram } from "@/components/growth/pictogram";
+import { FirstVisitTip } from "@/components/learn/first-visit-tip";
 import { Badge, buttonClass, EmptyState } from "@/components/ui";
 import { getMyPaths, getPathView } from "@/lib/data/growth";
 import { TASK_STATUS_LABELS } from "@/lib/growth/constants";
@@ -30,6 +31,8 @@ export default async function PathsPage({ searchParams }: PageProps<"/me/paths">
           The skills seniors proved, in the order they proved them. Follow up to {mine.maxFollows} paths; each next square has a task that becomes evidence.
         </p>
       </header>
+
+      <FirstVisitTip id="paths" />
 
       {!mine.githubConnected ? (
         <div className="neu-well flex flex-wrap items-center justify-between gap-3 p-4" data-testid="paths-no-github">

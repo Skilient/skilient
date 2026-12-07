@@ -38,6 +38,7 @@ export function ActionButton({
   confirm,
   undo,
   done,
+  toastMessage,
   testId,
   onDone,
 }: {
@@ -52,6 +53,8 @@ export function ActionButton({
   undo?: ActionUndo;
   /** Announced after it works. */
   done?: string;
+  /** Confirmation toast shown after it works (when `undo` is not set). */
+  toastMessage?: string;
   testId?: string;
   onDone?: (data: unknown) => void;
 }) {
@@ -96,6 +99,8 @@ export function ActionButton({
             },
           },
         });
+      } else if (toastMessage) {
+        toast({ title: toastMessage, tone: "success" });
       }
       onDone?.(result.data);
       router.refresh();

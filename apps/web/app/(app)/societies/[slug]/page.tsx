@@ -1,19 +1,26 @@
-import { CalendarPlus, CheckCircle, Circle, GearSix, UsersThree } from "@phosphor-icons/react/dist/ssr";
+import { CheckCircle, Circle, UsersThree } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EventCard } from "@/components/events/event-card";
-import { ReportButton } from "@/components/reports/report-button";
-import { ActionButton } from "@/components/societies/action-button";
 import { ResubmitForm } from "@/components/societies/resubmit-form";
+import { SocietyHeaderActions } from "@/components/societies/society-header-actions";
 import { Avatar, Badge, buttonClass, EmptyState } from "@/components/ui";
-import { followSociety, joinSociety, leaveSociety } from "@/lib/actions/societies";
 import { getSocietyEventList } from "@/lib/data/events";
 import { isRefusal } from "@/lib/data/service-errors";
 import { getSocietyPage, type SocietyPage } from "@/lib/data/societies";
 import { categoryLabel, MEMBERSHIP_MODES, SOCIETY_STATUS } from "@/lib/societies/constants";
 
-export const metadata: Metadata = { title: "Society" };
+export async function generateMetadata({ params }: PageProps<"/societies/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  if (!/^[a-z0-9-]{1,80}$/.test(slug)) return { title: "Society" };
+  try {
+    const s = await getSocietyPage(slug);
+    return { title: s.name };
+  } catch {
+    return { title: "Society" };
+  }
+}
 
 const TABS = [
   { key: "about", label: "About" },
@@ -63,62 +70,22 @@ export default async function SocietyPageRoute({ params, searchParams }: PagePro
                 {status ? <Badge tone={status.tone}>{status.label}</Badge> : null}
                 <span className="neu-mono inline-flex items-center gap-1">
                   <UsersThree aria-hidden weight="bold" className="size-3.5" />
-                  {s.members} members · {s.followers} followers
+                  {s.members} {s.members === 1 ? "member" : "members"} · {s.followers} {s.followers === 1 ? "follower" : "followers"}
                 </span>
               </p>
             </div>
           </div>
           {verified ? (
-            <div className="flex flex-wrap items-start gap-2">
-              <ActionButton
-                action={followSociety}
-                args={{ societyId: s.id, on: !s.following }}
-                variant={s.following ? "ghost" : "secondary"}
-                testId="follow-society"
-                undo={
-                  s.following
-                    ? {
-                        toastTitle: `Unfollowed ${s.name}`,
-                        action: followSociety,
-                        args: { societyId: s.id, on: true },
-                      }
-                    : undefined
-                }
-              >
-                {s.following ? "Following" : "Follow"}
-              </ActionButton>
-              {s.myRole ? (
-                s.myRole === "member" ? (
-                  <ActionButton action={leaveSociety} args={{ societyId: s.id }} variant="ghost" confirm={`Leave ${s.name}?`}>
-                    Leave
-                  </ActionButton>
-                ) : null
-              ) : s.joinRequested ? (
-                <Badge tone="info">Join request sent</Badge>
-              ) : s.membershipMode === "inductions" ? (
-                <Link href={`/societies/${s.slug}?tab=inductions` as Route} className={buttonClass("primary", "sm")}>
-                  Apply in a round
-                </Link>
-              ) : (
-                <ActionButton action={joinSociety} args={{ societyId: s.id }} variant="primary" testId="join-society">
-                  {s.membershipMode === "open" ? "Join" : "Ask to join"}
-                </ActionButton>
-              )}
-              {s.officer ? (
-                <>
-                  <Link href={`/societies/${s.slug}/manage` as Route} className={buttonClass("secondary", "sm")} data-testid="manage-society">
-                    <GearSix aria-hidden weight="bold" className="size-4" />
-                    Manage
-                  </Link>
-                  <Link href={`/societies/${s.slug}/events/new` as Route} className={buttonClass("accent", "sm")} data-testid="create-event">
-                    <CalendarPlus aria-hidden weight="bold" className="size-4" />
-                    Create event
-                  </Link>
-                </>
-              ) : (
-                <ReportButton targetType="society" targetId={s.id} compact />
-              )}
-            </div>
+            <SocietyHeaderActions
+              societyId={s.id}
+              slug={s.slug}
+              name={s.name}
+              following={s.following}
+              myRole={s.myRole}
+              officer={s.officer}
+              joinRequested={s.joinRequested}
+              membershipMode={s.membershipMode}
+            />
           ) : null}
         </div>
       </header>

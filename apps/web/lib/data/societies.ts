@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { dayLabel, eventTime, futureTime } from "@/lib/format/time";
 import { community } from "@/lib/services/community";
 import { publicImageUrl } from "@/lib/storage";
@@ -103,7 +104,7 @@ export interface SocietyPage extends SocietyCard {
   checklist: { logo: boolean; officers: boolean; mode: boolean; event: boolean } | null;
 }
 
-export async function getSocietyPage(slug: string): Promise<SocietyPage> {
+export const getSocietyPage = cache(async function getSocietyPage(slug: string): Promise<SocietyPage> {
   const r = await json<Raw>((await (await community()).societyPage({ slug })).json);
   return {
     ...mapSocietyCard(r),
@@ -136,7 +137,7 @@ export async function getSocietyPage(slug: string): Promise<SocietyPage> {
     })),
     checklist: r.checklist ? (r.checklist as SocietyPage["checklist"]) : null,
   };
-}
+});
 
 export interface SocietyManage extends Omit<SocietyCard, "members"> {
   memberCount: number;

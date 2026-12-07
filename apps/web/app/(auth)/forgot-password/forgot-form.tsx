@@ -14,15 +14,18 @@ export function ForgotForm({ expired, defaultEmail = "" }: { expired: boolean; d
 
   useEffect(() => {
     if (defaultEmail) return;
-    try {
-      const saved = window.sessionStorage.getItem("skilient:forgot-email");
-      if (saved) {
-        setEmail(saved);
-        window.sessionStorage.removeItem("skilient:forgot-email");
+    const frame = requestAnimationFrame(() => {
+      try {
+        const saved = window.sessionStorage.getItem("skilient:forgot-email");
+        if (saved) {
+          setEmail(saved);
+          window.sessionStorage.removeItem("skilient:forgot-email");
+        }
+      } catch {
+        // ignore storage errors
       }
-    } catch {
-      // ignore storage errors
-    }
+    });
+    return () => cancelAnimationFrame(frame);
   }, [defaultEmail]);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {

@@ -124,7 +124,10 @@ export function VerifyForm({
   const [resending, startResend] = useTransition();
 
   useEffect(() => {
-    setCooldown(readRemainingCooldown(email, resetCooldownOnMount));
+    const frame = requestAnimationFrame(() => {
+      setCooldown(readRemainingCooldown(email, resetCooldownOnMount));
+    });
+    return () => cancelAnimationFrame(frame);
   }, [email, resetCooldownOnMount]);
 
   useEffect(() => {

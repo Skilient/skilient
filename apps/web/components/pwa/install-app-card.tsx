@@ -1,7 +1,7 @@
 "use client";
 
 import { DeviceMobile, DownloadSimple } from "@phosphor-icons/react/dist/ssr";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -9,32 +9,38 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
+const noop = () => () => {};
+
 /**
  * Lightweight PWA install card for /settings (UX-126). Uses the browser's `beforeinstallprompt`
  * when available, detects standalone mode, and otherwise shows concise browser/iOS instructions.
  */
 export function InstallAppCard() {
   const [promptEvent, setPromptEvent] = useState<BeforeInstallPromptEvent | null>(null);
-  const [installed, setInstalled] = useState(false);
-  const [ios, setIos] = useState(false);
+  const [installedNow, setInstalledNow] = useState(false);
+  const isStandalone = useSyncExternalStore(
+    noop,
+    () =>
+      window.matchMedia?.("(display-mode: standalone)").matches ||
+      (window.navigator as { standalone?: boolean }).standalone === true,
+    () => false,
+  );
+  const ios = useSyncExternalStore(
+    noop,
+    () => /iphone|ipad|ipod/i.test(window.navigator.userAgent),
+    () => false,
+  );
+  const installed = isStandalone || installedNow;
 
   useEffect(() => {
-    const isStandalone =
-      window.matchMedia?.("(display-mode: standalone)").matches ||
-      (window.navigator as { standalone?: boolean }).standalone === true;
-    if (isStandalone) {
-      setInstalled(true);
-      return;
-    }
-    setIos(/iphone|ipad|ipod/i.test(window.navigator.userAgent));
-
+    if (isStandalone) return;
     const onBeforeInstall = (event: Event) => {
       event.preventDefault();
       setPromptEvent(event as BeforeInstallPromptEvent);
     };
     const onAppInstalled = () => {
       setPromptEvent(null);
-      setInstalled(true);
+      setInstalledNow(true);
     };
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
     window.addEventListener("appinstalled", onAppInstalled);
@@ -42,14 +48,14 @@ export function InstallAppCard() {
       window.removeEventListener("beforeinstallprompt", onBeforeInstall);
       window.removeEventListener("appinstalled", onAppInstalled);
     };
-  }, []);
+  }, [isStandalone]);
 
   async function onInstall() {
     if (!promptEvent) return;
     await promptEvent.prompt();
     const choice = await promptEvent.userChoice.catch(() => null);
     if (choice?.outcome === "accepted") {
-      setInstalled(true);
+      setInstalledNow(true);
     }
     setPromptEvent(null);
   }

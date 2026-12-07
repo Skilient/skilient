@@ -39,15 +39,18 @@ export function SigninForm({
   const [googlePending, startGoogle] = useTransition();
 
   useEffect(() => {
-    try {
-      const saved = window.sessionStorage.getItem("skilient:signin-email");
-      if (saved) {
-        setEmail(saved);
-        window.sessionStorage.removeItem("skilient:signin-email");
+    const frame = requestAnimationFrame(() => {
+      try {
+        const saved = window.sessionStorage.getItem("skilient:signin-email");
+        if (saved) {
+          setEmail(saved);
+          window.sessionStorage.removeItem("skilient:signin-email");
+        }
+      } catch {
+        // ignore storage errors
       }
-    } catch {
-      // ignore storage errors
-    }
+    });
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   useEffect(() => {

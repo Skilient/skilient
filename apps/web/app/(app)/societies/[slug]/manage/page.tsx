@@ -40,7 +40,7 @@ export default async function ManageSocietyPage({ params }: PageProps<"/societie
   const term = defaultTerm();
 
   return (
-    <main className="mx-auto flex w-full max-w-page flex-col gap-8 px-[var(--page-gutter)] py-6" data-testid="society-manage">
+    <main className="mx-auto flex w-full max-w-page min-w-0 flex-col gap-8 px-[var(--page-gutter)] py-6" data-testid="society-manage">
       <Link href={`/societies/${slug}` as Route} className="inline-flex items-center gap-1 text-body-sm font-semibold underline-offset-4 hover:underline">
         <ArrowLeft aria-hidden weight="bold" className="size-4" />
         {m.name}
@@ -63,12 +63,13 @@ export default async function ManageSocietyPage({ params }: PageProps<"/societie
       {m.paidPaused ? <p className="text-body-sm text-text-error">Skilient has paused paid tickets for this society. Free events still work.</p> : null}
 
       <Section title="Details" id="details">
-        <div className="grid gap-6 lg:grid-cols-2">
-          <div className="neu-card p-5">
+        <div className="grid min-w-0 gap-6 lg:grid-cols-2">
+          <div className="neu-card min-w-0 p-5">
             <RpcForm
               action={updateSociety}
               extra={{ societyId: m.id }}
               submitLabel="Save details"
+              submitVariant="secondary"
               successText="Saved."
               fields={[
                 { name: "about", label: "About", type: "textarea", rows: 5, defaultValue: m.about },
@@ -76,18 +77,19 @@ export default async function ManageSocietyPage({ params }: PageProps<"/societie
               ]}
             />
           </div>
-          <div className="neu-card p-5">
+          <div className="neu-card min-w-0 p-5">
             <SocietyImagesForm societyId={m.id} />
           </div>
         </div>
       </Section>
 
       <Section title="How members join" id="membership">
-        <div className="neu-card p-5">
+        <div className="neu-card min-w-0 p-5">
           <RpcForm
             action={setMembershipMode}
             extra={{ societyId: m.id }}
             submitLabel="Save"
+            submitVariant="secondary"
             successText="Saved."
             testId="membership-form"
             fields={[
@@ -110,8 +112,8 @@ export default async function ManageSocietyPage({ params }: PageProps<"/societie
               <span key="d" className="neu-mono">
                 {j.createdLabel}
               </span>,
-              <span key="a" className="flex gap-2">
-                <ActionButton action={decideJoinRequest} args={{ societyId: m.id, userId: j.userId, accept: true }} variant="primary">
+              <span key="a" className="flex flex-wrap gap-2">
+                <ActionButton action={decideJoinRequest} args={{ societyId: m.id, userId: j.userId, accept: true }} variant="secondary">
                   Accept
                 </ActionButton>
                 <ActionButton action={decideJoinRequest} args={{ societyId: m.id, userId: j.userId, accept: false }} variant="ghost">
@@ -150,13 +152,14 @@ export default async function ManageSocietyPage({ params }: PageProps<"/societie
             ))}
           </ul>
         ) : null}
-        <div className="grid gap-6 lg:grid-cols-2">
-          <div className="neu-card flex flex-col gap-3 p-5">
+        <div className="grid min-w-0 gap-6 lg:grid-cols-2">
+          <div className="neu-card flex min-w-0 flex-col gap-3 p-5">
             <h3 className="text-h4">Invite an officer</h3>
             <RpcForm
               action={inviteOfficer}
               extra={{ societyId: m.id }}
               submitLabel="Send invitation"
+              submitVariant="secondary"
               after="reset"
               testId="invite-officer"
               fields={[
@@ -168,13 +171,14 @@ export default async function ManageSocietyPage({ params }: PageProps<"/societie
             />
           </div>
           {m.president ? (
-            <div className="neu-card flex flex-col gap-3 p-5">
+            <div className="neu-card flex min-w-0 flex-col gap-3 p-5">
               <h3 className="text-h4">Hand over the presidency</h3>
               <p className="text-body-sm text-text-secondary">The new President accepts the handover; you stay a member, and your term ends that day.</p>
               <RpcForm
                 action={offerHandover}
                 extra={{ societyId: m.id }}
                 submitLabel="Offer the handover"
+                submitVariant="secondary"
                 after="reset"
                 testId="handover-form"
                 confirm={{
@@ -205,7 +209,7 @@ export default async function ManageSocietyPage({ params }: PageProps<"/societie
               recordEntryTitle(a.kind, a.title),
               a.line,
               a.canConfirm ? (
-                <ActionButton key="c" action={confirmRecordEntry} args={{ entryId: a.id }} variant="primary" testId="confirm-entry">
+                <ActionButton key="c" action={confirmRecordEntry} args={{ entryId: a.id }} variant="secondary" testId="confirm-entry">
                   Confirm
                 </ActionButton>
               ) : (
@@ -258,7 +262,7 @@ export default async function ManageSocietyPage({ params }: PageProps<"/societie
                 Confirmed
               </Badge>
             ) : t.canConfirm ? (
-              <ActionButton key="s" action={confirmTerm} args={{ termId: t.id }} variant="primary" testId="confirm-term">
+              <ActionButton key="s" action={confirmTerm} args={{ termId: t.id }} variant="secondary" testId="confirm-term">
                 Confirm term
               </ActionButton>
             ) : t.due ? (

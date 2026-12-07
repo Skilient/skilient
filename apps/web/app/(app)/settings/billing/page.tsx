@@ -27,8 +27,9 @@ export default async function StudentBillingPage() {
   const sub = b.subscription;
   const paid = sub && sub.status !== "trialing";
   const pro = b.plans.filter((p) => p.self_serve);
+  const primaryPlanId = b.trial_available ? null : (pro.find((p) => p.interval === "year")?.id ?? pro[0]?.id ?? null);
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-[var(--page-gutter)] py-8">
+    <main className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-8 px-[var(--page-gutter)] py-8">
       <PageTitle title="Billing">{billingSubtitle(portals.recruiter)}</PageTitle>
       <TestModeBanner show={options.testMode} />
       {b.sponsored ? (
@@ -44,9 +45,9 @@ export default async function StudentBillingPage() {
         <PlanSummary sub={sub} freeLabel={b.sponsored ? "Student Pro (sponsored)" : "Free"}>
           {sub && sub.status !== "expired" && sub.gateway !== "comp" ? (
             sub.cancel_at_period_end ? (
-              <RpcForm action={cancelSubscription as FormAction} extra={{ subject: "user", resume: true }} fields={[]} submitLabel="Keep Student Pro" testId="resume-form" />
+              <RpcForm action={cancelSubscription as FormAction} extra={{ subject: "user", resume: true }} fields={[]} submitLabel="Keep Student Pro" submitVariant="secondary" testId="resume-form" />
             ) : (
-              <RpcForm action={cancelSubscription as FormAction} extra={{ subject: "user", resume: false }} fields={[]} submitLabel={sub.status === "trialing" ? "End the trial now" : "Cancel at the end of the period"} testId="cancel-form" />
+              <RpcForm action={cancelSubscription as FormAction} extra={{ subject: "user", resume: false }} fields={[]} submitLabel={sub.status === "trialing" ? "End the trial now" : "Cancel at the end of the period"} submitVariant="secondary" testId="cancel-form" />
             )
           ) : null}
         </PlanSummary>
@@ -83,7 +84,14 @@ export default async function StudentBillingPage() {
                     <p className="text-body-sm text-text-secondary">Your current plan.{sub.payment_method !== "card" && !sub.next_period_paid ? " Pay the next period ahead below." : ""}</p>
                   ) : null}
                   {sub?.plan_id === p.id && paid && (sub.payment_method === "card" || sub.next_period_paid) && sub.status !== "past_due" ? null : (
-                    <PlanCheckoutButton subject="user" planId={p.id} currency="PKR" label={sub?.plan_id === p.id && paid ? "Pay the next period" : `Choose ${p.interval === "year" ? "yearly" : "monthly"}`} testId={`checkout-${p.id}`} />
+                    <PlanCheckoutButton
+                      subject="user"
+                      planId={p.id}
+                      currency="PKR"
+                      variant={p.id === primaryPlanId ? "primary" : "secondary"}
+                      label={sub?.plan_id === p.id && paid ? "Pay the next period" : `Choose ${p.interval === "year" ? "yearly" : "monthly"}`}
+                      testId={`checkout-${p.id}`}
+                    />
                   )}
                 </li>
               ))}
@@ -92,7 +100,7 @@ export default async function StudentBillingPage() {
             <p className="text-body-sm text-text-secondary">Payments open soon.</p>
           )}
           {paid && sub?.interval === "year" ? (
-            <RpcForm action={schedulePlanChange as FormAction} extra={{ subject: "user", planId: "student_pro_monthly" }} fields={[]} submitLabel="Switch to monthly at renewal" after="refresh" />
+            <RpcForm action={schedulePlanChange as FormAction} extra={{ subject: "user", planId: "student_pro_monthly" }} fields={[]} submitLabel="Switch to monthly at renewal" submitVariant="secondary" after="refresh" />
           ) : null}
         </Section>
       ) : null}

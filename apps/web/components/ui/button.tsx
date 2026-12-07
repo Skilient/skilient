@@ -25,9 +25,9 @@ const variants: Record<ButtonVariant, string> = {
 };
 
 const sizes: Record<ButtonSize, string> = {
-  sm: "h-10 gap-1.5 px-4 text-body-sm",
-  md: "h-11 gap-2 px-5 text-body",
-  lg: "h-12 gap-2 px-6 text-body-lg",
+  sm: "min-h-10 gap-1.5 px-4 py-1.5 text-body-sm leading-snug",
+  md: "min-h-11 gap-2 px-5 py-2 text-body leading-snug",
+  lg: "min-h-12 gap-2 px-6 py-2.5 text-body-lg leading-snug",
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -43,7 +43,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 export const buttonClass = (variant: ButtonVariant = "primary", size: ButtonSize = "md", className?: string) =>
   cn(
     // shrink-0: a nowrap label in a flex row beside a full-width input was squeezed and clipped (design gates 2026-11-04).
-    "relative inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full font-sans font-semibold whitespace-nowrap",
+    // min-h + py (UX-074): grows cleanly under WCAG 1.4.12 text-spacing overrides without vertical clipping.
+    "relative inline-flex max-w-full shrink-0 select-none items-center justify-center rounded-full font-sans font-semibold whitespace-nowrap",
     "transition-[box-shadow,background-color] duration-[140ms] ease-out",
     "disabled:cursor-not-allowed disabled:border-transparent disabled:bg-bg-surface disabled:text-text-disabled disabled:shadow-none",
     "aria-disabled:cursor-not-allowed aria-disabled:bg-bg-surface aria-disabled:text-text-disabled aria-disabled:shadow-none",
@@ -65,7 +66,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       aria-busy={loading || undefined}
       className={cn(
         buttonClass(variant, size, className),
-        loading && "disabled:shadow-[var(--button-shadow-pressed)] shadow-[var(--button-shadow-pressed)]",
+        loading && "overflow-hidden disabled:shadow-[var(--button-shadow-pressed)] shadow-[var(--button-shadow-pressed)]",
       )}
       {...props}
     >
@@ -106,7 +107,7 @@ export function TimedButton({
     return (
       <span
         role="status"
-        className={cn("neu-well inline-flex h-12 items-center gap-2 rounded-full px-6 text-body font-semibold text-text-primary", className)}
+        className={cn("neu-well inline-flex min-h-12 max-w-full items-center gap-2 rounded-full px-6 py-2 text-body font-semibold text-text-primary", className)}
       >
         <Check aria-hidden weight="bold" className="size-4 text-success" />
         {doneLabel}
@@ -121,7 +122,7 @@ export function TimedButton({
       aria-busy={running || undefined}
       disabled={running || props.disabled}
       className={cn(
-        "relative inline-flex h-12 items-center justify-center overflow-hidden rounded-full px-6 font-semibold",
+        "relative inline-flex min-h-12 max-w-full items-center justify-center overflow-hidden rounded-full px-6 py-2 font-semibold",
         running ? "neu-well text-text-primary" : buttonClass("primary", "lg"),
         className,
       )}

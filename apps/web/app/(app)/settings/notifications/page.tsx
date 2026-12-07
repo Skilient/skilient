@@ -13,13 +13,12 @@ export default async function NotificationSettingsPage() {
   const visibleSettings = filterNotificationCategories(settings, portals);
   const visiblePushCategories = filterNotificationCategories(push.categories, portals);
   return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-6 px-[var(--page-gutter)] py-8">
+    <main className="mx-auto flex w-full max-w-2xl min-w-0 flex-col gap-6 px-[var(--page-gutter)] py-8">
       <div>
         <h1 className="font-display text-h1">Notifications</h1>
         <p className="mt-1 text-body text-text-secondary">
-          Everything always shows under the bell. Choose what also reaches your inbox: straight away, in one daily
-          email (only when you haven&apos;t been on Skilient for a day), or not at all. Instant email is kept for things
-          that need an answer.
+          Everything always shows under the bell. Pick what also goes to your inbox: straight away, a daily email when
+          you&apos;re away, or off. Instant email is kept for items that need an answer.
         </p>
       </div>
       <NotificationPrefsList settings={visibleSettings} />

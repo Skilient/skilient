@@ -47,8 +47,10 @@ export default async function SecurityPage({ searchParams }: PageProps<"/setting
   const sessions = [...(activeSessions?.sessions ?? [])].sort((a, b) => Number(b.current) - Number(a.current));
   const otherSessionCount = sessions.filter((s) => !s.current).length;
 
+  const twoFactorPrimary = Boolean(params.required) && authenticators.length === 0;
+
   return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-8 px-[var(--page-gutter)] py-8">
+    <main className="mx-auto flex w-full max-w-2xl min-w-0 flex-col gap-8 px-[var(--page-gutter)] py-8">
       <div>
         <Link href="/settings" className="text-body-sm text-text-secondary underline underline-offset-4">
           Settings
@@ -74,7 +76,7 @@ export default async function SecurityPage({ searchParams }: PageProps<"/setting
           At least 10 characters, and not one that has appeared in a data breach. Changing it signs out every other device.
         </p>
         <div className="mt-5">
-          <ChangePasswordForm />
+          <ChangePasswordForm submitVariant={twoFactorPrimary ? "secondary" : "primary"} />
         </div>
       </section>
 
@@ -88,7 +90,7 @@ export default async function SecurityPage({ searchParams }: PageProps<"/setting
           can&apos;t reach any of them. Optional for students.
         </p>
         <div className="mt-5">
-          <TwoFactorPanel authenticators={authenticators} backupCodesLeft={backupCodesLeft} />
+          <TwoFactorPanel authenticators={authenticators} backupCodesLeft={backupCodesLeft} setupVariant={twoFactorPrimary ? "primary" : "secondary"} />
         </div>
       </section>
 

@@ -67,7 +67,7 @@ export function ChannelPicker({
           <label
             key={o.value}
             className={cn(
-              "inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border px-3 text-body-sm font-semibold",
+              "inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-body-sm font-semibold",
               "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus-ring",
               value === o.value ? "border-primary bg-primary-subtle text-text-primary" : "border-border-default text-text-secondary hover:border-border-strong",
             )}

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 import { CodeInput } from "@/components/auth/code-input";
 import { FormAlert } from "@/components/auth/form-alert";
-import { Button, Dialog, DialogClose, DialogContent, DialogFooter, DialogTrigger } from "@/components/ui";
+import { Button, Dialog, DialogClose, DialogContent, DialogFooter, DialogTrigger, type ButtonVariant } from "@/components/ui";
 import {
   confirmTotpEnrollment,
   regenerateBackupCodes,
@@ -30,9 +30,11 @@ const added = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: 
 export function TwoFactorPanel({
   authenticators,
   backupCodesLeft,
+  setupVariant = "secondary",
 }: {
   authenticators: AuthenticatorSummary[];
   backupCodesLeft: number;
+  setupVariant?: ButtonVariant;
 }) {
   const router = useRouter();
   const [enrollment, setEnrollment] = useState<TotpEnrollment | null>(null);
@@ -79,7 +81,7 @@ export function TwoFactorPanel({
     return (
       <div className="flex flex-col gap-3">
         {error ? <FormAlert requestId={error.requestId}>{error.message}</FormAlert> : null}
-        <Button className="self-start" loading={pending} onClick={start}>
+        <Button variant={setupVariant} className="self-start" loading={pending} onClick={start}>
           Set up two-factor
         </Button>
       </div>

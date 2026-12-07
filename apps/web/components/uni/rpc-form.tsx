@@ -4,7 +4,7 @@ import { showUpgrade } from "@/components/billing/upgrade-sheet";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition } from "react";
-import { Button, ConfirmDialog, FieldError, HelperText, Input, Label, Textarea } from "@/components/ui";
+import { Button, ConfirmDialog, FieldError, HelperText, Input, Label, Textarea, type ButtonVariant } from "@/components/ui";
 import { controlBase } from "@/components/ui/field";
 import type { ActionResult } from "@/lib/actions/result";
 import { safeAction } from "@/lib/actions/safe-call";
@@ -30,6 +30,7 @@ export function RpcForm({
   fields,
   action,
   submitLabel,
+  submitVariant = "primary",
   extra,
   after = "refresh",
   testId,
@@ -40,6 +41,7 @@ export function RpcForm({
   fields: FieldSpec[];
   action: (values: Record<string, unknown>) => Promise<ActionResult<unknown>>;
   submitLabel: string;
+  submitVariant?: ButtonVariant;
   /** Fixed values sent with the form (ids). */
   extra?: Record<string, unknown>;
   /** refresh the page, reset the form, or go to a path (":id" is replaced by the returned id). */
@@ -158,7 +160,7 @@ export function RpcForm({
             {f.type === "textarea" ? (
               <Textarea id={fid} name={f.name} rows={f.rows ?? 4} defaultValue={f.defaultValue} placeholder={f.placeholder} aria-invalid={Boolean(err)} aria-describedby={describedBy} required={f.required} />
             ) : f.type === "select" ? (
-              <select id={fid} name={f.name} defaultValue={f.defaultValue} className={cn(controlBase, "h-10")} aria-invalid={Boolean(err)} aria-describedby={describedBy} required={f.required}>
+              <select id={fid} name={f.name} defaultValue={f.defaultValue} className={cn(controlBase, "min-h-10 py-1.5")} aria-invalid={Boolean(err)} aria-describedby={describedBy} required={f.required}>
                 {f.options.map((o) => (
                   <option key={o.value} value={o.value}>
                     {o.label}
@@ -189,7 +191,7 @@ export function RpcForm({
         </p>
       ) : null}
       <div>
-        <Button type="submit" loading={pending && !confirmValues}>
+        <Button type="submit" variant={submitVariant} loading={pending && !confirmValues}>
           {submitLabel}
         </Button>
       </div>

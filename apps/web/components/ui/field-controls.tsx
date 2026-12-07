@@ -69,7 +69,7 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
       }}
       value={value}
       onChange={onChange}
-      className={cn(controlBase, "h-12", className)}
+      className={cn(controlBase, "min-h-12 py-2", className)}
       {...props}
     />
   );

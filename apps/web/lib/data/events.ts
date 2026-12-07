@@ -33,6 +33,10 @@ export interface EventCardData {
   paid: boolean;
   friendsGoing: number;
   myStatus: string | null;
+  registrationOpensAt?: string | null;
+  registrationClosesAt?: string | null;
+  eligibility?: { scope: string; departments?: string[]; batches?: number[] } | null;
+  blockReason?: string | null;
 }
 
 export function mapEventCard(r: Raw): EventCardData {
@@ -55,6 +59,10 @@ export function mapEventCard(r: Raw): EventCardData {
     paid: Boolean(r.paid),
     friendsGoing: num(r.friends_going),
     myStatus: str(r.my_status),
+    registrationOpensAt: str(r.registration_opens_at),
+    registrationClosesAt: str(r.registration_closes_at),
+    eligibility: (r.eligibility as EventCardData["eligibility"]) ?? null,
+    blockReason: str(r.block_reason),
   };
 }
 
@@ -172,6 +180,7 @@ export interface TicketData extends EventCardData {
   refundPolicy: string;
   refundDays: number | null;
   canCancel: boolean;
+  team: { name: string; code: string; isCaptain: boolean; otherMembers: number } | null;
   checkedIn: { sessionId: string; atLabel: string }[];
   sessions: Session[];
 }
@@ -179,6 +188,7 @@ export interface TicketData extends EventCardData {
 export async function getTicket(eventId: string): Promise<TicketData> {
   const r = json<Raw>((await (await community()).eventTicket({ eventId })).json);
   const tt = r.ticket_type as Raw | null;
+  const tm = r.team as Raw | null;
   return {
     ...mapEventCard(r),
     registrationId: String(r.registration_id),
@@ -194,6 +204,9 @@ export async function getTicket(eventId: string): Promise<TicketData> {
     refundPolicy: String(r.refund_policy ?? "none"),
     refundDays: r.refund_days == null ? null : num(r.refund_days),
     canCancel: Boolean(r.can_cancel),
+    team: tm
+      ? { name: String(tm.name), code: String(tm.code), isCaptain: Boolean(tm.is_captain), otherMembers: num(tm.other_members) }
+      : null,
     checkedIn: ((r.checked_in ?? []) as Raw[]).map((c) => ({ sessionId: String(c.session_id), atLabel: futureTime(String(c.at)) })),
     sessions: mapSessions(r.sessions),
   };

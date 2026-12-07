@@ -146,8 +146,8 @@ export async function register(tx: Tx, me: string | null, eventId: string, p: Re
 /** `cancel_registration(event)`: frees the seat and promotes the waitlist, under the same lock. */
 export async function cancelRegistration(tx: Tx, me: string | null, eventId: string): Promise<void> {
   const m = await requireUser(tx, me);
-  const [r] = await tx<{ id: string; status: string; ticket_type_id: string | null }[]>`
-    select id::text, status, ticket_type_id::text from community.event_registrations where event_id = ${eventId} and user_id = ${m.id} and status <> 'cancelled'`;
+  const [r] = await tx<{ id: string; status: string; ticket_type_id: string | null; team_id: string | null }[]>`
+    select id::text, status, ticket_type_id::text, team_id::text from community.event_registrations where event_id = ${eventId} and user_id = ${m.id} and status <> 'cancelled'`;
   if (!r) throw refused("not_registered");
   const [c] = await tx<{ x: boolean }[]>`select exists (select 1 from community.event_checkins where event_id = ${eventId} and user_id = ${m.id} and removed_at is null) as x`;
   if (c!.x) throw refused("already_checked_in");
@@ -155,6 +155,17 @@ export async function cancelRegistration(tx: Tx, me: string | null, eventId: str
   await tx`
     update community.event_registrations set status = 'cancelled', cancelled_at = now(), waitlist_position = null, hold_expires_at = null
      where event_id = ${eventId} and user_id = ${m.id}`;
+  // UX-066: if a team captain cancels, teammates stay registered and the earliest remaining member becomes captain.
+  if (r.team_id) {
+    const [team] = await tx<{ captain_id: string | null }[]>`select captain_id::text from community.event_teams where id = ${r.team_id} for update`;
+    if (team?.captain_id === m.id) {
+      const [next] = await tx<{ user_id: string }[]>`
+        select user_id::text from community.event_registrations
+         where team_id = ${r.team_id} and user_id <> ${m.id} and status not in ('cancelled', 'declined')
+         order by registered_at limit 1`;
+      await tx`update community.event_teams set captain_id = ${next?.user_id ?? null} where id = ${r.team_id}`;
+    }
+  }
   const e = (await eventRow(tx, eventId))!;
   await publish(tx, [regEvent({ id: r.id, event_id: eventId, user_id: m.id, status: "cancelled", waitlist_position: null }, e.society_id, r.status, "cancelled", t?.price_pkr != null, m.id)]);
   await registrationCancelled(tx, r.id);
@@ -230,8 +241,27 @@ export async function eventTicket(db: Db, me: string | null, eventId: string, si
   });
 }
 
-/** Event-level status and cancel reason for `eventTicket` (kept separate from the golden store payload). */
-export async function eventTicketMeta(db: Db, eventId: string): Promise<{ event_status: string; cancel_reason: string | null }> {
+/** Event-level status, cancel reason, and team info for `eventTicket` (kept separate from the golden store payload). */
+export async function eventTicketMeta(
+  db: Db,
+  eventId: string,
+  userId?: string | null,
+): Promise<{
+  event_status: string;
+  cancel_reason: string | null;
+  team: { name: string; code: string; is_captain: boolean; other_members: number } | null;
+}> {
   const e = await eventRow(db, eventId);
-  return { event_status: e?.status ?? "published", cancel_reason: e?.cancel_reason ?? null };
+  let team: { name: string; code: string; is_captain: boolean; other_members: number } | null = null;
+  if (userId) {
+    const [t] = await db<{ name: string; code: string; is_captain: boolean; other_members: number }[]>`
+      select tm.name, tm.code, (tm.captain_id = ${userId}) as is_captain,
+             (select count(*)::int from community.event_registrations y
+               where y.team_id = tm.id and y.user_id <> ${userId} and y.status not in ('cancelled', 'declined')) as other_members
+        from community.event_registrations r
+        join community.event_teams tm on tm.id = r.team_id
+       where r.event_id = ${eventId} and r.user_id = ${userId}`;
+    if (t) team = t;
+  }
+  return { event_status: e?.status ?? "published", cancel_reason: e?.cancel_reason ?? null, team };
 }

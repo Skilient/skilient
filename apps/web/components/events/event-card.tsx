@@ -5,10 +5,33 @@ import { Badge } from "@/components/ui";
 import type { EventCardData } from "@/lib/data/events";
 import { EVENT_STATUS, eventTypeLabel, REGISTRATION_STATUS } from "@/lib/societies/constants";
 
-/** One society event in a list (screen spec 3.14 "Events"): the host, when, where, seats and your status. */
+function cardAvailability(e: EventCardData): {
+  badge: { label: string; tone: "neutral" | "info" | "warning" | "error" } | null;
+  showSeats: boolean;
+} {
+  if (e.status === "cancelled" || e.status === "ended" || e.status === "draft") {
+    return { badge: null, showSeats: false };
+  }
+  const reason = e.blockReason?.trim() ?? "";
+  if (reason === "This event was cancelled.") return { badge: { label: "Cancelled", tone: "error" }, showSeats: false };
+  if (reason === "This event has ended.") return { badge: { label: "Ended", tone: "neutral" }, showSeats: false };
+  if (reason === "Registration has closed." || (e.registrationClosesAt && Date.parse(e.registrationClosesAt) <= Date.now())) {
+    return { badge: { label: "Registration closed", tone: "neutral" }, showSeats: false };
+  }
+  if (reason.startsWith("Registration opens")) {
+    return { badge: { label: reason.replace(/\.$/, ""), tone: "info" }, showSeats: false };
+  }
+  if (reason.startsWith("For ") || reason.startsWith("Only ")) {
+    return { badge: { label: reason.replace(/\.$/, ""), tone: "warning" }, showSeats: false };
+  }
+  return { badge: null, showSeats: true };
+}
+
+/** One society event in a list (screen spec 3.14 "Events", UX-065): the host, when, where, eligibility/status and your status. */
 export function EventCard({ e, href }: { e: EventCardData; href?: string }) {
   const reg = e.status === "cancelled" ? null : e.myStatus ? REGISTRATION_STATUS[e.myStatus] : null;
   const status = e.status !== "published" && e.status !== "live" ? EVENT_STATUS[e.status] : null;
+  const availability = cardAvailability(e);
   return (
     <article className="neu-card flex flex-col gap-2 p-4" data-testid="event-card">
       <p className="text-caption font-semibold text-text-secondary">
@@ -33,8 +56,9 @@ export function EventCard({ e, href }: { e: EventCardData; href?: string }) {
       ) : null}
       <p className="flex flex-wrap items-center gap-2 text-caption text-text-secondary">
         {status ? <Badge tone={status.tone}>{status.label}</Badge> : null}
+        {availability.badge ? <Badge tone={availability.badge.tone}>{availability.badge.label}</Badge> : null}
         {reg ? <Badge tone={reg.tone}>{reg.label}</Badge> : null}
-        {e.status !== "cancelled" && e.status !== "ended" ? (
+        {availability.showSeats ? (
           <span className="neu-mono inline-flex items-center gap-1">
             <TicketIcon aria-hidden weight="bold" className="size-3.5" />
             {e.seatsLeft > 0 ? `${e.seatsLeft} ${e.seatsLeft === 1 ? "seat" : "seats"} left` : "Full: waitlist open"}

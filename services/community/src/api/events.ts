@@ -111,13 +111,21 @@ export function eventsApi(deps: ApiDeps): Partial<ServiceImpl<typeof C.Community
     },
     async societyEvents(req, ctx) {
       const p = parse(z.object({ when: Text(20), type: Text(40) }), req);
-      return { json: json(await filler(deps, ctx)(await E.societyEvents(sql, meOf(ctx), p.when || "upcoming", opt(p.type)))) };
+      const me = meOf(ctx);
+      const list = await E.societyEvents(sql, me, p.when || "upcoming", opt(p.type));
+      const meta = await E.eventCardMeta(sql, me, list.map((c) => String(c.id)));
+      const enriched = list.map((c) => ({ ...c, ...(meta.get(String(c.id)) ?? {}) }));
+      return { json: json(await filler(deps, ctx)(enriched)) };
     },
     async eventPage(req, ctx) {
       return { json: json(await E.eventPage(sql, meOf(ctx), id(req.eventId), filler(deps, ctx))) };
     },
     async societyEventList(req, ctx) {
-      return { json: json(await filler(deps, ctx)(await E.societyEventList(sql, meOf(ctx), id(req.societyId), staffCheck(deps, ctx)))) };
+      const me = meOf(ctx);
+      const list = await E.societyEventList(sql, me, id(req.societyId), staffCheck(deps, ctx));
+      const meta = await E.eventCardMeta(sql, me, list.map((c) => String(c.id)));
+      const enriched = list.map((c) => ({ ...c, ...(meta.get(String(c.id)) ?? {}) }));
+      return { json: json(await filler(deps, ctx)(enriched)) };
     },
 
     async registerEvent(req, ctx) {
@@ -154,8 +162,9 @@ export function eventsApi(deps: ApiDeps): Partial<ServiceImpl<typeof C.Community
     },
     async eventTicket(req, ctx) {
       const eventId = id(req.eventId);
-      const doc = await R.eventTicket(sql, meOf(ctx), eventId, deps.tickets, filler(deps, ctx));
-      return { json: json({ ...doc, ...(await R.eventTicketMeta(sql, eventId)) }) };
+      const me = meOf(ctx);
+      const doc = await R.eventTicket(sql, me, eventId, deps.tickets, filler(deps, ctx));
+      return { json: json({ ...doc, ...(await R.eventTicketMeta(sql, eventId, me)) }) };
     },
 
     async eventManage(req, ctx) {

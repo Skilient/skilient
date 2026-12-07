@@ -11,6 +11,7 @@ import { controlBase } from "@/components/ui/field";
 import { publishEvent, saveSocietyEvent, uploadEventCover } from "@/lib/actions/events";
 import { useMounted } from "@/lib/hooks/use-mounted";
 import { cn } from "@/lib/cn";
+import { DEPARTMENTS } from "@/lib/profile/options";
 import { EVENT_TYPES, eventTypeLabel, pkr, QUESTION_KINDS, RECORD_KINDS } from "@/lib/societies/constants";
 
 const STEPS = ["Basics", "When and where", "Tickets", "Who can come", "Form", "Record", "Review"];
@@ -46,7 +47,7 @@ export interface EventDraft {
   sessions: SessionDraft[];
   tickets: TicketDraft[];
   scope: "university" | "all" | "groups";
-  departments: string;
+  departments: string[];
   batches: string;
   approvalMode: "automatic" | "manual";
   opensAt: string;
@@ -77,8 +78,8 @@ function toIso(local: string): string | null {
 
 type Raw = Record<string, unknown>;
 
-/** The saved event (edit) or a copy of one (duplicate, dates cleared) as the stepper's draft. */
-function fromPayload(p: Raw | null, duplicate: boolean, coverUrl: string | null): EventDraft {
+/** The saved event (edit) or a copy of one (duplicate, prefixed "Copy of …" and dates cleared — UX-138) as the stepper's draft. */
+export function buildEventDraft(p: Raw | null, duplicate: boolean, coverUrl: string | null): EventDraft {
   const blank: EventDraft = {
     type: "talk",
     title: "",
@@ -90,7 +91,7 @@ function fromPayload(p: Raw | null, duplicate: boolean, coverUrl: string | null)
     sessions: [{ title: "", startsAt: "", endsAt: "" }],
     tickets: [{ name: "General", capacity: 50, paid: false, price: 500 }],
     scope: "university",
-    departments: "",
+    departments: [],
     batches: "",
     approvalMode: "automatic",
     opensAt: "",
@@ -109,19 +110,25 @@ function fromPayload(p: Raw | null, duplicate: boolean, coverUrl: string | null)
   if (!p) return blank;
   const el = (p.eligibility ?? {}) as { scope?: string; departments?: string[]; batches?: number[] };
   const team = p.team as { min: number; max: number } | null;
+  const rawTitle = String(p.title ?? "").trim();
+  const title = duplicate && rawTitle ? (rawTitle.startsWith("Copy of ") ? rawTitle : `Copy of ${rawTitle}`).slice(0, 120) : rawTitle;
+  const rawSessions = (p.sessions ?? []) as Raw[];
+  const sessions = duplicate
+    ? rawSessions.length
+      ? rawSessions.map((s) => ({ title: String(s.title ?? ""), startsAt: "", endsAt: "" }))
+      : [{ title: "", startsAt: "", endsAt: "" }]
+    : rawSessions.map((s) => ({ title: String(s.title ?? ""), startsAt: toLocal(String(s.starts_at)), endsAt: toLocal(String(s.ends_at)) }));
   return {
     id: duplicate ? undefined : String(p.id),
     status: duplicate ? undefined : String(p.status),
     type: String(p.type),
-    title: String(p.title ?? ""),
+    title,
     description: String(p.description ?? ""),
     coverPath: (p.cover_path as string | null) ?? null,
     coverUrl,
     location: String(p.location ?? ""),
     link: String(p.link ?? ""),
-    sessions: duplicate
-      ? [{ title: "", startsAt: "", endsAt: "" }]
-      : ((p.sessions ?? []) as Raw[]).map((s) => ({ title: String(s.title ?? ""), startsAt: toLocal(String(s.starts_at)), endsAt: toLocal(String(s.ends_at)) })),
+    sessions,
     tickets: ((p.ticket_types ?? []) as Raw[]).map((t) => ({
       name: String(t.name),
       capacity: Number(t.capacity),
@@ -129,7 +136,7 @@ function fromPayload(p: Raw | null, duplicate: boolean, coverUrl: string | null)
       price: t.price_pkr != null ? Number(t.price_pkr) : 500,
     })),
     scope: (el.scope as EventDraft["scope"]) ?? "university",
-    departments: (el.departments ?? []).join(", "),
+    departments: (el.departments ?? []).map((x) => String(x).trim()).filter(Boolean),
     batches: (el.batches ?? []).join(", "),
     approvalMode: (p.approval_mode as EventDraft["approvalMode"]) ?? "automatic",
     opensAt: duplicate ? "" : toLocal(p.registration_opens_at as string | null),
@@ -164,7 +171,15 @@ const list = (s: string) =>
  * checked again in SQL (prices PKR 100–10,000, paid tickets need confirmed payment details, eligibility
  * can't narrow after the first registration).
  */
-export function EventStepper(props: { societyId: string; slug: string; payload: Raw | null; duplicate: boolean; coverUrl: string | null; hasPaymentDetails: boolean }) {
+export function EventStepper(props: {
+  societyId: string;
+  slug: string;
+  payload: Raw | null;
+  duplicate: boolean;
+  coverUrl: string | null;
+  hasPaymentDetails: boolean;
+  departmentOptions?: string[];
+}) {
   const mounted = useMounted();
   if (!mounted) return <div aria-hidden className="neu-card h-96" data-testid="event-stepper-placeholder" />;
   return <StepperForm {...props} />;
@@ -177,6 +192,7 @@ function StepperForm({
   duplicate,
   coverUrl,
   hasPaymentDetails,
+  departmentOptions,
 }: {
   societyId: string;
   slug: string;
@@ -184,10 +200,11 @@ function StepperForm({
   duplicate: boolean;
   coverUrl: string | null;
   hasPaymentDetails: boolean;
+  departmentOptions?: string[];
 }) {
   const id = useId();
   const router = useRouter();
-  const [d, setD] = useState<EventDraft>(() => fromPayload(payload, duplicate, coverUrl));
+  const [d, setD] = useState<EventDraft>(() => buildEventDraft(payload, duplicate, coverUrl));
   const [step, setStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
@@ -196,6 +213,9 @@ function StepperForm({
   const set = <K extends keyof EventDraft>(k: K, v: EventDraft[K]) => setD((x) => ({ ...x, [k]: v }));
   const anyPaid = d.tickets.some((t) => t.paid);
   const editingLive = d.status === "published" || d.status === "live";
+  const allDepartments = departmentOptions && departmentOptions.length > 0 ? departmentOptions : [...DEPARTMENTS];
+  const availableDepartments = allDepartments.filter((dept) => !d.departments.includes(dept));
+  const effectiveCompletedMin = d.recordKinds.includes("completed") ? (d.completedMin ?? Math.max(1, d.sessions.length)) : null;
 
   function input() {
     return {
@@ -211,7 +231,7 @@ function StepperForm({
       ticketTypes: d.tickets.map((t) => ({ name: t.name, capacity: t.capacity, pricePkr: t.paid ? t.price : null })),
       eligibility: {
         scope: d.scope,
-        departments: d.scope === "groups" ? list(d.departments) : [],
+        departments: d.scope === "groups" ? d.departments : [],
         batches: d.scope === "groups" ? list(d.batches).map(Number).filter((n) => Number.isInteger(n)) : [],
       },
       team: d.teams ? { min: d.teamMin, max: d.teamMax } : null,
@@ -220,7 +240,7 @@ function StepperForm({
       registrationClosesAt: toIso(d.closesAt),
       questions: d.questions.map((q) => ({ label: q.label, kind: q.kind, options: list(q.options), required: q.required })),
       recordKinds: d.recordKinds,
-      completedMin: d.recordKinds.includes("completed") ? d.completedMin : null,
+      completedMin: effectiveCompletedMin,
       volunteerHours: d.volunteerHours,
       refundPolicy: anyPaid ? d.refundPolicy : "none",
       refundDays: anyPaid && d.refundPolicy === "until" ? d.refundDays : null,
@@ -476,8 +496,42 @@ function StepperForm({
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor={`${id}-depts`}>Departments</Label>
-                <Input id={`${id}-depts`} value={d.departments} onChange={(e) => set("departments", e.target.value)} placeholder="Computer Science, Software Engineering" />
-                <HelperText>Separate with commas. Leave empty for every department.</HelperText>
+                <select
+                  id={`${id}-depts`}
+                  value=""
+                  onChange={(e) => {
+                    const picked = e.target.value;
+                    if (!picked || d.departments.includes(picked)) return;
+                    set("departments", [...d.departments, picked]);
+                  }}
+                  className={cn(controlBase, "h-10")}
+                  data-testid="department-picker"
+                >
+                  <option value="">{availableDepartments.length ? "Add a department…" : "All departments selected"}</option>
+                  {availableDepartments.map((dept) => (
+                    <option key={dept} value={dept}>
+                      {dept}
+                    </option>
+                  ))}
+                </select>
+                {d.departments.length > 0 ? (
+                  <ul className="flex flex-wrap gap-1.5 pt-1" aria-label="Selected departments" data-testid="selected-departments">
+                    {d.departments.map((dept) => (
+                      <li key={dept} className="neu-chip inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-caption font-semibold">
+                        <span>{dept}</span>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${dept}`}
+                          onClick={() => set("departments", d.departments.filter((x) => x !== dept))}
+                          className="inline-flex size-4 items-center justify-center rounded-full hover:bg-bg-subtle"
+                        >
+                          <X aria-hidden weight="bold" className="size-3" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                <HelperText>Pick from your university&apos;s department list. Leave empty for every department.</HelperText>
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor={`${id}-batches`}>Graduation years</Label>
@@ -591,7 +645,14 @@ function StepperForm({
               <label key={k.value} className="flex items-start gap-2 text-body">
                 <Checkbox
                   checked={d.recordKinds.includes(k.value)}
-                  onCheckedChange={(v) => set("recordKinds", v === true ? [...d.recordKinds, k.value] : d.recordKinds.filter((x) => x !== k.value))}
+                  onCheckedChange={(v) => {
+                    const nextKinds = v === true ? [...d.recordKinds, k.value] : d.recordKinds.filter((x) => x !== k.value);
+                    setD((x) => ({
+                      ...x,
+                      recordKinds: nextKinds,
+                      completedMin: k.value === "completed" && v === true && x.completedMin == null ? Math.max(1, x.sessions.length) : x.completedMin,
+                    }));
+                  }}
                 />
                 <span>
                   {k.label} <span className="text-body-sm text-text-secondary">{k.hint}</span>
@@ -631,16 +692,41 @@ function StepperForm({
             <dd className="neu-mono">{d.sessions.map((s) => s.startsAt.replace("T", " ")).join(" · ") || "Not set"}</dd>
             <dt className="text-text-secondary">Tickets</dt>
             <dd>{d.tickets.map((t) => `${t.name} (${t.capacity}, ${t.paid ? pkr(t.price) : "free"})`).join(" · ")}</dd>
+            {anyPaid ? (
+              <>
+                <dt className="text-text-secondary">Refund policy</dt>
+                <dd data-testid="review-refund-policy">
+                  {d.refundPolicy === "until"
+                    ? `Refunds until ${d.refundDays} ${d.refundDays === 1 ? "day" : "days"} before the event`
+                    : "No refunds"}
+                </dd>
+              </>
+            ) : null}
             <dt className="text-text-secondary">Who</dt>
             <dd>
-              {d.scope === "all" ? "Any university" : d.scope === "groups" ? "Some departments or batches" : "Your university"} ·{" "}
-              {d.approvalMode === "manual" ? "officer approval" : "automatic"}
+              {d.scope === "all"
+                ? "Any university"
+                : d.scope === "groups"
+                  ? [d.departments.join(", "), list(d.batches).join(", ")].filter(Boolean).join(" · ") || "Some departments or batches"
+                  : "Your university"}{" "}
+              · {d.approvalMode === "manual" ? "officer approval" : "automatic"}
               {d.teams ? ` · teams of ${d.teamMin}–${d.teamMax}` : ""}
             </dd>
             <dt className="text-text-secondary">Form</dt>
             <dd>{d.questions.length ? `${d.questions.length} questions` : "No questions"}</dd>
             <dt className="text-text-secondary">Record</dt>
-            <dd>{d.recordKinds.map((k) => RECORD_KINDS.find((x) => x.value === k)?.label).join(", ")}</dd>
+            <dd data-testid="review-record">
+              {d.recordKinds.map((k) => RECORD_KINDS.find((x) => x.value === k)?.label).join(", ")}
+              {d.volunteerHours ? ", Volunteer hours" : ""}
+            </dd>
+            {effectiveCompletedMin != null ? (
+              <>
+                <dt className="text-text-secondary">Sessions needed to complete</dt>
+                <dd className="neu-mono" data-testid="review-completed-min">
+                  {effectiveCompletedMin} of {d.sessions.length}
+                </dd>
+              </>
+            ) : null}
           </dl>
         </section>
       ) : null}

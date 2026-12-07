@@ -11,6 +11,7 @@ import { cancelRegistration } from "@/lib/actions/events";
 import { qrDataUri } from "@/lib/cv/qr";
 import { getTicket, getTicketPayment, type TicketData } from "@/lib/data/events";
 import { isRefusal } from "@/lib/data/service-errors";
+import { shouldShowTicketPushOffer, ticketCancelConfirm } from "@/lib/events/ticket-helpers";
 import { PAYMENT_STATUS, paymentKindLabel, pkr, REFUND_STATUS, REGISTRATION_STATUS } from "@/lib/societies/constants";
 
 export const metadata: Metadata = { title: "Ticket" };
@@ -94,8 +95,14 @@ export default async function TicketPage({ params }: PageProps<"/events/[id]/tic
           </p>
         </section>
       )}
-      {/* PRD 5.34: push is offered after a meaningful action; registering for an event is one. */}
-      {!eventCancelled && status !== "cancelled" ? (
+      {/* PRD 5.34 / UX-141: push is offered only while the event is still upcoming and not fully checked in. */}
+      {shouldShowTicketPushOffer({
+        eventStatus: t.eventStatus,
+        regStatus: t.regStatus,
+        endsAt: t.endsAt,
+        sessions: t.sessions,
+        checkedIn: t.checkedIn,
+      }) ? (
         <PushOffer reason="We'll remind you a day and an hour before, and tell you if the time or place changes." />
       ) : null}
       {t.regStatus === "waitlisted" && t.waitlistPosition ? (
@@ -199,7 +206,14 @@ export default async function TicketPage({ params }: PageProps<"/events/[id]/tic
                 ? "This event doesn't refund paid tickets."
                 : "Cancelling frees your seat for the next person on the waitlist."}
           </p>
-          <ActionButton action={cancelRegistration} args={{ eventId: t.id }} variant="ghost" confirm="Cancel your registration?" testId="cancel-registration">
+          <ActionButton
+            action={cancelRegistration}
+            args={{ eventId: t.id }}
+            variant="ghost"
+            confirm={ticketCancelConfirm(t.team)}
+            toastMessage="Registration cancelled."
+            testId="cancel-registration"
+          >
             Cancel registration
           </ActionButton>
         </section>

@@ -15,7 +15,7 @@ describe("sidebar level groups (2026-11-15)", () => {
       ["Overview", ["All openings", "This week"]],
       ["Build", ["Venture roles", "Project ideas"]],
       ["Join", ["Inductions", "Events"]],
-      ["Grow", ["Paths", "Skill swaps"]],
+      ["Grow", ["Paths", "Skill swap"]],
     ]);
     const me = PRIMARY_NAV.find((p) => p.key === "me")!;
     expect(levelGroups(me).map((g) => g.heading)).toEqual(["You", "Proof", "Career", "Account"]);

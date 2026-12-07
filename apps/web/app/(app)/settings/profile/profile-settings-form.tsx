@@ -131,7 +131,7 @@ export function ProfileSettingsForm({
           <VisibilityFields defaultValue={values.visibility} />
         </Section>
 
-        <Section title="Opportunities">
+        <Section title="Openings">
           <LookingForFields defaultValues={values.lookingFor} defaultRecruiterVisible={values.recruiterVisible} showRecruiter={values.recruiterPortal} onChange={markDirty} />
         </Section>
 

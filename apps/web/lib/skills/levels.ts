@@ -45,22 +45,22 @@ export const LEVELS: Record<ShownLevel, { name: string; own: string; other: stri
     name: "Authored",
     own: "You've written this",
     other: "Written by them",
-    rule: "Their own commits on 3 or more separate days, with 150+ lines of code (languages) or 3+ imports (frameworks, libraries, tools).",
-    ownRule: "Your own commits on 3 or more separate days, with 150+ lines of code (languages) or 3+ imports (frameworks, libraries, tools).",
+    rule: "Commits on 3+ separate days. Needs 150+ lines of code (languages) or 3+ imports (frameworks, libraries, tools).",
+    ownRule: "Your commits on 3+ separate days. Needs 150+ lines of code (languages) or 3+ imports (frameworks, libraries, tools).",
   },
   3: {
     name: "Corroborated",
-    own: "Accepted by others",
-    other: "Accepted by others",
-    rule: "A pull request using it was merged or approved by someone else in a repository they don't own, or a teammate confirmed a contribution tagged with it.",
-    ownRule: "A pull request of yours using it was merged or approved by someone else in a repository you don't own, or a teammate confirmed your contribution tagged with it.",
+    own: "Teammate-confirmed or merged PR",
+    other: "Teammate-confirmed or merged PR",
+    rule: "A teammate confirmed a tagged contribution, or a pull request using it merged into someone else's repo.",
+    ownRule: "A teammate confirmed your tagged contribution, or your pull request merged into someone else's repo.",
   },
   4: {
     name: "Demonstrated",
     own: "Vouched for",
     other: "Vouched for",
     rule: "Two different teammates vouched for it, each tied to a contribution that shows it.",
-    ownRule: "Two different teammates vouched for you, each tied to one of your contributions that shows it.",
+    ownRule: "Two different teammates vouched for you, each tied to one of your contributions.",
   },
 };
 
@@ -98,10 +98,10 @@ export function nextStep(level: number, category: SkillCategory, stats: SkillSta
       : "You've met L2's rules; it updates at your next sync.";
   }
   if (level === 2) {
-    return "To reach L3, get a pull request that uses it merged or approved by someone else in a repository you don't own, or tag a venture contribution with it and have a teammate confirm it.";
+    return "To reach L3 (corroborated), get a PR merged into someone else's repo, or have a teammate confirm a tagged venture contribution.";
   }
   if (level === 3) {
-    return "To reach L4, have two different teammates endorse it, each tying the endorsement to one of your contributions that shows it.";
+    return "To reach L4, get endorsements from two teammates tied to your contributions, or pass a code check.";
   }
   return null;
 }
@@ -132,9 +132,9 @@ export const DETECTOR_LABELS: Record<string, string> = {
  */
 export const AI_ASSISTED = {
   label: "AI-assisted",
-  own: "Most of the code behind this skill was written with an AI coding agent in pull requests you opened and merged. Pass a code check to remove this label.",
+  own: "Most of this skill's code came from an AI coding agent in pull requests you merged. Pass a code check to remove this label.",
   other:
-    "Most of the code behind this skill was written with an AI coding agent in pull requests they opened and merged. A passed code check would remove this label.",
+    "Most of this skill's code came from an AI coding agent in pull requests they merged. A passed code check removes this label.",
 };
 
 /** The agent's name for an identity stored on a commit (display only; the list lives in platform_config). */

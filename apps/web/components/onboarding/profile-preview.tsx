@@ -68,7 +68,7 @@ export function ProfilePreview({ data, className }: { data: PreviewData; classNa
   const department = (draft.department ?? data.department ?? "").trim();
   const programme = (draft.programme ?? data.programme ?? "").trim();
   const year = (draft.graduationYear ?? (data.graduationYear ? String(data.graduationYear) : "")).trim();
-  const study = [programme || department, year ? `Class of ${year}` : null].filter(Boolean).join(" · ");
+  const study = [programme || department, year ? `Batch of ${year}` : null].filter(Boolean).join(" · ");
   const parts = [Boolean(data.university && study), Boolean(username), Boolean(data.githubLogin), data.skills.length > 0, data.lookingFor.length > 0];
   const filled = parts.filter(Boolean).length;
 

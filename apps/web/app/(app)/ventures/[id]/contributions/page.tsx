@@ -69,7 +69,7 @@ export default async function VentureContributionsPage({ params }: PageProps<"/v
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-body-sm text-text-secondary">
-          Peer-verified entries were confirmed by a teammate. GitHub entries come from commits in the linked repository; commits from before the venture started need a teammate&apos;s confirmation too.
+          Peer-verified (corroborated) entries are confirmed by a teammate. GitHub entries come from linked repo commits. Pre-venture commits also need teammate confirmation.
         </p>
         {canLog ? (
           <ContributionSheet

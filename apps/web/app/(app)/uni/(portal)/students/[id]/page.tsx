@@ -34,7 +34,7 @@ export default async function StudentRecordPage({ params }: PageProps<"/uni/stud
   return (
     <main className="flex flex-col gap-6" data-testid="student-record">
       <PageTitle title={r.profile.name}>
-        {[r.profile.department, r.profile.programme, r.profile.batch ? `Class of ${r.profile.batch}` : null].filter(Boolean).join(" · ")}
+        {[r.profile.department, r.profile.programme, r.profile.batch ? `Batch of ${r.profile.batch}` : null].filter(Boolean).join(" · ")}
         {r.profile.status === "graduate" ? " · Graduate" : ""}. This view was logged.
       </PageTitle>
       <div className="grid gap-3 sm:grid-cols-3">

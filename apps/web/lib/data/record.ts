@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { parseJson } from "@/lib/data/service-errors";
 import { dayLabel, clockTime } from "@/lib/format/time";
 import { logger, requestIdFrom } from "@/lib/log";
-import { academicYearLabel, KIND_LABELS, KIND_ORDER } from "@/lib/record/constants";
+import { academicYearLabel, KIND_ORDER, recordEntryTitle } from "@/lib/record/constants";
 import { isEventOpenForRegistration, pickOpenUpcomingEvent, type UpcomingEventCandidate } from "@/lib/record/next-event";
 import type { RecordEntryV1, RecordKind } from "@/lib/record/types";
 import { keyedHash } from "@/lib/security/hash";
@@ -354,7 +354,7 @@ export async function getCvActivityChoices(): Promise<{ entries: { id: string; l
     (await (await credentials()).cvActivityOptions({})).json,
   );
   return {
-    entries: (d?.entries ?? []).map((r) => ({ id: r.id, label: `${KIND_LABELS[r.kind as RecordKind]}: ${r.title}`, meta: `${r.issuer_name} · ${dayLabel(r.occurred_on)}` })),
+    entries: (d?.entries ?? []).map((r) => ({ id: r.id, label: recordEntryTitle(r.kind as RecordKind, r.title), meta: `${r.issuer_name} · ${dayLabel(r.occurred_on)}` })),
     selected: d?.chosen ?? [],
     max: 8,
   };

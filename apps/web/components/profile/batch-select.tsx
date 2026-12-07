@@ -22,7 +22,7 @@ export function BatchSelect({
         <SelectContent>
           {graduationYears().map((y) => (
             <SelectItem key={y} value={String(y)}>
-              Class of {y}
+              Batch of {y}
             </SelectItem>
           ))}
         </SelectContent>

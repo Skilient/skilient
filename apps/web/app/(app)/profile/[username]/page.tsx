@@ -13,7 +13,7 @@ import { getRecordHighlights } from "@/lib/data/record";
 import { getSwapNotesFor } from "@/lib/data/growth";
 import { hoursLabel } from "@/lib/growth/constants";
 import { ReportButton } from "@/components/reports/report-button";
-import { KIND_LABELS } from "@/lib/record/constants";
+import { recordEntryTitle } from "@/lib/record/constants";
 import { formatCode } from "@/lib/cv/signing/sign.ts";
 import { LOOKING_FOR, VISIBILITY } from "@/lib/profile/options";
 
@@ -50,13 +50,13 @@ export default async function ProfileOverviewPage({ params }: PageProps<"/profil
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-6">
       {p.bio ? (
         <section aria-labelledby="about">
           <h2 id="about" className="text-h4">
             About
           </h2>
-          <p className="mt-2 text-body whitespace-pre-line text-text-primary">{p.bio}</p>
+          <p className="mt-2 text-body break-words [overflow-wrap:anywhere] whitespace-pre-line text-text-primary">{p.bio}</p>
         </section>
       ) : null}
       {skills.length ? (
@@ -92,7 +92,7 @@ export default async function ProfileOverviewPage({ params }: PageProps<"/profil
               <RecordEntry
                 key={h.code}
                 issuer={h.issuerName}
-                title={`${KIND_LABELS[h.kind]}: ${h.title}`}
+                title={recordEntryTitle(h.kind, h.title)}
                 date={h.dateLabel}
                 evidence={h.line ? <span>{h.line}</span> : null}
                 action={
@@ -117,7 +117,7 @@ export default async function ProfileOverviewPage({ params }: PageProps<"/profil
           <ul className="flex flex-col gap-2">
             {swapNotes.notes.map((n) => (
               <li key={`${n.author}-${n.on}-${n.body}`} className="neu-well p-3">
-                <p className="text-body-sm">&ldquo;{n.body}&rdquo;</p>
+                <p className="text-body-sm break-words">&ldquo;{n.body}&rdquo;</p>
                 <p className="text-caption text-text-secondary">
                   {n.author} · {n.skill} · {n.on}
                 </p>

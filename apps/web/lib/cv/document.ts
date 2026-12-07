@@ -193,7 +193,7 @@ function sectionBody(s: CvSnapshotV1, section: CvSection): SectionBody | null {
       };
     case "education": {
       const e = s.education;
-      const line = [e.university, e.department, e.graduation_year ? `Class of ${e.graduation_year}` : null].filter(Boolean).join(", ");
+      const line = [e.university, e.department, e.graduation_year ? `Batch of ${e.graduation_year}` : null].filter(Boolean).join(", ");
       // University awards (phase 9) follow the studies; older snapshots have none.
       const awards = s.awards ?? [];
       if (!awards.length) return { kind: "p", text: line };
@@ -230,7 +230,7 @@ export function cvView(input: CvDocumentInput): CvView {
   return {
     template: input.template,
     name: s.person.name,
-    sub: [s.person.department, s.person.university, s.person.graduation_year ? `Class of ${s.person.graduation_year}` : null].filter(Boolean).join(" · "),
+    sub: [s.person.department, s.person.university, s.person.graduation_year ? `Batch of ${s.person.graduation_year}` : null].filter(Boolean).join(" · "),
     standing: shownTier
       ? `${capitalise(shownTier)} tier on Skilient${s.standing.top_percent ? ` · Top ${s.standing.top_percent}% of students` : ""}`
       : null,

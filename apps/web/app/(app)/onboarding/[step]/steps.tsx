@@ -252,16 +252,15 @@ export function GithubStep({
           <div className="flex items-start gap-3">
             <GithubLogo aria-hidden weight="bold" className="mt-1 size-5 shrink-0 text-text-muted" />
             <p>
-              You choose which repositories the Skilient GitHub App can read, private ones included. We read the
-              languages, frameworks and tools your own commits use, and your merged pull requests. That&apos;s how your
-              skills get verified levels.
+              You choose which repositories Skilient can read, including private ones. We read the languages, tools and
+              merged pull requests from your own commits. That gives your skills verified levels.
             </p>
           </div>
           <div className="flex items-start gap-3">
             <ShieldCheck aria-hidden weight="bold" className="mt-1 size-5 shrink-0 text-text-muted" />
             <p>
-              We never write to your repositories, never store your code, and never show a private repository&apos;s
-              name to anyone but you. You can disconnect at any time.
+              We never write to your repositories or store your code. Private repository names stay visible only to you.
+              You can disconnect any time.
             </p>
           </div>
           {configured ? <ConnectGithubButton returnTo="onboarding" /> : null}
@@ -303,9 +302,8 @@ export function SkillsStep({
       {() => (
         <div className="flex flex-col gap-5">
           <p className="text-body text-text-secondary">
-            Every skill on Skilient comes with proof. Skills found in your code get a level; teammates and teachers can
-            raise it by confirming your work. Skills you add yourself show as &ldquo;claimed&rdquo; and earn no points until
-            they&apos;re verified. Anything below the first level stays private to you.
+            Every skill on Skilient comes with proof (L1 in repos up to L4 vouched for). Teammates and teachers can
+            raise your level by confirming your work. Self-added skills stay private and earn no points until verified.
           </p>
           {skills.length ? (
             // The first proof: what the code they just connected already shows.
@@ -409,7 +407,7 @@ export function PeopleStep({
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-body font-semibold">{c.fullName}</span>
                   <span className="block text-body-sm text-text-secondary">
-                    {[c.department, c.graduationYear ? `Class of ${c.graduationYear}` : null].filter(Boolean).join(" · ")}
+                    {[c.department, c.graduationYear ? `Batch of ${c.graduationYear}` : null].filter(Boolean).join(" · ")}
                   </span>
                 </span>
                 <AddFriendButton username={c.username} fullName={c.fullName} />

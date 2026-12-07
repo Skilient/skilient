@@ -47,7 +47,7 @@ export default async function CandidatePage({ params }: PageProps<"/recruit/cand
           <div className="min-w-0">
             <h1 id="cand-h" className="font-display text-h1" data-testid="candidate-name">{p.name}</h1>
             <p className="text-body text-text-secondary">
-              {[p.department, p.university, p.batch ? `Class of ${p.batch}` : null].filter(Boolean).join(" · ")}
+              {[p.department, p.university, p.batch ? `Batch of ${p.batch}` : null].filter(Boolean).join(" · ")}
             </p>
             <div className="mt-1 flex flex-wrap items-center gap-2">
               {candidate.tier ? <TierBadge tier={candidate.tier} /> : null}

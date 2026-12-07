@@ -34,11 +34,17 @@ export default async function MySkillsPage() {
   const firstName = user.fullName.split(/\s+/)[0] ?? user.fullName;
 
   return (
-    <main className="mx-auto flex w-full max-w-[680px] flex-col gap-6 px-[var(--page-gutter)] py-8">
+    <main className="mx-auto flex w-full max-w-[680px] min-w-0 flex-col gap-6 px-[var(--page-gutter)] py-8">
       <div>
         <h1 className="font-display text-h1">Your skills</h1>
         <p className="mt-1 text-body text-text-secondary">
-          Levels come from your own work, never from what you say. Tap a skill to see its evidence and what the next level needs.
+          Levels come from your own work, never from what you say. Tap any skill to see its evidence and next step.
+        </p>
+        <p className="mt-2 text-caption text-text-secondary" data-testid="skill-levels-legend">
+          <strong className="font-mono text-text-primary">L1</strong> in your repos ·{" "}
+          <strong className="font-mono text-text-primary">L2</strong> authored code ·{" "}
+          <strong className="font-mono text-text-primary">L3</strong> corroborated (teammate-confirmed or merged PR) ·{" "}
+          <strong className="font-mono text-text-primary">L4</strong> vouched for or code-checked
         </p>
       </div>
 

@@ -26,11 +26,12 @@ export default async function SwapsPage({ searchParams }: PageProps<"/swaps">) {
   const focus = typeof sp.skill === "string" ? sp.skill : null;
 
   return (
-    <main className="mx-auto flex w-full max-w-page flex-col gap-6 px-[var(--page-gutter)] py-6" data-testid="swaps-page">
+    <main className="mx-auto flex w-full max-w-page min-w-0 flex-col gap-6 px-[var(--page-gutter)] py-6" data-testid="swaps-page">
       <header className="flex flex-col gap-1">
         <h1 className="text-h1">Skill swap</h1>
         <p className="max-w-prose text-body text-text-secondary">
-          Learn from seniors at your university and teach what you&apos;ve proved. The learner confirms each session; only confirmed hours count.
+          Learn from seniors at your university and teach skills you&apos;ve proved. Learners confirm each session.
+          Confirmed hours become a Taught entry (verified skill-swap teaching) on your Record.
         </p>
         {p.minutesTaught ? <p className="neu-mono text-text-secondary">You&apos;ve taught {hoursLabel(p.minutesTaught)}</p> : null}
       </header>
@@ -159,7 +160,7 @@ export default async function SwapsPage({ searchParams }: PageProps<"/swaps">) {
               </ul>
             ) : (
               <p className="text-body-sm text-text-secondary">
-                You can teach skills you hold at L2 or higher. <Link href="/me/paths" className="underline underline-offset-4">Your paths</Link> show what to prove next.
+                You can teach skills proved at L2 (authored code) or higher. <Link href="/me/paths" className="underline underline-offset-4">Your paths</Link> show what to prove next.
               </p>
             )}
           </section>

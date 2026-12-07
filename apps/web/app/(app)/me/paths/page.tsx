@@ -24,11 +24,11 @@ export default async function PathsPage({ searchParams }: PageProps<"/me/paths">
   const skill = typeof sp.skill === "string" ? sp.skill : null;
 
   return (
-    <main className="mx-auto flex w-full max-w-page flex-col gap-6 px-[var(--page-gutter)] py-6" data-testid="paths-page">
+    <main className="mx-auto flex w-full max-w-page min-w-0 flex-col gap-6 px-[var(--page-gutter)] py-6" data-testid="paths-page">
       <header className="flex flex-col gap-1">
         <h1 className="text-h1">Paths</h1>
         <p className="max-w-prose text-body text-text-secondary">
-          The skills seniors proved, in the order they proved them. Follow up to {mine.maxFollows} paths; each next square has a task that becomes evidence.
+          The skills seniors proved, in order. Follow up to {mine.maxFollows} paths; each next square has a proof task.
         </p>
       </header>
 
@@ -50,8 +50,8 @@ export default async function PathsPage({ searchParams }: PageProps<"/me/paths">
         <PathCards roles={mine.roles} current={role} maxFollows={mine.maxFollows} />
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <section aria-labelledby="ladder-h" className="neu-card flex flex-col gap-4 p-5">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <section aria-labelledby="ladder-h" className="neu-card flex min-w-0 flex-col gap-4 p-5">
           {view ? (
             <>
               <div className="flex flex-wrap items-center gap-3">
@@ -91,7 +91,7 @@ export default async function PathsPage({ searchParams }: PageProps<"/me/paths">
           )}
         </section>
 
-        <aside className="flex flex-col gap-4">
+        <aside className="flex min-w-0 flex-col gap-4">
           <section aria-labelledby="tasks-h" className="neu-card flex flex-col gap-2 p-5">
             <h2 id="tasks-h" className="text-h4">
               Your open tasks
@@ -132,7 +132,7 @@ export default async function PathsPage({ searchParams }: PageProps<"/me/paths">
               </ul>
             ) : (
               <p className="text-body-sm text-text-secondary">
-                None right now. Students with a skill at L2 are asked to check others&apos; tasks ({mine.reviewsLeft} left this week).
+                None right now. Students with a skill at L2 (authored code) review others&apos; tasks ({mine.reviewsLeft} left this week).
               </p>
             )}
           </section>

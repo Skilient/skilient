@@ -101,7 +101,7 @@ export const PRIMARY_NAV: NavItem[] = [
       { label: "Events", href: "/openings/events", match: ["/openings/events"], group: "Join" },
       // Every Openings card has its row, so its page never highlights "All openings" (design gates 2026-11-04).
       { label: "Paths", href: "/openings/paths", keywords: ["what to learn"], group: "Grow" },
-      { label: "Skill swaps", href: "/openings/swaps", keywords: ["learn", "teach"], group: "Grow" },
+      { label: "Skill swap", href: "/openings/swaps", keywords: ["learn", "teach", "skill swaps"], group: "Grow" },
     ],
   },
   {

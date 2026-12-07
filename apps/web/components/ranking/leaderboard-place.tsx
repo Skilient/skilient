@@ -73,8 +73,7 @@ export function LeaderboardPlace({
           </p>
         ) : !me.ranked ? (
           <p className="rounded-md border border-border-default bg-bg-surface px-3 py-2 text-body-sm text-text-secondary">
-            <span className="font-semibold text-text-primary">Not ranked yet.</span> Log a contribution on a venture and ask a teammate to confirm
-            it; you&rsquo;re ranked from the next nightly run.
+            <span className="font-semibold text-text-primary">Not ranked yet.</span> Log a venture contribution and ask a teammate to confirm it. You&rsquo;re ranked after the next nightly run.
           </p>
         ) : null}
 
@@ -96,8 +95,8 @@ export function LeaderboardPlace({
   if (!me.ranked) {
     return (
       <p className="rounded-lg border border-border-default bg-bg-surface px-4 py-3 text-body-sm" data-testid="my-place">
-        <span className="font-semibold">Not ranked yet.</span> Log a contribution on a venture and ask a teammate to confirm it; you&rsquo;re
-        ranked from the next nightly run.{" "}
+        <span className="font-semibold">Not ranked yet.</span> Log a venture contribution and ask a teammate to confirm it. You&rsquo;re
+        ranked after the next nightly run.{" "}
         <Link href="/me/score" className="underline underline-offset-4">
           Your score
         </Link>

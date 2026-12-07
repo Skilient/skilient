@@ -55,7 +55,6 @@ const THREAD: ThreadRow = {
   avatarUrl: null,
   lastMessage: null,
   lastSenderIsMe: false,
-  lastAt: null,
   timeLabel: "",
   unread: 0,
   muted: false,

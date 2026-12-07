@@ -100,6 +100,7 @@ describe("UX-130: Skill drawer level rules person consistency", () => {
       level: 2,
       peerVerified: false,
       aiAssisted: false,
+      lastUsedAt: "2026-12-04T10:00:00.000Z",
       lastUsedLabel: "2 days ago",
       stats: { activeDays: 5, lines: 420, hits: 0, repos: 2, aiLines: 0 },
     };

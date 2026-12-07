@@ -91,13 +91,13 @@ describe("Collapsible Composer, Photo CTA, Image-only posts, UX-040 & UX-113", (
     const form = screen.getByTestId("composer");
     expect(form.getAttribute("data-expanded")).toBe("false");
     expect(screen.getByTestId("composer-add-photo-collapsed")).toHaveTextContent("Add photo");
-    expect(screen.queryByRole("button", { name: "Post", exact: true })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Post$/ })).toBeNull();
 
     const textarea = screen.getByLabelText("What's on your mind?");
     fireEvent.focus(textarea);
     expect(form.getAttribute("data-expanded")).toBe("true");
     expect(screen.getByTestId("composer-submit-hint")).toHaveTextContent("Write something or add a photo to post.");
-    expect(screen.getByRole("button", { name: "Post", exact: true })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Post$/ })).toBeDisabled();
     expect(screen.getByTestId("composer-audience-note")).toHaveTextContent("Visible only to students at your university.");
 
     // Switch audience to Global (UX-040)
@@ -124,7 +124,7 @@ describe("Collapsible Composer, Photo CTA, Image-only posts, UX-040 & UX-113", (
 
     // Collapse button hidden while photo exists; Post button enabled even with empty body
     expect(screen.queryByTestId("composer-collapse")).toBeNull();
-    const postBtn = screen.getByRole("button", { name: "Post", exact: true });
+    const postBtn = screen.getByRole("button", { name: /^Post$/ });
     expect(postBtn).not.toBeDisabled();
 
     fireEvent.click(postBtn);
@@ -274,7 +274,7 @@ describe("UX-085: Comment @-mention autocomplete", () => {
             deleted: false,
             isMine: false,
             canDelete: false,
-            author: { id: "u2", name: "Bilal Tariq", username: "bilal_t", avatarUrl: null },
+            author: { name: "Bilal Tariq", username: "bilal_t", avatarUrl: null },
           },
         ]}
       />,

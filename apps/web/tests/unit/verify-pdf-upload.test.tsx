@@ -14,7 +14,7 @@ import { VerifyPdfUpload } from "@/components/cv/verify-pdf-upload";
 
 function makePdfFile(body: string | Uint8Array, name = "cv.pdf"): File {
   const bytes = typeof body === "string" ? new TextEncoder().encode(body) : body;
-  const file = new File([bytes], name, { type: "application/pdf" });
+  const file = new File([new Uint8Array(bytes)], name, { type: "application/pdf" });
   Object.defineProperty(file, "arrayBuffer", {
     value: () => Promise.resolve(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)),
   });

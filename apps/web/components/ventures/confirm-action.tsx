@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { FormAlert } from "@/components/auth/form-alert";
-import { Button, Dialog, DialogClose, DialogContent, DialogFooter, DialogTrigger } from "@/components/ui";
+import { Button, Dialog, DialogClose, DialogContent, DialogFooter, DialogTrigger, useOptionalToast } from "@/components/ui";
 import type { ActionError, ActionResult } from "@/lib/actions/result";
 
 /**
@@ -20,6 +20,7 @@ export function ConfirmAction({
   size = "sm",
   danger = false,
   ariaLabel,
+  toastMessage,
 }: {
   action: () => Promise<ActionResult<unknown>>;
   label: string;
@@ -31,8 +32,11 @@ export function ConfirmAction({
   danger?: boolean;
   /** A fuller name when several buttons share one label (e.g. "Confirm Amna's entry"). */
   ariaLabel?: string;
+  /** Optional toast title shown when the action succeeds. */
+  toastMessage?: string;
 }) {
   const router = useRouter();
+  const toast = useOptionalToast();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<ActionError | null>(null);
   const [pending, startTransition] = useTransition();
@@ -43,6 +47,7 @@ export function ConfirmAction({
       const result = await action();
       if (result.ok) {
         setOpen(false);
+        if (toastMessage) toast({ title: toastMessage, tone: "success" });
         router.refresh();
       } else {
         setError(result);

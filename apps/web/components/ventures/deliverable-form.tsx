@@ -3,13 +3,14 @@
 import { useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { FormAlert } from "@/components/auth/form-alert";
-import { Button, Field, Input } from "@/components/ui";
+import { Button, Field, Input, useOptionalToast } from "@/components/ui";
 import { addVentureDeliverable } from "@/lib/actions/ventures";
 import type { ActionError } from "@/lib/actions/result";
 
 /** Members add a link to something the team made (a deployed app, a report, a repo release). */
 export function DeliverableForm({ ventureId }: { ventureId: string }) {
   const router = useRouter();
+  const toast = useOptionalToast();
   const form = useRef<HTMLFormElement>(null);
   const [error, setError] = useState<ActionError | null>(null);
   const [pending, startTransition] = useTransition();
@@ -23,6 +24,7 @@ export function DeliverableForm({ ventureId }: { ventureId: string }) {
       const result = await addVentureDeliverable(ventureId, String(data.get("label") ?? ""), String(data.get("url") ?? ""));
       if (result.ok) {
         form.current?.reset();
+        toast({ title: "Saved.", tone: "success" });
         router.refresh();
       } else {
         setError(result);

@@ -56,8 +56,8 @@ jobs:
           **Preview failed** for \`${{ github.event.pull_request.head.sha }}\`: [deploy log]($RUN)."
           fi
           id=$(gh api "repos/${{ github.repository }}/issues/$PR/comments" --paginate --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -1)
-          if [ -n "$id" ]; then gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$id" -f body="$body" -o /dev/null
-          else gh api "repos/${{ github.repository }}/issues/$PR/comments" -f body="$body" -o /dev/null; fi
+          if [ -n "$id" ]; then gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$id" -f body="$body" --silent
+          else gh api "repos/${{ github.repository }}/issues/$PR/comments" -f body="$body" --silent; fi
 
   teardown:
     if: >-

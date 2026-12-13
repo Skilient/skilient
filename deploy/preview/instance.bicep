@@ -130,7 +130,7 @@ func httpScale(concurrent string) object => {
 }
 
 // What every preview process shares: SKILIENT_ENV=preview (no captcha, no real email, preview-only jobs allowed),
-// one connection per service, the preview database and Key Vault.
+// two connections per service, the preview database and Key Vault.
 var common = [
   {
     name: 'SKILIENT_ENV'
@@ -145,8 +145,10 @@ var common = [
     value: dbName
   }
   {
+    // Not 1: an event consumer keeps its connection while it calls another service in this same container, and
+    // with one each they can wait on each other for ever (the core then never starts; decision 2026-12-14).
     name: 'DB_POOL_MAX'
-    value: '1'
+    value: '2'
   }
   {
     name: 'KEY_VAULT_URL'

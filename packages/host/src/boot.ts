@@ -44,7 +44,7 @@ export function databaseFrom(env: NodeJS.ProcessEnv): ((service: string) => post
     if (!env["DB_HOST"] || !env["DB_NAME"]) throw new Error(`no database for ${service}: set DB_HOST and DB_NAME`);
     const entraUser = env["DB_ENTRA_USER"];
     return createDb({
-      // Previews host all 14 services in one container on a shared B1ms, so they set DB_POOL_MAX=1.
+      // DB_POOL_MAX overrides the floor's 2. Never 1 where services share a process: they can deadlock.
       max: poolMax(env),
       host: env["DB_HOST"],
       database: env["DB_NAME"],

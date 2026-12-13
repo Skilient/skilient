@@ -7,7 +7,7 @@ Every pull request from this repository gets its own copy of Skilient at `https:
 | Piece | What | File |
 | --- | --- | --- |
 | Foundation (once) | Resource group `skilient-preview-rg`: its own virtual network (not peered with production's), Container Apps environment `skilprev-env` (Consumption), PostgreSQL B1ms `skilprev-pg` (32 GB, zone 1, private, Entra on), Key Vault `skilprev-kv-*`, storage, Log Analytics, five managed identities shared by every preview, Mailpit `skilprev-mail`, the origin certificate, a $10 budget | `deploy/preview/foundation.bicep` |
-| One preview | `skilprev-<app>-web` (external), `-core` (internal; all 13 data services in one host, `DB_POOL_MAX=1`), `-rt` (external realtime), all at **zero replicas when idle**; jobs `-migrate` (creates the database, `DB_CREATE=1`), `-seed`, `-dropdb` | `deploy/preview/instance.bicep` |
+| One preview | `skilprev-<app>-web` (external), `-core` (internal; all 13 data services in one host, `DB_POOL_MAX=2`), `-rt` (external realtime), all at **zero replicas when idle**; jobs `-migrate` (creates the database, `DB_CREATE=1`), `-seed`, `-dropdb` | `deploy/preview/instance.bicep` |
 | Database | One per preview on `skilprev-pg`: `pr_<n>`, staging `main`. Roles are the server's and shared; schemas are per database (`packages/host/test/migrate-all.test.ts` proves a second database migrates beside the first) | `packages/host/src/migrate-all.ts` |
 | Seed | Reference data (HEC universities, agreements) and a small world made through the services' own methods: `demo.admin@nutech.edu.pk` (super admin) and five students, three posts. Makes only what is missing, so re-running it is safe | `tools/e2e-stack/src/preview-seed.ts`, image `tools/e2e-stack/Dockerfile.preview-seed` |
 | Pull requests | Build three images tagged `pr-<n>-<sha>`, wake the database, set the Cloudflare records, deploy, migrate, seed, comment the link. On close: drop the database, delete the apps, records and images | `.github/workflows/preview.yml`, `preview-deploy.yml` |
@@ -21,9 +21,9 @@ Production's Bicep (`deploy/main.bicep`, `deploy/modules/apps.bicep`) is unchang
 
 - `SKILIENT_ENV=preview`: no captcha (no `turnstile-secret-key` in the vault), identity's codes go to Mailpit (`https://mail-staging.skilient.com`, behind Access; messages are lost when it scales to zero), notify has no email endpoint (no real email leaves a preview), and the simulated payment gateway is allowed.
 - Off: GitHub connect, Google sign-in, PostHog, Sentry and Web Push (no keys are built into the web image).
-- One core container hosts every data service, at most one Postgres connection per service.
+- One core container hosts every data service, with two Postgres connections per service (as production). One is not enough: services in the same container can wait on each other for ever.
 - Every container scales to zero. The first request after a quiet spell waits about 10 to 20 seconds. If the database is asleep, run **Preview sleep → wake** (about three minutes).
-- At most **three pull-request previews** at once (the shared B1ms). A fourth deploy fails with a message until one closes.
+- At most **three pull-request previews** can exist at once; a fourth deploy fails with a message until one closes. An awake preview uses about 40 of the server's 85 usable connections, so only **two can be awake together**, staging included; a third fails to start until one goes to sleep.
 - Background consumers run only while a preview's core is awake, so a notice can wait for the next request.
 
 ## Isolation

@@ -85,17 +85,18 @@ afterEach(() => {
   cleanup();
 });
 
-describe("Collapsible Composer, Photo CTA, Image-only posts, UX-040 & UX-113", () => {
-  it("renders collapsed by default, expands on focus/click, and collapses when empty", () => {
+describe("Liquid Glass Composer Dialog, Photo CTA, Image-only posts, UX-040 & UX-113", () => {
+  it("renders compact bar with 'What's cooking today?' + Post pill, opens dialog on click, and updates audience note", async () => {
     render(<Composer userId="u1" defaultAudience="university" ventures={[]} isStaff={false} />);
-    const form = screen.getByTestId("composer");
-    expect(form.getAttribute("data-expanded")).toBe("false");
-    expect(screen.getByTestId("composer-add-photo-collapsed")).toHaveTextContent("Add photo");
-    expect(screen.queryByRole("button", { name: /^Post$/ })).toBeNull();
+    const bar = screen.getByTestId("composer");
+    expect(bar.tagName).toBe("BUTTON");
+    expect(bar).toHaveTextContent("What's cooking today?");
+    expect(bar).toHaveTextContent("Post");
+    expect(screen.queryByRole("dialog")).toBeNull();
 
-    const textarea = screen.getByLabelText("What's on your mind?");
-    fireEvent.focus(textarea);
-    expect(form.getAttribute("data-expanded")).toBe("true");
+    fireEvent.click(bar);
+    const dialog = await screen.findByRole("dialog", { name: "Create a post" });
+    expect(dialog).toBeInTheDocument();
     expect(screen.getByTestId("composer-submit-hint")).toHaveTextContent("Write something or add a photo to post.");
     expect(screen.getByRole("button", { name: /^Post$/ })).toBeDisabled();
     expect(screen.getByTestId("composer-audience-note")).toHaveTextContent("Visible only to students at your university.");
@@ -104,17 +105,23 @@ describe("Collapsible Composer, Photo CTA, Image-only posts, UX-040 & UX-113", (
     fireEvent.click(screen.getByRole("radio", { name: "Global" }));
     expect(screen.getByTestId("composer-audience-note")).toHaveTextContent("Visible to students across all universities on Skilient.");
 
-    // Collapse back when empty
-    fireEvent.click(screen.getByTestId("composer-collapse"));
-    expect(form.getAttribute("data-expanded")).toBe("false");
+    // Close dialog when empty
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(screen.queryByTestId("composer-draft-badge")).toBeNull();
   });
 
-  it("allows image-only posts with clear photo CTA and thumbnail preview", async () => {
+  it("allows image-only posts inside the dialog and closes on submit", async () => {
     const file = new File(["fake-jpeg"], "campus.jpg", { type: "image/jpeg" });
     prepareImagesMock.mockResolvedValueOnce([file]);
     createPostMock.mockResolvedValueOnce({ ok: true, data: { id: "post-1" } });
 
     render(<Composer userId="u1" defaultAudience="university" ventures={[]} isStaff={false} />);
+    fireEvent.click(screen.getByTestId("composer"));
+    await screen.findByRole("dialog", { name: "Create a post" });
+
     const input = screen.getByTestId("post-images") as HTMLInputElement;
     fireEvent.change(input, { target: { files: [file] } });
 
@@ -122,8 +129,6 @@ describe("Collapsible Composer, Photo CTA, Image-only posts, UX-040 & UX-113", (
       expect(screen.getByTestId("composer-photo-tray")).toHaveTextContent("1 photo ready to post");
     });
 
-    // Collapse button hidden while photo exists; Post button enabled even with empty body
-    expect(screen.queryByTestId("composer-collapse")).toBeNull();
     const postBtn = screen.getByRole("button", { name: /^Post$/ });
     expect(postBtn).not.toBeDisabled();
 
@@ -134,6 +139,34 @@ describe("Collapsible Composer, Photo CTA, Image-only posts, UX-040 & UX-113", (
     const fd = createPostMock.mock.calls[0]![0] as FormData;
     expect(JSON.parse(String(fd.get("data")))).toMatchObject({ type: "general", body: "" });
     expect(fd.getAll("images")).toHaveLength(1);
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(routerRefreshMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("preserves unsaved draft on close and shows Draft saved indicator on the compact bar", async () => {
+    render(<Composer userId="u1" defaultAudience="university" ventures={[]} isStaff={false} />);
+    fireEvent.click(screen.getByTestId("composer"));
+    await screen.findByRole("dialog", { name: "Create a post" });
+
+    const textarea = screen.getByLabelText("What's on your mind?");
+    fireEvent.change(textarea, { target: { value: "Shipping our campus robotics demo tonight!" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    const bar = screen.getByTestId("composer");
+    expect(bar).toHaveTextContent("What's cooking today?");
+    expect(screen.getByTestId("composer-draft-badge")).toHaveTextContent("Draft saved");
+    expect(localStorage.getItem("sk:draft:u1")).toContain("Shipping our campus robotics demo tonight!");
+
+    // Reopening restores the draft text inside the dialog
+    fireEvent.click(bar);
+    await screen.findByRole("dialog", { name: "Create a post" });
+    expect(screen.getByLabelText("What's on your mind?")).toHaveValue("Shipping our campus robotics demo tonight!");
   });
 });
 

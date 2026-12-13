@@ -49,31 +49,43 @@ function AccountMenu() {
         aria-label="Account menu"
         title={user.fullName}
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex size-11 items-center justify-center rounded-full"
+        className="inline-flex size-11 items-center justify-center rounded-full border border-transparent transition-[border-color,background-color,box-shadow] duration-[140ms] ease-out hover:border-[var(--glass-border-hover)] hover:bg-[var(--unselected-bg)] hover:shadow-[var(--glass-shadow)]"
         data-testid="account-menu"
         data-tour="account-menu"
       >
         <Avatar name={user.fullName} src={user.avatarUrl} size="sm" decorative />
       </button>
       {open ? (
-        <div id={id} className="absolute top-13 right-0 z-40 flex w-64 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-lg bg-bg-elevated p-2 shadow-[var(--raised-l)]">
-          <p className="truncate px-3 pt-2 pb-1 text-body font-semibold">{user.fullName}</p>
-          <Link href={(user.username ? `/profile/${user.username}` : "/me") as Route} className="flex min-h-11 items-center gap-2 rounded-md px-3 hover:bg-bg-subtle">
+        <div
+          id={id}
+          className="glass-panel absolute top-13 right-0 z-40 flex w-64 max-w-[calc(100vw-2rem)] flex-col gap-1 bg-[image:var(--glass-bg-elevated)] p-2 backdrop-blur-2xl"
+        >
+          <p className="truncate px-3 pt-2 pb-1 text-body font-semibold text-text-primary">{user.fullName}</p>
+          <Link
+            href={(user.username ? `/profile/${user.username}` : "/me") as Route}
+            className="flex min-h-11 items-center gap-2 rounded-[10px] border border-transparent px-3 text-text-primary transition-colors duration-[140ms] hover:border-[var(--glass-border)] hover:bg-[var(--unselected-bg)]"
+          >
             <User aria-hidden weight="bold" className="size-5" /> Your profile
           </Link>
-          <Link href="/settings/privacy" className="flex min-h-11 items-center gap-2 rounded-md px-3 hover:bg-bg-subtle">
+          <Link
+            href="/settings/privacy"
+            className="flex min-h-11 items-center gap-2 rounded-[10px] border border-transparent px-3 text-text-primary transition-colors duration-[140ms] hover:border-[var(--glass-border)] hover:bg-[var(--unselected-bg)]"
+          >
             <EyeSlash aria-hidden weight="bold" className="size-5" /> Privacy
           </Link>
-          <Link href="/settings" className="flex min-h-11 items-center gap-2 rounded-md px-3 hover:bg-bg-subtle">
+          <Link
+            href="/settings"
+            className="flex min-h-11 items-center gap-2 rounded-[10px] border border-transparent px-3 text-text-primary transition-colors duration-[140ms] hover:border-[var(--glass-border)] hover:bg-[var(--unselected-bg)]"
+          >
             <Gear aria-hidden weight="bold" className="size-5" /> Settings
           </Link>
           <Link
             href={(pathname && pathname !== "/feedback" ? `/feedback?from=${encodeURIComponent(pathname)}` : "/feedback") as Route}
-            className="flex min-h-11 items-center gap-2 rounded-md px-3 hover:bg-bg-subtle"
+            className="flex min-h-11 items-center gap-2 rounded-[10px] border border-transparent px-3 text-text-primary transition-colors duration-[140ms] hover:border-[var(--glass-border)] hover:bg-[var(--unselected-bg)]"
           >
             <ChatCircleDots aria-hidden weight="bold" className="size-5" /> Feedback
           </Link>
-          <div className="flex items-center justify-between gap-2 border-t border-border-muted px-1 pt-2">
+          <div className="flex items-center justify-between gap-2 border-t border-[var(--glass-border)] px-1 pt-2">
             <ThemeToggle />
             <SignOutButton variant="ghost" size="sm" />
           </div>

@@ -1,4 +1,4 @@
-import { ArrowRight, CaretDown, Check } from "@phosphor-icons/react/dist/ssr";
+import { ArrowDown, ArrowRight, CaretDown, Check } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Seal } from "@/components/marketing/neu";
@@ -30,14 +30,15 @@ export default async function FeaturesPage() {
               {copy.headline}
             </h1>
             <p className="max-w-[60ch] text-body-lg text-text-secondary">{copy.intro}</p>
-            <nav aria-label="Features for" className="neu-well flex flex-wrap gap-2 self-start rounded-full p-1.5">
+            <nav aria-label="Features for" className="glass-panel flex flex-wrap gap-2 self-start rounded-full p-2">
               {copy.audiences.map((a) => (
                 <a
                   key={a.id}
                   href={`#${a.id}`}
-                  className="inline-flex h-11 items-center rounded-full px-5 text-body font-semibold transition-shadow duration-[140ms] ease-out hover:shadow-[var(--raised-s)]"
+                  className="glass-pill-unselected glass-interactive group inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-body font-semibold hover:shadow-[var(--accent-glow)]"
                 >
-                  {a.label}
+                  <span>{a.label}</span>
+                  <ArrowDown aria-hidden weight="bold" className="size-4 text-[var(--signal-ink)] transition-transform duration-150 group-hover:translate-y-0.5" />
                 </a>
               ))}
             </nav>
@@ -53,8 +54,8 @@ export default async function FeaturesPage() {
         <SectionHeading id="students-title">{copy.students.heading}</SectionHeading>
         <ul className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3" data-testid="features-students">
           {copy.students.items.map((item) => (
-            <li key={item.title} className="neu-tile flex flex-col gap-3 p-6">
-              <h3 className="text-h4">{item.title}</h3>
+            <li key={item.title} className="glass-panel glass-interactive flex flex-col gap-3 p-6">
+              <h3 className="text-h4 text-text-primary">{item.title}</h3>
               <p className="text-body text-text-secondary">{item.text}</p>
               <p className="proof-line neu-mono mt-auto text-text-secondary">
                 <Seal size={18} />
@@ -64,7 +65,7 @@ export default async function FeaturesPage() {
           ))}
         </ul>
         {viewer ? null : (
-          <Link href="/signup" className="neu-btn mt-10 self-start text-body-lg">
+          <Link href="/signup" className="neu-btn glass-interactive mt-10 self-start text-body-lg">
             {nav.join.label}
             <ArrowRight aria-hidden weight="bold" className="cta-arrow size-5" />
           </Link>
@@ -77,12 +78,23 @@ export default async function FeaturesPage() {
             <SectionHeading id="pro-title">{copy.pro.heading}</SectionHeading>
             <p className="text-body-lg text-text-secondary">{copy.pro.text}</p>
           </div>
-          <div className="neu-ink flex flex-col gap-4 p-7 md:col-span-6 md:col-start-7" data-testid="features-pro">
+          <div
+            className="glass-panel flex flex-col gap-5 border-[var(--selected-border)] p-6 sm:p-7 md:col-span-6 md:col-start-7"
+            data-testid="features-pro"
+          >
             <ul className="flex flex-col gap-3">
               {copy.pro.items.map((line) => (
-                <li key={line} className="flex items-start gap-3 text-body">
-                  <Check aria-hidden weight="bold" className="mt-1 size-4 shrink-0" />
-                  {line}
+                <li
+                  key={line}
+                  className="glass-interactive flex items-center gap-3.5 rounded-[var(--r-well)] border border-[var(--glass-border)] [background:var(--glass-bg-subtle)] px-4 py-3 text-body text-text-primary"
+                >
+                  <span
+                    aria-hidden
+                    className="inline-grid size-7 shrink-0 place-items-center rounded-full border border-[var(--selected-border)] [background:var(--selected-bg)] text-[var(--signal-ink)]"
+                  >
+                    <Check aria-hidden weight="bold" className="size-4" />
+                  </span>
+                  <span>{line}</span>
                 </li>
               ))}
             </ul>
@@ -96,19 +108,36 @@ export default async function FeaturesPage() {
           <SectionHeading id="faculty-title" className="md:col-span-4">
             {copy.faculty.heading}
           </SectionHeading>
-          <div className="flex flex-col gap-6 md:col-span-7 md:col-start-6">
-            <ul className="neu-well flex flex-col gap-3 p-6">
+          <div className="glass-panel flex flex-col gap-6 p-6 sm:p-7 md:col-span-7 md:col-start-6" data-testid="features-faculty">
+            <ul className="flex flex-col gap-3">
               {copy.faculty.items.map((line) => (
-                <li key={line} className="flex items-start gap-3 text-body">
-                  <Check aria-hidden weight="bold" className="mt-1 size-4 shrink-0 text-[var(--signal-ink)]" />
-                  {line}
+                <li
+                  key={line}
+                  className="glass-interactive flex items-center gap-3.5 rounded-[var(--r-well)] border border-[var(--glass-border)] [background:var(--glass-bg-subtle)] px-4 py-3 text-body text-text-primary"
+                >
+                  <span
+                    aria-hidden
+                    className="inline-grid size-7 shrink-0 place-items-center rounded-full border border-[var(--selected-border)] [background:var(--selected-bg)] text-[var(--signal-ink)]"
+                  >
+                    <Check aria-hidden weight="bold" className="size-4" />
+                  </span>
+                  <span>{line}</span>
                 </li>
               ))}
             </ul>
-            <Link href={copy.faculty.cta.href} className="neu-btn-2 self-start text-body">
-              {copy.faculty.cta.label}
-              <ArrowRight aria-hidden weight="bold" className="cta-arrow size-4" />
-            </Link>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Link href={copy.faculty.cta.href} className="neu-btn glass-interactive text-body">
+                {copy.faculty.cta.label}
+                <ArrowRight aria-hidden weight="bold" className="cta-arrow size-4" />
+              </Link>
+              <Link
+                href="/faculty"
+                className="glass-pill-unselected glass-interactive inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 py-2 text-body font-semibold text-text-primary"
+              >
+                See how faculty use Skilient
+                <ArrowRight aria-hidden weight="bold" className="cta-arrow size-4 text-[var(--signal-ink)]" />
+              </Link>
+            </div>
           </div>
         </div>
       </Section>
@@ -120,12 +149,17 @@ export default async function FeaturesPage() {
         </div>
         <ul className="mt-10 grid gap-5 md:grid-cols-2" data-testid="features-orgs">
           {copy.organisations.rows.map((row) => (
-            <li key={row.id} className="neu-tile flex flex-col gap-4 p-6">
-              <h3 className="text-h3">{row.title}</h3>
+            <li key={row.id} className="glass-panel glass-interactive flex flex-col gap-4 p-6">
+              <h3 className="text-h3 text-text-primary">{row.title}</h3>
               <p className="text-body text-text-secondary">{row.text}</p>
-              <Link href={row.href} className="neu-btn-2 self-start text-body" data-track="org_cta_click" data-track-cta={`talk_to_us_${row.id}`}>
+              <Link
+                href={row.href}
+                className="glass-pill-unselected glass-interactive mt-auto inline-flex min-h-12 items-center justify-center gap-2 self-start rounded-full px-5 py-2 text-body font-semibold text-text-primary"
+                data-track="org_cta_click"
+                data-track-cta={`talk_to_us_${row.id}`}
+              >
                 {copy.organisations.cta}
-                <ArrowRight aria-hidden weight="bold" className="cta-arrow size-4" />
+                <ArrowRight aria-hidden weight="bold" className="cta-arrow size-4 text-[var(--signal-ink)]" />
               </Link>
             </li>
           ))}
@@ -138,13 +172,28 @@ export default async function FeaturesPage() {
             Questions
           </SectionHeading>
           <div className="flex flex-col gap-4 md:col-span-8 md:col-start-5">
-            {copy.faq.map((item) => (
-              <details key={item.q} className="faq-item group px-6">
-                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-4 text-h4 [&::-webkit-details-marker]:hidden">
-                  {item.q}
-                  <CaretDown aria-hidden weight="bold" className="faq-caret size-5 shrink-0 text-[var(--signal-ink)]" />
+            {copy.faq.map((item, i) => (
+              <details key={item.q} open={i === 0} className="faq-item group px-5 sm:px-6">
+                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-4 text-h4 font-semibold text-text-primary transition-colors duration-150 hover:text-[var(--signal-ink)] [&::-webkit-details-marker]:hidden">
+                  <span className="flex items-center gap-3.5">
+                    <span
+                      aria-hidden
+                      className="faq-badge neu-mono inline-flex shrink-0 items-center justify-center rounded-full px-2.5 py-1 font-semibold"
+                    >
+                      Q{String(i + 1).padStart(2, "0")}
+                    </span>
+                    <span>{item.q}</span>
+                  </span>
+                  <span
+                    aria-hidden
+                    className="faq-caret-btn inline-grid size-9 shrink-0 place-items-center rounded-full border border-[var(--glass-border)] bg-[var(--unselected-bg)] group-open:bg-[image:var(--selected-solid)] group-open:text-white"
+                  >
+                    <CaretDown aria-hidden weight="bold" className="faq-caret size-4" />
+                  </span>
                 </summary>
-                <p className="max-w-[64ch] pb-6 text-body-lg text-text-secondary">{item.a}</p>
+                <div className="pb-6 pl-0 sm:pl-[3.75rem]">
+                  <p className="max-w-[64ch] text-body-lg text-text-secondary">{item.a}</p>
+                </div>
               </details>
             ))}
           </div>

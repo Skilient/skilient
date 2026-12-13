@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { FormAlert } from "@/components/auth/form-alert";
-import { Button, FieldError, HelperText, Input, Label, Textarea } from "@/components/ui";
+import { Button, buttonClass, Dialog, DialogContent, FieldError, HelperText, Input, Label, Textarea } from "@/components/ui";
 import { createPost } from "@/lib/actions/posts";
 import { safeAction } from "@/lib/actions/safe-call";
 import { prepareImages } from "@/lib/images/downscale";
@@ -60,15 +60,15 @@ type ComposerProps = {
 export function Composer(props: ComposerProps) {
   const mounted = useMounted();
   if (!mounted) {
-    return <div aria-hidden className="h-[58px] rounded-lg border border-border-default bg-bg-surface sm:h-[68px]" data-testid="composer-placeholder" />;
+    return <div aria-hidden className="glass-panel h-[60px] sm:h-[66px]" data-testid="composer-placeholder" />;
   }
   return <ComposerForm {...props} draft={readDraft(`sk:draft:${props.userId}`)} />;
 }
 
 /**
- * Composer (PRD 5.6, 5.28). Collapses to a compact single-row prompt by default on /feed
- * and expands when clicked or focused. The text draft saves to this browser as you type
- * (images aren't kept). Every limit is checked again on the server.
+ * Composer (PRD 5.6, 5.28). Renders a compact Liquid Glass trigger bar on /feed; clicking anywhere
+ * on the bar opens the full composer dialog. Text and poll drafts save automatically to this
+ * browser as you type (images aren't kept). Every limit is checked again on the server.
  */
 function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = false, societies = [], draft }: ComposerProps & { draft: Draft | null }) {
   const router = useRouter();
@@ -83,9 +83,7 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
   const initialBody = draft?.body ?? "";
   const initialOptions =
     Array.isArray(draft?.options) && draft.options.length >= 2 && draft.options.length <= 4 ? draft.options : ["", ""];
-  const hasRestoredDraft =
-    initialBody.trim().length > 0 || (restoredKind === "poll" && initialOptions.some((o) => o.trim().length > 0));
-  const [expanded, setExpanded] = useState(hasRestoredDraft);
+  const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<Kind>(restoredKind);
   const [audience, setAudience] = useState<"university" | "global">(draft?.audience ?? defaultAudience);
   const [body, setBody] = useState(initialBody);
@@ -130,12 +128,10 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
   const globalAllowed = !society && (kind !== "invite" || selectedVenture?.visibility === "public");
   const universityAllowed = !graduate || Boolean(society);
   const effective: "university" | "global" = society ? "university" : graduate ? "global" : globalAllowed ? audience : "university";
-  const hasDraftContent =
+  const hasSavedDraft =
     body.trim().length > 0 ||
     images.length > 0 ||
     (kind === "poll" && options.some((o) => o.trim().length > 0));
-  const isExpanded = expanded || hasDraftContent || Boolean(preparing) || submitting || queuedOffline || Boolean(error);
-  const canCollapse = isExpanded && !hasDraftContent && !preparing && !submitting && !queuedOffline;
   const canSubmit =
     kind === "poll"
       ? body.trim().length > 0 && options.filter((o) => o.trim().length > 0).length >= 2
@@ -164,7 +160,6 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
 
   async function addFiles(list: FileList | null) {
     if (!list?.length || submitting) return;
-    setExpanded(true);
     setError(null);
     setNotice(null);
     setQueuedOffline(false);
@@ -184,16 +179,8 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
   }
 
   function openPhotoPicker() {
-    setExpanded(true);
     setNotice(null);
     fileInput.current?.click();
-  }
-
-  function collapseComposer() {
-    if (!canCollapse) return;
-    setKind("general");
-    setError(null);
-    setExpanded(false);
   }
 
   const sendPost = useCallback(async () => {
@@ -228,7 +215,7 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
       setImages([]);
       setOptions(["", ""]);
       setKind("general");
-      setExpanded(false);
+      setOpen(false);
       try {
         localStorage.removeItem(draftKey);
       } catch {
@@ -266,385 +253,383 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
         : `Add photo (${images.length}/4)`;
 
   return (
-    <form
-      method="post"
-      onSubmit={submit}
-      noValidate
-      className={cn(
-        "flex min-w-0 flex-col rounded-lg border border-border-default bg-bg-surface",
-        isExpanded ? "gap-4 p-4" : "gap-2 p-2.5 sm:p-3",
-      )}
-      aria-label="New post"
-      data-testid="composer"
-      data-tour="composer"
-      data-expanded={isExpanded ? "true" : "false"}
-    >
-      {allowsImages ? (
-        <input
-          ref={fileInput}
-          id={`${id}-images`}
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          multiple
-          className="sr-only"
-          tabIndex={-1}
-          aria-label="Add photos"
-          onChange={(e) => void addFiles(e.target.files)}
-          disabled={images.length >= 4 || Boolean(preparing) || submitting}
-          data-testid="post-images"
-        />
-      ) : null}
-
-      {isExpanded ? (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div role="radiogroup" aria-label="Post type" className="flex flex-wrap gap-2">
-            {kinds.map((k) => (
-              <button
-                key={k.value}
-                type="button"
-                role="radio"
-                aria-checked={kind === k.value}
-                onClick={() => {
-                  setKind(k.value);
-                  setError(null);
-                }}
-                className={cn(
-                  "min-h-9 rounded-md border px-3 py-1.5 text-body-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
-                  kind === k.value ? "border-primary bg-primary-subtle text-text-primary" : "border-border-default text-text-secondary hover:border-border-strong",
-                )}
-              >
-                {k.label}
-              </button>
-            ))}
-          </div>
-          {canCollapse ? (
-            <Button type="button" variant="ghost" size="sm" onClick={collapseComposer} data-testid="composer-collapse">
-              Collapse
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
-
-      {isExpanded && error && !error.fields ? (
-        <FormAlert requestId={error.requestId}>
-          <span>{error.message}</span>
-          {queuedOffline ? (
-            <>
-              {" "}
-              <button
-                type="button"
-                onClick={() => {
-                  setQueuedOffline(false);
-                  setError(null);
-                }}
-                className="font-semibold underline underline-offset-4"
-              >
-                Cancel auto-post
-              </button>
-            </>
-          ) : null}
-        </FormAlert>
-      ) : null}
-
-      {isExpanded && canPostAsSociety ? (
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`${id}-as`}>Post as</Label>
-            <select
-              id={`${id}-as`}
-              value={asSociety}
-              onChange={(e) => setAsSociety(e.target.value)}
-              className="min-h-10 max-w-full rounded-md border border-border-default bg-bg-subtle px-3 py-1.5 text-body"
-              data-testid="post-as"
-            >
-              <option value="">Yourself</option>
-              {societies.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          {society ? (
-            <Link href={`/societies/${society.slug}/events/new` as Route} className="inline-flex min-h-10 items-center gap-1.5 text-body-sm font-semibold underline-offset-4 hover:underline">
-              <CalendarPlus aria-hidden weight="bold" className="size-4" />
-              Create an event instead
-            </Link>
-          ) : null}
-        </div>
-      ) : null}
-
-      {isExpanded && kind === "invite" ? (
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${id}-venture`}>Venture</Label>
-          <select
-            id={`${id}-venture`}
-            value={ventureId}
-            onChange={(e) => setVentureId(e.target.value)}
-            className="min-h-10 max-w-full rounded-md border border-border-default bg-bg-subtle px-3 py-1.5 text-body"
-          >
-            {ventures.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.title}
-              </option>
-            ))}
-          </select>
-          <HelperText>Readers see its open roles and an Apply button.</HelperText>
-        </div>
-      ) : null}
-
-      <div className={cn("min-w-0", isExpanded ? "flex flex-col gap-1.5" : "flex flex-wrap items-center gap-2 sm:flex-nowrap")}>
-        <Label htmlFor={`${id}-body`} className={isExpanded ? undefined : "sr-only"}>
-          {kind === "poll" ? "Question" : "What's on your mind?"}
-        </Label>
-        <Textarea
-          ref={textareaRef}
-          id={`${id}-body`}
-          value={body}
-          onFocus={() => {
-            if (!isExpanded) {
-              setExpanded(true);
-              setNotice(null);
-            }
-          }}
-          onClick={() => {
-            if (!isExpanded) {
-              setExpanded(true);
-              setNotice(null);
-            }
-          }}
-          onChange={(e) => {
-            if (!isExpanded) setExpanded(true);
-            setBody(e.target.value);
-            if (notice) setNotice(null);
-            if (queuedOffline) setQueuedOffline(false);
-          }}
-          placeholder={
-            kind === "poll"
-              ? "Ask a question…"
-              : isExpanded
-                ? allowsImages
-                  ? "Share an update, or just add a photo…"
-                  : "Write your announcement…"
-                : "What's on your mind?"
-          }
-          rows={isExpanded ? (kind === "poll" ? 2 : 4) : 1}
-          maxLength={2000}
-          aria-expanded={isExpanded}
-          aria-invalid={fieldError("body") ? true : undefined}
-          aria-describedby={isExpanded ? `${id}-count` : undefined}
-          className={cn(!isExpanded && "min-h-10 min-w-0 flex-1 resize-none py-2")}
-        />
-        {!isExpanded && allowsImages ? (
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={openPhotoPicker}
-            className="shrink-0"
-            data-testid="composer-add-photo-collapsed"
-          >
-            <ImageSquare aria-hidden weight="bold" className="size-4" />
-            Add photo
-          </Button>
-        ) : null}
-        {isExpanded ? (
-          <div className="flex justify-between gap-2">
-            {fieldError("body") ? <FieldError>{fieldError("body")}</FieldError> : <span />}
-            <span id={`${id}-count`} className="text-caption text-text-secondary tabular-nums">
-              {body.length}/2,000
-            </span>
-          </div>
-        ) : null}
-      </div>
-
-      {isExpanded && kind === "poll" ? (
-        <fieldset className="flex flex-col gap-2">
-          <legend className="text-label text-text-secondary uppercase">Options</legend>
-          {options.map((o, i) => (
-            <div key={i} className="flex gap-2">
-              <Input
-                aria-label={`Option ${i + 1}`}
-                value={o}
-                maxLength={80}
-                onChange={(e) => {
-                  setOptions(options.map((x, j) => (j === i ? e.target.value : x)));
-                  if (queuedOffline) setQueuedOffline(false);
-                }}
-              />
-              {options.length > 2 ? (
-                <Button type="button" variant="ghost" size="sm" aria-label={`Remove option ${i + 1}`} onClick={() => setOptions(options.filter((_, j) => j !== i))}>
-                  <X aria-hidden weight="bold" className="size-4" />
-                </Button>
-              ) : null}
-            </div>
-          ))}
-          {fieldError("options") ? <FieldError>{fieldError("options")}</FieldError> : null}
-          <div className="flex flex-wrap items-center gap-3">
-            {options.length < 4 ? (
-              <Button type="button" variant="ghost" size="sm" onClick={() => setOptions([...options, ""])}>
-                Add an option
-              </Button>
-            ) : null}
-            <label className="flex items-center gap-2 text-body-sm">
-              Closes after
-              <select value={days} onChange={(e) => setDays(Number(e.target.value))} className="min-h-9 rounded-md border border-border-default bg-bg-subtle px-2 py-1">
-                {[1, 2, 3, 4, 5, 6, 7].map((d) => (
-                  <option key={d} value={d}>
-                    {d} {d === 1 ? "day" : "days"}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-        </fieldset>
-      ) : null}
-
-      {isExpanded && kind === "announcement" ? (
-        <label className="flex items-center gap-2 text-body-sm">
-          Pin to the top for
-          <select value={pinDays} onChange={(e) => setPinDays(Number(e.target.value))} className="min-h-9 rounded-md border border-border-default bg-bg-subtle px-2 py-1">
-            <option value={0}>Don&apos;t pin</option>
-            {[1, 2, 3, 4, 5, 6, 7].map((d) => (
-              <option key={d} value={d}>
-                {d} {d === 1 ? "day" : "days"}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : null}
-
-      {isExpanded && allowsImages && images.length > 0 ? (
-        <div className="flex flex-col gap-2 rounded-md border border-border-muted bg-bg-subtle/60 p-3" data-testid="composer-photo-tray">
-          <div className="flex items-center justify-between gap-2 text-caption text-text-secondary">
-            <span>
-              {submitting
-                ? `Uploading ${images.length} ${images.length === 1 ? "photo" : "photos"}…`
-                : `${images.length} ${images.length === 1 ? "photo" : "photos"} ready to post`}
-            </span>
-            {images.length < 4 && !submitting ? (
-              <button
-                type="button"
-                onClick={openPhotoPicker}
-                disabled={Boolean(preparing)}
-                className="font-semibold text-text-primary underline underline-offset-4 hover:text-primary disabled:opacity-50"
-              >
-                Add another
-              </button>
-            ) : null}
-          </div>
-          <ul className="grid grid-cols-4 gap-2" aria-label="Images to post">
-            {images.map((img, i) => (
-              <li key={img.url} className="relative overflow-hidden rounded-md">
-                {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
-                <img
-                  src={img.url}
-                  alt={`Photo ${i + 1} preview`}
-                  className={cn("aspect-square w-full rounded-md object-cover", submitting && "opacity-60")}
-                />
-                {submitting ? (
-                  <span className="absolute inset-x-1 bottom-1 rounded bg-bg-page/90 px-1.5 py-0.5 text-center text-[11px] font-semibold text-text-primary">
-                    Uploading…
-                  </span>
-                ) : null}
-                <button
-                  type="button"
-                  aria-label={`Remove image ${i + 1}`}
-                  disabled={submitting}
-                  onClick={() => {
-                    setImages(images.filter((_, j) => j !== i));
-                    if (queuedOffline) setQueuedOffline(false);
-                  }}
-                  className="absolute top-1 right-1 inline-flex size-7 items-center justify-center rounded-full bg-bg-page/90 text-text-primary focus-visible:outline-2 focus-visible:outline-focus-ring disabled:opacity-50"
-                >
-                  <X aria-hidden weight="bold" className="size-4" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
-      {isExpanded ? (
-        <div className="flex flex-col gap-2 border-t border-border-muted pt-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              {allowsImages ? (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  loading={Boolean(preparing)}
-                  disabled={images.length >= 4 || submitting}
-                  onClick={openPhotoPicker}
-                  data-testid="composer-add-photo"
-                >
-                  <ImageSquare aria-hidden weight="bold" className="size-4" />
-                  {photoButtonLabel}
-                </Button>
-              ) : null}
-              {kind !== "announcement" ? (
-                <div role="radiogroup" aria-label="Who sees it" className="flex overflow-hidden rounded-md border border-border-default">
-                  {(["university", "global"] as const).map((a) => (
-                    <button
-                      key={a}
-                      type="button"
-                      role="radio"
-                      aria-checked={effective === a}
-                      disabled={(a === "global" && !globalAllowed) || (a === "university" && !universityAllowed)}
-                      title={a === "university" && !universityAllowed ? "Graduates post to the Global Feed" : undefined}
-                      onClick={() => setAudience(a)}
-                      className={cn(
-                        "min-h-9 px-3 py-1.5 text-body-sm font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring disabled:opacity-50",
-                        effective === a ? "bg-primary-subtle text-text-primary" : "text-text-secondary",
-                      )}
-                    >
-                      {a === "university" ? "University" : "Global"}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-            <Button
-              type="submit"
-              loading={submitting}
-              disabled={Boolean(preparing) || submitting || !canSubmit}
-              aria-describedby={submitHint ? `${id}-submit-hint` : undefined}
-            >
-              {preparing ? "Preparing…" : submitting ? (allowsImages && images.length > 0 ? "Uploading…" : "Posting…") : "Post"}
-            </Button>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-            <p className="text-caption text-text-secondary" data-testid="composer-audience-note">
-              {audienceNote}
-            </p>
-            {submitHint ? (
-              <p id={`${id}-submit-hint`} className="text-caption text-text-secondary" data-testid="composer-submit-hint">
-                {submitHint}
-              </p>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-
-      {preparing || submitting ? (
-        <div role="status" aria-live="polite" className="flex flex-col gap-1.5 text-body-sm text-text-secondary" data-testid="composer-status">
-          <span>
-            {preparing
-              ? `Preparing ${preparing.done} of ${preparing.total} ${preparing.total === 1 ? "photo" : "photos"}…`
-              : allowsImages && images.length > 0
-                ? `Uploading ${images.length} ${images.length === 1 ? "photo" : "photos"}…`
-                : "Posting…"}
+    <div className="flex min-w-0 flex-col gap-2">
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(true);
+          setNotice(null);
+        }}
+        className="glass-panel glass-interactive group flex min-h-[60px] w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left sm:px-5"
+        data-testid="composer"
+        data-tour="composer"
+      >
+        <span className="flex min-w-0 flex-wrap items-center gap-2.5">
+          <span className="truncate text-body text-text-secondary transition-colors group-hover:text-text-primary">
+            What&apos;s cooking today?
           </span>
-          <span aria-hidden className="neu-well-s block h-1.5 w-full overflow-hidden rounded-full">
-            <span className="neu-fill block h-full w-full rounded-full bg-primary" />
-          </span>
-        </div>
-      ) : notice ? (
+          {hasSavedDraft ? (
+            <span
+              className="inline-flex shrink-0 items-center rounded-full border border-[var(--selected-border)] bg-[image:var(--selected-bg)] px-2.5 py-0.5 text-caption font-semibold text-text-primary"
+              data-testid="composer-draft-badge"
+            >
+              Draft saved
+            </span>
+          ) : null}
+        </span>
+        <span className={cn(buttonClass("primary", "sm"), "pointer-events-none")}>Post</span>
+      </button>
+
+      {!open && notice ? (
         <p role="status" aria-live="polite" className="text-body-sm text-text-secondary" data-testid="composer-status">
           {notice}
         </p>
       ) : null}
-    </form>
+
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (submitting) return;
+          setOpen(next);
+        }}
+      >
+        <DialogContent
+          title="Create a post"
+          className="max-w-xl max-h-[90dvh] overflow-y-auto"
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            textareaRef.current?.focus();
+          }}
+        >
+          <form
+            method="post"
+            onSubmit={submit}
+            noValidate
+            className="flex min-w-0 flex-col gap-4"
+            aria-label="New post"
+            data-testid="composer-form"
+          >
+            {allowsImages ? (
+              <input
+                ref={fileInput}
+                id={`${id}-images`}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                className="sr-only"
+                tabIndex={-1}
+                aria-label="Add photos"
+                onChange={(e) => void addFiles(e.target.files)}
+                disabled={images.length >= 4 || Boolean(preparing) || submitting}
+                data-testid="post-images"
+              />
+            ) : null}
+
+            <div role="radiogroup" aria-label="Post type" className="flex flex-wrap gap-2">
+              {kinds.map((k) => (
+                <button
+                  key={k.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={kind === k.value}
+                  onClick={() => {
+                    setKind(k.value);
+                    setError(null);
+                  }}
+                  className={cn(
+                    "min-h-9 rounded-full px-3.5 py-1.5 text-body-sm font-semibold transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring active:scale-[0.98]",
+                    kind === k.value ? "glass-pill-selected" : "glass-pill-unselected",
+                  )}
+                >
+                  {k.label}
+                </button>
+              ))}
+            </div>
+
+            {error && !error.fields ? (
+              <FormAlert requestId={error.requestId}>
+                <span>{error.message}</span>
+                {queuedOffline ? (
+                  <>
+                    {" "}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQueuedOffline(false);
+                        setError(null);
+                      }}
+                      className="font-semibold underline underline-offset-4"
+                    >
+                      Cancel auto-post
+                    </button>
+                  </>
+                ) : null}
+              </FormAlert>
+            ) : null}
+
+            {canPostAsSociety ? (
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor={`${id}-as`}>Post as</Label>
+                  <select
+                    id={`${id}-as`}
+                    value={asSociety}
+                    onChange={(e) => setAsSociety(e.target.value)}
+                    className="min-h-10 max-w-full rounded-md border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] px-3 py-1.5 text-body"
+                    data-testid="post-as"
+                  >
+                    <option value="">Yourself</option>
+                    {societies.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {society ? (
+                  <Link href={`/societies/${society.slug}/events/new` as Route} className="inline-flex min-h-10 items-center gap-1.5 text-body-sm font-semibold underline-offset-4 hover:underline">
+                    <CalendarPlus aria-hidden weight="bold" className="size-4" />
+                    Create an event instead
+                  </Link>
+                ) : null}
+              </div>
+            ) : null}
+
+            {kind === "invite" ? (
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor={`${id}-venture`}>Venture</Label>
+                <select
+                  id={`${id}-venture`}
+                  value={ventureId}
+                  onChange={(e) => setVentureId(e.target.value)}
+                  className="min-h-10 max-w-full rounded-md border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] px-3 py-1.5 text-body"
+                >
+                  {ventures.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.title}
+                    </option>
+                  ))}
+                </select>
+                <HelperText>Readers see its open roles and an Apply button.</HelperText>
+              </div>
+            ) : null}
+
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <Label htmlFor={`${id}-body`}>{kind === "poll" ? "Question" : "What's on your mind?"}</Label>
+              <Textarea
+                ref={textareaRef}
+                id={`${id}-body`}
+                autoFocus
+                value={body}
+                onChange={(e) => {
+                  setBody(e.target.value);
+                  if (notice) setNotice(null);
+                  if (queuedOffline) setQueuedOffline(false);
+                }}
+                placeholder={
+                  kind === "poll"
+                    ? "Ask a question…"
+                    : allowsImages
+                      ? "What's cooking today? Share an update, or add a photo…"
+                      : "Write your announcement…"
+                }
+                rows={kind === "poll" ? 2 : 4}
+                maxLength={2000}
+                aria-invalid={fieldError("body") ? true : undefined}
+                aria-describedby={`${id}-count`}
+              />
+              <div className="flex justify-between gap-2">
+                {fieldError("body") ? <FieldError>{fieldError("body")}</FieldError> : <span />}
+                <span id={`${id}-count`} className="text-caption text-text-secondary tabular-nums">
+                  {body.length}/2,000
+                </span>
+              </div>
+            </div>
+
+            {kind === "poll" ? (
+              <fieldset className="flex flex-col gap-2">
+                <legend className="text-label text-text-secondary uppercase">Options</legend>
+                {options.map((o, i) => (
+                  <div key={i} className="flex gap-2">
+                    <Input
+                      aria-label={`Option ${i + 1}`}
+                      value={o}
+                      maxLength={80}
+                      onChange={(e) => {
+                        setOptions(options.map((x, j) => (j === i ? e.target.value : x)));
+                        if (queuedOffline) setQueuedOffline(false);
+                      }}
+                    />
+                    {options.length > 2 ? (
+                      <Button type="button" variant="ghost" size="sm" aria-label={`Remove option ${i + 1}`} onClick={() => setOptions(options.filter((_, j) => j !== i))}>
+                        <X aria-hidden weight="bold" className="size-4" />
+                      </Button>
+                    ) : null}
+                  </div>
+                ))}
+                {fieldError("options") ? <FieldError>{fieldError("options")}</FieldError> : null}
+                <div className="flex flex-wrap items-center gap-3">
+                  {options.length < 4 ? (
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setOptions([...options, ""])}>
+                      Add an option
+                    </Button>
+                  ) : null}
+                  <label className="flex items-center gap-2 text-body-sm">
+                    Closes after
+                    <select value={days} onChange={(e) => setDays(Number(e.target.value))} className="min-h-9 rounded-md border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] px-2 py-1">
+                      {[1, 2, 3, 4, 5, 6, 7].map((d) => (
+                        <option key={d} value={d}>
+                          {d} {d === 1 ? "day" : "days"}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              </fieldset>
+            ) : null}
+
+            {kind === "announcement" ? (
+              <label className="flex items-center gap-2 text-body-sm">
+                Pin to the top for
+                <select value={pinDays} onChange={(e) => setPinDays(Number(e.target.value))} className="min-h-9 rounded-md border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] px-2 py-1">
+                  <option value={0}>Don&apos;t pin</option>
+                  {[1, 2, 3, 4, 5, 6, 7].map((d) => (
+                    <option key={d} value={d}>
+                      {d} {d === 1 ? "day" : "days"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+
+            {allowsImages && images.length > 0 ? (
+              <div className="flex flex-col gap-2 rounded-md border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-3" data-testid="composer-photo-tray">
+                <div className="flex items-center justify-between gap-2 text-caption text-text-secondary">
+                  <span>
+                    {submitting
+                      ? `Uploading ${images.length} ${images.length === 1 ? "photo" : "photos"}…`
+                      : `${images.length} ${images.length === 1 ? "photo" : "photos"} ready to post`}
+                  </span>
+                  {images.length < 4 && !submitting ? (
+                    <button
+                      type="button"
+                      onClick={openPhotoPicker}
+                      disabled={Boolean(preparing)}
+                      className="font-semibold text-text-primary underline underline-offset-4 hover:text-primary disabled:opacity-50"
+                    >
+                      Add another
+                    </button>
+                  ) : null}
+                </div>
+                <ul className="grid grid-cols-4 gap-2" aria-label="Images to post">
+                  {images.map((img, i) => (
+                    <li key={img.url} className="relative overflow-hidden rounded-md">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
+                      <img
+                        src={img.url}
+                        alt={`Photo ${i + 1} preview`}
+                        className={cn("aspect-square w-full rounded-md object-cover", submitting && "opacity-60")}
+                      />
+                      {submitting ? (
+                        <span className="absolute inset-x-1 bottom-1 rounded bg-bg-page/90 px-1.5 py-0.5 text-center text-[11px] font-semibold text-text-primary">
+                          Uploading…
+                        </span>
+                      ) : null}
+                      <button
+                        type="button"
+                        aria-label={`Remove image ${i + 1}`}
+                        disabled={submitting}
+                        onClick={() => {
+                          setImages(images.filter((_, j) => j !== i));
+                          if (queuedOffline) setQueuedOffline(false);
+                        }}
+                        className="absolute top-1 right-1 inline-flex size-7 items-center justify-center rounded-full bg-bg-page/90 text-text-primary focus-visible:outline-2 focus-visible:outline-focus-ring disabled:opacity-50"
+                      >
+                        <X aria-hidden weight="bold" className="size-4" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            <div className="flex flex-col gap-2 border-t border-[var(--glass-border)] pt-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  {allowsImages ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      loading={Boolean(preparing)}
+                      disabled={images.length >= 4 || submitting}
+                      onClick={openPhotoPicker}
+                      data-testid="composer-add-photo"
+                    >
+                      <ImageSquare aria-hidden weight="bold" className="size-4" />
+                      {photoButtonLabel}
+                    </Button>
+                  ) : null}
+                  {kind !== "announcement" ? (
+                    <div role="radiogroup" aria-label="Who sees it" className="flex items-center gap-1.5">
+                      {(["university", "global"] as const).map((a) => (
+                        <button
+                          key={a}
+                          type="button"
+                          role="radio"
+                          aria-checked={effective === a}
+                          disabled={(a === "global" && !globalAllowed) || (a === "university" && !universityAllowed)}
+                          title={a === "university" && !universityAllowed ? "Graduates post to the Global Feed" : undefined}
+                          onClick={() => setAudience(a)}
+                          className={cn(
+                            "min-h-9 rounded-full px-3.5 py-1.5 text-body-sm font-semibold transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50",
+                            effective === a ? "glass-pill-selected" : "glass-pill-unselected",
+                          )}
+                        >
+                          {a === "university" ? "University" : "Global"}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+                <Button
+                  type="submit"
+                  loading={submitting}
+                  disabled={Boolean(preparing) || submitting || !canSubmit}
+                  aria-describedby={submitHint ? `${id}-submit-hint` : undefined}
+                >
+                  {preparing ? "Preparing…" : submitting ? (allowsImages && images.length > 0 ? "Uploading…" : "Posting…") : "Post"}
+                </Button>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                <p className="text-caption text-text-secondary" data-testid="composer-audience-note">
+                  {audienceNote}
+                </p>
+                {submitHint ? (
+                  <p id={`${id}-submit-hint`} className="text-caption text-text-secondary" data-testid="composer-submit-hint">
+                    {submitHint}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+
+            {preparing || submitting ? (
+              <div role="status" aria-live="polite" className="flex flex-col gap-1.5 text-body-sm text-text-secondary" data-testid="composer-status">
+                <span>
+                  {preparing
+                    ? `Preparing ${preparing.done} of ${preparing.total} ${preparing.total === 1 ? "photo" : "photos"}…`
+                    : allowsImages && images.length > 0
+                      ? `Uploading ${images.length} ${images.length === 1 ? "photo" : "photos"}…`
+                      : "Posting…"}
+                </span>
+                <span aria-hidden className="neu-well-s block h-1.5 w-full overflow-hidden rounded-full">
+                  <span className="neu-fill block h-full w-full rounded-full bg-primary" />
+                </span>
+              </div>
+            ) : null}
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }

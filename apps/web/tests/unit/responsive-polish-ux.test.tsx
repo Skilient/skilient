@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, createEvent, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
@@ -83,6 +83,83 @@ describe("Wave 2C responsive & polish UX checks", () => {
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-pressed", "true");
     expect(window.localStorage.getItem("sk:sidebar:expanded")).toBe("1");
+  });
+
+  it("Hover-expand Sidebar expands on pointer hover / keyboard focus and collapses on leave when unpinned", () => {
+    render(<Sidebar />);
+    const rail = screen.getByTestId("sidebar-rail");
+    const toggle = screen.getByTestId("sidebar-rail-toggle");
+
+    expect(rail).toHaveAttribute("data-expanded", "false");
+    expect(rail).toHaveAttribute("data-floating", "false");
+
+    // jsdom pointer events (pointerType === "") expand and collapse cleanly without layout shift.
+    fireEvent.pointerEnter(rail);
+    expect(rail).toHaveAttribute("data-expanded", "true");
+    expect(rail).toHaveAttribute("data-floating", "true");
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    expect(window.localStorage.getItem("sk:sidebar:expanded")).toBeNull();
+
+    fireEvent.pointerLeave(rail);
+    expect(rail).toHaveAttribute("data-expanded", "false");
+    expect(rail).toHaveAttribute("data-floating", "false");
+
+    // Keyboard focus inside the rail expands it; blurring outside collapses it.
+    const homeLink = screen.getByTestId("nav-home");
+    fireEvent.focus(homeLink);
+    expect(rail).toHaveAttribute("data-expanded", "true");
+    fireEvent.blur(rail, { relatedTarget: null });
+    expect(rail).toHaveAttribute("data-expanded", "false");
+  });
+
+  it("Hover-expand Sidebar applies hover-intent delays for mouse pointers and ignores touch", () => {
+    vi.useFakeTimers();
+    try {
+      render(<Sidebar />);
+      const rail = screen.getByTestId("sidebar-rail");
+
+      // Touch pointer does not trigger hover-expand.
+      const touchEnter = createEvent.pointerOver(rail);
+      Object.defineProperty(touchEnter, "pointerType", { value: "touch" });
+      fireEvent(rail, touchEnter);
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+      expect(rail).toHaveAttribute("data-expanded", "false");
+
+      // Mouse pointer respects hover-intent delay (~80ms enter, ~150ms leave).
+      const mouseEnter = createEvent.pointerOver(rail);
+      Object.defineProperty(mouseEnter, "pointerType", { value: "mouse" });
+      fireEvent(rail, mouseEnter);
+      expect(rail).toHaveAttribute("data-expanded", "false");
+      act(() => {
+        vi.advanceTimersByTime(80);
+      });
+      expect(rail).toHaveAttribute("data-expanded", "true");
+      expect(rail).toHaveAttribute("data-floating", "true");
+
+      const mouseLeave = createEvent.pointerOut(rail);
+      Object.defineProperty(mouseLeave, "pointerType", { value: "mouse" });
+      fireEvent(rail, mouseLeave);
+      expect(rail).toHaveAttribute("data-expanded", "true");
+      act(() => {
+        vi.advanceTimersByTime(150);
+      });
+      expect(rail).toHaveAttribute("data-expanded", "false");
+      expect(rail).toHaveAttribute("data-floating", "false");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("Sidebar renders the Liquid Glass bottom-corner profile card around user info and sign-out", () => {
+    render(<Sidebar />);
+    const card = screen.getByTestId("sidebar-profile-card");
+    expect(card.className).toContain("glass-panel");
+    expect(within(card).getByTestId("current-user-name")).toHaveTextContent("Ayesha Khan");
+    expect(within(card).getByText("@ayesha")).toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: "Ayesha Khan, your profile" })).toHaveAttribute("href", "/profile/ayesha");
+    expect(within(card).getByRole("button", { name: "Sign out" })).toBeInTheDocument();
   });
 
   it("UX-074: UI primitives use min-h + vertical padding instead of fixed heights", () => {

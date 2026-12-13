@@ -1,3 +1,4 @@
+import { ArrowDown } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
 import { CtaLink, OrgHero } from "@/components/marketing/org-parts";
 import { Section, SectionHeading } from "@/components/marketing/sections/section";
@@ -47,7 +48,16 @@ export default async function FacultyPage() {
         orbit={ORBIT}
         orbitAlt={copy.orbitAlt}
         cta={cta}
-        aside={<span className="text-body font-semibold text-text-secondary">{copy.free}</span>}
+        aside={
+          <a
+            href="#join-title"
+            className="glass-interactive group inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--selected-border)] [background:var(--selected-bg)] px-4 py-2 text-body-sm font-semibold text-text-primary shadow-[var(--glass-specular)]"
+          >
+            <span aria-hidden className="size-2 shrink-0 rounded-full bg-[var(--signal)]" />
+            <span>{copy.free} · How to join</span>
+            <ArrowDown aria-hidden weight="bold" className="size-4 text-[var(--signal-ink)] transition-transform duration-150 group-hover:translate-y-0.5" />
+          </a>
+        }
       />
 
       <PinnedStory
@@ -64,8 +74,10 @@ export default async function FacultyPage() {
       />
 
       <Section labelledBy="join-title" className="epilogue" step="Epilogue · How you join">
-        <div className="flex max-w-[62ch] flex-col gap-5">
-          <SectionHeading id="join-title">{copy.join.heading}</SectionHeading>
+        <div className="glass-panel flex max-w-[44rem] flex-col gap-5 p-6 sm:p-8">
+          <SectionHeading id="join-title" className="scroll-mt-8">
+            {copy.join.heading}
+          </SectionHeading>
           <p className="text-body-lg text-text-secondary">{copy.join.text}</p>
           <div>{cta}</div>
         </div>

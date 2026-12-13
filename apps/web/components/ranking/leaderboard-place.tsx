@@ -43,7 +43,7 @@ export function LeaderboardPlace({
     return (
       <section
         aria-labelledby="small-board-h"
-        className="neu-tile flex flex-col gap-4 p-5"
+        className="glass-panel flex flex-col gap-4 p-5"
         data-testid="small-board-ladder"
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -65,14 +65,14 @@ export function LeaderboardPlace({
         </div>
 
         {me.optedOut ? (
-          <p className="rounded-md border border-border-default bg-bg-surface px-3 py-2 text-body-sm text-text-secondary">
+          <p className="rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] px-3.5 py-2.5 text-body-sm text-text-secondary">
             You&rsquo;ve left the leaderboards. Your tier still shows on your profile.{" "}
             <Link href="/settings/privacy" className="font-semibold text-text-primary underline underline-offset-4">
               Show me again
             </Link>
           </p>
         ) : !me.ranked ? (
-          <p className="rounded-md border border-border-default bg-bg-surface px-3 py-2 text-body-sm text-text-secondary">
+          <p className="rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] px-3.5 py-2.5 text-body-sm text-text-secondary">
             <span className="font-semibold text-text-primary">Not ranked yet.</span> Log a venture contribution and ask a teammate to confirm it. You&rsquo;re ranked after the next nightly run.
           </p>
         ) : null}
@@ -84,7 +84,7 @@ export function LeaderboardPlace({
 
   if (me.optedOut) {
     return (
-      <p className="rounded-lg border border-border-default bg-bg-surface px-4 py-3 text-body-sm" data-testid="my-place">
+      <p className="glass-panel px-4 py-3.5 text-body-sm" data-testid="my-place">
         You&rsquo;ve left the leaderboards. Your tier still shows on your profile.{" "}
         <Link href="/settings/privacy" className="font-semibold underline underline-offset-4">
           Show me again
@@ -94,7 +94,7 @@ export function LeaderboardPlace({
   }
   if (!me.ranked) {
     return (
-      <p className="rounded-lg border border-border-default bg-bg-surface px-4 py-3 text-body-sm" data-testid="my-place">
+      <p className="glass-panel px-4 py-3.5 text-body-sm" data-testid="my-place">
         <span className="font-semibold">Not ranked yet.</span> Log a venture contribution and ask a teammate to confirm it. You&rsquo;re
         ranked after the next nightly run.{" "}
         <Link href="/me/score" className="underline underline-offset-4">
@@ -107,7 +107,7 @@ export function LeaderboardPlace({
   return (
     <section
       aria-label="Your place"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border-strong bg-bg-surface px-4 py-3"
+      className="glass-panel flex flex-wrap items-center justify-between gap-3 border-[var(--selected-border)] bg-[image:var(--selected-bg)] px-5 py-4"
       data-testid="my-place"
     >
       <div className="flex flex-wrap items-center gap-3">

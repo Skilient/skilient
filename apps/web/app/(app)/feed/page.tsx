@@ -2,7 +2,7 @@ import { Newspaper } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
+import { Fragment, Suspense } from "react";
 import { ProgressCard } from "@/components/home/progress-card";
 import { ProgressChip } from "@/components/home/progress-chip";
 import { Composer } from "@/components/posts/composer";
@@ -11,9 +11,11 @@ import { FeedList } from "@/components/posts/feed-list";
 import { FollowedUpdates } from "@/components/posts/followed-updates";
 import { NewPostsPill } from "@/components/posts/new-posts-pill";
 import { PostCard } from "@/components/posts/post-card";
+import { LeaderboardPreviewCard } from "@/components/ranking/leaderboard-preview-card";
 import { Button, EmptyState } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { getProgressCard, type ProgressCard as ProgressCardData } from "@/lib/data/portal";
+import { getLeaderboard, getLeaderboardMe, type BoardMe, type BoardRow } from "@/lib/data/ranking";
 import { QuestionsCard } from "@/components/uni/questions-card";
 import { getMyEcosphere, getMyUniQuestions } from "@/lib/data/uni";
 import { FEED_FILTERS, getFeed, getFollowedUpdates, getInvitableVentures, getPinnedAnnouncement, getPinnedUniversityAnnouncement, type FeedFilter, type FeedScope } from "@/lib/data/posts";
@@ -33,9 +35,9 @@ async function isStaff(): Promise<boolean> {
   return (r?.users[0]?.roles.length ?? 0) > 0;
 }
 
-const TABS: { key: FeedScope; label: string }[] = [
-  { key: "university", label: "University Feed" },
-  { key: "global", label: "Global Feed" },
+const TABS: { key: FeedScope; shortLabel: string; srSuffix: string }[] = [
+  { key: "university", shortLabel: "University", srSuffix: " Feed" },
+  { key: "global", shortLabel: "Global", srSuffix: " Feed" },
 ];
 const FILTER_LABELS: Record<FeedFilter, string> = {
   all: "All",
@@ -67,16 +69,29 @@ async function FeedProgressChip({ cardPromise }: { cardPromise: Promise<Progress
   );
 }
 
-/** Streamed desktop progress column: shares the same in-flight request without blocking LCP (UX-152). */
-async function FeedProgressAside({ cardPromise }: { cardPromise: Promise<ProgressCardData> }) {
-  const card = await cardPromise;
-  if (card.dismissed) return null;
+/** Streamed desktop progress + leaderboard column: shares the same in-flight requests without blocking LCP (UX-152). */
+async function FeedProgressAside({
+  cardPromise,
+  leaderboardPromise,
+  universityName,
+}: {
+  cardPromise: Promise<ProgressCardData>;
+  leaderboardPromise: Promise<{ rows: BoardRow[]; me: BoardMe } | null>;
+  universityName: string | null;
+}) {
+  const [card, leaderboard] = await Promise.all([cardPromise, leaderboardPromise]);
+  if (card.dismissed && !leaderboard) return null;
   return (
     <aside
       aria-label="Your progress"
       className="sticky top-0 -mx-3 hidden max-h-dvh w-[344px] shrink-0 self-start overflow-y-auto px-3 py-8 min-[1244px]:block"
     >
-      <ProgressCard card={card} />
+      <div className="flex flex-col gap-4">
+        {!card.dismissed ? <ProgressCard card={card} /> : null}
+        {leaderboard ? (
+          <LeaderboardPreviewCard rows={leaderboard.rows} me={leaderboard.me} universityName={universityName} />
+        ) : null}
+      </div>
     </aside>
   );
 }
@@ -147,6 +162,12 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
 
   // Start secondary reads in parallel without blocking the critical feed paint (UX-152).
   const cardPromise = getProgressCard(user.id);
+  const leaderboardPromise: Promise<{ rows: BoardRow[]; me: BoardMe } | null> = Promise.all([
+    getLeaderboard({ scope: "university", department: null, batch: null, after: 0 }).then((r) => r.slice(0, 5)),
+    getLeaderboardMe({ scope: "university", department: null, batch: null, after: 0 }),
+  ])
+    .then(([rows, me]) => ({ rows, me }))
+    .catch(() => null);
   const composerDataPromise = Promise.all([getInvitableVentures(user.id), isStaff(), getMyOfficerSocieties()]);
   const questionsPromise: Promise<[Awaited<ReturnType<typeof getMyUniQuestions>>, boolean]> = Promise.all([
     getMyUniQuestions().catch(() => []),
@@ -168,6 +189,7 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
   const tab: FeedScope = requestedTab === "global" || !feedOn ? "global" : "university";
   const page = tab === requestedTab ? initialPage : await getFeed(tab, filter);
   const emptyCopy = feedEmptyState(tab, filter);
+  const visibleTabs = TABS.filter((t) => feedOn || t.key !== "university");
 
   return (
     // "Your progress" is a column beside the feed from 1244 px (960 px of page once the sidebar
@@ -175,15 +197,41 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
     <div className="mx-auto flex w-full max-w-[1112px] min-w-0 justify-center gap-8 px-[var(--page-gutter)]">
       <main id="main-content" tabIndex={-1} className="flex w-full max-w-[680px] min-w-0 flex-col gap-3 py-3 md:gap-5 md:py-8">
         <h1 className="sr-only">Home</h1>
-        <nav aria-label="Feeds" data-tour="feed-tabs" className="min-w-0">
-          <div className="neu-track">
-            {TABS.filter((t) => feedOn || t.key !== "university").map((t) => (
-              <Link key={t.key} href={href(t.key, "all")} aria-current={tab === t.key ? "page" : undefined}>
-                {t.label}
-              </Link>
-            ))}
+        <nav aria-label="Feeds" data-tour="feed-tabs" className="flex min-w-0 flex-col items-center gap-1">
+          <div className="flex items-center justify-center gap-3">
+            {visibleTabs.map((t, index) => {
+              const active = tab === t.key;
+              return (
+                <Fragment key={t.key}>
+                  {index > 0 ? (
+                    <span aria-hidden="true" className="select-none text-text-muted/60">
+                      ·
+                    </span>
+                  ) : null}
+                  <Link
+                    href={href(t.key, "all")}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "relative inline-flex min-h-9 items-center px-1.5 py-1 text-body-sm transition-colors duration-150",
+                      active ? "font-semibold text-text-primary" : "font-medium text-text-secondary/75 hover:text-text-primary",
+                    )}
+                  >
+                    <span>
+                      {t.shortLabel}
+                      <span className="sr-only">{t.srSuffix}</span>
+                    </span>
+                    {active ? (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute right-2 bottom-0 left-2 h-[2px] rounded-full bg-[image:var(--accent-gradient)]"
+                      />
+                    ) : null}
+                  </Link>
+                </Fragment>
+              );
+            })}
           </div>
-          <p className="mt-1 text-caption text-text-secondary md:mt-1.5" data-testid="feed-audience-note">
+          <p className="text-center text-[0.75rem] text-text-secondary/80" data-testid="feed-audience-note">
             {feedAudienceNote(tab)}
           </p>
         </nav>
@@ -214,8 +262,8 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
                   href={href(tab, f)}
                   aria-current={filter === f ? "true" : undefined}
                   className={cn(
-                    "inline-flex min-h-9 items-center rounded-full px-3.5 py-1 text-body-sm font-semibold whitespace-nowrap transition-shadow duration-[140ms] ease-out sm:min-h-10 sm:px-4 sm:py-1.5",
-                    filter === f ? "bg-bg-surface text-text-primary shadow-[var(--pressed-s)]" : "text-text-secondary shadow-[var(--raised-s)] hover:text-text-primary",
+                    "inline-flex min-h-9 items-center rounded-full px-3.5 py-1 text-body-sm font-semibold whitespace-nowrap transition-all duration-[150ms] ease-out sm:min-h-10 sm:px-4 sm:py-1.5",
+                    filter === f ? "glass-pill-selected" : "glass-pill-unselected",
                   )}
                 >
                   {FILTER_LABELS[f]}
@@ -230,7 +278,7 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
               </span>
               <Link
                 href={href(tab, "all")}
-                className="inline-flex min-h-7 items-center rounded-full border border-border-default bg-bg-surface px-2.5 py-0.5 font-semibold text-text-primary hover:border-border-strong"
+                className="glass-pill-unselected inline-flex min-h-7 items-center rounded-full px-2.5 py-0.5 font-semibold"
                 data-testid="clear-filter-pill"
               >
                 Clear filter
@@ -271,7 +319,11 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
         />
       </main>
       <Suspense fallback={null}>
-        <FeedProgressAside cardPromise={cardPromise} />
+        <FeedProgressAside
+          cardPromise={cardPromise}
+          leaderboardPromise={leaderboardPromise}
+          universityName={user.universityName ?? eco?.name ?? null}
+        />
       </Suspense>
     </div>
   );

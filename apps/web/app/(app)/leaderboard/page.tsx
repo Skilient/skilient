@@ -1,12 +1,13 @@
 import type { Metadata, Route } from "next";
 import Link from "next/link";
+import { LeaderboardInteractiveBoard } from "@/components/ranking/leaderboard-modal";
 import { LeaderboardPlace, MIN_RANKED_FOR_BOARD } from "@/components/ranking/leaderboard-place";
-import { Avatar, Button, EmptyState, TierBadge } from "@/components/ui";
+import { Button, EmptyState } from "@/components/ui";
 import { controlBase } from "@/components/ui/field";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { cn } from "@/lib/cn";
 import { BOARD_PAGE, getLeaderboard, getLeaderboardFilters, getLeaderboardMe, type BoardFilters } from "@/lib/data/ranking";
-import { SCOPE_LABELS, weeklyChangeLabel, type Scope } from "@/lib/ranking/labels";
+import { SCOPE_LABELS, type Scope } from "@/lib/ranking/labels";
 
 export const metadata: Metadata = { title: "Leaderboard" };
 
@@ -60,16 +61,16 @@ export default async function LeaderboardPage({ searchParams }: PageProps<"/lead
 
       <LeaderboardPlace me={me} scope={f.scope} universityName={user?.universityName ?? null} hasFilters={hasFilters} />
 
-      <nav aria-label="Leaderboard scope" className="max-w-full border-b border-border-default">
-        <ul className="-mb-px flex flex-wrap gap-1">
+      <nav aria-label="Leaderboard scope" className="max-w-full">
+        <ul className="flex flex-wrap gap-2">
           {(Object.keys(SCOPE_LABELS) as Scope[]).map((s) => (
             <li key={s}>
               <Link
                 href={href({ scope: s, department: null, batch: null, after: 0 }, {})}
                 aria-current={f.scope === s ? "page" : undefined}
                 className={cn(
-                  "inline-flex min-h-11 items-center border-b-2 px-3 py-2 text-body font-semibold whitespace-nowrap",
-                  f.scope === s ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary",
+                  "inline-flex min-h-10 items-center rounded-full px-4 py-1.5 text-body-sm font-semibold whitespace-nowrap transition-all duration-150",
+                  f.scope === s ? "glass-pill-selected" : "glass-pill-unselected",
                 )}
               >
                 {SCOPE_LABELS[s]}
@@ -80,7 +81,12 @@ export default async function LeaderboardPage({ searchParams }: PageProps<"/lead
       </nav>
 
       {f.scope === "university" ? (
-        <form method="get" action="/leaderboard" className="flex flex-wrap items-end gap-3" aria-label="Filter the university board">
+        <form
+          method="get"
+          action="/leaderboard"
+          className="glass-panel flex flex-wrap items-end gap-3 p-4"
+          aria-label="Filter the university board"
+        >
           <div className="flex min-w-0 flex-1 basis-44 flex-col gap-1">
             <label htmlFor="lb-department" className="text-body-sm font-semibold">
               Department
@@ -119,63 +125,13 @@ export default async function LeaderboardPage({ searchParams }: PageProps<"/lead
       ) : null}
 
       {smallBoard ? null : rows.length ? (
-        <div className="max-w-full overflow-x-auto rounded-lg border border-border-default bg-bg-surface">
-          <table className="w-full text-left text-body-sm" data-testid="leaderboard">
-            <caption className="sr-only">
-              {SCOPE_LABELS[f.scope]} leaderboard{f.department ? `, ${f.department}` : ""}
-              {f.batch ? `, batch ${f.batch}` : ""}
-            </caption>
-            <thead className="border-b border-border-default bg-bg-subtle text-caption text-text-secondary">
-              <tr>
-                <th scope="col" className="w-12 px-2 py-2 font-semibold sm:w-16 sm:px-3">
-                  Rank
-                </th>
-                <th scope="col" className="px-2 py-2 font-semibold sm:px-3">
-                  Student
-                </th>
-                <th scope="col" className="w-20 px-2 py-2 text-right font-semibold sm:w-24 sm:px-3">
-                  This week
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border-muted">
-              {rows.map((r) => {
-                const change = weeklyChangeLabel(r.weeklyChange);
-                return (
-                  <tr key={r.position} data-testid="leaderboard-row" className={r.isMe ? "bg-bg-subtle" : undefined}>
-                    <td className="px-2 py-2 align-middle text-h4 tabular-nums sm:px-3">{r.rank}</td>
-                    <td className="px-2 py-2 align-middle sm:px-3">
-                      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-                        <Avatar name={r.name} src={r.avatarUrl} size="sm" />
-                        <div className="min-w-0">
-                          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                            {r.username ? (
-                              <Link href={`/profile/${r.username}` as Route} className="font-semibold break-words underline-offset-4 hover:underline">
-                                {r.name}
-                              </Link>
-                            ) : (
-                              <span className="font-semibold break-words">{r.name}</span>
-                            )}
-                            {r.isMe ? <span className="text-text-secondary">(you)</span> : null}
-                            {r.tier ? <TierBadge tier={r.tier} /> : null}
-                          </p>
-                          <p className="truncate text-caption text-text-secondary">
-                            {r.username ? `@${r.username}` : ""}
-                            {r.university ? ` · ${r.university}` : ""}
-                          </p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-2 py-2 text-right align-middle tabular-nums sm:px-3">
-                      <span aria-hidden>{change.text}</span>
-                      <span className="sr-only">{change.sr}</span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <LeaderboardInteractiveBoard
+          rows={rows}
+          me={me}
+          scopeLabel={SCOPE_LABELS[f.scope]}
+          universityName={user?.universityName ?? null}
+          caption={`${SCOPE_LABELS[f.scope]} leaderboard${f.department ? `, ${f.department}` : ""}${f.batch ? `, batch ${f.batch}` : ""}`}
+        />
       ) : (
         <EmptyState
           title={f.after ? "That's everyone" : "No one on this board yet"}

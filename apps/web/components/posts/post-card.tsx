@@ -64,7 +64,10 @@ export function PostCard({
   return (
     <article
       ref={ref}
-      className={cn("neu-card flex min-w-0 flex-col gap-3 p-4 sm:p-5", pinned && "ring-2 ring-primary/60")}
+      className={cn(
+        "neu-card flex min-w-0 flex-col gap-3 border border-[var(--glass-border)] p-4 transition-[border-color,box-shadow] duration-200 hover:border-[var(--glass-border-hover)] hover:shadow-[var(--glass-shadow),var(--accent-glow)] sm:p-5",
+        pinned && "ring-2 ring-primary/60",
+      )}
       aria-labelledby={`post-${post.id}-by`}
       data-testid="post"
       data-post-id={post.id}
@@ -165,11 +168,11 @@ export function PostCard({
       ) : null}
 
       <footer className="proof-line flex-wrap justify-between gap-2 pt-3">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 [&_[data-testid=post-share]]:border [&_[data-testid=post-share]]:border-[var(--glass-border)] [&_[data-testid=post-share]]:bg-[var(--unselected-bg)] [&_[data-testid=post-share]]:backdrop-blur-sm [&_[data-testid=post-share]]:transition-[border-color,background-color,color,transform,box-shadow] [&_[data-testid=post-share]]:duration-150 [&_[data-testid=post-share]]:hover:border-[var(--glass-border-hover)] [&_[data-testid=post-share]]:hover:bg-[image:var(--glass-bg)] [&_[data-testid=post-share]]:hover:text-[var(--signal-ink)] [&_[data-testid=post-share]]:active:scale-[0.97]">
           {!readOnly && showCommentsLink ? (
             <Link
               href={`/post/${post.id}#comments` as Route}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-body-sm font-semibold text-text-primary shadow-[var(--raised-s)] active:shadow-[var(--pressed-s)]"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--glass-border)] bg-[var(--unselected-bg)] px-4 text-body-sm font-semibold text-text-primary backdrop-blur-sm transition-[border-color,background-color,color,transform,box-shadow] duration-150 hover:border-[var(--glass-border-hover)] hover:bg-[image:var(--glass-bg)] hover:text-[var(--signal-ink)] active:scale-[0.97] active:shadow-[var(--pressed-s)]"
             >
               <ChatCircle aria-hidden weight="bold" className="size-4" />
               {post.commentCount === 0 ? "Comment" : `${post.commentCount} ${post.commentCount === 1 ? "comment" : "comments"}`}
@@ -211,7 +214,7 @@ function CopyLinkButton({ postId }: { postId: string }) {
     <button
       type="button"
       onClick={copy}
-      className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-body-sm font-semibold text-text-primary shadow-[var(--raised-s)] active:shadow-[var(--pressed-s)]"
+      className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--glass-border)] bg-[var(--unselected-bg)] px-4 text-body-sm font-semibold text-text-primary backdrop-blur-sm transition-[border-color,background-color,color,transform,box-shadow] duration-150 hover:border-[var(--glass-border-hover)] hover:bg-[image:var(--glass-bg)] hover:text-[var(--signal-ink)] active:scale-[0.97] active:shadow-[var(--pressed-s)]"
       data-testid="post-copy-link"
     >
       <LinkSimple aria-hidden weight="bold" className="size-4" />

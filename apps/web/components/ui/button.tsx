@@ -14,14 +14,17 @@ export type ButtonSize = "sm" | "md" | "lg";
  */
 const variants: Record<ButtonVariant, string> = {
   primary:
-    "bg-primary text-text-on-primary shadow-[var(--button-shadow-primary)] hover:bg-primary-hover active:bg-primary-active active:shadow-[var(--button-shadow-primary-pressed)]",
+    "bg-[image:var(--selected-solid)] bg-primary text-text-on-primary shadow-[var(--button-shadow-primary)] hover:brightness-110 active:scale-[0.98] active:shadow-[var(--button-shadow-primary-pressed)]",
   secondary:
-    "border border-[var(--control-border)] bg-bg-surface text-text-primary shadow-[var(--button-shadow)] hover:bg-bg-subtle active:shadow-[var(--button-shadow-pressed)]",
-  accent: "bg-accent text-text-on-accent shadow-[var(--button-shadow)] hover:bg-accent-hover active:shadow-[var(--button-shadow-pressed)]",
-  ghost: "text-text-primary hover:bg-bg-subtle active:shadow-[var(--button-shadow-pressed)]",
-  tertiary: "border border-border-strong text-text-primary hover:bg-bg-subtle",
+    "border border-[var(--glass-border)] bg-[image:var(--glass-bg)] backdrop-blur-md text-text-primary shadow-[var(--button-shadow)] hover:border-[var(--glass-border-hover)] hover:-translate-y-px active:scale-[0.98] active:shadow-[var(--button-shadow-pressed)]",
+  accent:
+    "bg-accent text-text-on-accent shadow-[var(--button-shadow)] hover:bg-accent-hover active:scale-[0.98] active:shadow-[var(--button-shadow-pressed)]",
+  ghost:
+    "text-text-primary hover:bg-[var(--unselected-bg)] active:scale-[0.98] active:shadow-[var(--button-shadow-pressed)]",
+  tertiary:
+    "border border-[var(--glass-border)] text-text-primary hover:border-[var(--glass-border-hover)] hover:bg-[var(--unselected-bg)] active:scale-[0.98]",
   // Error styling stays away from the primary button look (PRD 9.5): outlined, not filled.
-  danger: "border border-error bg-transparent text-text-error hover:bg-bg-subtle",
+  danger: "border border-error/70 bg-transparent text-text-error hover:bg-error/10 active:scale-[0.98]",
 };
 
 const sizes: Record<ButtonSize, string> = {
@@ -45,9 +48,9 @@ export const buttonClass = (variant: ButtonVariant = "primary", size: ButtonSize
     // shrink-0: a nowrap label in a flex row beside a full-width input was squeezed and clipped (design gates 2026-11-04).
     // min-h + py (UX-074): grows cleanly under WCAG 1.4.12 text-spacing overrides without vertical clipping.
     "relative inline-flex max-w-full shrink-0 select-none items-center justify-center rounded-full font-sans font-semibold whitespace-nowrap",
-    "transition-[box-shadow,background-color] duration-[140ms] ease-out",
-    "disabled:cursor-not-allowed disabled:border-transparent disabled:bg-bg-surface disabled:text-text-disabled disabled:shadow-none",
-    "aria-disabled:cursor-not-allowed aria-disabled:bg-bg-surface aria-disabled:text-text-disabled aria-disabled:shadow-none",
+    "transition-[box-shadow,background-color,border-color,transform,filter] duration-[140ms] ease-out",
+    "disabled:cursor-not-allowed disabled:border-transparent disabled:bg-bg-surface disabled:bg-none disabled:text-text-disabled disabled:shadow-none disabled:hover:translate-y-0 disabled:hover:brightness-100 disabled:active:scale-100",
+    "aria-disabled:cursor-not-allowed aria-disabled:border-transparent aria-disabled:bg-bg-surface aria-disabled:bg-none aria-disabled:text-text-disabled aria-disabled:shadow-none aria-disabled:hover:translate-y-0 aria-disabled:hover:brightness-100 aria-disabled:active:scale-100",
     variants[variant],
     sizes[size],
     className,

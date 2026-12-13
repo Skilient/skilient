@@ -942,6 +942,14 @@
     transform: rotate(-34deg) scale(0.82);
   }
 }
+@keyframes rise-soft {
+  from {
+    translate: 0 20px;
+  }
+  to {
+    translate: 0 0;
+  }
+}
 /* The clip ends outside the box (-80px), so shadows and focus rings are never cut. */
 @keyframes rise {
   from {
@@ -1222,8 +1230,15 @@
   }
 }
 
-/* Scroll-driven. */
-@supports (animation-timeline: view()) {
+/* Epilogue sections (FAQ, faculty features, organisations, join/talk) stay 100% visible and interactive. */
+.epilogue,
+.epilogue > div > * {
+  clip-path: none;
+  opacity: 1;
+}
+
+/* Scroll-driven. Require both view() and animation-range so partial implementations stay static-first. */
+@supports (animation-timeline: view()) and (animation-range: entry 0% cover 100%) {
   @media (prefers-reduced-motion: no-preference) {
     /* Hero: as it leaves, the orbit gathers toward the story and the words lift away. */
     [data-js] .hero {
@@ -1240,11 +1255,9 @@
       animation-range: exit 15% exit 80%;
     }
 
-    /* Everything that simply arrives. */
+    /* Everything that simply arrives. Epilogue sections are excluded so tall/bottom sections
+       (FAQ Questions, Faculty, Organisations) are never clipped invisible or unclickable. */
     [data-js] .reveal,
-    [data-js] .epilogue > div > *,
-    [data-js] .chapter-copy > *,
-    [data-js] .inline-visual,
     [data-js] .request-inline,
     [data-js] .climb-head,
     [data-js] .climb-stop,
@@ -1253,6 +1266,14 @@
       animation: rise linear both;
       animation-timeline: view();
       animation-range: entry 5% cover 30%;
+    }
+    /* Chapter copy and inline visuals settle upward without clip-path hiding so /faculty
+       and organisation stories never render blank. */
+    [data-js] .chapter-copy > *,
+    [data-js] .inline-visual {
+      animation: rise-soft linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 24%;
     }
     [data-js] .inline-object {
       animation: pop linear both;

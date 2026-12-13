@@ -102,7 +102,7 @@
   --color-tier-luminary: var(--tier-luminary);
   --color-tier-luminary-text: var(--tier-luminary-text);
 
-  /* The neu palette, for the few places that name it directly. */
+  /* The neu & Liquid Glass palette, for direct utilities. */
   --color-surface: var(--surface);
   --color-surface-hi: var(--surface-hi);
   --color-surface-lo: var(--surface-lo);
@@ -112,8 +112,27 @@
   --color-signal-ink: var(--signal-ink);
   --color-signal-tint: var(--signal-tint);
   --color-synergy: var(--synergy);
+  --color-accent-fill: var(--accent-fill);
+  --color-accent-fill-hover: var(--accent-hover);
+  --color-verified-ink: var(--verified-ink);
+  --color-info-ink: var(--info-ink);
   --color-jute: var(--jute);
   --color-mustard: var(--mustard);
+  --color-glass-bg: var(--glass-bg);
+  --color-glass-bg-elevated: var(--glass-bg-elevated);
+  --color-glass-bg-subtle: var(--glass-bg-subtle);
+  --color-glass-border: var(--glass-border);
+  --color-glass-border-hover: var(--glass-border-hover);
+  --color-selected-border: var(--selected-border);
+  --color-selected-text: var(--selected-text);
+  --color-unselected-bg: var(--unselected-bg);
+  --color-unselected-border: var(--unselected-border);
+  --color-unselected-text: var(--unselected-text);
+
+  /* Energetic gradients */
+  --background-image-accent-gradient: var(--accent-gradient);
+  --background-image-selected-bg: var(--selected-bg);
+  --background-image-selected-solid: var(--selected-solid);
 
   /* Radius: app density (tokens.css block 3); /ops keeps PRD 9.4 through .classic. */
   --radius-none: 0;
@@ -135,6 +154,9 @@
   --shadow-3: var(--elevation-3);
   --shadow-4: var(--elevation-4);
   --inset-shadow-1: var(--elevation-inset);
+  --shadow-accent-glow: var(--accent-glow);
+  --shadow-glass: var(--glass-shadow);
+  --shadow-glass-specular: var(--glass-specular);
 
   /* Motion */
   --ease-standard: var(--motion-ease-standard);
@@ -159,9 +181,37 @@
   }
 
   body {
+    position: relative;
+    isolation: isolate;
     background-color: var(--bg-page);
     color: var(--text-primary);
     overflow-x: clip;
+  }
+
+  /* Subtle fixed ambient radial crimson + electric-blue sheen for Liquid Glass refraction */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(60% 50% at 12% 8%, rgb(217 27 66 / 0.08), transparent 62%),
+      radial-gradient(55% 48% at 88% 12%, rgb(29 78 216 / 0.09), transparent 64%),
+      radial-gradient(50% 45% at 50% 96%, rgb(37 99 235 / 0.05), transparent 68%);
+  }
+
+  .dark body::before {
+    background:
+      radial-gradient(60% 50% at 12% 8%, rgb(225 29 72 / 0.16), transparent 60%),
+      radial-gradient(55% 48% at 88% 14%, rgb(37 99 235 / 0.18), transparent 62%),
+      radial-gradient(50% 45% at 52% 94%, rgb(59 130 246 / 0.1), transparent 66%);
+  }
+
+  body.classic::before,
+  html.classic body::before,
+  body:has(.classic)::before {
+    display: none;
   }
 
   /* /ops keeps PRD 9 (decision 15): the scope re-declares the font and the ground it inherits. */

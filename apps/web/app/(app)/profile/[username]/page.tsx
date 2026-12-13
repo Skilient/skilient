@@ -1,3 +1,4 @@
+import { ArrowRight } from "@phosphor-icons/react/dist/ssr";
 import type { Route } from "next";
 import Link from "next/link";
 import { ProfileCredentials } from "@/components/credentials/profile-credentials";
@@ -50,27 +51,28 @@ export default async function ProfileOverviewPage({ params }: PageProps<"/profil
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-5">
       {p.bio ? (
-        <section aria-labelledby="about">
+        <section aria-labelledby="about" className="glass-panel flex flex-col gap-4 p-5 sm:p-6">
           <h2 id="about" className="text-h4">
             About
           </h2>
-          <p className="mt-2 text-body break-words [overflow-wrap:anywhere] whitespace-pre-line text-text-primary">{p.bio}</p>
+          <p className="text-body break-words [overflow-wrap:anywhere] whitespace-pre-line text-text-primary">{p.bio}</p>
         </section>
       ) : null}
       {skills.length ? (
-        <section aria-labelledby="top-skills">
-          <div className="mb-3 flex items-baseline justify-between gap-3">
+        <section aria-labelledby="top-skills" className="glass-panel flex flex-col gap-4 p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="top-skills" className="text-h4">
               Top skills
             </h2>
             {skills.length > TOP_SKILLS ? (
               <Link
                 href={`/profile/${p.username}/skills` as Route}
-                className="text-body-sm font-semibold text-text-primary underline underline-offset-4"
+                className="group inline-flex items-center gap-1.5 text-body-sm font-semibold text-text-primary underline underline-offset-4 transition-colors hover:text-[var(--signal-ink)]"
               >
-                All {skills.length} skills
+                <span>All {skills.length} skills</span>
+                <ArrowRight aria-hidden weight="bold" className="size-3.5 transition-transform duration-[160ms] group-hover:translate-x-0.5" />
               </Link>
             ) : null}
           </div>
@@ -83,11 +85,11 @@ export default async function ProfileOverviewPage({ params }: PageProps<"/profil
         </section>
       ) : null}
       {highlights.length ? (
-        <section aria-labelledby="record-highlights" data-testid="record-highlights">
-          <h2 id="record-highlights" className="mb-1 font-serif text-h4">
+        <section aria-labelledby="record-highlights" data-testid="record-highlights" className="glass-panel flex flex-col gap-4 p-5 sm:p-6">
+          <h2 id="record-highlights" className="font-serif text-h4">
             From the Record
           </h2>
-          <ul className="flex flex-col">
+          <ul className="flex flex-col gap-2">
             {highlights.map((h) => (
               <RecordEntry
                 key={h.code}
@@ -109,14 +111,19 @@ export default async function ProfileOverviewPage({ params }: PageProps<"/profil
         </section>
       ) : null}
       {swapNotes.notes.length ? (
-        <section aria-labelledby="swap-notes" data-testid="swap-notes">
-          <h2 id="swap-notes" className="mb-1 text-h4">
-            Thank-you notes
-          </h2>
-          <p className="mb-2 neu-mono text-text-secondary">{hoursLabel(swapNotes.minutes)} taught in skill swaps</p>
-          <ul className="flex flex-col gap-2">
+        <section aria-labelledby="swap-notes" data-testid="swap-notes" className="glass-panel flex flex-col gap-4 p-5 sm:p-6">
+          <div className="flex flex-col gap-1">
+            <h2 id="swap-notes" className="text-h4">
+              Thank-you notes
+            </h2>
+            <p className="neu-mono text-text-secondary">{hoursLabel(swapNotes.minutes)} taught in skill swaps</p>
+          </div>
+          <ul className="flex flex-col gap-3">
             {swapNotes.notes.map((n) => (
-              <li key={`${n.author}-${n.on}-${n.body}`} className="neu-well p-3">
+              <li
+                key={`${n.author}-${n.on}-${n.body}`}
+                className="flex flex-col gap-1 rounded-[16px] border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-4"
+              >
                 <p className="text-body-sm break-words">&ldquo;{n.body}&rdquo;</p>
                 <p className="text-caption text-text-secondary">
                   {n.author} · {n.skill} · {n.on}
@@ -127,32 +134,36 @@ export default async function ProfileOverviewPage({ params }: PageProps<"/profil
         </section>
       ) : null}
       {endorsements.length ? (
-        <section aria-labelledby="endorsements" id="endorsements-section">
-          <h2 id="endorsements" className="mb-3 text-h4">
+        <section aria-labelledby="endorsements" id="endorsements-section" className="glass-panel flex flex-col gap-4 p-5 sm:p-6">
+          <h2 id="endorsements" className="text-h4">
             Endorsements
           </h2>
           <EndorsementList groups={endorsements} isOwner={p.isOwner} username={p.username} />
         </section>
       ) : p.isOwner && skills.length ? (
-        <section aria-labelledby="endorsements" id="endorsements-section">
+        <section aria-labelledby="endorsements" id="endorsements-section" className="glass-panel flex flex-col gap-4 p-5 sm:p-6">
           <h2 id="endorsements" className="text-h4">
             Endorsements
           </h2>
-          <p className="mt-2 text-body-sm text-text-secondary">
+          <p className="text-body-sm text-text-secondary">
             None yet. Teammates endorse you from a venture&apos;s Team tab once it&apos;s in progress; two different teammates on a
             skill make it peer-verified.
           </p>
         </section>
       ) : null}
       {credentials.length || p.isOwner ? (
-        <section aria-labelledby="credentials">
-          <div className="mb-3 flex items-baseline justify-between gap-3">
+        <section aria-labelledby="credentials" className="glass-panel flex flex-col gap-4 p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="credentials" className="text-h4">
               Credentials
             </h2>
             {p.isOwner ? (
-              <Link href="/me/credentials" className="text-body-sm font-semibold text-text-primary underline underline-offset-4">
-                {credentials.length ? "Manage" : "Add a credential"}
+              <Link
+                href="/me/credentials"
+                className="group inline-flex items-center gap-1.5 text-body-sm font-semibold text-text-primary underline underline-offset-4 transition-colors hover:text-[var(--signal-ink)]"
+              >
+                <span>{credentials.length ? "Manage" : "Add a credential"}</span>
+                <ArrowRight aria-hidden weight="bold" className="size-3.5 transition-transform duration-[160ms] group-hover:translate-x-0.5" />
               </Link>
             ) : null}
           </div>
@@ -166,38 +177,48 @@ export default async function ProfileOverviewPage({ params }: PageProps<"/profil
         </section>
       ) : null}
       {awards.length ? (
-        <section aria-labelledby="awards" data-testid="profile-awards">
-          <h2 id="awards" className="mb-3 text-h4">Awards</h2>
-          <ul className="flex flex-col gap-2">
+        <section aria-labelledby="awards" data-testid="profile-awards" className="glass-panel flex flex-col gap-4 p-5 sm:p-6">
+          <h2 id="awards" className="text-h4">
+            Awards
+          </h2>
+          <ul className="flex flex-col gap-3">
             {awards.map((a) => (
-              <li key={a.id} className="text-body">
+              <li
+                key={a.id}
+                className="rounded-[16px] border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-4 text-body"
+              >
                 <span className="font-semibold">{a.name}</span> <span className="text-text-secondary">awarded by {a.university}</span>
-                {a.description ? <span className="block text-body-sm text-text-secondary">{a.description}</span> : null}
+                {a.description ? <span className="mt-1 block text-body-sm text-text-secondary">{a.description}</span> : null}
               </li>
             ))}
           </ul>
         </section>
       ) : null}
       {details.length ? (
-        <dl className="grid gap-4 sm:grid-cols-2">
-          {details.map((d) => (
-            <div key={d.label}>
-              <dt className="text-label text-text-secondary uppercase">{d.label}</dt>
-              <dd className="mt-1 text-body">{d.value}</dd>
-            </div>
-          ))}
-        </dl>
+        <section aria-labelledby="programme-campus" className="glass-panel flex flex-col gap-4 p-5 sm:p-6">
+          <h2 id="programme-campus" className="text-h4">
+            Programme &amp; Campus
+          </h2>
+          <dl className="grid gap-4 sm:grid-cols-2">
+            {details.map((d) => (
+              <div key={d.label} className="rounded-[16px] border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-4">
+                <dt className="text-label text-text-secondary uppercase">{d.label}</dt>
+                <dd className="mt-1 text-body font-medium text-text-primary">{d.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
       ) : null}
       {openTo.length ? (
-        <section aria-labelledby="open-to">
+        <section aria-labelledby="open-to" className="glass-panel flex flex-col gap-4 p-5 sm:p-6">
           <h2 id="open-to" className="text-h4">
             Open to
           </h2>
-          <p className="mt-2 text-body text-text-secondary">{openTo.join(", ")}</p>
+          <p className="text-body text-text-secondary">{openTo.join(", ")}</p>
         </section>
       ) : null}
       {p.isOwner ? (
-        <p className="text-body-sm text-text-muted">
+        <p className="px-1 text-body-sm text-text-muted">
           Visible to: {VISIBILITY.find((v) => v.value === p.visibility)?.label.toLowerCase()}.
         </p>
       ) : null}

@@ -5,6 +5,10 @@ import { useSyncExternalStore } from "react";
 const RAIL_STORAGE_KEY = "sk:sidebar:expanded";
 const railListeners = new Set<() => void>();
 
+/** Hover-intent delays (ms) for temporary pointer expansion of the unpinned rail. */
+export const SIDEBAR_HOVER_ENTER_MS = 80;
+export const SIDEBAR_HOVER_LEAVE_MS = 150;
+
 function readRailExpanded(): boolean {
   try {
     return window.localStorage.getItem(RAIL_STORAGE_KEY) === "1";

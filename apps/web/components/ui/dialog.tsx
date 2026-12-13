@@ -38,7 +38,7 @@ function useCloseFocusFallback(onCloseAutoFocus: ContentProps["onCloseAutoFocus"
 
 function Overlay() {
   return (
-    <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-[var(--scrim)] backdrop-blur-[6px]" />
+    <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-[var(--scrim)] backdrop-blur-md" />
   );
 }
 
@@ -46,7 +46,7 @@ function CloseButton() {
   return (
     <DialogPrimitive.Close
       aria-label="Close"
-      className="neu-icon-btn absolute top-4 right-4 size-11 text-text-secondary hover:text-text-primary"
+      className="neu-icon-btn absolute top-4 right-4 size-11 border border-[var(--glass-border)] bg-[var(--unselected-bg)] text-text-secondary transition-colors hover:border-[var(--glass-border-hover)] hover:text-text-primary"
     >
       <X aria-hidden className="size-4" weight="bold" />
     </DialogPrimitive.Close>
@@ -73,7 +73,7 @@ export function DialogContent({ title, description, className, children, ...prop
       <FocusRestoringContent
         className={cn(
           "fixed top-1/2 left-1/2 z-50 w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2",
-          "rounded-xl border border-[var(--card-border)] bg-bg-elevated p-6 shadow-4",
+          "rounded-xl border border-[var(--glass-border)] bg-[image:var(--glass-bg-elevated)] bg-bg-elevated p-6 backdrop-blur-2xl shadow-[var(--glass-shadow),var(--glass-specular)]",
           className,
         )}
         {...props}
@@ -101,7 +101,7 @@ export function SheetContent({ title, description, className, children, ...props
       <FocusRestoringContent
         className={cn(
           "fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[85dvh] w-full max-w-xl overflow-y-auto",
-          "rounded-t-xl border border-b-0 border-[var(--card-border)] bg-bg-elevated p-6 shadow-4",
+          "rounded-t-xl border border-b-0 border-[var(--glass-border)] bg-[image:var(--glass-bg-elevated)] bg-bg-elevated p-6 backdrop-blur-2xl shadow-[var(--glass-shadow),var(--glass-specular)]",
           className,
         )}
         {...props}
@@ -125,7 +125,7 @@ export function SideSheetContent({ title, description, className, children, ...p
       <Overlay />
       <FocusRestoringContent
         className={cn(
-          "fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-[var(--card-border)] bg-bg-elevated shadow-4 sm:max-w-xl sm:rounded-l-xl",
+          "fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-[var(--glass-border)] bg-[image:var(--glass-bg-elevated)] bg-bg-elevated backdrop-blur-2xl shadow-[var(--glass-shadow),var(--glass-specular)] sm:max-w-xl sm:rounded-l-xl",
           className,
         )}
         {...props}

@@ -100,12 +100,12 @@ var cfRestrictions = [for (range, i) in cloudflareIpRanges: {
   action: 'Allow'
 }]
 
-// Pulls from GHCR with Key Vault's read-only token, through the app's own identity.
-func registry(username string, identityId string) object => {
+// Pulls from GHCR with Key Vault's read-only token. Azure refuses an identity here for any registry but its own;
+// the app's identity is used only to read the token (ghcrSecret).
+func registry(username string) object => {
   server: 'ghcr.io'
   username: username
   passwordSecretRef: 'ghcr-read-token'
-  identity: identityId
 }
 
 func ghcrSecret(vaultUri string, identityId string) object => {
@@ -174,7 +174,7 @@ resource core 'Microsoft.App/containerApps@2024-03-01' = {
         ghcrSecret(kv.properties.vaultUri, coreId.id)
       ]
       registries: [
-        registry(ghcrUsername, coreId.id)
+        registry(ghcrUsername)
       ]
       activeRevisionsMode: 'Single'
       ingress: {
@@ -272,7 +272,7 @@ resource realtime 'Microsoft.App/containerApps@2024-03-01' = {
         ghcrSecret(kv.properties.vaultUri, realtimeId.id)
       ]
       registries: [
-        registry(ghcrUsername, realtimeId.id)
+        registry(ghcrUsername)
       ]
       activeRevisionsMode: 'Single'
       ingress: {
@@ -354,7 +354,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
         }
       ]
       registries: [
-        registry(ghcrUsername, webId.id)
+        registry(ghcrUsername)
       ]
       activeRevisionsMode: 'Single'
       ingress: {
@@ -517,7 +517,7 @@ resource previewJobs 'Microsoft.App/jobs@2024-03-01' = [for name in ['migrate', 
     configuration: {
       secrets: jobSpecs[name].secrets
       registries: [
-        registry(ghcrUsername, jobSpecs[name].identityId)
+        registry(ghcrUsername)
       ]
       triggerType: 'Manual'
       replicaTimeout: 1800

@@ -96,6 +96,15 @@ jobs:
             az containerapp job delete -g "$RG" -n "$job" --yes -o none && echo "deleted $job"
           done
 
+      # GitHub's login assertion lasts five minutes and Key Vault needs a token of its own, so sign in again
+      # right before reading from it (AADSTS700024 otherwise).
+      - name: Sign in to Azure again
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_PREVIEW_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
       - name: Delete the hostnames
         run: |
           export CF_API_TOKEN=$(az keyvault secret show --vault-name "${{ vars.PREVIEW_KEY_VAULT }}" -n cloudflare-dns-token --query value -o tsv)

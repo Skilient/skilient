@@ -77,12 +77,30 @@ export async function seed(admin: postgres.Sql, root: string): Promise<void> {
   const people = postgres(env["DB_URL_PEOPLE"]!, { max: 1, onnotice: () => {} });
   const identity = postgres(env["DB_URL_IDENTITY"]!, { max: 1, onnotice: () => {} });
   try {
+    await seedReference({ people, identity }, root);
+  } finally {
+    await people.end({ timeout: 2 });
+    await identity.end({ timeout: 2 });
+  }
+  void admin;
+}
+
+/**
+ * The reference data on the owners' own connections (people's and identity's roles), so their consumers accept
+ * the events. `root` holds apps/web/supabase/{migrations,seed} (the repo, or the preview seed image's copy).
+ * Safe to run again (a seed that stopped half way): every write skips or updates what is there.
+ */
+export async function seedReference(conns: { people: postgres.Sql; identity: postgres.Sql }, root: string): Promise<void> {
+  const { people, identity } = conns;
+  {
     const web = join(root, "apps", "web", "supabase");
     const identitySql = readFileSync(join(web, "migrations", AGREEMENT_FILES[0]!), "utf8");
     const personal = [...(statements(identitySql, "personal_email_domains")[0] ?? "").matchAll(/\('([a-z0-9.-]+)'\)/g)].map((m) => m[1]!);
     await importPersonalDomains(identity, personal);
     for (const file of AGREEMENT_FILES) {
-      for (const stmt of statements(readFileSync(join(web, "migrations", file), "utf8"), "agreement_versions")) await identity.unsafe(stmt);
+      for (const stmt of statements(readFileSync(join(web, "migrations", file), "utf8"), "agreement_versions")) {
+        await identity.unsafe(stmt.replace(/;\s*$/, " on conflict do nothing;"));
+      }
     }
 
     const [header, ...lines] = readFileSync(join(web, "seed", "hec_universities.csv"), "utf8").split(/\r?\n/).filter(Boolean);
@@ -103,9 +121,5 @@ export async function seed(admin: postgres.Sql, root: string): Promise<void> {
       // Publish again with the opening date (identity's copy carries live_at).
       await publishDomains(tx, ids.map((r) => r.id));
     });
-  } finally {
-    await people.end({ timeout: 2 });
-    await identity.end({ timeout: 2 });
   }
-  void admin;
 }

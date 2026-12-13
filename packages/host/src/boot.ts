@@ -44,15 +44,25 @@ export function databaseFrom(env: NodeJS.ProcessEnv): ((service: string) => post
     if (!env["DB_HOST"] || !env["DB_NAME"]) throw new Error(`no database for ${service}: set DB_HOST and DB_NAME`);
     const entraUser = env["DB_ENTRA_USER"];
     return createDb({
+      // Previews host all 14 services in one container on a shared B1ms, so they set DB_POOL_MAX=1.
+      max: poolMax(env),
       host: env["DB_HOST"],
       database: env["DB_NAME"],
       user: entraUser || role,
       role: entraUser ? role : undefined,
       password: entraPassword(env),
       ssl: true,
-      max: 2,
     }).sql;
   };
+}
+
+/** Connections per service in Azure: DB_POOL_MAX (1 to 10), else 2 (the floor's setting). */
+export function poolMax(env: NodeJS.ProcessEnv): number {
+  const raw = env["DB_POOL_MAX"];
+  if (raw === undefined || raw === "") return 2;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 1 || n > 10) throw new Error(`DB_POOL_MAX must be an integer from 1 to 10, got ${raw}`);
+  return n;
 }
 
 function parseUrl(url: string): { host: string; port: number; database: string; user: string; password: string } {

@@ -16,6 +16,16 @@ import { readState, stackRoot, type StackState } from "./state";
  * write their rows); prefer a service call wherever one exists.
  */
 let state: StackState | null = null;
+/**
+ * Points the fixtures at a stack other than `.e2e-stack.json`'s, with each owner's connection from `owners`
+ * (the preview seed: tools/e2e-stack/src/preview-seed.ts, where connections are Entra sign-ins, not URLs).
+ */
+export function useStack(s: StackState, owners?: (service: string) => postgres.Sql): void {
+  state = s;
+  ownerFactory = owners ?? null;
+}
+let ownerFactory: ((service: string) => postgres.Sql) | null = null;
+
 export function stack(): StackState {
   state ??= readState();
   if (!state) throw new Error("No E2E stack: run `pnpm --filter @skilient/e2e-stack serve` first");
@@ -142,6 +152,9 @@ export async function createAccount(opts: { email?: string; domain?: string; ful
 /** A confirmed student, optionally onboarded and with the agreement accepted (the old createStudent). */
 export async function createStudent(opts: {
   domain: "nutech.edu.pk" | "nu.edu.pk" | string;
+  /** A fixed address and username (the preview seed's demo accounts); random by default. */
+  email?: string;
+  username?: string;
   fullName: string;
   onboarded?: boolean;
   agreement?: boolean;
@@ -150,8 +163,8 @@ export async function createStudent(opts: {
   department?: string;
   graduationYear?: number;
 }): Promise<TestAccount> {
-  const account = await createAccount({ domain: opts.domain, fullName: opts.fullName, agreement: opts.agreement ?? true });
-  const username = `e2e_${randomBytes(5).toString("hex")}`;
+  const account = await createAccount({ email: opts.email, domain: opts.domain, fullName: opts.fullName, agreement: opts.agreement ?? true });
+  const username = opts.username ?? `e2e_${randomBytes(5).toString("hex")}`;
   // People makes the profile from identity's user.created; wait for it before the steps.
   const people = client(PeopleService, account.token);
   let ob: Awaited<ReturnType<typeof people.getOnboarding>> | null = null;
@@ -214,6 +227,10 @@ const owners = new Map<string, postgres.Sql>();
 /** A service's own connection (test helpers that must write as the owner, so consumers accept its events). */
 export function serviceSql(service: string): postgres.Sql {
   let c = owners.get(service);
+  if (!c && ownerFactory) {
+    c = ownerFactory(service);
+    owners.set(service, c);
+  }
   if (!c) {
     const url = stack().serviceDbUrls[service];
     if (!url) throw new Error(`no connection for ${service}`);

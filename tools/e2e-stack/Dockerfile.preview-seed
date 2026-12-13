@@ -1,0 +1,21 @@
+# The preview seed (docs/azure/preview-envs.md): synthetic data for one preview database. Built only by the
+# preview and staging workflows; never deployed to production. Build from the repo root:
+#   docker build -f tools/e2e-stack/Dockerfile.preview-seed -t ghcr.io/skilient/preview-seed:<tag> .
+FROM node:22.22.0-bookworm-slim AS build
+WORKDIR /src
+RUN corepack enable
+COPY . .
+RUN pnpm install --frozen-lockfile --prod --filter "@skilient/e2e-stack..." \
+ && pnpm --filter @skilient/e2e-stack bundle:preview-seed \
+ && mkdir -p /seed/apps/web/supabase/migrations /seed/apps/web/supabase/seed \
+ && cp apps/web/supabase/migrations/20260927210238_identity.sql \
+       apps/web/supabase/migrations/20261106000000_agreement_v2.sql \
+       apps/web/supabase/migrations/20261108000000_agreement_v3.sql /seed/apps/web/supabase/migrations/ \
+ && cp apps/web/supabase/seed/hec_universities.csv /seed/apps/web/supabase/seed/
+
+FROM gcr.io/distroless/nodejs22-debian12:nonroot
+WORKDIR /app
+COPY --from=build /src/tools/e2e-stack/dist/ ./
+COPY --from=build /seed/ ./seed/
+ENV NODE_ENV=production SEED_ROOT=/app/seed
+CMD ["--enable-source-maps", "preview-seed.mjs"]

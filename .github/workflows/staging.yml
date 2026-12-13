@@ -1,0 +1,32 @@
+# Staging (docs/azure/preview-envs.md): https://staging.skilient.com, redeployed on every push to main.
+# Its database `main` is kept between deploys, so forward-only migrations run here the way they will run in
+# production. Run by hand with reset to drop it and seed it again.
+name: Staging
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      reset:
+        description: "Drop the staging database and seed it again"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+
+concurrency:
+  group: staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/preview-deploy.yml
+    with:
+      instance: staging
+      app_name: stg
+      db_name: main
+      reset: ${{ inputs.reset == true }}

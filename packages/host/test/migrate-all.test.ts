@@ -5,7 +5,8 @@ import { fileURLToPath } from "node:url";
 import { createDb, PLATFORM_MIGRATIONS } from "@skilient/platform/db";
 import { startPostgres, type TestDatabase } from "@skilient/testing/postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { applySchema, DATA_SERVICES, parseGrants, type DbGrant } from "../src/migrate-all";
+import { poolMax } from "../src/boot";
+import { applySchema, assertPreviewDatabase, DATA_SERVICES, dropPreviewDatabase, ensurePreviewDatabase, parseGrants, type DbGrant } from "../src/migrate-all";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const OID_A = "11111111-2222-3333-4444-555555555555";
@@ -22,6 +23,25 @@ describe("parseGrants", () => {
     expect(() => parseGrants(JSON.stringify([{ principal: "a", oid: "nope", services: ["identity"] }]))).toThrow(/oid/);
     expect(() => parseGrants(JSON.stringify([{ principal: "a", oid: OID_A, services: ["postgres"] }]))).toThrow(/unknown service/);
     expect(() => parseGrants(JSON.stringify([{ principal: "a", oid: OID_A, services: [] }]))).toThrow(/empty/);
+  });
+});
+
+describe("preview guards", () => {
+  it("only names pr_<n> or main, and only with SKILIENT_ENV=preview", () => {
+    expect(assertPreviewDatabase({ SKILIENT_ENV: "preview", DB_NAME: "pr_12" })).toBe("pr_12");
+    expect(assertPreviewDatabase({ SKILIENT_ENV: "preview", DB_NAME: "main" })).toBe("main");
+    expect(() => assertPreviewDatabase({ SKILIENT_ENV: "production", DB_NAME: "pr_12" })).toThrow(/SKILIENT_ENV/);
+    expect(() => assertPreviewDatabase({ DB_NAME: "pr_12" })).toThrow(/SKILIENT_ENV/);
+    for (const name of ["skilient", "postgres", "pr_", "pr_1; drop", "PR_1", "main2"]) {
+      expect(() => assertPreviewDatabase({ SKILIENT_ENV: "preview", DB_NAME: name })).toThrow(/not pr_<n> or main/);
+    }
+  });
+
+  it("reads DB_POOL_MAX, keeping the floor's 2 when unset", () => {
+    expect(poolMax({})).toBe(2);
+    expect(poolMax({ DB_POOL_MAX: "" })).toBe(2);
+    expect(poolMax({ DB_POOL_MAX: "1" })).toBe(1);
+    for (const bad of ["0", "11", "1.5", "x"]) expect(() => poolMax({ DB_POOL_MAX: bad })).toThrow(/DB_POOL_MAX/);
   });
 });
 
@@ -103,6 +123,28 @@ describe("applySchema (the migrate job, password-admin half)", () => {
       await realtime.end({ timeout: 1 });
     }
   }, 60_000);
+
+  it("creates a preview database beside the first, migrates it with the same roles, and drops it", async () => {
+    const env = { SKILIENT_ENV: "preview", DB_NAME: "pr_42" };
+    const maintenance = () =>
+      createDb({ host: db.container.getHost(), port: db.container.getPort(), database: db.container.getDatabase(), user: db.container.getUsername(), password: db.container.getPassword(), max: 1 }).sql;
+    expect(await ensurePreviewDatabase(env, maintenance())).toBe(true);
+    expect(await ensurePreviewDatabase(env, maintenance())).toBe(false);
+
+    // Roles are the server's, schemas the database's: the second database migrates with the roles that exist.
+    const pr = createDb({ host: db.container.getHost(), port: db.container.getPort(), database: "pr_42", user: db.container.getUsername(), password: db.container.getPassword(), max: 1 }).sql;
+    try {
+      const result = await applySchema(pr, root, grants);
+      expect(Object.keys(result.applied)).toEqual(["platform", ...DATA_SERVICES]);
+      expect(result.applied["identity"]!.length).toBeGreaterThan(0);
+    } finally {
+      await pr.end({ timeout: 1 });
+    }
+
+    expect(await dropPreviewDatabase(env, maintenance())).toBe(true);
+    expect(await dropPreviewDatabase(env, maintenance())).toBe(false);
+    await expect(dropPreviewDatabase({ SKILIENT_ENV: "preview", DB_NAME: "main" }, maintenance())).rejects.toThrow(/DB_RESET=1/);
+  }, 180_000);
 
   it("refuses a grant for an identity the Entra admin step did not create", async () => {
     await expect(applySchema(db.admin, root, [{ principal: "skilient-core-b-id", oid: OID_A, services: ["work"] }])).rejects.toThrow(

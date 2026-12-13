@@ -3,7 +3,7 @@ import { hashPassword, verifyPassword } from "@skilient/identity/domain/password
 import { createClientFactory, purgePlatform, startCall } from "@skilient/platform";
 import { boot } from "./boot";
 import { createHost, serviceNameOf } from "./host";
-import { adminDb, migrateAll } from "./migrate-all";
+import { adminDb, dropPreviewDatabase, migrateAll } from "./migrate-all";
 import { resolveUrl } from "./placement";
 import { registry } from "./registry";
 
@@ -19,7 +19,8 @@ import { registry } from "./registry";
  *                                 DB_ADMIN_PASSWORD in Azure
  *   host.mjs migrate               roles, schemas and migrations (src/migrate-all.ts)
  *   JOB=<name> host.mjs            a Container Apps job: migrate, batch (the purge), render and harvest
- *                                 (no-ops: their queues drain inside core-a and core-b)
+ *                                 (no-ops: their queues drain inside core-a and core-b), and on the preview
+ *                                 server only preview-db-drop (SKILIENT_ENV=preview, DB_NAME pr_<n> or main)
  */
 async function serve() {
   const b = await boot(process.env, { revocations: true });
@@ -103,8 +104,15 @@ async function platformPurge() {
   process.exit(0);
 }
 
+async function runPreviewDrop() {
+  const dropped = await dropPreviewDatabase(process.env);
+  process.stdout.write(JSON.stringify({ action: "preview.db_drop", outcome: dropped ? "ok" : "noop" }) + "\n");
+  process.exit(0);
+}
+
 async function runJob(job: string) {
   if (job === "migrate") return runMigrate();
+  if (job === "preview-db-drop") return runPreviewDrop();
   if (job === "batch") return platformPurge();
   if (job === "render" || job === "harvest") {
     process.stdout.write(JSON.stringify({ action: `job.${job}`, outcome: "noop", note: "inline worker loops active on core-a/core-b" }) + "\n");

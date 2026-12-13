@@ -22,9 +22,10 @@ function identityKey() {
   const { privateKey } = generateKeyPairSync("ed25519");
   return JSON.stringify({ ...privateKey.export({ format: "jwk" }), kid, alg: "EdDSA", use: "sig" });
 }
+// credentials refuses any other id shape (services/credentials/src/signing/keys.ts, cv-YYYYMMDD-xxxxxxxx).
 function credentialsKey() {
   const { privateKey } = generateKeyPairSync("ed25519");
-  return JSON.stringify({ key_id: `cv-${kid}`, private_key: privateKey.export({ format: "der", type: "pkcs8" }).toString("base64") });
+  return JSON.stringify({ key_id: `cv-${day}-${randomBytes(4).toString("hex")}`, private_key: privateKey.export({ format: "der", type: "pkcs8" }).toString("base64") });
 }
 
 // What the preview core reads at startup (the services refuse to start without the first eight), as the

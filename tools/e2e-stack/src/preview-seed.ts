@@ -1,4 +1,6 @@
+import { Code, ConnectError } from "@connectrpc/connect";
 import { ContentService } from "@skilient/contracts/content/v1/content_pb";
+import { IdentityService } from "@skilient/contracts/identity/v1/identity_pb";
 import { assertPreviewDatabase, boot } from "@skilient/host";
 import { client, createStudent, grantStaff, useStack } from "./fixtures";
 import { seedReference } from "./seed";
@@ -61,6 +63,7 @@ async function main() {
     (service) => database(service),
   );
 
+  await wakeCore();
   const people = database("people");
   const identity = database("identity");
   try {
@@ -99,6 +102,23 @@ async function main() {
     await identity.end({ timeout: 2 });
   }
   process.exit(0);
+}
+
+/** The core scales to zero: call it until it answers (any answer, a refusal included, means it is up). */
+async function wakeCore(timeoutMs = 240_000): Promise<void> {
+  const asleep = new Set([Code.Unavailable, Code.DeadlineExceeded, Code.Internal, Code.Unknown, Code.Canceled, Code.Aborted]);
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      await client(IdentityService).currentAgreementVersion({});
+      return;
+    } catch (error) {
+      const e = ConnectError.from(error);
+      if (!asleep.has(e.code)) return;
+      if (Date.now() > deadline) throw new Error(`preview seed: the core never answered (${Code[e.code]}); read its logs for a startup error`);
+      await new Promise((r) => setTimeout(r, 3000));
+    }
+  }
 }
 
 async function waitFor(ready: () => Promise<boolean>, timeoutMs = 120_000): Promise<void> {

@@ -63,12 +63,13 @@ async function main() {
     (service) => database(service),
   );
 
-  await wakeCore();
+  await Promise.all([wakeCore(), wakeMailbox(mailpitUrl)]);
   const people = database("people");
   const identity = database("identity");
   try {
+    // Confirmed only: a sign-up that stopped before its code is sent a fresh one and finished.
     const exists = async (email: string) =>
-      (await identity<{ ok: boolean }[]>`select true as ok from identity.users where email = ${email}`).length > 0;
+      (await identity<{ ok: boolean }[]>`select true as ok from identity.users where email = ${email} and email_confirmed_at is not null`).length > 0;
     const all = [ADMIN, ...STUDENTS];
     const missing = [];
     for (const s of all) if (!(await exists(demoEmail(s.first)))) missing.push(s);
@@ -118,6 +119,17 @@ async function wakeCore(timeoutMs = 240_000): Promise<void> {
       if (Date.now() > deadline) throw new Error(`preview seed: the core never answered (${Code[e.code]}); read its logs for a startup error`);
       await new Promise((r) => setTimeout(r, 3000));
     }
+  }
+}
+
+/** Mailpit scales to zero as well, and identity waits for it inside the sign-up call. */
+async function wakeMailbox(url: string, timeoutMs = 240_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const ok = await fetch(`${url}/api/v1/info`, { signal: AbortSignal.timeout(30_000) }).then((r) => r.ok, () => false);
+    if (ok) return;
+    if (Date.now() > deadline) throw new Error("preview seed: the mailbox never answered");
+    await new Promise((r) => setTimeout(r, 3000));
   }
 }
 

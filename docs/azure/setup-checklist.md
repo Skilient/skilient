@@ -100,6 +100,7 @@ Everything here is in a separate resource group, `skilient-preview-rg`. Nothing 
 
 - [ ] Create the resource group: `az group create -n skilient-preview-rg -l uaenorth`.
 - [ ] Deploy the foundation from the laptop, typing a **new** admin password (never production's): `printf 'Preview Postgres admin password: '; read -rs PG_PW; echo; az deployment group create -g skilient-preview-rg -n foundation -f deploy/preview/foundation.bicep -p pgAdminPassword="$PG_PW" -p budgetContactEmails='["<alert email>"]'`. If B1ms is refused, the same zone-1 note as production applies (`docs/azure/deploy-status.md`).
+- [ ] Restart the new server once, so `max_connections` 100 applies (until then it allows 50, 35 of them usable, and the core fails with Postgres error 53300): `az postgres flexible-server restart -g skilient-preview-rg -n skilprev-pg`.
 - [ ] Give yourself Key Vault Secrets Officer on `skilprev-kv-*`, then store the same password: `printf %s "$PG_PW" | az keyvault secret set --vault-name <skilprev-kv-...> -n postgres-admin-password --file /dev/stdin -o none; unset PG_PW`.
 - [ ] Make the preview's own keys: `node deploy/preview/scripts/bootstrap-secrets.mjs <skilprev-kv-...>`. It prints the identity key id for the variable below.
 - [ ] `ghcr-read-token` in the preview vault: a classic GitHub token with only `read:packages`, typed at a hidden prompt and piped in, as above.

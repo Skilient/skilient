@@ -34,7 +34,7 @@ The PRD is split into one file per section so a session reads only what it needs
 | [05-18-verified-cv.md](05-18-verified-cv.md) | 5.18 Verified CV |
 | [05-19-credentials.md](05-19-credentials.md) | 5.19 Credentials |
 | [05-20-recruiter-portal.md) | 5.20 Recruiter portal (decided 2026-09-25) |
-| [05-21-teacher-portal.md) | 5.21 Teacher portal (decided 2026-09-25) |
+| [05-21-teacher-portal.md](05-21-teacher-portal.md) | ~~5.21 Teacher portal (decided 2026-09-25)~~ **Removed 2026-12-14**, see decisions.md |
 | [05-22-multi-university-and-global-feed.md](05-22-multi-university-and-global-feed.md) | 5.22 Multi-university and global feed |
 | [05-23-university-portal.md) | 5.23 University portal (decided 2026-09-25) |
 | [05-24-billing-and-organisation-admin.md](05-24-billing-and-organisation-admin.md) | 5.24 Billing and organisation admin |
@@ -45,7 +45,7 @@ The PRD is split into one file per section so a session reads only what it needs
 | [05-29-alumni-account.md](05-29-alumni-account.md) | 5.29 Alumni account lifecycle (proposed 2026-10-13) |
 | [05-30-the-record.md](05-30-the-record.md) | 5.30 The Record: the signed co-curricular record (decided 2026-11-02) |
 | [05-31-societies-and-events.md](05-31-societies-and-events.md) | 5.31 Societies and society events (decided 2026-11-02) |
-| [05-32-paths-and-proof-tasks.md](05-32-paths-and-proof-tasks.md) | 5.32 Paths, proof tasks and the skill swap (decided 2026-11-02) |
+| [05-32-paths-and-proof-tasks.md](05-32-paths-and-proof-tasks.md) | ~~5.32 Paths, proof tasks and the skill swap (decided 2026-11-02)~~ **Removed 2026-12-14**, see decisions.md |
 | [05-33-yearbook.md](05-33-yearbook.md) | ~~5.33 Digital yearbook (decided 2026-11-02)~~ **Removed 2026-11-23**, see decisions.md |
 | [05-34-openings-sharing-and-reach.md](05-34-openings-sharing-and-reach.md) | 5.34 Openings, share-to-chat, people you may know and push (decided 2026-11-02) |
 | [06-data-model.md](06-data-model.md) | 6. Data model |

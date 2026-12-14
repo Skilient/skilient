@@ -164,14 +164,25 @@ export function isPublicPath(pathname: string): boolean {
   );
 }
 
+const PUBLIC_POST_PATH = /^\/post\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Signed-out visitors may preview a single post at /post/<uuid> (read-only); signed-in gates still apply. */
+export function isPublicPostPath(pathname: string): boolean {
+  return PUBLIC_POST_PATH.test(pathname);
+}
+
 /** Signed-in users are sent home from these (PRD 5.2). */
 export function isAuthPage(pathname: string): boolean {
   return AUTH_PAGES.some((p) => matches(pathname, p)) && pathname !== "/signin/mfa";
 }
 
-/** Portals whose roles must use two-factor (PRD 10): refused on an aal1 session. */
+/**
+ * Portals whose roles must use two-factor (PRD 10): refused on an aal1 session.
+ * Note: /ops checks staff membership BEFORE two-factor in OpsLayout (UX-022) so non-staff
+ * students receive a plain 404 instead of being told the area requires two-factor.
+ */
 export function requiresTwoFactor(pathname: string): boolean {
-  return ["/ops", "/uni", "/recruit", "/org"].some((p) => matches(pathname, p));
+  return ["/uni", "/recruit", "/org"].some((p) => matches(pathname, p));
 }
 
 /** The only areas a recruiter account uses (PRD 5.20): everything else is for students. */
@@ -207,7 +218,13 @@ const withNext = (base: string, path: string) => {
 };
 
 export function decideRoute({ pathname, path, signedIn, aal, hasVerifiedFactor, state, portals }: GateInput): GateDecision {
-  if (isPublicPath(pathname)) return next;
+  // UX-117: `/` is public for signed-out visitors, but signed-in accounts go straight to their home
+  // (current onboarding step if incomplete, agreement if pending, or /feed if complete).
+  if (pathname === "/") {
+    if (!signedIn) return next;
+  } else if (isPublicPath(pathname)) {
+    return next;
+  }
 
   // Closed portals (phase 14): their routes are gone for everyone, signed in or not.
   const flag = state?.portals ?? portals ?? null;
@@ -217,7 +234,7 @@ export function decideRoute({ pathname, path, signedIn, aal, hasVerifiedFactor, 
   }
 
   if (!signedIn) {
-    if (isAuthPage(pathname) || pathname === "/reset-password") return next;
+    if (isAuthPage(pathname) || pathname === "/reset-password" || isPublicPostPath(pathname)) return next;
     return redirect(withNext("/signin", path));
   }
 
@@ -237,12 +254,13 @@ export function decideRoute({ pathname, path, signedIn, aal, hasVerifiedFactor, 
   // Cooling-off (PRD 5.25): a deleting account can only reach the page that cancels it.
   if (state.status === "deleting") return pathname === DELETE_PATH ? next : redirect(DELETE_PATH);
 
-  if (isAuthPage(pathname)) return redirect(homeFor(state));
+  if (isAuthPage(pathname) || pathname === "/") return redirect(homeFor(state));
   if (pathname === "/reset-password") return next;
   if (requiresTwoFactor(pathname) && aal !== "aal2") return redirect("/settings/security?required=1");
 
   if (!state.agreement_accepted) {
-    return pathname === "/agreement" ? next : redirect(withNext("/agreement", path));
+    // UX-091: someone declining an updated agreement must still be able to delete their account.
+    return pathname === "/agreement" || pathname === DELETE_PATH ? next : redirect(withNext("/agreement", path));
   }
   if (pathname === "/agreement") return redirect(homeFor(state));
 

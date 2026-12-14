@@ -93,7 +93,9 @@ function DrawerBody({ skill, role }: { skill: string; role: string | null }) {
             ? why.source === "data"
               ? (afterLabel(why.prev, why.afterDays) ?? `Seniors on the ${why.path} path proved it first.`) + ` (${why.seniors} seniors' records).`
               : `Square ${why.position} of the ${why.path} starter path. It switches to the order seniors proved it in once enough of them have.`
-            : "A skill you can prove with a task."}
+            : data.tasks.length
+              ? "A skill you can prove with a task."
+              : "A skill you can prove through GitHub work, confirmed venture contributions or skill swaps."}
         </p>
       </section>
 
@@ -112,7 +114,11 @@ function DrawerBody({ skill, role }: { skill: string; role: string | null }) {
             ))}
           </ul>
         ) : (
-          <p className="mt-1 text-body-sm text-text-secondary">Nothing yet. A proof task is the quickest way to show it.</p>
+          <p className="mt-1 text-body-sm text-text-secondary">
+            {data.tasks.length
+              ? "Nothing yet. A proof task is the quickest way to show it."
+              : "Nothing yet. GitHub work, confirmed venture contributions and skill swaps prove it."}
+          </p>
         )}
       </section>
 

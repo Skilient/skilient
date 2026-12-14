@@ -1,0 +1,119 @@
+# Pull-request previews (docs/azure/preview-envs.md): every pull request from this repository gets
+# https://pr-<n>.skilient.com behind Cloudflare Access, rebuilt on every push and deleted when it closes.
+# Forks and Dependabot get none (no OIDC trust for them).
+name: Preview
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+  pull-requests: write
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: ${{ github.event.action != 'closed' }}
+
+jobs:
+  deploy:
+    if: >-
+      github.event.action != 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    uses: ./.github/workflows/preview-deploy.yml
+    with:
+      instance: pr-${{ github.event.pull_request.number }}
+      app_name: pr${{ github.event.pull_request.number }}
+      db_name: pr_${{ github.event.pull_request.number }}
+
+  comment:
+    needs: deploy
+    if: always() && needs.deploy.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sticky comment
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+          RESULT: ${{ needs.deploy.result }}
+          URL: https://pr-${{ github.event.pull_request.number }}.skilient.com
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          WAKE: ${{ github.server_url }}/${{ github.repository }}/actions/workflows/preview-sleep.yml
+        run: |
+          marker="<!-- skilient-preview -->"
+          if [ "$RESULT" = "success" ]; then
+            body="$marker
+          **Preview:** $URL (Cloudflare Access: sign in with your email)
+
+          Demo accounts: \`demo.admin@nutech.edu.pk\` (super admin; /ops asks you to set up two-factor) and \`demo.ayesha\`, \`demo.bilal\`, \`demo.fatima\`, \`demo.hamza\`, \`demo.zainab\` at \`nutech.edu.pk\`. Password: the E2E fixtures' \`PASSWORD\` (\`tools/e2e-stack/src/fixtures.ts\`). Sign-up codes: https://mail-staging.skilient.com.
+
+          Asleep after three idle hours: run [Preview sleep]($WAKE) with \`wake\` (about three minutes). Commit \`${{ github.event.pull_request.head.sha }}\`, [deploy log]($RUN)."
+          else
+            body="$marker
+          **Preview failed** for \`${{ github.event.pull_request.head.sha }}\`: [deploy log]($RUN)."
+          fi
+          id=$(gh api "repos/${{ github.repository }}/issues/$PR/comments" --paginate --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -1)
+          if [ -n "$id" ]; then gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$id" -f body="$body" --silent
+          else gh api "repos/${{ github.repository }}/issues/$PR/comments" -f body="$body" --silent; fi
+
+  teardown:
+    if: >-
+      github.event.action == 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RG: skilient-preview-rg
+      PREFIX: skilprev
+      N: ${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_PREVIEW_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Drop the database
+        run: |
+          if ! az containerapp job show -g "$RG" -n "$PREFIX-pr$N-dropdb" -o none 2>/dev/null; then echo "no preview for #$N"; exit 0; fi
+          if [ "$(az postgres flexible-server show -g "$RG" -n "$PREFIX-pg" --query state -o tsv)" = "Stopped" ]; then
+            az postgres flexible-server start -g "$RG" -n "$PREFIX-pg" -o none
+          fi
+          deploy/preview/scripts/run-job.sh "$RG" "$PREFIX-pr$N-dropdb"
+
+      - name: Delete the apps and jobs
+        run: |
+          for app in $(az containerapp list -g "$RG" --query "[?starts_with(name, '$PREFIX-pr$N-')].name" -o tsv); do
+            az containerapp delete -g "$RG" -n "$app" --yes -o none && echo "deleted $app"
+          done
+          for job in $(az containerapp job list -g "$RG" --query "[?starts_with(name, '$PREFIX-pr$N-')].name" -o tsv); do
+            az containerapp job delete -g "$RG" -n "$job" --yes -o none && echo "deleted $job"
+          done
+
+      # GitHub's login assertion lasts five minutes and Key Vault needs a token of its own, so sign in again
+      # right before reading from it (AADSTS700024 otherwise).
+      - name: Sign in to Azure again
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_PREVIEW_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Delete the hostnames
+        run: |
+          export CF_API_TOKEN=$(az keyvault secret show --vault-name "${{ vars.PREVIEW_KEY_VAULT }}" -n cloudflare-dns-token --query value -o tsv)
+          echo "::add-mask::$CF_API_TOKEN"
+          export CF_ZONE_ID="${{ vars.CLOUDFLARE_ZONE_ID }}"
+          deploy/preview/scripts/dns.sh delete "pr-$N.skilient.com"
+          deploy/preview/scripts/dns.sh delete "pr-$N-rt.skilient.com"
+
+      - name: Delete the images
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: deploy/preview/scripts/ghcr-prune.sh pr "$N"

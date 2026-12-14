@@ -32,16 +32,18 @@ export interface SearchRow {
   friendship: string;
 }
 
-/** `search_people`: names and usernames anywhere, department words only within the viewer's scope. 60 a minute. */
+/** `search_people`: names and usernames anywhere, department words and filter-only browsing within the viewer's scope. 60 a minute. */
 export async function searchPeople(tx: Tx, me: string | null, input: SearchInput): Promise<SearchRow[]> {
   if (!me) throw refused("not_signed_in");
   const q = trimmed(input.q);
-  if ([...q].length < 2) return [];
-  if (!(await rateLimit(tx, `search:${me}`, 60, 60))) throw refused("search_rate_limited");
-  const query = prefixQuery(input.q);
-  const like = containsPattern(input.q);
   const department = trimmed(input.department);
-  const cohort = department !== "" || input.batch != null;
+  const hasQuery = [...q].length >= 2;
+  const hasFilter = department !== "" || input.batch != null || Boolean(input.skill) || Boolean(input.university);
+  if (!hasQuery && !hasFilter) return [];
+  if (!(await rateLimit(tx, `search:${me}`, 60, 60))) throw refused("search_rate_limited");
+  const query = hasQuery ? prefixQuery(input.q) : null;
+  const like = hasQuery ? containsPattern(input.q) : "%";
+  const cohort = department !== "" || input.batch != null || !hasQuery;
   const offset = Math.min(Math.max(input.offset || 0, 0), 200);
   return tx<SearchRow[]>`
     with mine as (select university_id from people.profiles where user_id = ${me}),
@@ -63,7 +65,7 @@ export async function searchPeople(tx: Tx, me: string | null, input: SearchInput
      where p.username is not null and p.onboarding_complete
        and p.user_id <> ${me}
        and not exists (select 1 from people.blocks b where (b.blocker_id = ${me} and b.blocked_id = p.user_id) or (b.blocker_id = p.user_id and b.blocked_id = ${me}))
-       and (p.full_name ilike ${like} or p.username ilike ${like}
+       and (not ${hasQuery} or p.full_name ilike ${like} or p.username ilike ${like}
             or (tsq.q is not null and to_tsvector('simple', coalesce(p.full_name, '') || ' ' || coalesce(p.username, '')) @@ tsq.q)
             or (scope.in_scope and (p.department ilike ${like} or (tsq.q is not null and p.search @@ tsq.q))))
        and (not ${cohort} or scope.in_scope)
@@ -72,7 +74,9 @@ export async function searchPeople(tx: Tx, me: string | null, input: SearchInput
        and (${input.university}::text is null or u.slug = ${input.university}::text)
        and (${input.skill}::text is null or (${canViewSql(tx, me)} and exists (
              select 1 from people.skill_levels s where s.user_id = p.user_id and s.skill_id = ${input.skill}::text and s.level >= 1)))
-     order by lower(p.username) = lower(${q}) desc, extensions.similarity(p.full_name, ${q}) desc, p.full_name, p.user_id
+     order by case when ${hasQuery} then lower(p.username) = lower(${q}) else false end desc,
+              case when ${hasQuery} then extensions.similarity(p.full_name, ${q}) else 0 end desc,
+              p.full_name, p.user_id
      limit 20 offset ${offset}`;
 }
 

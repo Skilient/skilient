@@ -34,7 +34,7 @@ export function ProgressCard({ card, variant = "column" }: { card: ProgressCardD
     <section
       aria-labelledby={sheet ? undefined : "progress-h"}
       aria-label={sheet ? "Your progress" : undefined}
-      className={sheet ? "flex flex-col gap-4" : "neu-flat flex flex-col gap-4 p-4"}
+      className={sheet ? "flex min-w-0 flex-col gap-4" : "neu-flat flex min-w-0 flex-col gap-4 p-4"}
       data-testid={sheet ? "progress-sheet" : "progress-card"}
       // The tour's "Your progress" step lights the column; on narrow screens it lights the chip.
       data-tour={sheet ? undefined : "progress"}
@@ -54,22 +54,39 @@ export function ProgressCard({ card, variant = "column" }: { card: ProgressCardD
         {sheet ? null : <DismissCardButton />}
       </div>
 
-      <div className="neu-well flex flex-col gap-2 p-3" data-testid="next-step">
+      <div className="neu-well flex min-w-0 flex-col gap-2 p-3" data-testid="next-step">
         <p className="text-label text-text-secondary uppercase">Next step</p>
-        <p className="text-h4">{card.action.title}</p>
-        <p className="text-body-sm text-text-secondary">{card.action.body}</p>
-        <div>
-          <Button asChild size="sm">
-            <Link href={card.action.href as Route}>
-              Take this step <ArrowRight aria-hidden weight="bold" className="size-4" />
-            </Link>
-          </Button>
+        <p className="text-h4 break-words">{card.action.title}</p>
+        <p className="text-body-sm break-words text-text-secondary">{card.action.body}</p>
+        <div className="flex flex-wrap items-center gap-3">
+          {(() => {
+            // UX-084: "Take this step" should land on an actionable destination rather than only the score explanation page.
+            const fallbackHref =
+              card.action.href === "/me/score" && card.action.key !== "waiting"
+                ? (checklist.items.find((i) => !i.done)?.href ?? "/ventures")
+                : card.action.href;
+            const ctaLabel = card.action.key === "waiting" ? "View your score" : "Take this step";
+            return (
+              <>
+                <Button asChild size="sm">
+                  <Link href={fallbackHref as Route}>
+                    {ctaLabel} <ArrowRight aria-hidden weight="bold" className="size-4" />
+                  </Link>
+                </Button>
+                {card.action.key === "points" || card.action.key === "keep_going" || card.action.key === "top" ? (
+                  <Link href={"/me/score" as Route} className="inline-flex min-h-8 items-center text-caption font-semibold text-text-secondary underline-offset-4 hover:text-text-primary hover:underline">
+                    Score breakdown
+                  </Link>
+                ) : null}
+              </>
+            );
+          })()}
         </div>
       </div>
 
       {todo.total > 0 ? (
         <p className="text-body-sm" data-testid="todo-count">
-          <Link href="/requests" className="font-semibold underline underline-offset-4">
+          <Link href="/requests" className="inline-flex min-h-6 items-center font-semibold underline underline-offset-4">
             {todo.total} to do
           </Link>
           <span className="text-text-secondary">: {todoLine(todo)}</span>
@@ -102,7 +119,10 @@ export function ProgressCard({ card, variant = "column" }: { card: ProgressCardD
                   <Circle aria-hidden weight="bold" className="mt-0.5 size-5 shrink-0 text-text-muted" />
                 )}
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <Link href={item.href as Route} className={item.done ? "text-text-secondary line-through" : "underline-offset-4 hover:underline"}>
+                  <Link
+                    href={item.href as Route}
+                    className={item.done ? "inline-flex min-h-6 items-center text-text-secondary line-through" : "inline-flex min-h-6 items-center underline-offset-4 hover:underline"}
+                  >
                     {item.label}
                   </Link>
                   <span className="sr-only">{item.done ? "(done)" : "(to do)"}</span>

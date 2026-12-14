@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus, Trash } from "@phosphor-icons/react/dist/ssr";
-import { useState, useTransition, type FormEvent } from "react";
+import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { FormAlert } from "@/components/auth/form-alert";
 import { SkillPicker, type SkillOption } from "@/components/ventures/skill-picker";
 import { Button, Field, Input, Textarea } from "@/components/ui";
@@ -64,9 +64,34 @@ export interface IdeaPrefill {
   teacher: string;
 }
 
+const FIELD_SELECTORS: [string, string][] = [
+  ["title", "#title"],
+  ["description", "#description"],
+  ["pitchUrl", "#pitchUrl"],
+  ["affiliation", "#affiliation"],
+  ["skillIds", "#skills"],
+  ["teamSize", "#teamSize"],
+  ["roles", '[id^="role-"]'],
+  ["questions", '[id^="question-"]'],
+];
+
+function findFirstInvalidField(form: HTMLFormElement, fields: Record<string, string>): HTMLElement | null {
+  const byAria = form.querySelector<HTMLElement>('[aria-invalid="true"]');
+  if (byAria) return byAria;
+  for (const [key, selector] of FIELD_SELECTORS) {
+    if (fields[key]) {
+      const el = form.querySelector<HTMLElement>(selector);
+      if (el) return el;
+    }
+  }
+  return null;
+}
+
 /** /ventures/new (screen spec 3.4): type, title, description, visibility, skills, team, roles, questions. */
 export function VentureForm({ skills, defaultType, idea }: { skills: SkillOption[]; defaultType: VentureType; idea?: IdeaPrefill }) {
+  const formRef = useRef<HTMLFormElement>(null);
   const [type, setType] = useState<VentureType>(idea ? "project" : defaultType);
+  const [title, setTitle] = useState(idea?.title ?? "");
   const [visibility, setVisibility] = useState<VentureVisibility>("public");
   const [stage, setStage] = useState<VentureStage>("idea");
   const [skillIds, setSkillIds] = useState<string[]>(idea?.skillIds ?? []);
@@ -76,6 +101,17 @@ export function VentureForm({ skills, defaultType, idea }: { skills: SkillOption
   const [error, setError] = useState<ActionError | null>(null);
   const [pending, startTransition] = useTransition();
   const fields = error?.fields ?? {};
+
+  // Move keyboard focus straight to the first invalid control on validation error (UX-145).
+  useEffect(() => {
+    if (!error?.fields || !formRef.current) return;
+    const target = findFirstInvalidField(formRef.current, error.fields);
+    if (!target) return;
+    target.focus();
+    if (typeof target.scrollIntoView === "function") {
+      target.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  }, [error]);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -102,7 +138,7 @@ export function VentureForm({ skills, defaultType, idea }: { skills: SkillOption
   }
 
   return (
-    <form method="post" onSubmit={onSubmit} noValidate className="flex flex-col gap-8">
+    <form ref={formRef} method="post" onSubmit={onSubmit} noValidate className="flex flex-col gap-8">
       {error && !Object.keys(fields).length ? <FormAlert requestId={error.requestId}>{error.message}</FormAlert> : null}
       {error && Object.keys(fields).length ? <FormAlert>{error.message}</FormAlert> : null}
 
@@ -124,7 +160,26 @@ export function VentureForm({ skills, defaultType, idea }: { skills: SkillOption
       )}
 
       <Field id="title" label="Title" error={fields.title}>
-        <Input id="title" name="title" required maxLength={80} defaultValue={idea?.title} aria-invalid={fields.title ? true : undefined} aria-describedby={fields.title ? "title-error" : undefined} />
+        <Input
+          id="title"
+          name="title"
+          required
+          maxLength={80}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          aria-invalid={fields.title ? true : undefined}
+          aria-describedby={fields.title ? "title-error" : title.length >= 60 ? "title-counter" : undefined}
+        />
+        {title.length >= 60 ? (
+          <p
+            id="title-counter"
+            data-testid="title-counter"
+            aria-live="polite"
+            className={cn("neu-mono mt-1 text-right text-caption", title.length >= 80 ? "font-semibold text-text-error" : "text-text-secondary")}
+          >
+            {title.length}/80 characters{title.length >= 80 ? " (limit reached)" : ""}
+          </p>
+        ) : null}
       </Field>
       <Field id="description" label="What are you building?" error={fields.description} helper="The problem, what you'll make, and who it's for.">
         <Textarea
@@ -143,23 +198,38 @@ export function VentureForm({ skills, defaultType, idea }: { skills: SkillOption
         <div className="flex flex-col gap-5 rounded-lg border border-border-default p-5">
           <Choice legend="Stage" name="stage" value={stage} onChange={setStage} options={STAGE_OPTIONS} />
           <Field id="pitchUrl" label="Pitch deck link (optional)" error={fields.pitchUrl}>
-            <Input id="pitchUrl" name="pitchUrl" type="url" inputMode="url" placeholder="https://" aria-invalid={fields.pitchUrl ? true : undefined} />
+            <Input
+              id="pitchUrl"
+              name="pitchUrl"
+              type="url"
+              inputMode="url"
+              placeholder="https://"
+              aria-invalid={fields.pitchUrl ? true : undefined}
+              aria-describedby={fields.pitchUrl ? "pitchUrl-error" : undefined}
+            />
           </Field>
-          <Field id="affiliation" label="Incubator or university programme (optional)">
-            <Input id="affiliation" name="affiliation" maxLength={120} />
+          <Field id="affiliation" label="Incubator or university programme (optional)" error={fields.affiliation}>
+            <Input
+              id="affiliation"
+              name="affiliation"
+              maxLength={120}
+              aria-invalid={fields.affiliation ? true : undefined}
+              aria-describedby={fields.affiliation ? "affiliation-error" : undefined}
+            />
           </Field>
         </div>
       ) : null}
 
       <SkillPicker id="skills" label="Skills it needs" options={skills} value={skillIds} onChange={setSkillIds} max={10} />
 
-      <Field id="teamSize" label="Team size you're aiming for" helper={`Including you. At most ${MAX_MEMBERS}.`}>
+      <Field id="teamSize" label="Team size you're aiming for" error={fields.teamSize} helper={`Including you. At most ${MAX_MEMBERS}.`}>
         <select
           id="teamSize"
           value={teamSize}
           onChange={(e) => setTeamSize(Number(e.target.value))}
           className="h-10 w-full rounded-md border border-border-default bg-bg-subtle px-3 text-body"
-          aria-describedby="teamSize-helper"
+          aria-invalid={fields.teamSize ? true : undefined}
+          aria-describedby={fields.teamSize ? "teamSize-error" : "teamSize-helper"}
         >
           {[2, 3, 4, 5, 6].map((n) => (
             <option key={n} value={n}>

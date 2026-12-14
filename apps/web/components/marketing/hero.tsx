@@ -1,6 +1,7 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { emailField, hero } from "@/content/marketing";
+import { landingCopy } from "@/lib/portals/copy";
 import { Orbit, type OrbitItem } from "./story/orbit";
 import { UniEmailField, type InitialEmailState } from "./uni-email-field";
 
@@ -39,12 +40,15 @@ export function Hero({
   siteKey,
   defaultEmail,
   initialState,
+  recruiterPortal = false,
 }: {
   home: string | null;
   siteKey: string | null;
   defaultEmail: string;
   initialState: InitialEmailState;
+  recruiterPortal?: boolean;
 }) {
+  const copy = landingCopy({ recruiter: recruiterPortal, university: false });
   return (
     <section aria-labelledby="hero-title" className="hero">
       <div className="mx-auto grid max-w-page gap-6 px-[var(--page-gutter)] pt-8 sm:pt-12 lg:grid-cols-12 lg:gap-6 lg:pt-10">
@@ -52,7 +56,7 @@ export function Hero({
           <h1 id="hero-title" className="text-hero text-text-primary">
             <Headline />
           </h1>
-          <p className="max-w-[54ch] text-body-lg text-text-secondary">{hero.subline}</p>
+          <p className="max-w-[54ch] text-body-lg text-text-secondary">{copy.heroSubline}</p>
           <div className="mt-2 sm:mt-3">
             {home ? (
               <Link href={home as Route} className="neu-btn text-body-lg" data-testid="hero-open">

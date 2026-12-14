@@ -22,4 +22,20 @@ describe("refusal wording (W13)", () => {
     expect(translate(new ServiceError("people", "", Code.Unavailable, []))).toMatchObject({ code: "unavailable", refused: false });
     expect(translate(new ServiceError("people", "", Code.Unauthenticated, []))).toMatchObject({ code: "no_session" });
   });
+
+  it("includes exact wait time on friend-request rate limits and clear wording on share rate limits (UX-031, UX-042)", () => {
+    const friendLimit = translate(new ServiceError("people", "request_rate_limited", Code.ResourceExhausted, []));
+    expect(friendLimit).toEqual({
+      code: "rate_limited",
+      message: "You're sending friend requests too quickly. Try again in 5 seconds.",
+      refused: true,
+    });
+
+    const shareLimit = translate(new ServiceError("messaging", "share_rate_limited", Code.ResourceExhausted, []));
+    expect(shareLimit).toEqual({
+      code: "rate_limited",
+      message: "You're sharing too fast. Wait a minute before sharing again.",
+      refused: true,
+    });
+  });
 });

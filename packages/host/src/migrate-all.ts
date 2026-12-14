@@ -142,13 +142,61 @@ export async function applySchema(admin: postgres.Sql, migrationsRoot: string, g
   return { applied, granted };
 }
 
+// --- Preview databases (docs/azure/preview-envs.md) ------------------------------------------------------
+// Each pull request gets its own database `pr_<n>` on the preview server, and staging is `main`. GitHub's
+// runners cannot reach the private server, so the migrate job creates the database (DB_CREATE=1) and the
+// preview-db-drop job removes it. Both refuse unless SKILIENT_ENV=preview and the name is a preview name,
+// so neither can touch production's `skilient`.
+
+const PREVIEW_DB = /^(pr_[0-9]{1,6}|main)$/;
+
+export function assertPreviewDatabase(env: NodeJS.ProcessEnv): string {
+  if (env["SKILIENT_ENV"] !== "preview") throw new Error("preview databases: SKILIENT_ENV must be preview");
+  const name = env["DB_NAME"] ?? "";
+  if (!PREVIEW_DB.test(name)) throw new Error(`preview databases: ${JSON.stringify(name)} is not pr_<n> or main`);
+  return name;
+}
+
+/** The password admin in database `postgres`, for CREATE and DROP DATABASE. */
+function maintenanceDb(env: NodeJS.ProcessEnv): postgres.Sql {
+  return adminDb({ ...env, DB_NAME: "postgres" });
+}
+
+/** Creates DB_NAME on the preview server if it is missing. Returns whether it was created. */
+export async function ensurePreviewDatabase(env: NodeJS.ProcessEnv, sql: postgres.Sql = maintenanceDb(env)): Promise<boolean> {
+  const name = assertPreviewDatabase(env);
+  try {
+    const [exists] = await sql`select 1 from pg_database where datname = ${name}`;
+    if (exists) return false;
+    await sql.unsafe(`create database ${q(name)} with encoding 'UTF8' template template0`);
+    return true;
+  } finally {
+    await sql.end({ timeout: 5 });
+  }
+}
+
+/** Drops DB_NAME on the preview server (its connections first). `main` only with DB_RESET=1. */
+export async function dropPreviewDatabase(env: NodeJS.ProcessEnv, sql: postgres.Sql = maintenanceDb(env)): Promise<boolean> {
+  const name = assertPreviewDatabase(env);
+  if (name === "main" && env["DB_RESET"] !== "1") throw new Error("preview databases: dropping main needs DB_RESET=1");
+  try {
+    const [exists] = await sql`select 1 from pg_database where datname = ${name}`;
+    if (!exists) return false;
+    await sql.unsafe(`drop database ${q(name)} with (force)`);
+    return true;
+  } finally {
+    await sql.end({ timeout: 5 });
+  }
+}
+
 export async function migrateAll(env: NodeJS.ProcessEnv = process.env) {
   const grants = parseGrants(env["DB_GRANTS"]);
+  const databaseCreated = env["DB_CREATE"] === "1" ? await ensurePreviewDatabase(env) : false;
   const created = await createPrincipals(env, grants);
   const admin = adminDb(env);
   try {
     const { applied, granted } = await applySchema(admin, env["MIGRATIONS_DIR"] ?? "/app/migrations", grants);
-    return { created, applied, granted };
+    return { databaseCreated, created, applied, granted };
   } finally {
     await admin.end({ timeout: 5 });
   }

@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
-import { Button, FieldError, Input, Label } from "@/components/ui";
+import { Button, ConfirmDialog, FieldError, Input, Label, useOptionalToast } from "@/components/ui";
 import { createRecordShareLink, revokeRecordShareLink } from "@/lib/actions/record";
+import { safeAction } from "@/lib/actions/safe-call";
 import { PdfButton } from "./pdf-button";
 
 const EXPIRY = [7, 30, 90] as const;
@@ -21,9 +22,11 @@ export function RecordShare({
 }) {
   const id = useId();
   const router = useRouter();
+  const toast = useOptionalToast();
   const [label, setLabel] = useState("");
   const [days, setDays] = useState<(typeof EXPIRY)[number]>(30);
   const [made, setMade] = useState<string | null>(null);
+  const [revoking, setRevoking] = useState<{ id: string; label: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   return (
@@ -73,7 +76,7 @@ export function RecordShare({
           ))}
         </fieldset>
         <div>
-          <Button type="submit" variant="secondary" loading={pending} data-testid="record-share-create">
+          <Button type="submit" variant="secondary" loading={pending && revoking === null} loadingText="Creating link…" disabled={pending} data-testid="record-share-create">
             Make a share link
           </Button>
         </div>
@@ -108,13 +111,10 @@ export function RecordShare({
                 size="sm"
                 variant="tertiary"
                 aria-label={`Revoke ${l.label ?? "share link"}`}
-                onClick={() =>
-                  startTransition(async () => {
-                    const r = await revokeRecordShareLink({ id: l.id });
-                    if (!r.ok) setError(r.message);
-                    else router.refresh();
-                  })
-                }
+                onClick={() => {
+                  setError(null);
+                  setRevoking({ id: l.id, label: l.label });
+                }}
               >
                 Revoke
               </Button>
@@ -122,6 +122,34 @@ export function RecordShare({
           ))}
         </ul>
       ) : null}
+      <ConfirmDialog
+        open={revoking !== null}
+        onOpenChange={(next) => {
+          if (!next) setRevoking(null);
+        }}
+        title={`Revoke ${revoking?.label ?? "this share link"}?`}
+        description="Anyone with this link will no longer be able to view your Record."
+        confirmLabel="Revoke link"
+        loadingLabel="Revoking…"
+        danger
+        loading={pending}
+        error={revoking ? error : null}
+        onConfirm={() => {
+          if (!revoking) return;
+          const target = revoking;
+          startTransition(async () => {
+            const r = await safeAction(() => revokeRecordShareLink({ id: target.id }));
+            if (!r.ok) {
+              setError(r.message);
+              return;
+            }
+            setRevoking(null);
+            setMade(null);
+            toast({ title: "Share link revoked", tone: "info" });
+            router.refresh();
+          });
+        }}
+      />
     </div>
   );
 }

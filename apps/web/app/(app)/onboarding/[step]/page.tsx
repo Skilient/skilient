@@ -6,10 +6,12 @@ import { onboardingStepNumber } from "@/lib/auth/gate";
 import type { UniversityRef } from "@/lib/auth/email-domain";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { getGithubOverview, GITHUB_OUTCOMES } from "@/lib/data/github";
+import { getClaimedSkills } from "@/lib/data/me";
 import { getClassmates } from "@/lib/data/profiles";
 import { getPortals } from "@/lib/data/portals";
 import { githubApp } from "@/lib/github/config";
-import { getGithubLogin, getProfileSkills } from "@/lib/data/skills";
+import { getGithubLogin, getProfileSkills, listTaxonomy } from "@/lib/data/skills";
+import { browseVentures } from "@/lib/data/ventures";
 import { LOOKING_FOR, type LookingFor } from "@/lib/profile/options";
 import { people } from "@/lib/services/people";
 import { GithubStep, LookingForStep, PeopleStep, ProfileStep, SkillsStep, UniversityStep } from "./steps";
@@ -84,13 +86,22 @@ export default async function OnboardingStepPage({ params, searchParams }: PageP
       />
     );
   } else if (step === 2) {
-    body = <ProfileStep fullName={user.fullName} username={profile?.username ?? null} bio={profile?.bio ?? null} avatarUrl={user.avatarUrl} />;
+    body = <ProfileStep userId={user.id} fullName={user.fullName} username={profile?.username ?? null} bio={profile?.bio ?? null} avatarUrl={user.avatarUrl} />;
   } else if (step === 3) {
     const { account, sync } = await getGithubOverview(user.id, false);
     const outcome = typeof query.github === "string" ? (GITHUB_OUTCOMES[query.github] ?? null) : null;
     body = <GithubStep configured={githubApp() !== null} account={account} sync={sync} outcome={outcome} />;
   } else if (step === 4) {
-    body = <SkillsStep skills={skills.slice(0, 12).map((k) => ({ name: k.name, level: k.level }))} githubConnected={githubLogin !== null} />;
+    const [taxonomy, claimed] = await Promise.all([listTaxonomy(), getClaimedSkills(user.id).catch(() => [])]);
+    const verifiedIds = new Set(skills.map((s) => s.id));
+    body = (
+      <SkillsStep
+        skills={skills.slice(0, 12).map((k) => ({ name: k.name, level: k.level }))}
+        githubConnected={githubLogin !== null}
+        options={taxonomy.filter((s) => !verifiedIds.has(s.id)).map((s) => ({ id: s.id, name: s.name }))}
+        initialClaimed={claimed.map((c) => c.id)}
+      />
+    );
   } else if (step === 5) {
     body = (
       <LookingForStep
@@ -100,7 +111,35 @@ export default async function OnboardingStepPage({ params, searchParams }: PageP
       />
     );
   } else {
-    body = <PeopleStep classmates={await getClassmates()} universityName={user.universityName} />;
+    const [classmates, uniProjects, uniStartups] = await Promise.all([
+      getClassmates(),
+      browseVentures({ type: "project", status: "recruiting", openRoles: true, myUniversity: true }).catch(() => []),
+      browseVentures({ type: "startup", status: "recruiting", openRoles: true, myUniversity: true }).catch(() => []),
+    ]);
+    let openVentures = [...uniProjects, ...uniStartups];
+    if (openVentures.length === 0) {
+      const [allProjects, allStartups] = await Promise.all([
+        browseVentures({ type: "project", status: "recruiting", openRoles: true, myUniversity: false }).catch(() => []),
+        browseVentures({ type: "startup", status: "recruiting", openRoles: true, myUniversity: false }).catch(() => []),
+      ]);
+      openVentures = [...allProjects, ...allStartups];
+    }
+    openVentures = openVentures.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 4);
+    body = (
+      <PeopleStep
+        classmates={classmates}
+        universityName={user.universityName}
+        ventures={openVentures.map((v) => ({
+          id: v.id,
+          title: v.title,
+          type: v.type,
+          summary: v.summary,
+          openSlots: v.openSlots,
+          universityName: v.universityName,
+          skills: v.skills.slice(0, 4).map((s) => s.name),
+        }))}
+      />
+    );
   }
 
   const preview: PreviewData = {

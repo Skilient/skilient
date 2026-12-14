@@ -81,6 +81,7 @@ test.describe("The Record @slice-c", () => {
     const officerPage = await pageFor(browser, officer);
     await officerPage.goto(`/events/${eventId}/manage?tab=closeout`);
     await officerPage.getByTestId("issue-entries").click();
+    await officerPage.getByTestId("confirm-dialog-confirm").click();
     await expect(officerPage.getByText(/Issued /)).toBeVisible();
 
     // No officer issues to themselves alone: the officer's own entry waits for a second officer.

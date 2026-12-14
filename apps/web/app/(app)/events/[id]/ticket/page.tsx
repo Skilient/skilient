@@ -11,6 +11,7 @@ import { cancelRegistration } from "@/lib/actions/events";
 import { qrDataUri } from "@/lib/cv/qr";
 import { getTicket, getTicketPayment, type TicketData } from "@/lib/data/events";
 import { isRefusal } from "@/lib/data/service-errors";
+import { shouldShowTicketPushOffer, ticketCancelConfirm } from "@/lib/events/ticket-helpers";
 import { PAYMENT_STATUS, paymentKindLabel, pkr, REFUND_STATUS, REGISTRATION_STATUS } from "@/lib/societies/constants";
 
 export const metadata: Metadata = { title: "Ticket" };
@@ -32,9 +33,19 @@ export default async function TicketPage({ params }: PageProps<"/events/[id]/tic
     throw err;
   }
   const payment = await getTicketPayment(id);
-  const qr = t.payload ? await qrDataUri(t.payload) : null;
-  const status: TicketStatus | null =
-    t.regStatus === "confirmed" ? (t.checkedIn.length ? "checked_in" : "valid") : t.regStatus === "waitlisted" ? "waitlisted" : ["cancelled", "declined"].includes(t.regStatus) ? "cancelled" : null;
+  const eventCancelled = t.eventStatus === "cancelled";
+  const qr = !eventCancelled && t.payload ? await qrDataUri(t.payload) : null;
+  const status: TicketStatus | null = eventCancelled
+    ? "cancelled"
+    : t.regStatus === "confirmed"
+      ? t.checkedIn.length
+        ? "checked_in"
+        : "valid"
+      : t.regStatus === "waitlisted"
+        ? "waitlisted"
+        : ["cancelled", "declined"].includes(t.regStatus)
+          ? "cancelled"
+          : null;
   const reg = REGISTRATION_STATUS[t.regStatus];
   const host = t.society?.name ?? "The society";
 
@@ -45,7 +56,17 @@ export default async function TicketPage({ params }: PageProps<"/events/[id]/tic
         {t.title}
       </Link>
       <h1 className="font-display text-h2">Your ticket</h1>
-      <p className="text-caption text-text-secondary">Opened once, this ticket also shows without signal on this device.</p>
+      {eventCancelled ? (
+        <div role="status" className="rounded-lg border border-error bg-bg-subtle p-4 text-body-sm text-text-primary" data-testid="event-cancelled-notice">
+          <p className="font-semibold text-text-error">This event was cancelled by {host}.</p>
+          {t.cancelReason ? <p className="mt-1 text-text-secondary">Reason: {t.cancelReason}</p> : null}
+          {payment?.refundStatus === "requested" ? (
+            <p className="mt-1 text-text-secondary">Your refund of {pkr(payment.amountPkr)} is owed by {host} directly. You&apos;ll be asked to confirm once they mark it sent.</p>
+          ) : null}
+        </div>
+      ) : (
+        <p className="text-caption text-text-secondary">Opened once, this ticket also shows without signal on this device.</p>
+      )}
       {status ? (
         <Ticket
           title={t.title}
@@ -74,8 +95,16 @@ export default async function TicketPage({ params }: PageProps<"/events/[id]/tic
           </p>
         </section>
       )}
-      {/* PRD 5.34: push is offered after a meaningful action; registering for an event is one. */}
-      <PushOffer reason="We'll remind you a day and an hour before, and tell you if the time or place changes." />
+      {/* PRD 5.34 / UX-141: push is offered only while the event is still upcoming and not fully checked in. */}
+      {shouldShowTicketPushOffer({
+        eventStatus: t.eventStatus,
+        regStatus: t.regStatus,
+        endsAt: t.endsAt,
+        sessions: t.sessions,
+        checkedIn: t.checkedIn,
+      }) ? (
+        <PushOffer reason="We'll remind you a day and an hour before, and tell you if the time or place changes." />
+      ) : null}
       {t.regStatus === "waitlisted" && t.waitlistPosition ? (
         <p className="neu-mono text-text-secondary" data-testid="waitlist-position">
           Number {t.waitlistPosition} on the waitlist. If a seat frees up, you&apos;re moved in automatically and told.
@@ -177,7 +206,14 @@ export default async function TicketPage({ params }: PageProps<"/events/[id]/tic
                 ? "This event doesn't refund paid tickets."
                 : "Cancelling frees your seat for the next person on the waitlist."}
           </p>
-          <ActionButton action={cancelRegistration} args={{ eventId: t.id }} variant="ghost" confirm="Cancel your registration?" testId="cancel-registration">
+          <ActionButton
+            action={cancelRegistration}
+            args={{ eventId: t.id }}
+            variant="ghost"
+            confirm={ticketCancelConfirm(t.team)}
+            toastMessage="Registration cancelled."
+            testId="cancel-registration"
+          >
             Cancel registration
           </ActionButton>
         </section>

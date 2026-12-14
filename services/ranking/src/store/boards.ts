@@ -235,3 +235,27 @@ export async function myScore(db: Db, meId: string | null): Promise<Json> {
     },
   };
 }
+
+/**
+ * Extra metadata merged into `myScore` by the RPC handler (kept separate from `myScore` so golden
+ * store replays remain unchanged): nightly calculation time, when an active rapid-gain hold began,
+ * and the formula version currently in force (UX-002).
+ */
+export async function myScoreMeta(
+  db: Db,
+  meId: string | null,
+): Promise<{ computed_at: string | null; held_since: string | null; current_formula_version: number }> {
+  const me = await requireUser(db, meId);
+  const f = await formulaInForce(db);
+  const [row] = await db<{ computed_at: Date | null; held_since: Date | null }[]>`
+    select s.computed_at,
+           (select min(fl.created_at) from ranking.anti_gaming_flags fl
+             where fl.kind = 'rapid_gain' and fl.user_id = ${me} and fl.status = 'open') as held_since
+      from ranking.ranking_scores s
+     where s.user_id = ${me}`;
+  return {
+    computed_at: row?.computed_at ? row.computed_at.toISOString() : null,
+    held_since: row?.held_since ? row.held_since.toISOString() : null,
+    current_formula_version: f.version,
+  };
+}

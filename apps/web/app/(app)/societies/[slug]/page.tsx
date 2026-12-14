@@ -1,19 +1,26 @@
-import { CalendarPlus, CheckCircle, Circle, GearSix, UsersThree } from "@phosphor-icons/react/dist/ssr";
+import { ArrowUpRight, CheckCircle, Circle, UsersThree } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EventCard } from "@/components/events/event-card";
-import { ReportButton } from "@/components/reports/report-button";
-import { ActionButton } from "@/components/societies/action-button";
 import { ResubmitForm } from "@/components/societies/resubmit-form";
+import { SocietyHeaderActions } from "@/components/societies/society-header-actions";
 import { Avatar, Badge, buttonClass, EmptyState } from "@/components/ui";
-import { followSociety, joinSociety, leaveSociety } from "@/lib/actions/societies";
 import { getSocietyEventList } from "@/lib/data/events";
 import { isRefusal } from "@/lib/data/service-errors";
 import { getSocietyPage, type SocietyPage } from "@/lib/data/societies";
 import { categoryLabel, MEMBERSHIP_MODES, SOCIETY_STATUS } from "@/lib/societies/constants";
 
-export const metadata: Metadata = { title: "Society" };
+export async function generateMetadata({ params }: PageProps<"/societies/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  if (!/^[a-z0-9-]{1,80}$/.test(slug)) return { title: "Society" };
+  try {
+    const s = await getSocietyPage(slug);
+    return { title: s.name };
+  } catch {
+    return { title: "Society" };
+  }
+}
 
 const TABS = [
   { key: "about", label: "About" },
@@ -44,8 +51,8 @@ export default async function SocietyPageRoute({ params, searchParams }: PagePro
   const mode = MEMBERSHIP_MODES.find((m) => m.value === s.membershipMode);
 
   return (
-    <main className="mx-auto flex w-full max-w-page flex-col gap-6 px-[var(--page-gutter)] py-6" data-testid="society-page">
-      <header className="neu-card flex flex-col overflow-hidden">
+    <main className="mx-auto flex w-full max-w-page flex-col gap-5 px-[var(--page-gutter)] py-6" data-testid="society-page">
+      <header className="glass-panel flex flex-col overflow-hidden">
         {/* No cover, no placeholder: an empty well read as a blank field (design gates 2026-11-04). */}
         {s.coverUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- society cover from the public bucket
@@ -63,76 +70,50 @@ export default async function SocietyPageRoute({ params, searchParams }: PagePro
                 {status ? <Badge tone={status.tone}>{status.label}</Badge> : null}
                 <span className="neu-mono inline-flex items-center gap-1">
                   <UsersThree aria-hidden weight="bold" className="size-3.5" />
-                  {s.members} members · {s.followers} followers
+                  {s.members} {s.members === 1 ? "member" : "members"} · {s.followers} {s.followers === 1 ? "follower" : "followers"}
                 </span>
               </p>
             </div>
           </div>
           {verified ? (
-            <div className="flex flex-wrap items-start gap-2">
-              <ActionButton action={followSociety} args={{ societyId: s.id, on: !s.following }} variant={s.following ? "ghost" : "secondary"} testId="follow-society">
-                {s.following ? "Following" : "Follow"}
-              </ActionButton>
-              {s.myRole ? (
-                s.myRole === "member" ? (
-                  <ActionButton action={leaveSociety} args={{ societyId: s.id }} variant="ghost" confirm={`Leave ${s.name}?`}>
-                    Leave
-                  </ActionButton>
-                ) : null
-              ) : s.joinRequested ? (
-                <Badge tone="info">Join request sent</Badge>
-              ) : s.membershipMode === "inductions" ? (
-                <Link href={`/societies/${s.slug}?tab=inductions` as Route} className={buttonClass("primary", "sm")}>
-                  Apply in a round
-                </Link>
-              ) : (
-                <ActionButton action={joinSociety} args={{ societyId: s.id }} variant="primary" testId="join-society">
-                  {s.membershipMode === "open" ? "Join" : "Ask to join"}
-                </ActionButton>
-              )}
-              {s.officer ? (
-                <>
-                  <Link href={`/societies/${s.slug}/manage` as Route} className={buttonClass("secondary", "sm")} data-testid="manage-society">
-                    <GearSix aria-hidden weight="bold" className="size-4" />
-                    Manage
-                  </Link>
-                  <Link href={`/societies/${s.slug}/events/new` as Route} className={buttonClass("accent", "sm")} data-testid="create-event">
-                    <CalendarPlus aria-hidden weight="bold" className="size-4" />
-                    Create event
-                  </Link>
-                </>
-              ) : (
-                <ReportButton targetType="society" targetId={s.id} compact />
-              )}
-            </div>
+            <SocietyHeaderActions
+              societyId={s.id}
+              slug={s.slug}
+              name={s.name}
+              following={s.following}
+              myRole={s.myRole}
+              officer={s.officer}
+              joinRequested={s.joinRequested}
+              membershipMode={s.membershipMode}
+            />
           ) : null}
         </div>
       </header>
 
       {!verified && s.statusReason ? (
-        <section className="neu-card flex flex-col gap-2 p-5" data-testid="status-reason">
+        <section className="glass-panel flex flex-col gap-4 p-5 sm:p-6" data-testid="status-reason">
           <h2 className="text-h4">{s.status === "more_info" ? "Skilient needs more information" : "Note from Skilient"}</h2>
           <p className="text-body-sm whitespace-pre-line">{s.statusReason}</p>
         </section>
       ) : null}
       {s.status === "more_info" ? (
-        <section className="neu-card flex flex-col gap-3 p-5">
+        <section className="glass-panel flex flex-col gap-4 p-5 sm:p-6">
           <h2 className="text-h4">Answer and send it back</h2>
           <ResubmitForm societyId={s.id} about={s.about} />
         </section>
       ) : null}
       {s.status === "pending" ? (
-        <p className="text-body-sm text-text-secondary" data-testid="pending-note">
+        <p className="glass-panel p-5 text-body-sm text-text-secondary" data-testid="pending-note">
           Skilient is reviewing this request. Nobody else can see the society until it&apos;s verified.
         </p>
       ) : null}
 
       {verified && s.checklist ? (
-        <section aria-labelledby="setup-h" className="neu-card flex flex-col gap-3 p-5" data-testid="setup-checklist">
+        <section aria-labelledby="setup-h" className="glass-panel flex flex-col gap-4 p-5 sm:p-6" data-testid="setup-checklist">
           <h2 id="setup-h" className="text-h4">
             Set up your society
           </h2>
-          <ul className="grid gap-2 sm:grid-cols-2">
+          <ul className="grid gap-3 sm:grid-cols-2">
             {(
               [
                 ["logo", "Add a logo and cover", `/societies/${s.slug}/manage`],
@@ -167,23 +148,23 @@ export default async function SocietyPageRoute({ params, searchParams }: PagePro
           </nav>
 
           {tab === "about" ? (
-            <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-              <section aria-labelledby="about-h" className="flex flex-col gap-3">
+            <div className="grid gap-5 lg:grid-cols-[2fr_1fr]">
+              <section aria-labelledby="about-h" className="glass-panel flex flex-col gap-4 p-5 sm:p-6">
                 <h2 id="about-h" className="text-h3">
                   About
                 </h2>
                 <p className="text-body whitespace-pre-line">{s.about}</p>
                 {mode ? (
-                  <p className="text-body-sm text-text-secondary">
+                  <p className="rounded-[16px] border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-4 text-body-sm text-text-secondary">
                     Membership: <span className="font-semibold text-text-primary">{mode.label}</span>. {mode.hint}
                   </p>
                 ) : null}
               </section>
-              <section aria-labelledby="roll-h" className="flex flex-col gap-3" data-testid="roll-call">
+              <section aria-labelledby="roll-h" className="glass-panel flex flex-col gap-4 p-5 sm:p-6" data-testid="roll-call">
                 <h2 id="roll-h" className="text-h3">
                   Officers
                 </h2>
-                <ul className="flex flex-col gap-2">
+                <ul className="flex flex-col gap-3">
                   {s.rollCall.map((m) => (
                     <li key={m.userId} className="flex items-center gap-3">
                       <Avatar name={m.name} src={m.avatarUrl} size="sm" />
@@ -201,47 +182,70 @@ export default async function SocietyPageRoute({ params, searchParams }: PagePro
                   ))}
                 </ul>
                 {s.former.length ? (
-                  <>
+                  <div className="flex flex-col gap-2 border-t border-[var(--glass-border)] pt-4">
                     <h3 className="text-h4">Former officers</h3>
-                    <ul className="flex flex-col gap-1">
+                    <ul className="flex flex-col gap-1.5">
                       {s.former.map((f, i) => (
                         <li key={i} className="text-body-sm">
                           {f.name} <span className="text-text-secondary">· {f.title}</span> <span className="neu-mono text-text-secondary">{f.termLabel}</span>
                         </li>
                       ))}
                     </ul>
-                  </>
+                  </div>
                 ) : null}
               </section>
             </div>
           ) : null}
 
           {tab === "events" ? (
-            events.length ? (
-              <div className="grid gap-3 md:grid-cols-2">
-                {events.map((e) => (
-                  <EventCard key={e.id} e={e} href={s.officer && e.status === "draft" ? `/events/${e.id}/manage` : undefined} />
-                ))}
-              </div>
-            ) : (
-              <EmptyState object="ticket" title="No events yet" description={s.officer ? "Create the society's first event." : "Follow the society to hear when it posts one."} />
-            )
+            <section aria-labelledby="society-events-h" className="glass-panel flex flex-col gap-4 p-5 sm:p-6">
+              <h2 id="society-events-h" className="text-h3">
+                Events
+              </h2>
+              {events.length ? (
+                <div className="grid gap-4 md:grid-cols-2">
+                  {events.map((e) => (
+                    <EventCard key={e.id} e={e} href={s.officer && e.status === "draft" ? `/events/${e.id}/manage` : undefined} />
+                  ))}
+                </div>
+              ) : (
+                <EmptyState object="ticket" title="No events yet" description={s.officer ? "Create the society's first event." : "Follow the society to hear when it posts one."} />
+              )}
+            </section>
           ) : null}
 
           {tab === "inductions" ? (
-            <section className="flex flex-col gap-3" data-testid="rounds">
-              {s.officer ? (
-                <Link href={`/societies/${s.slug}/inductions/new` as Route} className={buttonClass("secondary", "sm", "self-start")}>
-                  New induction round
-                </Link>
-              ) : null}
+            <section aria-labelledby="society-inductions-h" className="glass-panel flex flex-col gap-4 p-5 sm:p-6" data-testid="rounds">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 id="society-inductions-h" className="text-h3">
+                  Inductions
+                </h2>
+                {s.officer ? (
+                  <Link href={`/societies/${s.slug}/inductions/new` as Route} className={buttonClass("secondary", "sm")}>
+                    New induction round
+                  </Link>
+                ) : null}
+              </div>
               {s.rounds.length ? (
-                <ul className="grid gap-3 md:grid-cols-2">
+                <ul className="grid gap-4 md:grid-cols-2">
                   {s.rounds.map((r) => (
-                    <li key={r.id} className="neu-card flex flex-col gap-1 p-4">
-                      <Link href={`/societies/${s.slug}/inductions/${r.id}` as Route} className="text-h4 underline-offset-4 hover:underline">
-                        {r.title}
-                      </Link>
+                    <li
+                      key={r.id}
+                      className="glass-interactive group relative flex flex-col gap-2 rounded-[16px] border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-4"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <Link
+                          href={`/societies/${s.slug}/inductions/${r.id}` as Route}
+                          className="text-h4 underline-offset-4 after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:outline-none focus-visible:after:rounded-[16px] focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-focus-ring"
+                        >
+                          {r.title}
+                        </Link>
+                        <ArrowUpRight
+                          aria-hidden
+                          weight="bold"
+                          className="size-4 shrink-0 text-text-muted transition-all duration-[160ms] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--signal-ink)]"
+                        />
+                      </div>
                       <p className="neu-mono text-text-secondary">Closes {r.deadlineLabel}</p>
                       <p className="flex items-center gap-2 text-caption text-text-secondary">
                         {r.status === "draft" ? <Badge tone="neutral">Draft</Badge> : <Badge tone="info">Open</Badge>}

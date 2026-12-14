@@ -1,7 +1,8 @@
 import type { CSSProperties } from "react";
-import { story, tiers } from "@/content/marketing";
+import { story } from "@/content/marketing";
 import { cn } from "@/lib/cn";
 import { objects } from "@/lib/marketing/objects";
+import { landingCopy } from "@/lib/portals/copy";
 import { Kicker } from "./chapters";
 import { ObjectImage } from "./object-image";
 
@@ -15,10 +16,11 @@ const RISE = [0, 3, 20, 42, 64, 84];
  * rising out of its step as the view reaches it. On phones and without motion it is the picture
  * with the six tiers listed under it.
  */
-export function Climb() {
+export function Climb({ recruiterPortal = false }: { recruiterPortal?: boolean }) {
   const t = objects.terraces;
   const points = t.points ?? {};
-  const at = tiers.ladder.findIndex((l) => l.id === HERE);
+  const copy = landingCopy({ recruiter: recruiterPortal, university: false });
+  const at = copy.tiersLadder.findIndex((l) => l.id === HERE);
   return (
     <section aria-labelledby="climb-title" className="climb">
       <div className="climb-pin">
@@ -27,14 +29,14 @@ export function Climb() {
           <h2 id="climb-title" className="chapter-title">
             {story.climb.title}
           </h2>
-          <p className="chapter-body">{story.climb.body}</p>
+          <p className="chapter-body">{copy.climbBody}</p>
         </div>
         <div className="climb-track" style={{ "--ar": `${t.w} / ${t.h}` } as CSSProperties}>
           <div className="climb-terraces">
             <ObjectImage name="terraces" alt={story.climb.alt} sizes="(min-width: 1024px) 250vh, 100vw" />
           </div>
           <ol className="climb-stops">
-            {tiers.ladder.map((l, i) => {
+            {copy.tiersLadder.map((l, i) => {
               const [x, y] = (l.id === HERE ? points.marker : points[l.id]) ?? [(i + 0.5) / 6, 0.7 - i * 0.1];
               const state = i < at ? "done" : i === at ? "here" : "ahead";
               const start = RISE[i] ?? i * 15;

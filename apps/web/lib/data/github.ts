@@ -65,7 +65,7 @@ export const GITHUB_OUTCOMES: Record<string, { tone: "success" | "error"; messag
     tone: "error",
     message: "You signed in to a different GitHub account. Disconnect the current one first, then connect the other.",
   },
-  denied: { tone: "error", message: "GitHub wasn't connected: the request was cancelled on GitHub." },
+  denied: { tone: "error", message: "You didn't finish on GitHub. Connect again when you're ready." },
   state: { tone: "error", message: "That GitHub link expired or was opened in another account. Start again below." },
   expired: { tone: "error", message: "That GitHub link expired. Start again below." },
   rate_limited: { tone: "error", message: "Too many attempts. Try again in an hour." },

@@ -16,6 +16,7 @@ export const callers: CallerPolicy<typeof ContentService> = {
   votePoll: WEB,
   rsvpEvent: WEB,
   postCards: ["web", "messaging"],
+  publicPost: WEB,
   listPosts: WEB,
   pinnedAnnouncement: WEB,
   pinnedUniversityAnnouncement: WEB,

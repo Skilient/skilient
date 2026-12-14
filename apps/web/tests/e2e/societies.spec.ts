@@ -141,6 +141,7 @@ test.describe("Societies and events @slice-c", () => {
     await axeBothThemes(other, "/societies/[slug]/inductions/[id]");
     await page.reload();
     await page.getByTestId("accept-application").click();
+    await page.getByTestId("confirm-dialog-confirm").click();
     await expect(page.getByTestId("application")).toContainText("Accepted");
     const [m] = await community()<{ role: string }[]>`select role::text from community.society_members where society_id = ${row.id} and user_id = ${member.id}`;
     expect(m.role).toBe("member");
@@ -264,6 +265,7 @@ test.describe("Societies and events @slice-c", () => {
     await expect(page.getByTestId("issue-preview")).toContainText("Attended1");
     await axeBothThemes(page, "/events/[id]/manage (close-out)");
     await page.getByTestId("issue-entries").click();
+    await page.getByTestId("confirm-dialog-confirm").click();
     await expect(page.getByText(/Issued /)).toBeVisible();
     const [issued] = await community()<{ n: number }[]>`select count(*)::int as n from community.event_issuances where event_id = ${eventId}`;
     expect(issued.n).toBe(1);

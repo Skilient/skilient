@@ -8,7 +8,7 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  # Never cancel a run on main: it may be mid-way through `supabase db push`.
+  # Runs on main always finish, so every merged commit has a result.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -359,48 +359,3 @@ jobs:
           # .lighthouseci/ is a dot-folder; upload-artifact skips hidden files unless told otherwise.
           include-hidden-files: true
           retention-days: 14
-
-  migrate-production:
-    name: Apply migrations and functions to Supabase (main only)
-    # Runs only after every gate above is green on the merged commit.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [checks, database-checks, e2e, gitleaks, audit]
-    runs-on: ubuntu-latest
-    environment: production
-    concurrency:
-      group: supabase-migrate-production
-      cancel-in-progress: false
-    defaults:
-      run:
-        # The Next.js app lives in apps/web (docs/azure/prd.md, "Repository layout").
-        working-directory: apps/web
-    env:
-      # Scoped personal access token (Supabase dashboard → Account → Access tokens).
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
-      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Check secrets are set
-        run: |
-          for v in SUPABASE_ACCESS_TOKEN SUPABASE_PROJECT_REF SUPABASE_DB_PASSWORD; do
-            if [ -z "${!v}" ]; then echo "::error::Repository secret $v is not set"; exit 1; fi
-          done
-      - name: Link project
-        run: pnpm exec supabase link --project-ref "$SUPABASE_PROJECT_REF"
-      - name: Show pending migrations
-        run: pnpm exec supabase db push --linked --dry-run
-      - name: Apply migrations
-        run: pnpm exec supabase db push --linked
-      # GitHub App secrets are set on the project once by hand (decisions.md); this only ships code.
-      - name: Deploy Edge Functions
-        run: pnpm exec supabase functions deploy --project-ref "$SUPABASE_PROJECT_REF" --use-api
-      - name: Supabase advisors on the live project (report)
-        run: pnpm exec supabase db advisors --linked --type all --level warn
-        continue-on-error: true

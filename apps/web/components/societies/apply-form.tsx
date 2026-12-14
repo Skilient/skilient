@@ -50,7 +50,7 @@ export function ApplyForm({ roundId, roles, questions }: { roundId: string; role
           <Textarea id={`${id}-a-${i}`} rows={3} maxLength={1000} value={answers[i]} onChange={(e) => setAnswers(answers.map((a, j) => (j === i ? e.target.value : a)))} />
         </div>
       ))}
-      <Button type="submit" loading={pending} className="self-start">
+      <Button type="submit" loading={pending} loadingText="Sending…" className="self-start">
         Send application
       </Button>
     </form>

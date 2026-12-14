@@ -111,13 +111,21 @@ export function eventsApi(deps: ApiDeps): Partial<ServiceImpl<typeof C.Community
     },
     async societyEvents(req, ctx) {
       const p = parse(z.object({ when: Text(20), type: Text(40) }), req);
-      return { json: json(await filler(deps, ctx)(await E.societyEvents(sql, meOf(ctx), p.when || "upcoming", opt(p.type)))) };
+      const me = meOf(ctx);
+      const list = await E.societyEvents(sql, me, p.when || "upcoming", opt(p.type));
+      const meta = await E.eventCardMeta(sql, me, list.map((c) => String(c.id)));
+      const enriched = list.map((c) => ({ ...c, ...(meta.get(String(c.id)) ?? {}) }));
+      return { json: json(await filler(deps, ctx)(enriched)) };
     },
     async eventPage(req, ctx) {
       return { json: json(await E.eventPage(sql, meOf(ctx), id(req.eventId), filler(deps, ctx))) };
     },
     async societyEventList(req, ctx) {
-      return { json: json(await filler(deps, ctx)(await E.societyEventList(sql, meOf(ctx), id(req.societyId), staffCheck(deps, ctx)))) };
+      const me = meOf(ctx);
+      const list = await E.societyEventList(sql, me, id(req.societyId), staffCheck(deps, ctx));
+      const meta = await E.eventCardMeta(sql, me, list.map((c) => String(c.id)));
+      const enriched = list.map((c) => ({ ...c, ...(meta.get(String(c.id)) ?? {}) }));
+      return { json: json(await filler(deps, ctx)(enriched)) };
     },
 
     async registerEvent(req, ctx) {
@@ -153,12 +161,17 @@ export function eventsApi(deps: ApiDeps): Partial<ServiceImpl<typeof C.Community
       return { json: json(await R.myTickets(sql, meOf(ctx), filler(deps, ctx))) };
     },
     async eventTicket(req, ctx) {
-      return { json: json(await R.eventTicket(sql, meOf(ctx), id(req.eventId), deps.tickets, filler(deps, ctx))) };
+      const eventId = id(req.eventId);
+      const me = meOf(ctx);
+      const doc = await R.eventTicket(sql, me, eventId, deps.tickets, filler(deps, ctx));
+      return { json: json({ ...doc, ...(await R.eventTicketMeta(sql, eventId, me)) }) };
     },
 
     async eventManage(req, ctx) {
-      const doc = await Co.eventManage(sql, meOf(ctx), id(req.eventId), filler(deps, ctx));
-      return { json: json(doc), tiers: await deps.ports.tiers(userIdsIn(doc["registrations"]), onward(ctx)) };
+      const eventId = id(req.eventId);
+      const doc = await Co.eventManage(sql, meOf(ctx), eventId, filler(deps, ctx));
+      const [tiers, paidSummary] = await Promise.all([deps.ports.tiers(userIdsIn(doc["registrations"]), onward(ctx)), Co.eventPaidSummary(sql, eventId)]);
+      return { json: json({ ...doc, paid_summary: paidSummary }), tiers };
     },
     async addEventStaff(req, ctx) {
       const p = parse(z.object({ eventId: z.uuid(), username: Text(60) }), req);

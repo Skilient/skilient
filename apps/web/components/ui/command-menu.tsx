@@ -6,6 +6,7 @@ import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { rankCommandItems } from "@/lib/command-items";
 
 export interface CommandItem {
   key: string;
@@ -21,14 +22,26 @@ export interface CommandItem {
 
 const noop = () => () => {};
 
-function matches(item: CommandItem, query: string): boolean {
-  if (!query) return true;
-  const haystack = [item.label, item.description ?? "", item.group, ...(item.keywords ?? [])].join(" ").toLowerCase();
-  return query
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean)
-    .every((word) => haystack.includes(word));
+/** Detect Apple platforms from navigator strings (shared by visible hint and aria-label, UX-122). */
+export function isApplePlatform(platform?: string | null, userAgent?: string | null): boolean {
+  return /mac|iphone|ipad/i.test(platform || userAgent || "");
+}
+
+/** Build the visible shortcut hint, accessible label, and aria-keyshortcuts from one platform check. */
+export function commandShortcutMeta(isMac: boolean | null): {
+  hint: string | null;
+  ariaLabel: string;
+  keyShortcut: string | undefined;
+} {
+  if (isMac === null) {
+    return { hint: null, ariaLabel: "Search or jump to…", keyShortcut: undefined };
+  }
+  const hint = isMac ? "⌘K" : "Ctrl K";
+  return {
+    hint,
+    ariaLabel: `Search or jump to… (${hint})`,
+    keyShortcut: isMac ? "Meta+K" : "Control+K",
+  };
 }
 
 /**
@@ -53,11 +66,12 @@ export function CommandMenu({
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const listId = useId();
-  const isMac = useSyncExternalStore(
+  const isMac = useSyncExternalStore<boolean | null>(
     noop,
-    () => /mac|iphone|ipad/i.test(navigator.platform || navigator.userAgent),
-    () => true,
+    () => isApplePlatform(navigator.platform, navigator.userAgent),
+    () => null,
   );
+  const shortcut = commandShortcutMeta(isMac);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -71,16 +85,10 @@ export function CommandMenu({
   }, []);
 
   const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    // A label that starts with the words beats one that contains them, which beats a description match.
-    const rank = (i: CommandItem) => (!q ? 0 : i.label.toLowerCase().startsWith(q) ? 0 : i.label.toLowerCase().includes(q) ? 1 : 2);
-    const found = items
-      .filter((i) => matches(i, q))
-      .map((item, index) => ({ item, index, r: rank(item) }))
-      .sort((a, b) => a.r - b.r || a.index - b.index)
-      .map((x) => x.item);
-    const search: CommandItem[] = query.trim()
-      ? [{ key: "search", label: `Search for “${query.trim()}”`, description: "People, ventures and skills in Explore", href: `${searchHref}?q=${encodeURIComponent(query.trim())}`, group: "Search" }]
+    const q = query.trim();
+    const found = rankCommandItems(items, q);
+    const search: CommandItem[] = q
+      ? [{ key: "search", label: `Search for “${q}”`, description: "People, ventures and skills in Explore", href: `${searchHref}?q=${encodeURIComponent(q)}`, group: "Search" }]
       : [];
     return [...found, ...search];
   }, [items, query, searchHref]);
@@ -109,8 +117,10 @@ export function CommandMenu({
       }}
     >
       <DialogPrimitive.Trigger
+        aria-label={shortcut.ariaLabel}
+        aria-keyshortcuts={shortcut.keyShortcut}
         className={cn(
-          "neu-well flex h-11 w-full min-w-0 items-center gap-2 rounded-full px-4 text-left text-body text-text-secondary",
+          "neu-well flex min-h-11 w-full min-w-0 items-center gap-2 rounded-full px-4 py-1.5 text-left text-body text-text-secondary",
           "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
           className,
         )}
@@ -119,7 +129,11 @@ export function CommandMenu({
       >
         <MagnifyingGlass aria-hidden weight="bold" className="size-4 shrink-0" />
         <span className="min-w-0 flex-1 truncate">Search or jump to…</span>
-        <kbd className="neu-mono hidden rounded-[6px] px-1.5 py-0.5 shadow-[var(--raised-s)] sm:inline">{isMac ? "⌘K" : "Ctrl K"}</kbd>
+        {shortcut.hint ? (
+          <kbd aria-hidden="true" className="neu-mono hidden shrink-0 rounded-[6px] px-1.5 py-0.5 shadow-[var(--raised-s)] sm:inline">
+            {shortcut.hint}
+          </kbd>
+        ) : null}
       </DialogPrimitive.Trigger>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[var(--scrim)] backdrop-blur-[6px]" />
@@ -133,7 +147,7 @@ export function CommandMenu({
             <label htmlFor={`${listId}-input`} className="sr-only">
               Search or jump to
             </label>
-            <div className="neu-well flex h-12 items-center gap-2 rounded-full px-4">
+            <div className="neu-well flex min-h-12 items-center gap-2 rounded-full px-4 py-1.5">
               <MagnifyingGlass aria-hidden weight="bold" className="size-4 shrink-0 text-text-secondary" />
               <input
                 id={`${listId}-input`}

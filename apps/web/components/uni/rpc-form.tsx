@@ -3,10 +3,11 @@
 import { showUpgrade } from "@/components/billing/upgrade-sheet";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
-import { useId, useState, useTransition } from "react";
-import { Button, FieldError, HelperText, Input, Label, Textarea } from "@/components/ui";
+import { useId, useRef, useState, useTransition } from "react";
+import { Button, ConfirmDialog, FieldError, HelperText, Input, Label, Textarea, type ButtonVariant } from "@/components/ui";
 import { controlBase } from "@/components/ui/field";
 import type { ActionResult } from "@/lib/actions/result";
+import { safeAction } from "@/lib/actions/safe-call";
 import { cn } from "@/lib/cn";
 
 export type FieldSpec =
@@ -29,15 +30,18 @@ export function RpcForm({
   fields,
   action,
   submitLabel,
+  submitVariant = "primary",
   extra,
   after = "refresh",
   testId,
   className,
   successText,
+  confirm,
 }: {
   fields: FieldSpec[];
   action: (values: Record<string, unknown>) => Promise<ActionResult<unknown>>;
   submitLabel: string;
+  submitVariant?: ButtonVariant;
   /** Fixed values sent with the form (ids). */
   extra?: Record<string, unknown>;
   /** refresh the page, reset the form, or go to a path (":id" is replaced by the returned id). */
@@ -45,13 +49,42 @@ export function RpcForm({
   testId?: string;
   className?: string;
   successText?: string;
+  confirm?: { title: string; description: string; confirmLabel?: string; danger?: boolean };
 }) {
   const router = useRouter();
   const id = useId();
+  const formRef = useRef<HTMLFormElement>(null);
+  const [confirmValues, setConfirmValues] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [done, setDone] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+
+  function submitValues(values: Record<string, unknown>, form: HTMLFormElement | null) {
+    startTransition(async () => {
+      setError(null);
+      setFieldErrors({});
+      setDone(null);
+      const result = await safeAction(() => action(values));
+      if (!result.ok) {
+        if (showUpgrade(result)) {
+          setConfirmValues(null);
+          return;
+        }
+        setError(result.message);
+        setFieldErrors(result.fields ?? {});
+        if (result.fields && Object.keys(result.fields).length > 0) setConfirmValues(null);
+        return;
+      }
+      setConfirmValues(null);
+      const data = result.data as { link?: string } | string | null;
+      if (data && typeof data === "object" && data.link) setDone(`Done. Share this link if the email is slow: ${data.link}`);
+      else if (successText) setDone(successText);
+      if (after === "reset") form?.reset();
+      if (after !== "refresh" && after !== "reset") router.push(after.replace(":id", typeof data === "string" ? data : "") as Route);
+      else router.refresh();
+    });
+  }
 
   function collect(form: HTMLFormElement): Record<string, unknown> {
     const data = new FormData(form);
@@ -72,6 +105,7 @@ export function RpcForm({
 
   return (
     <form method="post"
+      ref={formRef}
       className={cn("flex flex-col gap-4", className)}
       data-testid={testId}
       noValidate
@@ -79,24 +113,13 @@ export function RpcForm({
         e.preventDefault();
         const form = e.currentTarget;
         const values = collect(form);
-        startTransition(async () => {
+        if (confirm) {
           setError(null);
           setFieldErrors({});
-          setDone(null);
-          const result = await action(values);
-          if (!result.ok) {
-            if (showUpgrade(result)) return;
-            setError(result.message);
-            setFieldErrors(result.fields ?? {});
-            return;
-          }
-          const data = result.data as { link?: string } | string | null;
-          if (data && typeof data === "object" && data.link) setDone(`Done. Share this link if the email is slow: ${data.link}`);
-          else if (successText) setDone(successText);
-          if (after === "reset") form.reset();
-          if (after !== "refresh" && after !== "reset") router.push(after.replace(":id", typeof data === "string" ? data : "") as Route);
-          else router.refresh();
-        });
+          setConfirmValues(values);
+          return;
+        }
+        submitValues(values, form);
       }}
     >
       {fields.map((f) => {
@@ -137,7 +160,7 @@ export function RpcForm({
             {f.type === "textarea" ? (
               <Textarea id={fid} name={f.name} rows={f.rows ?? 4} defaultValue={f.defaultValue} placeholder={f.placeholder} aria-invalid={Boolean(err)} aria-describedby={describedBy} required={f.required} />
             ) : f.type === "select" ? (
-              <select id={fid} name={f.name} defaultValue={f.defaultValue} className={cn(controlBase, "h-10")} aria-invalid={Boolean(err)} aria-describedby={describedBy} required={f.required}>
+              <select id={fid} name={f.name} defaultValue={f.defaultValue} className={cn(controlBase, "min-h-10 py-1.5")} aria-invalid={Boolean(err)} aria-describedby={describedBy} required={f.required}>
                 {f.options.map((o) => (
                   <option key={o.value} value={o.value}>
                     {o.label}
@@ -168,10 +191,27 @@ export function RpcForm({
         </p>
       ) : null}
       <div>
-        <Button type="submit" loading={pending}>
+        <Button type="submit" variant={submitVariant} loading={pending && !confirmValues}>
           {submitLabel}
         </Button>
       </div>
+      {confirm ? (
+        <ConfirmDialog
+          open={confirmValues !== null}
+          onOpenChange={(next) => {
+            if (!next) setConfirmValues(null);
+          }}
+          title={confirm.title}
+          description={confirm.description}
+          confirmLabel={confirm.confirmLabel ?? submitLabel}
+          danger={confirm.danger}
+          loading={pending}
+          error={confirmValues ? error : null}
+          onConfirm={() => {
+            if (confirmValues) submitValues(confirmValues, formRef.current);
+          }}
+        />
+      ) : null}
     </form>
   );
 }

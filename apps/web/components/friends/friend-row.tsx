@@ -38,5 +38,5 @@ export function FriendRow({
 }
 
 export function personMeta(department: string | null, graduationYear: number | null): string | null {
-  return [department, graduationYear ? `Class of ${graduationYear}` : null].filter(Boolean).join(" · ") || null;
+  return [department, graduationYear ? `Batch of ${graduationYear}` : null].filter(Boolean).join(" · ") || null;
 }

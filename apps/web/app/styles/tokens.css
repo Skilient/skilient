@@ -1,7 +1,6 @@
 /*
- * Skilient design tokens: the neumorphism system (app/(marketing)/CLAUDE.md), promoted to the whole
- * app in phase 14 (decisions 2026-11-02, "How the app looks"). One surface, one light source top
- * left, signal orange as the only accent.
+ * Skilient design tokens: Obsidian & Cool Alabaster Liquid Glass system with energetic crimson-to-blue
+ * accents.
  *
  * Four blocks:
  *   1. the raw palette for light (`:root`, `.light`) and dark (`.dark`);
@@ -10,7 +9,7 @@
  *   3. app density (radii 24/20/14, smaller shadows on phones);
  *   4. `.classic`: the PRD 9 Editorial values, kept for /ops (decision 15).
  * Every text pair is checked by tests/unit/tokens-contrast.test.ts. Components use the semantic
- * names (bg-bg-surface, text-text-secondary, bg-primary) or the neu classes in app/styles/neu.css.
+ * names (bg-bg-surface, text-text-secondary, bg-primary) or the glass/neu classes in app/styles/neu.css.
  */
 
 /* 1. Raw palette ----------------------------------------------------------- */
@@ -18,67 +17,95 @@
 .light {
   color-scheme: light;
 
-  --surface: #e6e1d8; /* the one background */
-  --surface-hi: #f0ece5; /* lit from the top left */
-  --surface-lo: #dcd5c9;
-  --surface-sunk: #d9d2c6; /* hover tint, selected rows */
-  --paper: #f1eee8;
-  --concrete: #b7b3ab; /* hairlines, disabled */
-  --hairline: #cfc8bc;
-  --hairline-strong: #9d978d;
-  --jute: #c6a16a; /* warm secondary, Raw tier */
-  --mustard: #d6a21e; /* Shine tier */
-  --signal: #e1592b; /* THE accent, fills only: ink on signal 4.65:1 */
-  --signal-hover: #e66a40;
-  --signal-pressed: #c94a20;
-  --signal-tint: #eaab93; /* Spark tier */
-  --signal-wash: #e7c9b8; /* a tinted surface: selected, primary-subtle */
-  --signal-ink: #9c3713; /* orange as text or an icon: 5.43:1 on the surface, 4.71 on sunk rows */
-  --ink: #1b1b19; /* on surface 13.25:1 */
-  --ink-hover: #34322e;
-  --on-ink: #e6e1d8;
-  --ink-accent: #e1592b; /* orange on the ink card: 4.65:1 */
-  --muted: #5c564d; /* the brief's #6F695F is 4.18:1; darkened to 5.57:1 */
-  --faint: #8a8378; /* large or decorative text only */
-  --synergy: #2c6cb8; /* focus ring and teams only: 4.09:1 (non-text) */
-  --error-ink: #a81f34; /* 5.6:1, kept apart from orange */
-  --success-ink: #2a6236;
-  --warning-ink: #764c00;
+  /* Crisp cool alabaster grounds */
+  --surface: #f3f5fa;
+  --surface-hi: #ffffff;
+  --surface-lo: #e6eaf3;
+  --surface-sunk: #e2e7f2;
+  --paper: #ffffff;
+  --concrete: #94a3b8;
+  --hairline: #cfd7e6;
+  --hairline-strong: #8796b2;
 
-  /* Tier finishes (the ramp climbs in brightness) and tier text that passes on the surface. */
-  --tier-raw: #c6a16a;
-  --tier-spark: #eaab93;
-  --tier-flare: #e1592b;
-  --tier-shine: #d6a21e;
-  --tier-radiant: #e9a35f;
-  --tier-luminary: #b48ad8;
-  --tier-raw-text: #6b5432;
-  --tier-spark-text: #974a30;
-  --tier-flare-text: #a93e17;
-  --tier-shine-text: #6f5000;
-  --tier-radiant-text: #85460f;
-  --tier-luminary-text: #6a3e8a;
+  /* Compatibility accents */
+  --jute: #94a3b8;
+  --mustard: #facc15;
 
-  /* Shadow colours: warm shade down-right, white light up-left. */
-  --shade: rgb(188 178 162 / 0.75);
-  --shade-soft: rgb(188 178 162 / 0.7);
-  --shade-in: rgb(188 178 162 / 0.8);
-  --light: rgb(255 255 255 / 0.95);
-  --light-soft: rgb(255 255 255 / 0.9);
-  --shade-signal: rgb(180 68 29 / 0.55);
-  --shade-signal-in: rgb(142 52 18 / 0.7);
-  --shade-ink: rgb(120 108 90 / 0.55);
-  --rim-hi: rgb(255 255 255 / 0.7);
-  --rim-lo: rgb(188 178 162 / 0.35);
-  --scrim: rgb(27 27 25 / 0.3);
+  /* Text & status (WCAG 2.2 AA >= 4.5:1 on all 6 grounds) */
+  --ink: #0d1018;
+  --ink-hover: #242b3d;
+  --on-ink: #f3f5fa;
+  --muted: #475066;
+  --faint: #64708a;
+  --signal: #d91b42;
+  --signal-hover: #b91436;
+  --signal-pressed: #9f1239;
+  --signal-tint: #fb7185;
+  --signal-wash: #fde7ee;
+  --signal-ink: #be123c;
+  --ink-accent: #ff5c7c;
+  --synergy: #2563eb;
+  --accent-fill: #1d4ed8;
+  --accent-hover: #1e40af;
+  --verified-ink: #0b5f77;
+  --on-verified: #ffffff;
+  --error-ink: #b91c1c;
+  --success-ink: #136532;
+  --warning-ink: #8a4d00;
+  --info-ink: #1d4ed8;
 
-  /* Chart series (signal, ink, jute, synergy: one accent plus steps) */
-  --series-1: #e1592b;
-  --series-2: #1b1b19;
-  --series-3: #a07a3e;
-  --series-4: #2c6cb8;
+  /* Tier finishes and tier text (>= 4.5:1 on --bg-surface) */
+  --tier-raw: #94a3b8;
+  --tier-spark: #60a5fa;
+  --tier-flare: #ff5c7c;
+  --tier-shine: #facc15;
+  --tier-radiant: #f472b6;
+  --tier-luminary: #c084fc;
+  --tier-raw-text: #475569;
+  --tier-spark-text: #1d4ed8;
+  --tier-flare-text: #be123c;
+  --tier-shine-text: #92400e;
+  --tier-radiant-text: #9d174d;
+  --tier-luminary-text: #6d28d9;
 
-  /* The charpai weave: background texture only, low contrast. */
+  /* Energetic Red-to-Blue & Liquid Glass */
+  --accent-gradient: linear-gradient(135deg, #d91b42 0%, #4338ca 58%, #1d4ed8 100%);
+  --accent-glow: 0 4px 18px rgb(217 27 66 / 0.24), 0 6px 24px rgb(29 78 216 / 0.22);
+  --glass-bg: rgb(255 255 255 / 0.68);
+  --glass-bg-elevated: rgb(255 255 255 / 0.84);
+  --glass-bg-subtle: rgb(243 245 250 / 0.54);
+  --glass-border: rgb(13 16 24 / 0.1);
+  --glass-border-hover: rgb(13 16 24 / 0.22);
+  --glass-specular: inset 0 1px 0 0 rgb(255 255 255 / 0.9), inset 0 -1px 0 0 rgb(13 16 24 / 0.04);
+  --glass-shadow: 0 10px 28px -8px rgb(15 23 42 / 0.12), 0 2px 6px -1px rgb(15 23 42 / 0.06);
+  --selected-bg: linear-gradient(135deg, rgb(217 27 66 / 0.14), rgb(29 78 216 / 0.14));
+  --selected-solid: linear-gradient(135deg, #d91b42 0%, #1d4ed8 100%);
+  --selected-border: rgb(217 27 66 / 0.45);
+  --selected-text: #ffffff;
+  --unselected-bg: rgb(255 255 255 / 0.5);
+  --unselected-border: rgb(13 16 24 / 0.1);
+  --unselected-text: #475066;
+
+  /* Shadow colours */
+  --shade: rgb(148 163 184 / 0.32);
+  --shade-soft: rgb(148 163 184 / 0.24);
+  --shade-in: rgb(148 163 184 / 0.35);
+  --light: rgb(255 255 255 / 0.92);
+  --light-soft: rgb(255 255 255 / 0.85);
+  --shade-signal: rgb(217 27 66 / 0.35);
+  --shade-signal-in: rgb(159 18 57 / 0.65);
+  --shade-ink: rgb(15 23 42 / 0.35);
+  --rim-hi: rgb(255 255 255 / 0.88);
+  --rim-lo: rgb(148 163 184 / 0.22);
+  --scrim: rgb(13 16 24 / 0.34);
+
+  /* Chart series */
+  --series-1: #d91b42;
+  --series-2: #1d4ed8;
+  --series-3: #0b5f77;
+  --series-4: #0d1018;
+
+  /* Background weave texture */
   --weave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cg fill='%23fff' fill-opacity='.5' stroke='%23000' stroke-opacity='.09'%3E%3Crect x='-0.5' y='2.5' width='13' height='7' rx='3.5'/%3E%3Crect x='14.5' y='-0.5' width='7' height='13' rx='3.5'/%3E%3Crect x='2.5' y='11.5' width='7' height='13' rx='3.5'/%3E%3Crect x='11.5' y='14.5' width='13' height='7' rx='3.5'/%3E%3C/g%3E%3C/svg%3E");
   --weave-on-ink: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cg fill='%23fff' fill-opacity='.05' stroke='%23000' stroke-opacity='.5'%3E%3Crect x='-0.5' y='2.5' width='13' height='7' rx='3.5'/%3E%3Crect x='14.5' y='-0.5' width='7' height='13' rx='3.5'/%3E%3Crect x='2.5' y='11.5' width='7' height='13' rx='3.5'/%3E%3Crect x='11.5' y='14.5' width='13' height='7' rx='3.5'/%3E%3C/g%3E%3C/svg%3E");
 }
@@ -86,63 +113,95 @@
 .dark {
   color-scheme: dark;
 
-  --surface: #2a2723;
-  --surface-hi: #322e29;
-  --surface-lo: #24211d;
-  --surface-sunk: #34302a;
-  --paper: #34302a;
-  --concrete: #57524a;
-  --hairline: #3d3933;
-  --hairline-strong: #6c665c;
-  --jute: #c6a16a;
-  --mustard: #d6a21e;
-  --signal: #f0703f; /* on surface 5.02:1; ink on signal 5.83:1 */
-  --signal-hover: #f4855a;
-  --signal-pressed: #d85d2e;
-  --signal-tint: #c98a72;
-  --signal-wash: #4a3226;
-  --signal-ink: #f58a60; /* 5.42:1 on sunk rows */
-  --ink: #ede8df; /* on surface 12.18:1 */
-  --ink-hover: #d9d3c8;
-  --on-ink: #1b1b19;
-  --ink-accent: #a93e17; /* the ink card is light in dark mode */
-  --muted: #b3ab9f; /* 6.54:1 */
-  --faint: #8c857a;
-  --synergy: #6fa6e8; /* 5.87:1 */
-  --error-ink: #f47a8c; /* 5.4:1 */
-  --success-ink: #7cc790;
-  --warning-ink: #e8b04a;
+  /* Shiny obsidian black grounds */
+  --surface: #09090d;
+  --surface-hi: #13151f;
+  --surface-lo: #050508;
+  --surface-sunk: #10121c;
+  --paper: #12141e;
+  --concrete: #394058;
+  --hairline: #1e2333;
+  --hairline-strong: #4a536e;
 
-  --tier-raw: #c6a16a;
-  --tier-spark: #c98a72;
-  --tier-flare: #f0703f;
-  --tier-shine: #d6a21e;
-  --tier-radiant: #e9a35f;
-  --tier-luminary: #c7a3ea;
-  --tier-raw-text: #d6b98a;
-  --tier-spark-text: #e7a58c;
-  --tier-flare-text: #f0703f;
-  --tier-shine-text: #e3b640;
-  --tier-radiant-text: #efb57a;
-  --tier-luminary-text: #d2b5f0;
+  /* Compatibility accents */
+  --jute: #94a3b8;
+  --mustard: #facc15;
 
-  --shade: rgb(0 0 0 / 0.5);
+  /* Text & status (WCAG 2.2 AA >= 4.5:1 on all 6 grounds) */
+  --ink: #f3f5fa;
+  --ink-hover: #dce3f2;
+  --on-ink: #09090d;
+  --muted: #9ea6bd;
+  --faint: #6c748c;
+  --signal: #e11d48;
+  --signal-hover: #c81642;
+  --signal-pressed: #9f1239;
+  --signal-tint: #ff85a1;
+  --signal-wash: #2e1020;
+  --signal-ink: #ff5c7c;
+  --ink-accent: #c81642;
+  --synergy: #3b82f6;
+  --accent-fill: #2563eb;
+  --accent-hover: #1d4ed8;
+  --verified-ink: #22d3ee;
+  --on-verified: #09090d;
+  --error-ink: #ff6b81;
+  --success-ink: #34d399;
+  --warning-ink: #fbbf24;
+  --info-ink: #38bdf8;
+
+  /* Tier finishes and tier text (>= 4.5:1 on --bg-surface) */
+  --tier-raw: #94a3b8;
+  --tier-spark: #60a5fa;
+  --tier-flare: #ff5c7c;
+  --tier-shine: #facc15;
+  --tier-radiant: #f472b6;
+  --tier-luminary: #c084fc;
+  --tier-raw-text: #a8b3cf;
+  --tier-spark-text: #60a5fa;
+  --tier-flare-text: #ff5c7c;
+  --tier-shine-text: #fbbf24;
+  --tier-radiant-text: #f472b6;
+  --tier-luminary-text: #c084fc;
+
+  /* Energetic Red-to-Blue & Liquid Glass */
+  --accent-gradient: linear-gradient(135deg, #e11d48 0%, #4f46e5 58%, #2563eb 100%);
+  --accent-glow: 0 0 24px rgb(225 29 72 / 0.32), 0 0 36px rgb(37 99 235 / 0.28);
+  --glass-bg: rgb(18 20 30 / 0.64);
+  --glass-bg-elevated: rgb(25 28 42 / 0.78);
+  --glass-bg-subtle: rgb(15 17 26 / 0.48);
+  --glass-border: rgb(255 255 255 / 0.11);
+  --glass-border-hover: rgb(255 255 255 / 0.24);
+  --glass-specular: inset 0 1px 0 0 rgb(255 255 255 / 0.16), inset 0 -1px 0 0 rgb(255 255 255 / 0.04);
+  --glass-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.65), 0 2px 8px -2px rgb(0 0 0 / 0.45);
+  --selected-bg: linear-gradient(135deg, rgb(225 29 72 / 0.24), rgb(37 99 235 / 0.24));
+  --selected-solid: linear-gradient(135deg, #e11d48 0%, #2563eb 100%);
+  --selected-border: rgb(255 92 124 / 0.55);
+  --selected-text: #ffffff;
+  --unselected-bg: rgb(18 20 30 / 0.45);
+  --unselected-border: rgb(255 255 255 / 0.1);
+  --unselected-text: #9ea6bd;
+
+  /* Shadow colours */
+  --shade: rgb(0 0 0 / 0.6);
   --shade-soft: rgb(0 0 0 / 0.5);
-  --shade-in: rgb(0 0 0 / 0.55);
-  --light: rgb(255 255 255 / 0.05);
+  --shade-in: rgb(0 0 0 / 0.65);
+  --light: rgb(255 255 255 / 0.06);
   --light-soft: rgb(255 255 255 / 0.05);
-  --shade-signal: rgb(0 0 0 / 0.55);
-  --shade-signal-in: rgb(120 40 10 / 0.7);
-  --shade-ink: rgb(0 0 0 / 0.55);
-  --rim-hi: rgb(255 255 255 / 0.06);
-  --rim-lo: rgb(0 0 0 / 0.35);
-  --scrim: rgb(0 0 0 / 0.45);
+  --shade-signal: rgb(225 29 72 / 0.38);
+  --shade-signal-in: rgb(159 18 57 / 0.72);
+  --shade-ink: rgb(0 0 0 / 0.6);
+  --rim-hi: rgb(255 255 255 / 0.12);
+  --rim-lo: rgb(0 0 0 / 0.45);
+  --scrim: rgb(0 0 0 / 0.6);
 
-  --series-1: #f0703f;
-  --series-2: #ede8df;
-  --series-3: #c6a16a;
-  --series-4: #6fa6e8;
+  /* Chart series */
+  --series-1: #ff5c7c;
+  --series-2: #3b82f6;
+  --series-3: #22d3ee;
+  --series-4: #f3f5fa;
 
+  /* Background weave texture */
   --weave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cg fill='%23fff' fill-opacity='.035' stroke='%23000' stroke-opacity='.45'%3E%3Crect x='-0.5' y='2.5' width='13' height='7' rx='3.5'/%3E%3Crect x='14.5' y='-0.5' width='7' height='13' rx='3.5'/%3E%3Crect x='2.5' y='11.5' width='7' height='13' rx='3.5'/%3E%3Crect x='11.5' y='14.5' width='13' height='7' rx='3.5'/%3E%3C/g%3E%3C/svg%3E");
   --weave-on-ink: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cg fill='%23fff' fill-opacity='.45' stroke='%23000' stroke-opacity='.08'%3E%3Crect x='-0.5' y='2.5' width='13' height='7' rx='3.5'/%3E%3Crect x='14.5' y='-0.5' width='7' height='13' rx='3.5'/%3E%3Crect x='2.5' y='11.5' width='7' height='13' rx='3.5'/%3E%3Crect x='11.5' y='14.5' width='13' height='7' rx='3.5'/%3E%3C/g%3E%3C/svg%3E");
 }
@@ -151,10 +210,10 @@
 :root,
 .light,
 .dark {
-  /* PRD 9 semantic names, re-pointed to the one surface. */
+  /* PRD 9 semantic names */
   --bg-page: var(--surface);
   --bg-surface: var(--surface);
-  --bg-elevated: var(--surface);
+  --bg-elevated: var(--surface-hi);
   --bg-muted: var(--surface-lo);
   --bg-subtle: var(--surface-sunk);
 
@@ -163,9 +222,9 @@
   --text-muted: var(--muted);
   --text-subtle: var(--faint);
   --text-disabled: var(--faint);
-  --text-on-primary: #1b1b19; /* ink on signal, both themes */
-  --text-on-accent: var(--on-ink);
-  --text-on-verified: var(--on-ink);
+  --text-on-primary: #ffffff;
+  --text-on-accent: #ffffff;
+  --text-on-verified: var(--on-verified);
 
   --border-default: var(--hairline);
   --border-strong: var(--hairline-strong);
@@ -175,23 +234,21 @@
   --interactive-primary-hover: var(--signal-hover);
   --interactive-primary-active: var(--signal-pressed);
   --interactive-primary-subtle: var(--signal-wash);
-  /* No second hue: the accent is ink (secondary actions, links). */
-  --interactive-accent: var(--ink);
-  --interactive-accent-hover: var(--ink-hover);
+  --interactive-accent: var(--accent-fill);
+  --interactive-accent-hover: var(--accent-hover);
   --interactive-accent-subtle: var(--surface-sunk);
   --focus-ring: var(--synergy);
 
-  /* Proof is ink: the seal, verified marks, endorsement rows. */
-  --verified: var(--ink);
+  --verified: var(--verified-ink);
   --verified-subtle: var(--surface-sunk);
 
   --success: var(--success-ink);
   --warning: var(--warning-ink);
   --error: var(--error-ink);
   --text-error: var(--error-ink);
-  --info: var(--synergy);
+  --info: var(--info-ink);
 
-  /* Elevation (Figma effect styles Neu/*). Distances come from block 3. */
+  /* Elevation */
   --raised-l: var(--e-l) var(--e-l) var(--e-l-blur) var(--shade), calc(var(--e-l) * -1) calc(var(--e-l) * -1) var(--e-l-blur) var(--light);
   --raised-m: var(--e-m) var(--e-m) var(--e-m-blur) var(--shade), calc(var(--e-m) * -1) calc(var(--e-m) * -1) var(--e-m-blur) var(--light);
   --raised-s: var(--e-s) var(--e-s) var(--e-s-blur) var(--shade-soft), calc(var(--e-s) * -1) calc(var(--e-s) * -1) var(--e-s-blur) var(--light-soft);
@@ -202,18 +259,18 @@
   --raised-ink: var(--e-m) var(--e-m) calc(var(--e-m-blur) + 6px) var(--shade-ink), calc(var(--e-m) * -1) calc(var(--e-m) * -1) calc(var(--e-m-blur) + 6px) var(--light-soft);
   --rim: inset 1px 1px 0 var(--rim-hi), inset -1px -1px 0 var(--rim-lo);
 
-  /* Skins: what a primitive draws with. Neu here; .classic swaps them for PRD 9 hairlines. */
-  --control-border: transparent;
-  --card-border: transparent;
+  /* Skins: Liquid Glass here; .classic swaps them for PRD 9 hairlines. */
+  --control-border: var(--glass-border);
+  --card-border: var(--glass-border);
   --control-shadow: var(--pressed);
-  --card-shadow: var(--raised-m), var(--rim);
+  --card-shadow: var(--glass-shadow), var(--glass-specular);
   --chip-shadow: var(--raised-s);
   --button-shadow: var(--raised-m);
-  --button-shadow-primary: var(--raised-signal);
+  --button-shadow-primary: var(--accent-glow);
   --button-shadow-pressed: var(--pressed);
   --button-shadow-primary-pressed: var(--pressed-signal);
 
-  /* The PRD 9 shadow utilities (shadow-1..4, inset-shadow-1) follow the neu steps. */
+  /* The PRD 9 shadow utilities (shadow-1..4, inset-shadow-1) */
   --elevation-1: var(--raised-s);
   --elevation-2: var(--raised-m);
   --elevation-3: var(--raised-m);

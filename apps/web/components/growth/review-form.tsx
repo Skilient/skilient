@@ -26,6 +26,9 @@ export function ReviewForm({ reviewId, checklist }: { reviewId: string; checklis
       <h2 id={`${uid}-h`} className="text-h3">
         Check it against the list
       </h2>
+      <p className="text-body-sm text-text-secondary">
+        Read the code in the linked repository against each item below, tick the ones it meets, then confirm or explain what needs to change.
+      </p>
       <fieldset className="flex flex-col gap-2">
         <legend className="sr-only">Checklist</legend>
         {checklist.map((c, i) => (

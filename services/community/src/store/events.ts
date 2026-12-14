@@ -1,7 +1,6 @@
-import { createHash } from "node:crypto";
 import { uuidv7 } from "@skilient/platform";
-import { pktShort } from "../domain/names";
-import { refused, refusedWith, type RefusalReason } from "../refusals";
+import { computeEventBlockReason, type BlockViewer, type EventBlock } from "../domain/events";
+import { refused, refusedWith } from "../refusals";
 import {
   canSeeSociety,
   event as eventRow,
@@ -68,45 +67,53 @@ export async function card(db: Db, me: string | null, id: string): Promise<Row> 
 // ---------------------------------------------------------------------------
 // Who may register
 // ---------------------------------------------------------------------------
-export interface Block {
-  reason: RefusalReason;
-  values: (string | number)[];
-  /** The page's wording, with the university as a placeholder. */
-  text: string;
-}
-
-const sha = (s: string) => createHash("sha256").update(s, "utf8").digest("hex");
+export type Block = EventBlock;
 
 /** `event_block_reason(event, user)`: why someone can't register, or null when they can. */
 export async function blockReason(db: Db, e: Event, user: string): Promise<Block | null> {
-  const [m] = await db<{ role: string; status: string | null; university_id: string | null; department_hash: string | null; graduation_year: number | null; now: Date }[]>`
+  const [m] = await db<(BlockViewer & { now: Date })[]>`
     select m.role, m.status, m.university_id::text, m.department_hash, m.graduation_year, now() as now
       from (select 1) one left join community.members m on m.user_id = ${user}`;
-  const now = m!.now;
-  const block = (reason: RefusalReason, text: string, ...values: (string | number)[]): Block => ({ reason, values, text });
-  if (e.status === "cancelled") return block("block_cancelled", "This event was cancelled.");
-  if (e.status === "ended" || e.ends_at < now) return block("block_ended", "This event has ended.");
-  if (e.status === "draft") return block("block_draft", "This event isn't published yet.");
-  if (m!.role !== null && (m!.role !== "student" || m!.status !== "active")) return block("block_students_only", "Only students register for society events.");
-  if (e.registration_opens_at && now < e.registration_opens_at) {
-    const at = pktShort(e.registration_opens_at);
-    return block("block_opens", `Registration opens ${at}.`, at);
+  return computeEventBlockReason(e, m!, m!.now);
+}
+
+/**
+ * Batch card metadata (registration window, eligibility, viewer block reason) kept separate from the
+ * golden `cardSql` payload so golden tests remain unchanged while list cards show accurate status (UX-065).
+ */
+export async function eventCardMeta(
+  db: Db,
+  me: string | null,
+  ids: readonly string[],
+): Promise<Map<string, { registration_opens_at: string | null; registration_closes_at: string | null; eligibility: Event["eligibility"]; block_reason: string | null }>> {
+  const out = new Map<string, { registration_opens_at: string | null; registration_closes_at: string | null; eligibility: Event["eligibility"]; block_reason: string | null }>();
+  if (ids.length === 0) return out;
+  const [m] = await db<(BlockViewer & { now: Date })[]>`
+    select m.role, m.status, m.university_id::text, m.department_hash, m.graduation_year, now() as now
+      from (select 1) one left join community.members m on m.user_id = ${me}`;
+  const rows = await db<
+    {
+      id: string;
+      status: string;
+      ends_at: Date;
+      university_id: string;
+      registration_opens_at: Date | null;
+      registration_closes_at: Date | null;
+      eligibility: Event["eligibility"];
+    }[]
+  >`
+    select id::text, status, ends_at, university_id::text, registration_opens_at, registration_closes_at, eligibility
+      from community.events where id = any(${ids as string[]}::uuid[])`;
+  for (const e of rows) {
+    const block = computeEventBlockReason(e, m!, m!.now);
+    out.set(e.id, {
+      registration_opens_at: e.registration_opens_at ? e.registration_opens_at.toISOString() : null,
+      registration_closes_at: e.registration_closes_at ? e.registration_closes_at.toISOString() : null,
+      eligibility: e.eligibility,
+      block_reason: block?.text ?? null,
+    });
   }
-  if (e.registration_closes_at && now > e.registration_closes_at) return block("block_closed", "Registration has closed.");
-  const scope = e.eligibility.scope;
-  if ((scope === "university" || scope === "groups") && m!.university_id !== e.university_id)
-    return block("block_university", `For students at $university:${e.university_id} only.`, e.university_id);
-  if (scope === "groups") {
-    const batches = e.eligibility.batches ?? [];
-    const departments = e.eligibility.departments ?? [];
-    const batchOk = batches.length === 0 || batches.includes(m!.graduation_year ?? 0);
-    const deptOk = departments.length === 0 || departments.some((d) => sha(d) === (m!.department_hash ?? sha("")));
-    if (!batchOk || !deptOk) {
-      const what = [departments.join(", ") || null, batches.length ? batches.join(", ") : null].filter((x) => x !== null).join(" ");
-      return block("block_groups", `For ${what} only.`, what);
-    }
-  }
-  return null;
+  return out;
 }
 
 // ---------------------------------------------------------------------------

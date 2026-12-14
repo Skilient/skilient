@@ -199,6 +199,13 @@ export function evidenceApi(deps: ApiDeps): Partial<ServiceImpl<typeof W.WorkSer
     async claimedSkills(_req, ctx) {
       return create(W.ClaimedSkillsResponseSchema, { skillIds: await X.claimedSkills(sql, need(ctx)) });
     },
+    async setClaimedSkills(req, ctx) {
+      const me = need(ctx);
+      const skillIds = parse(z.array(z.string().max(40)).max(20), req.skillIds);
+      return write(deps, ctx, W.SetClaimedSkillsRequestSchema, W.SetClaimedSkillsResponseSchema, req, async (tx) =>
+        create(W.SetClaimedSkillsResponseSchema, { skillIds: await X.setClaimedSkills(tx, me, skillIds) }),
+      );
+    },
     async myContributions(_req, ctx) {
       const r = await X.myContributions(sql, need(ctx));
       return create(W.MyContributionsResponseSchema, {

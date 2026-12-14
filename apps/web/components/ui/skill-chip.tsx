@@ -52,7 +52,7 @@ export function SkillChip({
   return (
     <span
       className={cn(
-        "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-body-sm",
+        "inline-flex min-h-7 max-w-full flex-wrap items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-body-sm",
         proof ? "border-verified font-semibold text-text-primary" : "border-border-strong text-text-primary",
         className,
       )}

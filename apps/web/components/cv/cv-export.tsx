@@ -52,6 +52,7 @@ export function CvExport({ recordId, canExport, canUseTemplates }: { recordId: s
         variant="secondary"
         disabled={!canExport}
         loading={pending}
+        loadingText="Exporting…"
         onClick={() =>
           startTransition(async () => {
             setError(null);

@@ -204,7 +204,7 @@ function LevelLadder({ level, isOwner }: { level: ShownLevel; isOwner: boolean }
                   </span>
                 )}
               </p>
-              <p className="mt-0.5 text-body-sm text-text-secondary">{LEVELS[l].rule}</p>
+              <p className="mt-0.5 text-body-sm text-text-secondary">{isOwner ? LEVELS[l].ownRule : LEVELS[l].rule}</p>
             </div>
           </li>
         );

@@ -1207,6 +1207,9 @@ importers:
       '@skilient/trust':
         specifier: workspace:*
         version: link:../../services/trust
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
       jose:
         specifier: 6.2.18
         version: 6.2.18

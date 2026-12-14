@@ -259,14 +259,16 @@ export async function removeEventStaff(input: unknown) {
   });
 }
 
+const messageRegistrantsSchema = z.object({ eventId: uuid, body: z.string().trim().min(5, "Write the message.").max(1000, "Keep it under 1,000 characters.") });
+
 export async function messageRegistrants(input: unknown) {
-  return proofAction({
+  return proofAction<typeof messageRegistrantsSchema, { sent: number }>({
     name: "events.message",
-    schema: z.object({ eventId: uuid, body: z.string().trim().min(5, "Write the message.").max(1000, "Keep it under 1,000 characters.") }),
+    schema: messageRegistrantsSchema,
     input,
     run: async (v) => {
-      await (await community()).messageRegistrants({ eventId: v.eventId, body: v.body });
-      return null;
+      const res = await (await community()).messageRegistrants({ eventId: v.eventId, body: v.body });
+      return { sent: res.sent };
     },
   });
 }

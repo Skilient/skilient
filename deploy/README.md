@@ -4,6 +4,8 @@ The floor from `docs/azure/prd.md`: `web`, `core-a`, `core-b`, `realtime` (Conta
 
 **Status:** compiles cleanly (`az bicep build --file deploy/main.bicep`, 0 warnings). Full deploy (`deployApps=true`), Cloudflare DNS/proxy + origin IP lockdown, ACS Event Grid email delivery webhook, and the Supabase production data cutover are **live** as of 2026-12-06 (`https://skilient.com`, `https://realtime.skilient.com`; see `docs/azure/deploy-status.md`). Note: while `activeRevisionsMode` is `Multiple`, deactivate old revisions after each rollout so they do not hold Postgres connections.
 
+**Previews and staging** live in their own resource group and templates (`deploy/preview/`), deployed by GitHub Actions; see `docs/azure/preview-envs.md`. Nothing in this file deploys them, and nothing there touches `skilient-rg`.
+
 ## Full deploy (`deployApps=true`, W14)
 
 Each step needs the one before it.

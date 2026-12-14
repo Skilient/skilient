@@ -109,7 +109,7 @@ export interface NewVenture {
 /** `create_venture(p)`. The creator is the owner and lead. */
 export async function createVenture(tx: Tx, meId: string | null, p: NewVenture): Promise<string> {
   const me = await requireUser(tx, meId);
-  if (!(await rateLimit(tx, `venture_create:${me.id}`, 5, 86_400))) throw refused("rate_limited");
+  if (!(await rateLimit(tx, `venture_create:${me.id}`, 5, 86_400))) throw refused("venture_create_rate_limited");
   if (!me.university_id) throw refused("finish_onboarding");
   if (p.roles.length > 6 || p.questions.length > 3) throw refused("too_many_roles_or_questions");
   const id = uuidv7();

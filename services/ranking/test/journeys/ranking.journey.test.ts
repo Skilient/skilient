@@ -107,6 +107,18 @@ describeTransports(
         await nightly(w);
         const me = await ranking().leaderboardMe({ scope: "university" }, t.read(owner.token));
         expect([me.held, await total()]).toEqual([true, 0]);
+        const heldScore = JSON.parse((await ranking().myScore({}, t.read(owner.token))).scoreJson) as {
+          held: boolean;
+          held_total: number;
+          computed_at: string | null;
+          held_since: string | null;
+          current_formula_version: number;
+        };
+        expect(heldScore.held).toBe(true);
+        expect(heldScore.held_total).toBeGreaterThan(150);
+        expect(heldScore.computed_at).toBeTruthy();
+        expect(heldScore.held_since).toBeTruthy();
+        expect(heldScore.current_formula_version).toBeGreaterThanOrEqual(2);
         const queue = await ranking().rankingFlagQueue({ status: "open" }, t.read(reviewer.token));
         const gain = queue.flags.find((f) => f.kind === "rapid_gain" && f.memberIds.includes(owner.id))!;
         expect(gain.gain).toBeGreaterThan(150);

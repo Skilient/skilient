@@ -1,5 +1,6 @@
 import { rateLimit, uuidv7 } from "@skilient/platform";
-import { PAYLOAD } from "../domain/ticket";
+import { ticketCode } from "../domain/names";
+import { PAYLOAD, SHORT_CODE } from "../domain/ticket";
 import { refused } from "../refusals";
 import { event as eventRow, requireEventStaff, requireUser, type Db, type Event, type Filler, type Row, type Tx } from "./db";
 import { blockReason } from "./events";
@@ -48,19 +49,32 @@ export async function recordCheckin(tx: Tx, me: string | null, eventId: string, 
   return { result: "green", name: `$name:${user}`, at: n!.now.toISOString() };
 }
 
-/** `check_in_scan(event, session, payload)`. */
+/** `check_in_scan(event, session, payload)`: accepts either the full signed QR payload or the printed 8-char code (UX-016). */
 export async function scan(tx: Tx, me: string | null, eventId: string, sessionIn: string | null, payload: string, signer: Tickets, fill: Filler): Promise<Row> {
   const e = await requireEventStaff(tx, eventId, me);
   const [open] = await tx<{ ok: boolean }[]>`select now() >= ${e.starts_at}::timestamptz - interval '2 hours' as ok`;
   if (!["published", "live", "ended"].includes(e.status) || !open!.ok) throw refused("checkin_opens");
   const session = await sessionFor(tx, eventId, sessionIn);
-  const m = PAYLOAD.exec(payload ?? "");
-  if (!m) return { result: "red", message: "That isn't a Skilient ticket." };
-  const [r] = await tx<{ id: string; user_id: string; status: string }[]>`
-    select id::text, user_id::text, status from community.event_registrations where id = ${m[1]!} and event_id = ${eventId}`;
-  if (!r || !(await signer.matches(tx, eventId, r.id, r.user_id, payload))) return { result: "red", message: "Not registered for this event." };
+  const raw = (payload ?? "").trim();
+  const m = PAYLOAD.exec(raw);
+  if (m) {
+    const [r] = await tx<{ id: string; user_id: string; status: string }[]>`
+      select id::text, user_id::text, status from community.event_registrations where id = ${m[1]!} and event_id = ${eventId}`;
+    if (!r || !(await signer.matches(tx, eventId, r.id, r.user_id, raw))) return { result: "red", message: "Not registered for this event." };
+    if (r.status !== "confirmed") return fill({ result: "red", message: `This ticket isn't confirmed (${r.status}).`, name: `$name:${r.user_id}` });
+    return fill(await recordCheckin(tx, me, eventId, session, r.user_id, "scan"));
+  }
+  const compact = raw.replace(/[\s-]+/g, "").toUpperCase();
+  if (!SHORT_CODE.test(compact)) return { result: "red", message: "That isn't a Skilient ticket." };
+  const regs = await tx<{ id: string; user_id: string; status: string }[]>`
+    select id::text, user_id::text, status from community.event_registrations where event_id = ${eventId}`;
+  const hmacIds = new Set(await signer.matchShortCode(tx, eventId, regs, compact));
+  const matches = hmacIds.size > 0 ? regs.filter((r) => hmacIds.has(r.id)) : regs.filter((r) => ticketCode(r.id) === compact);
+  if (matches.length === 0) return { result: "red", message: "Not registered for this event." };
+  if (matches.length > 1) return { result: "red", message: "More than one ticket matches that code. Scan the QR or search by name." };
+  const r = matches[0]!;
   if (r.status !== "confirmed") return fill({ result: "red", message: `This ticket isn't confirmed (${r.status}).`, name: `$name:${r.user_id}` });
-  return fill(await recordCheckin(tx, me, eventId, session, r.user_id, "scan"));
+  return fill(await recordCheckin(tx, me, eventId, session, r.user_id, "manual"));
 }
 
 /** People's FilterByName over a set of user ids: those whose name contains the query or username starts with it, by name. */
@@ -175,7 +189,7 @@ export async function selfCheckIn(tx: Tx, me: string | null, eventId: string, to
   if (!(await rateLimit(tx, `event_checkin:${m.id}`, 20, 600))) throw refused("rate_limited");
   const e = await eventRow(tx, eventId);
   const [r] = e ? await tx<{ x: boolean }[]>`select exists (select 1 from community.event_registrations where event_id = ${eventId} and user_id = ${m.id} and status = 'confirmed') as x` : [{ x: false }];
-  if (!e || !r!.x) throw refused("not_registered_event");
+  if (!e || e.status === "cancelled" || !r!.x) throw refused("not_registered_event");
   const c = await signer.codes(tx, eventId);
   if (token !== c.current && token !== c.previous) throw refused("code_changed");
   const [w] = await tx<{ ok: boolean }[]>`select now() between ${e.starts_at}::timestamptz - interval '2 hours' and ${e.ends_at}::timestamptz + interval '2 hours' as ok`;

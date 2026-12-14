@@ -20,7 +20,7 @@ function href(base: string, s: { sort: OpeningSort; matched: boolean; q: string 
 
 const pill = (on: boolean) =>
   cn(
-    "inline-flex h-10 items-center rounded-full px-4 text-body-sm font-semibold whitespace-nowrap transition-shadow duration-[140ms] ease-out",
+    "inline-flex min-h-10 items-center rounded-full px-4 py-1.5 text-body-sm font-semibold whitespace-nowrap transition-shadow duration-[140ms] ease-out",
     on ? "bg-bg-surface text-text-primary shadow-[var(--pressed-s)]" : "text-text-secondary shadow-[var(--raised-s)] hover:text-text-primary",
   );
 
@@ -55,7 +55,7 @@ export function OpeningsFilters({ base, state, showMatch }: { base: string; stat
         <span className="text-body-sm text-text-secondary" id={`${id}-sort`}>
           Sort
         </span>
-        <ul className="flex gap-2" aria-labelledby={`${id}-sort`}>
+        <ul className="flex flex-wrap gap-2" aria-labelledby={`${id}-sort`}>
           <li>
             <Link href={href(base, { ...state, sort: "newest" }) as Route} aria-current={state.sort === "newest" ? "true" : undefined} className={pill(state.sort === "newest")} replace scroll={false}>
               Newest

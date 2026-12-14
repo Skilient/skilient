@@ -1,6 +1,7 @@
 import { ArrowUpRight } from "@phosphor-icons/react/dist/ssr";
 import type { CSSProperties } from "react";
 import { story, trustGap } from "@/content/marketing";
+import { landingCopy } from "@/lib/portals/copy";
 import { Kicker } from "./chapters";
 
 function Source({ text, href }: { text: string; href: string }) {
@@ -39,8 +40,9 @@ function Ledger({ figure }: { figure: string }) {
  * screen, the 70% counts up and its ledger fills, then the other two figures and the bridge into
  * Ayesha's story. Every figure keeps its source.
  */
-export function Prologue() {
+export function Prologue({ recruiterPortal = false }: { recruiterPortal?: boolean }) {
   const { lead, rest } = trustGap;
+  const copy = landingCopy({ recruiter: recruiterPortal, university: false });
   const pct = Number(lead.figure.replace("%", ""));
   return (
     <section aria-labelledby="trust-title" className="prologue">
@@ -78,7 +80,7 @@ export function Prologue() {
               </div>
             </div>
             <p className="prologue-bridge">
-              {trustGap.closing} <em>{story.prologue.bridge}</em>
+              {copy.trustGapClosing} <em>{story.prologue.bridge}</em>
             </p>
           </div>
         </div>

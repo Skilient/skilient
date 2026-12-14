@@ -323,7 +323,7 @@ export function want(e: Event, w: Wants): void {
       add(w.comments, p["comment_id"]);
       return;
     case "message.sent":
-      add(w.messages, p["message_id"]);
+      // UX-081: individual chat messages stay on the Chat badge rather than creating bell notifications.
       return;
     case "application.changed":
     case "venture.invite_changed":
@@ -497,18 +497,9 @@ export function build(e: Event, f: Facts): Op[] {
     }
 
     // ---- messaging ----
-    case "message.sent": {
-      const m = f.messages.get(String(p["message_id"]));
-      const thread = str(p["thread_id"]);
-      const sender = str(p["sender_id"]);
-      if (!thread || !sender) return [];
-      const data = {
-        thread_id: thread,
-        venture_title: m?.ventureId ? (f.work.ventures.get(m.ventureId)?.title ?? null) : null,
-        excerpt: m?.excerpt ?? null,
-      };
-      return ids(p["recipient_ids"]).filter((u) => u !== sender).map((u) => ({ op: "chat", user: u, actor: sender, threadId: thread, data }) as Chat);
-    }
+    case "message.sent":
+      // UX-081: leave individual chat message counts to the Chat badge instead of flooding /notifications.
+      return [];
     case "thread.read":
       return str(p["user_id"]) && str(p["thread_id"]) ? [{ op: "read_thread", user: String(p["user_id"]), threadId: String(p["thread_id"]) }] : [];
     case "message.deleted":
@@ -658,9 +649,11 @@ export function build(e: Event, f: Facts): Op[] {
       const prev = p["previous_status"] ?? null;
       if (prev === null || prev === p["status"] || p["status"] === "pending") return [];
       const s = f.community.societies.get(String(p["society_id"]));
-      return notice(p["requester_id"], null, "society_decided", "society", p["society_id"], { ...society(f, p["society_id"]), status: p["status"], reason: s?.statusReason ?? null }).filter(
-        (n) => n.user !== p["actor_id"],
-      );
+      return notice(p["requester_id"], null, "society_decided", "society", p["society_id"], {
+        ...society(f, p["society_id"]),
+        status: p["status"],
+        reason: s?.statusReason ?? null,
+      });
     }
     case "society.invite_changed": {
       const status = p["status"];
@@ -704,9 +697,16 @@ export function build(e: Event, f: Facts): Op[] {
       if (p["status"] === "pending")
         return each(officersBut(f, soc, p["applicant_id"]), (u) => notice(u, p["applicant_id"], "induction_applied", "induction_round", p["round_id"], { ...base, round_id: p["round_id"] }));
       if (p["expired"] === true) return notice(p["applicant_id"], null, "induction_decided", "induction_round", p["round_id"], { ...base, accepted: false, expired: true });
-      if (p["status"] === "accepted" || p["status"] === "declined") {
+      if (p["status"] === "accepted" || p["status"] === "declined" || p["status"] === "shortlisted") {
         const a = f.community.applications.get(String(p["application_id"]));
-        return notice(p["applicant_id"], p["actor_id"], "induction_decided", "induction_round", p["round_id"], { ...base, accepted: p["status"] === "accepted", team: a?.team ?? null, note: a?.note ?? null });
+        const actor = p["actor_id"] === p["applicant_id"] ? null : p["actor_id"];
+        return notice(p["applicant_id"], actor, "induction_decided", "induction_round", p["round_id"], {
+          ...base,
+          accepted: p["status"] === "accepted",
+          ...(p["status"] === "shortlisted" ? { shortlisted: true } : {}),
+          team: a?.team ?? null,
+          note: a?.note ?? null,
+        });
       }
       return [];
     }

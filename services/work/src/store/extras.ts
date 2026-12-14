@@ -3,7 +3,7 @@ import { startSync } from "./github";
 import { recomputeUserSkills } from "./skills";
 import { audit } from "./audit";
 import type { ContributionRow } from "./contributions";
-import { canViewProfile, type Db, type Tx } from "./db";
+import { canViewProfile, validSkillIds, type Db, type Tx } from "./db";
 
 /**
  * Reads and staff writes web's pages need that no earlier method served (W13): another person's GitHub login
@@ -20,8 +20,24 @@ export async function githubLoginOf(db: Db, me: string, userId: string): Promise
 
 /** L0: skills the student named themselves (no points; only the owner sees them). */
 export async function claimedSkills(db: Db, me: string): Promise<string[]> {
-  const rows = await db<{ skill_id: string }[]>`select skill_id from work.user_skills where user_id = ${me} and level = 0`;
+  const rows = await db<{ skill_id: string }[]>`select skill_id from work.user_skills where user_id = ${me} and level = 0 order by skill_id`;
   return rows.map((r) => r.skill_id);
+}
+
+/** Replaces the student's L0 claimed skills without modifying verified (L1+) skills (UX-008). */
+export async function setClaimedSkills(tx: Tx, me: string, skillIds: readonly string[]): Promise<string[]> {
+  const distinct = [...new Set(skillIds.map((s) => s.trim()).filter(Boolean))].slice(0, 20);
+  const valid = await validSkillIds(tx, distinct);
+  if (valid.length === 0) {
+    await tx`delete from work.user_skills where user_id = ${me} and level = 0`;
+    return [];
+  }
+  await tx`delete from work.user_skills where user_id = ${me} and level = 0 and not (skill_id = any(${valid}::text[]))`;
+  await tx`
+    insert into work.user_skills (user_id, skill_id, level, active_days, lines, hits, repos, ai_lines, ai_assisted, peer_verified)
+    select ${me}, s, 0, 0, 0, 0, 0, 0, false, false from unnest(${valid}::text[]) as s
+    on conflict (user_id, skill_id) do nothing`;
+  return claimedSkills(tx, me);
 }
 
 /** The student's own entries across their ventures (newest 50), each with its current text and status. */

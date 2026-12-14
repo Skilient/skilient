@@ -33,6 +33,10 @@ export interface EventCardData {
   paid: boolean;
   friendsGoing: number;
   myStatus: string | null;
+  registrationOpensAt?: string | null;
+  registrationClosesAt?: string | null;
+  eligibility?: { scope: string; departments?: string[]; batches?: number[] } | null;
+  blockReason?: string | null;
 }
 
 export function mapEventCard(r: Raw): EventCardData {
@@ -55,6 +59,10 @@ export function mapEventCard(r: Raw): EventCardData {
     paid: Boolean(r.paid),
     friendsGoing: num(r.friends_going),
     myStatus: str(r.my_status),
+    registrationOpensAt: str(r.registration_opens_at),
+    registrationClosesAt: str(r.registration_closes_at),
+    eligibility: (r.eligibility as EventCardData["eligibility"]) ?? null,
+    blockReason: str(r.block_reason),
   };
 }
 
@@ -161,6 +169,8 @@ export async function getEventPage(id: string): Promise<EventPageData> {
 export interface TicketData extends EventCardData {
   registrationId: string;
   regStatus: string;
+  eventStatus: string;
+  cancelReason: string | null;
   waitlistPosition: number | null;
   holdExpiresLabel: string | null;
   ticketType: { name: string; pricePkr: number | null } | null;
@@ -170,6 +180,7 @@ export interface TicketData extends EventCardData {
   refundPolicy: string;
   refundDays: number | null;
   canCancel: boolean;
+  team: { name: string; code: string; isCaptain: boolean; otherMembers: number } | null;
   checkedIn: { sessionId: string; atLabel: string }[];
   sessions: Session[];
 }
@@ -177,10 +188,13 @@ export interface TicketData extends EventCardData {
 export async function getTicket(eventId: string): Promise<TicketData> {
   const r = json<Raw>((await (await community()).eventTicket({ eventId })).json);
   const tt = r.ticket_type as Raw | null;
+  const tm = r.team as Raw | null;
   return {
     ...mapEventCard(r),
     registrationId: String(r.registration_id),
     regStatus: String(r.status),
+    eventStatus: String(r.event_status ?? r.status),
+    cancelReason: str(r.cancel_reason),
     waitlistPosition: r.waitlist_position == null ? null : num(r.waitlist_position),
     holdExpiresLabel: r.hold_expires_at ? futureTime(String(r.hold_expires_at)) : null,
     ticketType: tt ? { name: String(tt.name), pricePkr: tt.price_pkr == null ? null : num(tt.price_pkr) } : null,
@@ -190,6 +204,9 @@ export async function getTicket(eventId: string): Promise<TicketData> {
     refundPolicy: String(r.refund_policy ?? "none"),
     refundDays: r.refund_days == null ? null : num(r.refund_days),
     canCancel: Boolean(r.can_cancel),
+    team: tm
+      ? { name: String(tm.name), code: String(tm.code), isCaptain: Boolean(tm.is_captain), otherMembers: num(tm.other_members) }
+      : null,
     checkedIn: ((r.checked_in ?? []) as Raw[]).map((c) => ({ sessionId: String(c.session_id), atLabel: futureTime(String(c.at)) })),
     sessions: mapSessions(r.sessions),
   };
@@ -271,6 +288,7 @@ export interface ManageData extends EventCardData {
   approvalMode: string;
   team: { min: number; max: number } | null;
   stats: { registered: number; pending: number; waitlist: number; capacity: number; checkedIn: number };
+  paidSummary: { paidCount: number; refundsPkr: number; activeRegistrations: number };
   questions: string[];
   registrations: {
     userId: string;
@@ -293,6 +311,7 @@ export interface ManageData extends EventCardData {
 export async function getEventManage(id: string): Promise<ManageData> {
   const r = json<Raw>((await (await community()).eventManage({ eventId: id })).json);
   const s = r.stats as Raw;
+  const ps = (r.paid_summary ?? {}) as Raw;
   const team = r.team as Raw | null;
   const now = new Date();
   return {
@@ -300,6 +319,11 @@ export async function getEventManage(id: string): Promise<ManageData> {
     approvalMode: String(r.approval_mode),
     team: team ? { min: num(team.min), max: num(team.max) } : null,
     stats: { registered: num(s.registered), pending: num(s.pending), waitlist: num(s.waitlist), capacity: num(s.capacity), checkedIn: num(s.checked_in) },
+    paidSummary: {
+      paidCount: num(ps.paid_count),
+      refundsPkr: num(ps.refunds_pkr),
+      activeRegistrations: num(ps.active_registrations),
+    },
     questions: (r.questions ?? []) as string[],
     registrations: ((r.registrations ?? []) as Raw[]).map((x) => ({
       userId: String(x.user_id),

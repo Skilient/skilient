@@ -101,7 +101,10 @@ export function createApi(deps: ApiDeps): ServiceImpl<typeof RankingService> {
       return { departmentHashes: f.departments, batches: f.batches };
     },
     async myScore(_req, ctx) {
-      return { scoreJson: JSON.stringify(await B.myScore(sql, meOf(ctx))) };
+      const me = meOf(ctx);
+      const score = await B.myScore(sql, me);
+      const meta = await B.myScoreMeta(sql, me);
+      return { scoreJson: JSON.stringify({ ...score, ...meta }) };
     },
     async tiersFor(req, ctx) {
       const ids = parse(z.array(z.uuid()).max(1000), req.userIds);

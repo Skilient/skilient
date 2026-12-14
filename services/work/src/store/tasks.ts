@@ -236,10 +236,10 @@ export async function taskReviewPage(tx: Tx, meId: string | null, reviewId: stri
   const me = await requireUser(tx, meId);
   const [r] = await tx<{
     id: string; status: string; note: string | null; checklist_ticks: boolean[] | null; offered_at: Date; student_id: string; skill: string;
-    title: string; brief: string; checklist: string[]; difficulty: string; repo: string | null; submitted_at: Date | null;
+    title: string; brief: string; checklist: string[]; difficulty: string; repo: string | null; started_at: Date | null; submitted_at: Date | null;
   }[]>`
     select r.id::text, r.status, r.note, r.checklist as checklist_ticks, r.offered_at, a.user_id::text as student_id, k.name as skill,
-           t.title, t.brief, t.checklist, t.difficulty, case when r.status in ('offered', 'accepted') then a.repo_full_name end as repo, a.submitted_at
+           t.title, t.brief, t.checklist, t.difficulty, case when r.status in ('offered', 'accepted') then a.repo_full_name end as repo, a.started_at, a.submitted_at
       from work.task_reviews r join work.task_attempts a on a.id = r.attempt_id join work.proof_tasks t on t.id = a.task_id join work.skills k on k.id = a.skill_id
      where r.id = ${reviewId} and r.reviewer_id = ${me.id}`;
   if (!r) throw refused("review_not_found");

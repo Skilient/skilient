@@ -95,6 +95,13 @@ describeTransports(
       const keys = { profile: crypto.randomUUID(), search: crypto.randomUUID(), username: crypto.randomUUID() };
       await people().getProfile({ username: name }, asUser(viewer.token, keys.profile));
       await people().searchPeople({ q: "Counted" }, asUser(viewer.token, keys.search));
+      // Filter-only people search works without a typed query while respecting university scope (UX-012).
+      const byBatch = await people().searchPeople({ q: "", batch: 2027 }, asUser(viewer.token, crypto.randomUUID()));
+      expect(byBatch.results.some((r) => r.person?.username === name)).toBe(true);
+      const byDept = await people().searchPeople({ q: "", department: "Computer" }, asUser(viewer.token, crypto.randomUUID()));
+      expect(byDept.results.some((r) => r.person?.username === name)).toBe(true);
+      const noFilter = await people().searchPeople({ q: "a" }, asUser(viewer.token, crypto.randomUUID()));
+      expect(noFilter.results).toEqual([]);
       await people().usernameAvailable({ username: "counted_free_name" }, asUser(viewer.token, keys.username));
       const rows = await w.people<{ key: string; status: string; has_reply: boolean }[]>`
         select key, status, response is not null as has_reply from platform.idempotency where key = any(${Object.values(keys)})`;

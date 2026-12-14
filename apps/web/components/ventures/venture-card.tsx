@@ -1,5 +1,5 @@
 import { VentureStatusBadge } from "@/components/ventures/status-badge";
-import { SkillChip, VentureCard as VentureModule } from "@/components/ui";
+import { VentureCard as VentureModule } from "@/components/ui";
 import type { VentureRow } from "@/lib/data/ventures";
 import { STAGE_OPTIONS, TYPE_LABELS } from "@/lib/ventures/labels";
 
@@ -27,7 +27,13 @@ export function VentureCard({ venture }: { venture: VentureRow }) {
           <ul className="flex flex-wrap justify-end gap-1.5" aria-label="Skills">
             {venture.skills.slice(0, 3).map((s) => (
               <li key={s.id}>
-                <SkillChip name={s.name} />
+                {/* Non-interactive tag styling so skills never read like clickable buttons (UX-149). */}
+                <span
+                  data-skill-tag
+                  className="inline-flex h-6 items-center rounded-sm border border-border-default bg-bg-subtle px-2 text-caption font-medium text-text-secondary"
+                >
+                  {s.name}
+                </span>
               </li>
             ))}
           </ul>

@@ -42,22 +42,23 @@ export default async function ExplorePage({ searchParams }: PageProps<"/explore"
   const from = Math.min(Math.max(Number.parseInt(one("from"), 10) || 0, 0), 200);
   const [universities, skills] = await Promise.all([listUniversities(), listTaxonomy()]);
 
+  const hasPeopleFilters = Boolean(state.department || state.batch || state.skill || state.university);
   return (
-    <main className="mx-auto flex max-w-[760px] flex-col gap-6 px-[var(--page-gutter)] py-8">
+    <main className="mx-auto flex w-full max-w-[760px] min-w-0 flex-col gap-6 px-[var(--page-gutter)] py-8">
       <div>
         <h1 className="font-display text-h1">Explore</h1>
         <p className="mt-1 text-body text-text-secondary">Find students, projects and startups across Pakistan&apos;s universities.</p>
       </div>
       <ExploreControls state={state} universities={universities} skills={skills.map((s) => ({ id: s.id, name: s.name }))} />
-      <nav aria-label="Result type" className="border-b border-border-default">
-        <ul className="-mb-px flex gap-1">
+      <nav aria-label="Result type" className="max-w-full border-b border-border-default">
+        <ul className="-mb-px flex flex-wrap gap-1">
           {TABS.map((t) => (
             <li key={t.value}>
               <Link
                 href={exploreHref(state, { tab: t.value })}
                 aria-current={tab === t.value ? "page" : undefined}
                 className={cn(
-                  "inline-flex h-11 items-center border-b-2 px-3 text-body font-semibold",
+                  "inline-flex min-h-11 items-center border-b-2 px-3 py-2 text-body font-semibold whitespace-nowrap",
                   tab === t.value ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary",
                 )}
               >
@@ -67,7 +68,7 @@ export default async function ExplorePage({ searchParams }: PageProps<"/explore"
           ))}
         </ul>
       </nav>
-      {tab === "people" && !state.q && from === 0 ? (
+      {tab === "people" && !state.q && !hasPeopleFilters && from === 0 ? (
         <Suspense fallback={<Skeleton className="h-32 w-full" />}>
           <Suggestions />
         </Suspense>
@@ -123,12 +124,13 @@ async function IdeasResults({ state }: { state: ExploreState }) {
 
 async function Results({ state, filters }: { state: ExploreState; filters: ExploreFilters }) {
   if (state.tab === "ideas") return <IdeasResults state={state} />;
-  if (state.tab === "people" && filters.q.trim().length < 2) {
+  const filtered = Boolean(state.department || state.batch || state.skill || state.university);
+  if (state.tab === "people" && filters.q.trim().length < 2 && !filtered) {
     return (
       <EmptyState
         icon={<MagnifyingGlass aria-hidden className="size-8" />}
         title="Search for someone"
-        description="Type at least 2 letters of a name, username or department."
+        description="Type at least 2 letters of a name, or pick a department, batch, skill or university filter."
       />
     );
   }
@@ -143,7 +145,6 @@ async function Results({ state, filters }: { state: ExploreState; filters: Explo
       </p>
     );
   }
-  const filtered = Boolean(state.department || state.batch || state.skill || state.university);
   if (!outcome.rows.length) {
     return (
       <EmptyState
@@ -189,9 +190,9 @@ async function Results({ state, filters }: { state: ExploreState; filters: Explo
 }
 
 function PersonRow({ person: p }: { person: PersonResult }) {
-  const meta = [p.department, p.batch ? `Batch ${p.batch}` : null, p.university].filter(Boolean).join(" · ");
+  const meta = [p.department, p.batch ? `Batch of ${p.batch}` : null, p.university].filter(Boolean).join(" · ");
   return (
-    <li className="flex items-center gap-3 px-4 py-3" data-testid="person-result">
+    <li className="flex flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap" data-testid="person-result">
       <Avatar name={p.name} src={p.avatarUrl} size="md" />
       <div className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">

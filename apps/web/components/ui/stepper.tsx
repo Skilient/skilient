@@ -16,7 +16,7 @@ export function Stepper({ steps, current, className }: { steps: string[]; curren
             <li key={label} className="flex items-center gap-2" aria-current={state === "current" ? "step" : undefined}>
               <span
                 className={cn(
-                  "inline-flex h-9 items-center gap-2 rounded-full pr-3.5 pl-1.5 text-body-sm font-semibold",
+                  "inline-flex min-h-9 max-w-full items-center gap-2 rounded-full py-1 pr-3.5 pl-1.5 text-body-sm font-semibold",
                   state === "current" ? "neu-chip text-text-primary" : state === "done" ? "text-text-primary" : "neu-well-s text-text-secondary",
                 )}
               >

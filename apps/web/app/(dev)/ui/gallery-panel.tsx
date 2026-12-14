@@ -335,6 +335,7 @@ export function GalleryPanel({ theme }: { theme: "light" | "dark" }) {
         </div>
         <Ladder
           label="tiers reached"
+          includeCurrent
           steps={[
             { key: "raw", label: "Raw", state: "done", meta: "Sep 2026" },
             { key: "spark", label: "Spark", state: "done", meta: "Oct 2026" },

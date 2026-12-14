@@ -34,9 +34,9 @@ export function ProfileHeader({
   /** The tier badge from the last nightly run (PRD 5.17); shown even when opted out of boards. */
   tier?: Tier | null;
 }) {
-  const meta = [department, graduationYear ? `Class of ${graduationYear}` : null].filter(Boolean).join(" · ");
+  const meta = [department, graduationYear ? `Batch of ${graduationYear}` : null].filter(Boolean).join(" · ");
   return (
-    <header>
+    <header className="min-w-0">
       <div className="aspect-[3/1] w-full overflow-hidden rounded-lg border border-border-default bg-bg-subtle sm:aspect-[4/1]">
         {coverUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- user image from our public bucket, already sized
@@ -54,23 +54,23 @@ export function ProfileHeader({
           </Button>
         ) : null}
       </div>
-      <div className="mt-3 px-2 sm:px-4">
+      <div className="mt-3 min-w-0 px-2 sm:px-4">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="font-display text-h1 break-words">{fullName}</h1>
+          <h1 className="font-display text-h1 break-words [overflow-wrap:anywhere]">{fullName}</h1>
           {tier ? <TierBadge tier={tier} /> : null}
         </div>
-        <p className="text-body text-text-secondary">@{username}</p>
-        {universityName ? <p className="mt-2 text-body font-semibold">{universityName}</p> : null}
-        {meta ? <p className="text-body text-text-secondary">{meta}</p> : null}
+        <p className="text-body break-all text-text-secondary">@{username}</p>
+        {universityName ? <p className="mt-2 text-body font-semibold break-words">{universityName}</p> : null}
+        {meta ? <p className="text-body break-words text-text-secondary">{meta}</p> : null}
         {githubLogin ? (
           <a
             href={`https://github.com/${githubLogin}`}
             target="_blank"
             rel="noreferrer noopener"
-            className="mt-2 inline-flex items-center gap-1.5 text-body-sm text-text-secondary underline underline-offset-4 hover:text-text-primary"
+            className="mt-2 inline-flex min-h-6 max-w-full items-center gap-1.5 text-body-sm text-text-secondary underline underline-offset-4 hover:text-text-primary"
           >
-            <GithubLogo aria-hidden weight="bold" className="size-4" />
-            <span className="font-mono">{githubLogin}</span>
+            <GithubLogo aria-hidden weight="bold" className="size-4 shrink-0" />
+            <span className="font-mono break-all">{githubLogin}</span>
             <span className="sr-only">{" on GitHub (opens GitHub)"}</span>
           </a>
         ) : null}

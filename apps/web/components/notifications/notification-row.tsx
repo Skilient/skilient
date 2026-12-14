@@ -4,6 +4,7 @@ import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { Avatar } from "@/components/ui";
+import { decrementNavBadge } from "@/components/shell/nav-badges";
 import { markNotificationRead } from "@/lib/actions/notifications";
 import { cn } from "@/lib/cn";
 
@@ -39,7 +40,10 @@ export function NotificationRow({
           if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
           e.preventDefault();
           startTransition(async () => {
-            if (!read) await markNotificationRead(id);
+            if (!read) {
+              const r = await markNotificationRead(id);
+              if (r.ok) decrementNavBadge("notifications");
+            }
             router.push(href as Route);
           });
         }}

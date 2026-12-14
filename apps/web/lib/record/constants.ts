@@ -12,6 +12,22 @@ export const KIND_LABELS: Record<RecordKind, string> = {
   proof_task: "Proof task",
 };
 
+/**
+ * Display title for a Record entry (UX-132): prefixes the kind label unless the entry's title
+ * already starts with that label (e.g. "Taught SQL to Ayesha" stays "Taught SQL to Ayesha",
+ * never "Taught: Taught SQL to Ayesha").
+ */
+export function recordEntryTitle(kind: RecordKind, title: string): string {
+  const label = KIND_LABELS[kind];
+  const trimmed = title.trim();
+  const lower = trimmed.toLowerCase();
+  const prefix = label.toLowerCase();
+  if (lower === prefix || lower.startsWith(`${prefix} `) || lower.startsWith(`${prefix}:`)) {
+    return trimmed;
+  }
+  return `${label}: ${trimmed}`;
+}
+
 /** The kinds the ledger can be filtered by, in the stat tiles' order. */
 export const KIND_ORDER: RecordKind[] = ["office_bearer", "result", "volunteer", "completed", "attended", "venture_completed", "taught", "proof_task"];
 

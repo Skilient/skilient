@@ -35,14 +35,14 @@ export function SocietyImagesForm({ societyId }: { societyId: string }) {
       {error ? <FormAlert>{error}</FormAlert> : null}
       {done ? <FormAlert tone="success">Saved.</FormAlert> : null}
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="flex flex-col gap-1.5">
+        <div className="flex min-w-0 flex-col gap-1.5">
           <Label htmlFor={`${id}-logo`}>Logo</Label>
-          <input id={`${id}-logo`} name="logo" type="file" accept="image/jpeg,image/png,image/webp" className="text-body-sm" />
+          <input id={`${id}-logo`} name="logo" type="file" accept="image/jpeg,image/png,image/webp" className="w-full max-w-full text-body-sm" />
           <HelperText>Square works best.</HelperText>
         </div>
-        <div className="flex flex-col gap-1.5">
+        <div className="flex min-w-0 flex-col gap-1.5">
           <Label htmlFor={`${id}-cover`}>Cover</Label>
-          <input id={`${id}-cover`} name="cover" type="file" accept="image/jpeg,image/png,image/webp" className="text-body-sm" />
+          <input id={`${id}-cover`} name="cover" type="file" accept="image/jpeg,image/png,image/webp" className="w-full max-w-full text-body-sm" />
           <HelperText>Wide, at least 1200 px across.</HelperText>
         </div>
       </div>

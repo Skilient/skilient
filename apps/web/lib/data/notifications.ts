@@ -13,6 +13,7 @@ import { publicImageUrl } from "@/lib/storage";
 export interface NotificationItem {
   id: string;
   type: string;
+  category: string;
   text: string;
   href: string;
   actorName: string | null;
@@ -39,6 +40,11 @@ function parseData(json: string): Record<string, unknown> {
   }
 }
 
+export async function getUnreadNotificationCount(): Promise<number> {
+  const r = await (await notify()).unreadCount({});
+  return r.count;
+}
+
 export async function getNotifications(before: string | null = null): Promise<NotificationItem[]> {
   const r = await (await notify()).myNotifications({ before: before ?? "", limit: PAGE_SIZE });
   const todayKey = dayKey.format(new Date());
@@ -54,6 +60,7 @@ export async function getNotifications(before: string | null = null): Promise<No
     return {
       id: n.id,
       type: n.type,
+      category: n.category,
       text: d.text,
       href: d.href,
       actorName: n.actorName || null,

@@ -44,7 +44,7 @@ export function NotificationBell({ userId }: { userId: string }) {
       {count > 0 ? (
         <span
           aria-hidden
-          className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-[11px] leading-4 font-semibold text-text-on-primary"
+          className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-[0.7333rem] leading-4 font-semibold text-text-on-primary"
           data-testid="notification-count"
         >
           {count > 99 ? "99+" : count}

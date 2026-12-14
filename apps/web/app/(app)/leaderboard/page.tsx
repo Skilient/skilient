@@ -1,10 +1,13 @@
 import type { Metadata, Route } from "next";
 import Link from "next/link";
-import { Avatar, Button, EmptyState, TierBadge } from "@/components/ui";
+import { LeaderboardInteractiveBoard } from "@/components/ranking/leaderboard-modal";
+import { LeaderboardPlace, MIN_RANKED_FOR_BOARD } from "@/components/ranking/leaderboard-place";
+import { Button, EmptyState } from "@/components/ui";
 import { controlBase } from "@/components/ui/field";
+import { getCurrentUser } from "@/lib/auth/current-user";
 import { cn } from "@/lib/cn";
-import { BOARD_PAGE, getLeaderboard, getLeaderboardFilters, getLeaderboardMe, type BoardFilters, type BoardMe } from "@/lib/data/ranking";
-import { SCOPE_LABELS, weeklyChangeLabel, points, type Scope } from "@/lib/ranking/labels";
+import { BOARD_PAGE, getLeaderboard, getLeaderboardFilters, getLeaderboardMe, type BoardFilters } from "@/lib/data/ranking";
+import { SCOPE_LABELS, type Scope } from "@/lib/ranking/labels";
 
 export const metadata: Metadata = { title: "Leaderboard" };
 
@@ -39,10 +42,12 @@ function href(f: BoardFilters, patch: Partial<BoardFilters>): Route {
  */
 export default async function LeaderboardPage({ searchParams }: PageProps<"/leaderboard">) {
   const f = parse(await searchParams);
-  const [rows, me, filters] = await Promise.all([getLeaderboard(f), getLeaderboardMe(f), getLeaderboardFilters()]);
+  const [rows, me, filters, user] = await Promise.all([getLeaderboard(f), getLeaderboardMe(f), getLeaderboardFilters(), getCurrentUser()]);
   const last = rows.at(-1);
+  const smallBoard = me.size < MIN_RANKED_FOR_BOARD;
+  const hasFilters = Boolean(f.department || f.batch);
   return (
-    <main className="mx-auto flex w-full max-w-[760px] flex-col gap-5 px-[var(--page-gutter)] py-8">
+    <main className="mx-auto flex w-full max-w-[760px] min-w-0 flex-col gap-5 px-[var(--page-gutter)] py-8">
       <div>
         <h1 className="font-display text-h1">Leaderboard</h1>
         <p className="mt-1 text-body text-text-secondary">
@@ -54,18 +59,18 @@ export default async function LeaderboardPage({ searchParams }: PageProps<"/lead
         </p>
       </div>
 
-      <MyPlace me={me} />
+      <LeaderboardPlace me={me} scope={f.scope} universityName={user?.universityName ?? null} hasFilters={hasFilters} />
 
-      <nav aria-label="Leaderboard scope" className="border-b border-border-default">
-        <ul className="-mb-px flex gap-1">
+      <nav aria-label="Leaderboard scope" className="max-w-full">
+        <ul className="flex flex-wrap gap-2">
           {(Object.keys(SCOPE_LABELS) as Scope[]).map((s) => (
             <li key={s}>
               <Link
                 href={href({ scope: s, department: null, batch: null, after: 0 }, {})}
                 aria-current={f.scope === s ? "page" : undefined}
                 className={cn(
-                  "inline-flex h-11 items-center border-b-2 px-3 text-body font-semibold",
-                  f.scope === s ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary",
+                  "inline-flex min-h-10 items-center rounded-full px-4 py-1.5 text-body-sm font-semibold whitespace-nowrap transition-all duration-150",
+                  f.scope === s ? "glass-pill-selected" : "glass-pill-unselected",
                 )}
               >
                 {SCOPE_LABELS[s]}
@@ -76,12 +81,17 @@ export default async function LeaderboardPage({ searchParams }: PageProps<"/lead
       </nav>
 
       {f.scope === "university" ? (
-        <form method="get" action="/leaderboard" className="flex flex-wrap items-end gap-3" aria-label="Filter the university board">
-          <div className="flex min-w-[180px] flex-1 flex-col gap-1">
+        <form
+          method="get"
+          action="/leaderboard"
+          className="glass-panel flex flex-wrap items-end gap-3 p-4"
+          aria-label="Filter the university board"
+        >
+          <div className="flex min-w-0 flex-1 basis-44 flex-col gap-1">
             <label htmlFor="lb-department" className="text-body-sm font-semibold">
               Department
             </label>
-            <select id="lb-department" name="department" defaultValue={f.department ?? ""} className={cn(controlBase, "h-10")}>
+            <select id="lb-department" name="department" defaultValue={f.department ?? ""} className={cn(controlBase, "min-h-10 py-1.5")}>
               <option value="">All departments</option>
               {filters.departments.map((d) => (
                 <option key={d} value={d}>
@@ -90,11 +100,11 @@ export default async function LeaderboardPage({ searchParams }: PageProps<"/lead
               ))}
             </select>
           </div>
-          <div className="flex min-w-[140px] flex-col gap-1">
+          <div className="flex min-w-0 basis-32 flex-col gap-1">
             <label htmlFor="lb-batch" className="text-body-sm font-semibold">
               Batch
             </label>
-            <select id="lb-batch" name="batch" defaultValue={f.batch ? String(f.batch) : ""} className={cn(controlBase, "h-10")}>
+            <select id="lb-batch" name="batch" defaultValue={f.batch ? String(f.batch) : ""} className={cn(controlBase, "min-h-10 py-1.5")}>
               <option value="">All batches</option>
               {filters.batches.map((b) => (
                 <option key={b} value={b}>
@@ -114,64 +124,14 @@ export default async function LeaderboardPage({ searchParams }: PageProps<"/lead
         </form>
       ) : null}
 
-      {rows.length ? (
-        <div className="overflow-x-auto rounded-lg border border-border-default bg-bg-surface">
-          <table className="w-full text-left text-body-sm" data-testid="leaderboard">
-            <caption className="sr-only">
-              {SCOPE_LABELS[f.scope]} leaderboard{f.department ? `, ${f.department}` : ""}
-              {f.batch ? `, batch ${f.batch}` : ""}
-            </caption>
-            <thead className="border-b border-border-default bg-bg-subtle text-caption text-text-secondary">
-              <tr>
-                <th scope="col" className="w-16 px-3 py-2 font-semibold">
-                  Rank
-                </th>
-                <th scope="col" className="px-3 py-2 font-semibold">
-                  Student
-                </th>
-                <th scope="col" className="w-24 px-3 py-2 text-right font-semibold">
-                  This week
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border-muted">
-              {rows.map((r) => {
-                const change = weeklyChangeLabel(r.weeklyChange);
-                return (
-                  <tr key={r.position} data-testid="leaderboard-row" className={r.isMe ? "bg-bg-subtle" : undefined}>
-                    <td className="px-3 py-2 align-middle text-h4 tabular-nums">{r.rank}</td>
-                    <td className="px-3 py-2 align-middle">
-                      <div className="flex min-w-0 items-center gap-3">
-                        <Avatar name={r.name} src={r.avatarUrl} size="sm" />
-                        <div className="min-w-0">
-                          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                            {r.username ? (
-                              <Link href={`/profile/${r.username}` as Route} className="font-semibold underline-offset-4 hover:underline">
-                                {r.name}
-                              </Link>
-                            ) : (
-                              <span className="font-semibold">{r.name}</span>
-                            )}
-                            {r.isMe ? <span className="text-text-secondary">(you)</span> : null}
-                            {r.tier ? <TierBadge tier={r.tier} /> : null}
-                          </p>
-                          <p className="truncate text-caption text-text-secondary">
-                            {r.username ? `@${r.username}` : ""}
-                            {r.university ? ` · ${r.university}` : ""}
-                          </p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-3 py-2 text-right align-middle tabular-nums">
-                      <span aria-hidden>{change.text}</span>
-                      <span className="sr-only">{change.sr}</span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+      {smallBoard ? null : rows.length ? (
+        <LeaderboardInteractiveBoard
+          rows={rows}
+          me={me}
+          scopeLabel={SCOPE_LABELS[f.scope]}
+          universityName={user?.universityName ?? null}
+          caption={`${SCOPE_LABELS[f.scope]} leaderboard${f.department ? `, ${f.department}` : ""}${f.batch ? `, batch ${f.batch}` : ""}`}
+        />
       ) : (
         <EmptyState
           title={f.after ? "That's everyone" : "No one on this board yet"}
@@ -182,65 +142,22 @@ export default async function LeaderboardPage({ searchParams }: PageProps<"/lead
           }
         />
       )}
-      <div className="flex flex-wrap justify-between gap-3">
-        {f.after ? (
-          <Link href={href(f, { after: Math.max(0, f.after - BOARD_PAGE) })} className="text-body-sm font-semibold underline underline-offset-4">
-            Previous {BOARD_PAGE}
-          </Link>
-        ) : (
-          <span />
-        )}
-        {rows.length === BOARD_PAGE && last ? (
-          <Link href={href(f, { after: last.position })} className="text-body-sm font-semibold underline underline-offset-4">
-            Next {BOARD_PAGE}
-          </Link>
-        ) : null}
-      </div>
+      {smallBoard ? null : (
+        <div className="flex flex-wrap justify-between gap-3">
+          {f.after ? (
+            <Link href={href(f, { after: Math.max(0, f.after - BOARD_PAGE) })} className="text-body-sm font-semibold underline underline-offset-4">
+              Previous {BOARD_PAGE}
+            </Link>
+          ) : (
+            <span />
+          )}
+          {rows.length === BOARD_PAGE && last ? (
+            <Link href={href(f, { after: last.position })} className="text-body-sm font-semibold underline underline-offset-4">
+              Next {BOARD_PAGE}
+            </Link>
+          ) : null}
+        </div>
+      )}
     </main>
-  );
-}
-
-function MyPlace({ me }: { me: BoardMe }) {
-  if (me.optedOut) {
-    return (
-      <p className="rounded-lg border border-border-default bg-bg-surface px-4 py-3 text-body-sm" data-testid="my-place">
-        You&rsquo;ve left the leaderboards. Your tier still shows on your profile.{" "}
-        <Link href="/settings/privacy" className="font-semibold underline underline-offset-4">
-          Show me again
-        </Link>
-      </p>
-    );
-  }
-  if (!me.ranked) {
-    return (
-      <p className="rounded-lg border border-border-default bg-bg-surface px-4 py-3 text-body-sm" data-testid="my-place">
-        <span className="font-semibold">Not ranked yet.</span> Log a contribution on a venture and ask a teammate to confirm it; you&rsquo;re
-        ranked from the next nightly run.{" "}
-        <Link href="/me/score" className="underline underline-offset-4">
-          Your score
-        </Link>
-      </p>
-    );
-  }
-  const change = weeklyChangeLabel(me.weeklyChange);
-  return (
-    <section
-      aria-label="Your place"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border-strong bg-bg-surface px-4 py-3"
-      data-testid="my-place"
-    >
-      <div className="flex flex-wrap items-center gap-3">
-        <p className="text-h3 tabular-nums">{me.rank ? `#${me.rank}` : "–"}</p>
-        <p className="text-body-sm text-text-secondary">of {me.size} on this board</p>
-        {me.tier ? <TierBadge tier={me.tier} /> : null}
-        <p className="text-body-sm tabular-nums">
-          <span aria-hidden>{change.text}</span>
-          <span className="sr-only">{change.sr}</span>
-        </p>
-      </div>
-      <Link href="/me/score" className="text-body-sm font-semibold underline underline-offset-4">
-        {points(me.total)} points: see how
-      </Link>
-    </section>
   );
 }

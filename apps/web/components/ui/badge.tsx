@@ -6,18 +6,18 @@ export type BadgeTone = "neutral" | "primary" | "accent" | "verified" | "success
 
 /** Status tags are square-cornered with a tint (the brief §3); never the tier or the chip shape. */
 const tones: Record<BadgeTone, string> = {
-  neutral: "border-border-default bg-bg-subtle text-text-secondary",
-  primary: "border-transparent bg-primary-subtle text-text-primary",
-  accent: "border-transparent bg-accent text-text-on-accent",
-  verified: "border-verified bg-verified-subtle text-verified",
-  success: "border-success/50 text-text-primary",
-  warning: "border-warning/50 text-text-primary",
-  error: "border-error/60 text-text-error",
-  info: "border-info/50 text-text-primary",
+  neutral: "border-[var(--glass-border)] bg-[var(--unselected-bg)] text-text-secondary",
+  primary: "border-primary/40 bg-primary/15 text-text-primary",
+  accent: "border-accent/50 bg-accent text-text-on-accent",
+  verified: "border-verified/50 bg-verified/15 text-verified",
+  success: "border-success/40 bg-success/15 text-text-primary",
+  warning: "border-warning/40 bg-warning/15 text-text-primary",
+  error: "border-error/50 bg-error/15 text-text-error",
+  info: "border-info/40 bg-info/15 text-text-primary",
 };
 
 // Status badges always carry an icon: never colour alone (PRD 9.5). Text stays on
-// text tokens; the tone lives in the border and icon so every pair passes 4.5:1.
+// text tokens; the tone lives in the border, tint and icon so every pair passes 4.5:1.
 const icons: Partial<Record<BadgeTone, ReactNode>> = {
   verified: <SealCheck aria-hidden weight="fill" className="size-3.5" />,
   success: <CheckCircle aria-hidden weight="bold" className="size-3.5 text-success" />,
@@ -35,7 +35,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex h-6 items-center gap-1 rounded-sm border px-2 text-caption font-semibold whitespace-nowrap",
+        "inline-flex min-h-6 max-w-full items-center gap-1 rounded-sm border px-2 py-0.5 text-caption font-semibold whitespace-nowrap backdrop-blur-sm",
         tones[tone],
         className,
       )}

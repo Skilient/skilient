@@ -115,9 +115,17 @@ export function pkr(n: number): string {
   return `PKR ${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}`;
 }
 
-/** Default officer term for the invite form: today to a year from today (YYYY-MM-DD). */
+/**
+ * Default officer term for the invite form: the current/upcoming academic year,
+ * Sept 1 – June 30 (YYYY-MM-DD, UX-137).
+ */
 export function defaultTerm(now: Date = new Date()): { start: string; end: string } {
-  const end = new Date(now.getTime());
-  end.setFullYear(end.getFullYear() + 1);
-  return { start: now.toISOString().slice(0, 10), end: end.toISOString().slice(0, 10) };
+  const year = now.getUTCFullYear();
+  const month = now.getUTCMonth() + 1; // 1–12
+  // Jan–Jun: still in the academic year that started last September; Jul–Dec: starts this September.
+  const startYear = month <= 6 ? year - 1 : year;
+  return {
+    start: `${startYear}-09-01`,
+    end: `${startYear + 1}-06-30`,
+  };
 }

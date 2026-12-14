@@ -52,14 +52,34 @@ export default async function TaskReviewPage({ params }: PageProps<"/me/tasks/re
           {r.task.title}
         </h2>
         <p className="text-body whitespace-pre-line">{r.task.brief}</p>
+        <p className="text-body-sm text-text-secondary">
+          Open the repository and read the code against each checklist item below; confirm if every item is met, or send it back with a note.
+        </p>
         {r.repo ? (
-          <p className="text-body-sm">
-            Repository:{" "}
-            <a href={`https://github.com/${r.repo}`} className="font-mono underline underline-offset-4" target="_blank" rel="noreferrer noopener" data-testid="review-repo">
-              {r.repo}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-body-sm">
+            <span>
+              Repository:{" "}
+              <a
+                href={`https://github.com/${r.repo}`}
+                className="font-mono font-semibold underline underline-offset-4"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="review-repo"
+              >
+                {r.repo}
+              </a>
+            </span>
+            <a
+              href={`https://github.com/${r.repo}/commits${r.startedAt ? `?since=${r.startedAt.slice(0, 10)}` : ""}`}
+              className="font-semibold underline underline-offset-4"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="review-commits"
+            >
+              {r.startedLabel ? `View commits since ${r.startedLabel}` : "View commits"}
             </a>
-            {r.submittedLabel ? <span className="text-text-secondary"> · submitted {r.submittedLabel}</span> : null}
-          </p>
+            {r.submittedLabel ? <span className="text-text-secondary">Submitted {r.submittedLabel}</span> : null}
+          </div>
         ) : null}
       </section>
 

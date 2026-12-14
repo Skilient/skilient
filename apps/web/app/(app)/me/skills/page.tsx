@@ -2,13 +2,14 @@ import { GithubLogo, LockSimple, Sparkle } from "@phosphor-icons/react/dist/ssr"
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ClaimedSkillsEditor } from "@/components/skills/claimed-skills-editor";
 import { HeldNotice } from "@/components/skills/held-notice";
 import { SkillList } from "@/components/skills/skill-list";
 import { Button, EmptyState } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { getGithubOverview } from "@/lib/data/github";
 import { getClaimedSkills } from "@/lib/data/me";
-import { getHeldCount, getProfileSkills } from "@/lib/data/skills";
+import { getHeldCount, getProfileSkills, listTaxonomy } from "@/lib/data/skills";
 
 export const metadata: Metadata = { title: "Your skills" };
 
@@ -20,21 +21,30 @@ export const metadata: Metadata = { title: "Your skills" };
 export default async function MySkillsPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/signin?next=/me/skills");
-  const [skills, claimed, { account, sync }, held] = await Promise.all([
+  const [skills, claimed, taxonomy, { account, sync }, held] = await Promise.all([
     getProfileSkills(user.id, true),
     getClaimedSkills(user.id),
+    listTaxonomy(),
     getGithubOverview(user.id, false),
     getHeldCount(user.id),
   ]);
+  const verifiedIds = new Set(skills.map((s) => s.id));
+  const claimableOptions = taxonomy.filter((s) => !verifiedIds.has(s.id)).map((s) => ({ id: s.id, name: s.name }));
   const syncing = sync?.status === "queued" || sync?.status === "running";
   const firstName = user.fullName.split(/\s+/)[0] ?? user.fullName;
 
   return (
-    <main className="mx-auto flex w-full max-w-[680px] flex-col gap-6 px-[var(--page-gutter)] py-8">
+    <main className="mx-auto flex w-full max-w-[680px] min-w-0 flex-col gap-6 px-[var(--page-gutter)] py-8">
       <div>
         <h1 className="font-display text-h1">Your skills</h1>
         <p className="mt-1 text-body text-text-secondary">
-          Levels come from your own work, never from what you say. Tap a skill to see its evidence and what the next level needs.
+          Levels come from your own work, never from what you say. Tap any skill to see its evidence and next step.
+        </p>
+        <p className="mt-2 text-caption text-text-secondary" data-testid="skill-levels-legend">
+          <strong className="font-mono text-text-primary">L1</strong> in your repos ·{" "}
+          <strong className="font-mono text-text-primary">L2</strong> authored code ·{" "}
+          <strong className="font-mono text-text-primary">L3</strong> corroborated (teammate-confirmed or merged PR) ·{" "}
+          <strong className="font-mono text-text-primary">L4</strong> vouched for or code-checked
         </p>
       </div>
 
@@ -70,12 +80,12 @@ export default async function MySkillsPage() {
         />
       )}
 
-      {claimed.length ? (
-        <section aria-labelledby="claimed-h" className="flex flex-col gap-2 rounded-lg border border-border-default bg-bg-surface p-4" data-testid="claimed-skills">
-          <h2 id="claimed-h" className="flex items-center gap-2 text-h4">
-            <LockSimple aria-hidden weight="bold" className="size-4" /> Claimed, not yet proved
-          </h2>
-          <p className="text-body-sm text-text-secondary">Only you see these. They earn no points until your work verifies them.</p>
+      <section aria-labelledby="claimed-h" className="flex flex-col gap-3 rounded-lg border border-border-default bg-bg-surface p-4" data-testid="claimed-skills">
+        <h2 id="claimed-h" className="flex items-center gap-2 text-h4">
+          <LockSimple aria-hidden weight="bold" className="size-4" /> Claimed, not yet proved
+        </h2>
+        <p className="text-body-sm text-text-secondary">Only you see these. They earn no points until your work verifies them.</p>
+        {claimed.length ? (
           <ul className="flex flex-wrap gap-2">
             {claimed.map((s) => (
               <li key={s.id} className="rounded-full border border-dashed border-border-strong px-3 py-1 text-body-sm">
@@ -83,8 +93,9 @@ export default async function MySkillsPage() {
               </li>
             ))}
           </ul>
-        </section>
-      ) : null}
+        ) : null}
+        <ClaimedSkillsEditor options={claimableOptions} initial={claimed.map((s) => s.id)} />
+      </section>
     </main>
   );
 }

@@ -12,6 +12,27 @@ import { categoryLabel, SOCIETY_CATEGORIES } from "@/lib/societies/constants";
 
 const STEPS = ["Name", "About", "Proof", "Review"];
 const MAX = 5 * 1024 * 1024;
+const ALLOWED_LOGO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const ALLOWED_LOGO_EXT = /\.(jpe?g|png|webp)$/i;
+const ALLOWED_PROOF_TYPES = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp"]);
+const ALLOWED_PROOF_EXT = /\.(pdf|jpe?g|png|webp)$/i;
+
+/** Immediate client-side check for society logo selection (UX-067). Server re-validates on upload. */
+export function validateSocietyLogo(file: File | null): string | null {
+  if (!file) return null;
+  const typeOk = file.type ? ALLOWED_LOGO_TYPES.has(file.type) : ALLOWED_LOGO_EXT.test(file.name);
+  if (!typeOk) return "Use a JPEG, PNG or WebP image for the logo.";
+  if (file.size > MAX) return "Images can be up to 5 MB.";
+  return null;
+}
+
+export function validateSocietyProof(file: File | null): string | null {
+  if (!file) return null;
+  const typeOk = file.type ? ALLOWED_PROOF_TYPES.has(file.type) : ALLOWED_PROOF_EXT.test(file.name);
+  if (!typeOk) return "Use a PDF, JPEG, PNG or WebP file.";
+  if (file.size > MAX) return "Files can be up to 5 MB.";
+  return null;
+}
 
 /**
  * Request a society (PRD 5.31): four steps, the remaining work always said. The name is checked live
@@ -57,11 +78,13 @@ export function RequestStepper({ reviewDays }: { reviewDays: number }) {
     }
     if (i === 1) {
       if (about.trim().length < 20) e.about = "Write at least 20 characters about the society.";
-      if (logo && logo.size > MAX) e.logo = "Images can be up to 5 MB.";
+      const logoErr = validateSocietyLogo(logo);
+      if (logoErr) e.logo = logoErr;
     }
     if (i === 2) {
       if (!proof && !proofUrl.trim()) e.proof = "Add a proof document or an official link.";
-      if (proof && proof.size > MAX) e.proof = "Files can be up to 5 MB.";
+      const proofErr = validateSocietyProof(proof);
+      if (proofErr) e.proof = proofErr;
       if (proofUrl.trim() && !/^https:\/\/\S+$/.test(proofUrl.trim())) e.proofUrl = "Use a full https:// link.";
       if (!bearer) e.bearer = "Confirm that you are an office bearer of this society.";
     }
@@ -151,7 +174,25 @@ export function RequestStepper({ reviewDays }: { reviewDays: number }) {
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${id}-logo`}>Logo (optional)</Label>
-            <input id={`${id}-logo`} type="file" accept="image/jpeg,image/png,image/webp" className="text-body-sm" onChange={(e) => setLogo(e.target.files?.[0] ?? null)} />
+            <input
+              id={`${id}-logo`}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="text-body-sm"
+              aria-invalid={Boolean(errors.logo)}
+              data-testid="logo-file"
+              onChange={(e) => {
+                const file = e.target.files?.[0] ?? null;
+                setLogo(file);
+                const err = validateSocietyLogo(file);
+                setErrors((prev) => {
+                  const next = { ...prev };
+                  if (err) next.logo = err;
+                  else delete next.logo;
+                  return next;
+                });
+              }}
+            />
             {errors.logo ? <FieldError>{errors.logo}</FieldError> : <HelperText>JPEG, PNG or WebP up to 5 MB. You can add it later.</HelperText>}
           </div>
         </fieldset>
@@ -171,7 +212,18 @@ export function RequestStepper({ reviewDays }: { reviewDays: number }) {
               type="file"
               accept="application/pdf,image/jpeg,image/png,image/webp"
               className="text-body-sm"
-              onChange={(e) => setProof(e.target.files?.[0] ?? null)}
+              aria-invalid={Boolean(errors.proof)}
+              onChange={(e) => {
+                const file = e.target.files?.[0] ?? null;
+                setProof(file);
+                const err = validateSocietyProof(file);
+                setErrors((prev) => {
+                  const next = { ...prev };
+                  if (err) next.proof = err;
+                  else delete next.proof;
+                  return next;
+                });
+              }}
               data-testid="proof-file"
             />
             {errors.proof ? <FieldError>{errors.proof}</FieldError> : <HelperText>PDF or image, up to 5 MB.</HelperText>}

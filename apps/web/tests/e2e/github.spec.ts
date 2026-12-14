@@ -78,6 +78,8 @@ test.describe("GitHub connection @slice-c", () => {
 
     const exclude = page.getByRole("switch", { name: "club/website" });
     await exclude.click();
+    await expect(page.getByTestId("exclude-repo-dialog")).toBeVisible();
+    await page.getByTestId("confirm-dialog-confirm").click();
     await expect(page.getByText("Excluded")).toBeVisible();
     // The switch flips at once and stays disabled until the save finishes; reload after that.
     await expect(exclude).toBeEnabled();

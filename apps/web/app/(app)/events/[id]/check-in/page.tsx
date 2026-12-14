@@ -49,7 +49,7 @@ export default async function CheckinPage({ params }: PageProps<"/events/[id]/ch
   if (e.status === "draft" || e.status === "cancelled") notFound();
   const head = await getHeadcount(id, null);
   return (
-    <main className="mx-auto flex w-full max-w-page flex-col gap-6 px-[var(--page-gutter)] py-6">
+    <main className="mx-auto flex w-full max-w-page flex-col gap-4 px-[var(--page-gutter)] py-4 sm:gap-6 sm:py-6">
       <Link href={(e.officer ? `/events/${id}/manage` : `/events/${id}`) as Route} className="inline-flex items-center gap-1 text-body-sm font-semibold underline-offset-4 hover:underline">
         <ArrowLeft aria-hidden weight="bold" className="size-4" />
         {e.title}

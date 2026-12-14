@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { UnsavedChangesProvider } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import type { LookingFor, Visibility } from "@/lib/profile/options";
 import { publicImageUrl } from "@/lib/storage";
@@ -48,25 +49,27 @@ export default async function ProfileSettingsPage() {
           We couldn&apos;t load your profile. Refresh to try again.
         </p>
       ) : (
-        <ProfileSettingsForm
-          departments={departments}
-          universityName={user.universityName}
-          avatarUrl={publicImageUrl("avatars", p.avatar_path)}
-          coverUrl={publicImageUrl("covers", p.cover_path)}
-          values={{
-            fullName: p.full_name,
-            username: p.username,
-            bio: p.bio,
-            department: p.department,
-            programme: p.programme,
-            graduationYear: p.graduation_year,
-            campus: p.campus,
-            visibility: p.visibility as Visibility,
-            recruiterVisible: p.recruiter_visible,
-            recruiterPortal: (await getPortals()).recruiter,
-            lookingFor: p.looking_for as LookingFor[],
-          }}
-        />
+        <UnsavedChangesProvider showBanner={false}>
+          <ProfileSettingsForm
+            departments={departments}
+            universityName={user.universityName}
+            avatarUrl={publicImageUrl("avatars", p.avatar_path)}
+            coverUrl={publicImageUrl("covers", p.cover_path)}
+            values={{
+              fullName: p.full_name,
+              username: p.username,
+              bio: p.bio,
+              department: p.department,
+              programme: p.programme,
+              graduationYear: p.graduation_year,
+              campus: p.campus,
+              visibility: p.visibility as Visibility,
+              recruiterVisible: p.recruiter_visible,
+              recruiterPortal: (await getPortals()).recruiter,
+              lookingFor: p.looking_for as LookingFor[],
+            }}
+          />
+        </UnsavedChangesProvider>
       )}
     </main>
   );

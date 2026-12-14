@@ -40,6 +40,10 @@
     "p95Ms": 60,
     "dbTrips": 1
   },
+  "skilient.identity.v1.IdentityService/ListSessions": {
+    "p95Ms": 30,
+    "dbTrips": 1
+  },
   "skilient.identity.v1.IdentityService/SignUp": {
     "p95Ms": 250,
     "dbTrips": 8
@@ -429,6 +433,10 @@
     "dbTrips": 6
   },
   "skilient.content.v1.ContentService/PostCards": {
+    "p95Ms": 60,
+    "dbTrips": 1
+  },
+  "skilient.content.v1.ContentService/PublicPost": {
     "p95Ms": 60,
     "dbTrips": 1
   },
@@ -2938,6 +2946,10 @@
   "skilient.work.v1.WorkService/ClaimedSkills": {
     "p95Ms": 40,
     "dbTrips": 1
+  },
+  "skilient.work.v1.WorkService/SetClaimedSkills": {
+    "p95Ms": 80,
+    "dbTrips": 4
   },
   "skilient.work.v1.WorkService/MyContributions": {
     "p95Ms": 80,

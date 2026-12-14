@@ -37,4 +37,29 @@ describe("design tokens", () => {
       expect(classic[name], name).toBeDefined();
     }
   });
+
+  it("defines the Liquid Glass & energetic accent tokens in both light and dark", () => {
+    const contractTokens = [
+      "--accent-gradient",
+      "--accent-glow",
+      "--glass-bg",
+      "--glass-bg-elevated",
+      "--glass-bg-subtle",
+      "--glass-border",
+      "--glass-border-hover",
+      "--glass-specular",
+      "--glass-shadow",
+      "--selected-bg",
+      "--selected-solid",
+      "--selected-border",
+      "--selected-text",
+      "--unselected-bg",
+      "--unselected-border",
+      "--unselected-text",
+    ];
+    for (const name of contractTokens) {
+      expect(light[name], `light ${name}`).toBeDefined();
+      expect(dark[name], `dark ${name}`).toBeDefined();
+    }
+  });
 });

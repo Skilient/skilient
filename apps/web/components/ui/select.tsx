@@ -14,7 +14,7 @@ export const SelectTrigger = forwardRef<HTMLButtonElement, ComponentPropsWithout
     return (
       <SelectPrimitive.Trigger
         ref={ref}
-        className={cn(controlBase, "flex h-12 items-center justify-between gap-2 text-left data-[placeholder]:text-text-secondary", className)}
+        className={cn(controlBase, "flex min-h-12 items-center justify-between gap-2 py-2 text-left data-[placeholder]:text-text-secondary", className)}
         {...props}
       >
         {children}

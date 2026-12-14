@@ -98,6 +98,19 @@ describeTransports(
         expect(h.json<{ checked_in: number }>(await community().eventHeadcount({ eventId }, h.read(officer.token))).checked_in).toBe(1);
         const amber = h.json<{ result: string; first_at: string }>(await community().checkInScan({ eventId, payload: ticket.payload }, h.as(officer.token)));
         expect(amber.result).toBe("amber");
+        // Printed 8-character ticket code is accepted too (UX-016): already checked in returns amber, waitlisted returns red, unknown returns red.
+        const secondTicket = h.json<{ code: string }>(await community().eventTicket({ eventId }, h.read(second.token)));
+        expect(secondTicket.code).toMatch(/^[0-9A-F]{8}$/);
+        expect(secondTicket.code).not.toBe(ticket.code);
+        expect(h.json<{ result: string }>(await community().checkInScan({ eventId, payload: ticket.code.toLowerCase() }, h.as(officer.token))).result).toBe("amber");
+        expect(h.json<{ result: string; message: string }>(await community().checkInScan({ eventId, payload: secondTicket.code }, h.as(officer.token)))).toMatchObject({
+          result: "red",
+          message: "This ticket isn't confirmed (waitlisted).",
+        });
+        expect(h.json<{ result: string; message: string }>(await community().checkInScan({ eventId, payload: "DEADBEEF" }, h.as(officer.token)))).toMatchObject({
+          result: "red",
+          message: "Not registered for this event.",
+        });
         expect(h.json<{ result: string }>(await community().checkInScan({ eventId, payload: `${ticket.payload.slice(0, -4)}0000` }, h.as(officer.token))).result).toBe("red");
         expect(await reason(community().checkInScan({ eventId, payload: ticket.payload }, h.as(second.token)))).toBe("event_not_found");
         const walkIn = h.json<{ result: string; claim: boolean }>(await community().checkInEmail({ eventId, email: `walkin-${Date.now()}@nutech-contract.test` }, h.as(officer.token)));
@@ -143,6 +156,23 @@ describeTransports(
         await community().submitEventFeedback({ eventId, rating: 5 }, h.as(first.token));
         expect(h.json<{ feedback_open: boolean }>(await community().eventPage({ eventId }, h.read(first.token))).feedback_open).toBe(false);
         expect(h.json<{ upcoming: unknown[]; past: { id: string }[] }>(await community().myTickets({}, h.read(first.token))).past.map((x) => x.id)).toEqual([eventId]);
+        await drain(w);
+      });
+
+      it("printed 8-character ticket code checks in a confirmed attendee directly (UX-016)", async () => {
+        const officer = await h.onboarded("Zain Officer");
+        const attendee = await h.onboarded(unique("Hira Attendee"));
+        const s = await h.society(officer);
+        const { eventId, ticketId } = await h.event(officer, s.id, { title: unique("Printed code door"), seats: 5, startsIn: 3600_000 });
+        await community().registerEvent({ eventId, ticketTypeId: ticketId, answersJson: "[]" }, h.as(attendee.token));
+        const ticket = h.json<{ code: string; name: string }>(await community().eventTicket({ eventId }, h.read(attendee.token)));
+        expect(ticket.code).toMatch(/^[0-9A-F]{8}$/);
+        const spaced = `${ticket.code.slice(0, 4)}-${ticket.code.slice(4)}`.toLowerCase();
+        const green = h.json<{ result: string; name: string }>(await community().checkInScan({ eventId, payload: spaced }, h.as(officer.token)));
+        expect(green).toMatchObject({ result: "green", name: ticket.name });
+        const amber = h.json<{ result: string }>(await community().checkInScan({ eventId, payload: ticket.code }, h.as(officer.token)));
+        expect(amber.result).toBe("amber");
+        expect(h.json<{ checked_in: number }>(await community().eventHeadcount({ eventId }, h.read(officer.token))).checked_in).toBe(1);
         await drain(w);
       });
 

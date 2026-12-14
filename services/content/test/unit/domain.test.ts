@@ -4,7 +4,8 @@
  */
 import { describe, expect, it } from "vitest";
 import { resolveConfig } from "../../src/domain/config";
-import { computeStage, inSeedAudience, orderFeed, parseCursor, quality, score, scorePool, type FeedPost, type Reader } from "../../src/domain/feed";
+import { computeStage, inSeedAudience, orderFeed, parseCursor, quality, score, scorePool, selectFeedCandidates, type FeedPost, type Reader } from "../../src/domain/feed";
+import { validatePostBody } from "../../src/domain/posts";
 import { checkUrl, isPrivateAddress, PreviewRefused } from "../../src/domain/links/ssrf";
 import { extractLink, urlHash } from "../../src/domain/links/url";
 import { chooseDimension, responseWeight } from "../../src/domain/survey";
@@ -107,8 +108,31 @@ describe("feed", () => {
     expect(s({ audience: "global", answers: 10, positives: 6 })).toBe("global_boost");
     expect(s({ audience: "university", answers: 10, positives: 9 })).toBe("full");
     expect(s({ nonfriend_commenters: 3 })).toBe("full");
-    expect(s({ created_at: hoursAgo(1) })).toBe("seed");
+    // UX-103: new posts skip seed-stage gating and enter 'limited' immediately, even with 0 views.
+    expect(s({ created_at: hoursAgo(1) })).toBe("limited");
+    expect(s({ created_at: hoursAgo(0.05), views: 0 })).toBe("limited");
     expect(s({ created_at: hoursAgo(1), views: 30 })).toBe("limited");
+  });
+
+  it("UX-103: new posts (and legacy seed rows) are immediately visible to non-seed students at small universities", () => {
+    const brandNew = post({
+      id: "new-post",
+      stage: "limited",
+      created_at: hoursAgo(0.05),
+      author: { university_id: "u", department_hash: "cs", graduation_year: 2027 },
+    });
+    const legacySeed = post({
+      id: "legacy-seed",
+      stage: "seed",
+      created_at: hoursAgo(0.5),
+      author: { university_id: "u", department_hash: "ee", graduation_year: 2026 },
+    });
+    const outsider = reader({ university_id: "u", department_hash: "bba", graduation_year: 2029 });
+    expect(inSeedAudience(brandNew, outsider)).toBe(false);
+    expect(inSeedAudience(legacySeed, outsider)).toBe(false);
+    const candidates = selectFeedCandidates([brandNew, legacySeed], outsider, now, c);
+    expect(candidates.map((x) => x.id).sort()).toEqual(["legacy-seed", "new-post"]);
+    expect(orderFeed(candidates, [], c)).toHaveLength(2);
   });
 
   it("the two-step pool keeps near posts and the newest and most-discussed halves", () => {
@@ -173,5 +197,29 @@ describe("links", () => {
     for (const ip of ["10.0.0.1", "127.0.0.1", "169.254.169.254", "192.168.1.1", "::1", "fd00::1"]) expect(isPrivateAddress(ip)).toBe(true);
     expect(isPrivateAddress("93.184.216.34")).toBe(false);
     expect(() => checkUrl("http://user:pw@example.test/")).toThrow(PreviewRefused);
+  });
+});
+
+describe("post body and image-only rules", () => {
+  it("allows empty body when at least one image is attached on image-capable post types", () => {
+    expect(validatePostBody("", 1, "general")).toBeNull();
+    expect(validatePostBody("", 4, "invite")).toBeNull();
+    expect(validatePostBody("", 1, "event")).toBeNull();
+    expect(validatePostBody("caption", 1, "general")).toBeNull();
+  });
+
+  it("refuses empty body without images and over-length bodies", () => {
+    expect(validatePostBody("", 0, "general")).toBe("post_empty");
+    expect(validatePostBody("", 0, "poll")).toBe("post_empty");
+    expect(validatePostBody("", 0, "event")).toBe("post_empty");
+    expect(validatePostBody("", 0, "announcement")).toBe("post_empty");
+    expect(validatePostBody("x".repeat(2001), 0, "general")).toBe("post_length");
+    expect(validatePostBody("x".repeat(2001), 2, "general")).toBe("post_length");
+  });
+
+  it("still refuses images on poll and announcement posts", () => {
+    expect(validatePostBody("Question?", 1, "poll")).toBe("images_wrong_type");
+    expect(validatePostBody("", 1, "poll")).toBe("images_wrong_type");
+    expect(validatePostBody("Notice", 1, "announcement")).toBe("images_wrong_type");
   });
 });

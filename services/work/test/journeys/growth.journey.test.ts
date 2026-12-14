@@ -90,6 +90,13 @@ describeTransports(
         await recompute();
         let view = json<{ source: string; steps: { skill_id: string }[] }>(await work().pathView({ role: "devops" }, read(s.token)));
         expect([view.source, view.steps[0]!.skill_id]).toEqual(["starter", "shell"]);
+        // Every starter-path skill has at least one active proof task seeded (UX-015).
+        const missingTasks = await w.work<{ skill_id: string }[]>`
+          select distinct ps.skill_id from work.path_skills ps
+           where not exists (select 1 from work.proof_tasks pt where pt.skill_id = ps.skill_id and pt.active)`;
+        expect(missingTasks).toEqual([]);
+        const expressDrawer = json<{ tasks: { id: string }[] }>(await work().pathSkillDrawer({ skillId: "express", role: "backend" }, read(s.token)));
+        expect(expressDrawer.tasks.length).toBeGreaterThanOrEqual(1);
         // 10 seniors at Shine with 7 DevOps skills at L2, Docker first: the data order.
         const seniors = Array.from({ length: 10 }, () => crypto.randomUUID());
         await w.work`insert into work.members (user_id, role, onboarding_complete) select x, 'student', true from unnest(${seniors}::uuid[]) x`;

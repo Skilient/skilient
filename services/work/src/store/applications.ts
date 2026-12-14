@@ -1,11 +1,23 @@
 import { rateLimit, uuidv7 } from "@skilient/platform";
-import { refused, type RefusalReason } from "../refusals";
+import { refused, refusedWith, type RefusalReason } from "../refusals";
 import { blockedBetween, canViewVenture, requireUser, type Tx } from "./db";
 import { applicationChanged, conversationAllowed, followChanged, inviteChanged, publish } from "./publish";
 import { refreshVentureShell } from "./shell";
 import { addVentureMember, graduateGuard, lockOwnedVenture, MAX_MEMBERS, requireOpen } from "./ventures";
 
 /** Applications, invites, follows and updates, ported from _ventures.sql and _posts.sql (update images). */
+
+/** Days a declined applicant waits before reapplying to the same role or venture (UX-099). */
+export const REAPPLY_COOLDOWN_DAYS = 7;
+export const REAPPLY_COOLDOWN_MS = REAPPLY_COOLDOWN_DAYS * 86_400_000;
+
+/** Human-readable remaining cooldown wait ("7 days", "1 day") from when an application was declined. */
+export function reapplyCooldownWait(decidedAt: Date, now: Date = new Date()): string | null {
+  const remainingMs = decidedAt.getTime() + REAPPLY_COOLDOWN_MS - now.getTime();
+  if (remainingMs <= 0) return null;
+  const days = Math.max(1, Math.ceil(remainingMs / 86_400_000));
+  return `${days} ${days === 1 ? "day" : "days"}`;
+}
 
 /** `apply_to_venture(venture, role, message, answers)`. */
 export async function applyToVenture(tx: Tx, meId: string | null, ventureId: string, roleId: string | null, message: string, answers: string[]): Promise<string> {
@@ -26,6 +38,25 @@ export async function applyToVenture(tx: Tx, meId: string | null, ventureId: str
     const [r] = await tx<{ filled: number; slots: number }[]>`select filled, slots from work.venture_roles where id = ${roleId} and venture_id = ${ventureId}`;
     if (!r) throw refused("role_not_found");
     if (r.filled >= r.slots) throw refused("role_filled");
+  }
+  // Enforce cooldown after a recent decline for the same role (or any role when applying generally; UX-099).
+  const [recentDecline] = roleId
+    ? await tx<{ decided_at: Date }[]>`
+        select decided_at from work.applications
+         where candidate_id = ${me.id} and venture_id = ${ventureId}
+           and (role_id = ${roleId} or role_id is null)
+           and status = 'declined' and decided_at is not null
+           and decided_at > now() - make_interval(days => ${REAPPLY_COOLDOWN_DAYS})
+         order by decided_at desc limit 1`
+    : await tx<{ decided_at: Date }[]>`
+        select decided_at from work.applications
+         where candidate_id = ${me.id} and venture_id = ${ventureId}
+           and status = 'declined' and decided_at is not null
+           and decided_at > now() - make_interval(days => ${REAPPLY_COOLDOWN_DAYS})
+         order by decided_at desc limit 1`;
+  if (recentDecline) {
+    const wait = reapplyCooldownWait(new Date(recentDecline.decided_at));
+    if (wait) throw refusedWith("reapply_cooldown", wait);
   }
   const questions = await tx<{ position: number; body: string }[]>`select position, body from work.venture_questions where venture_id = ${ventureId} order by position`;
   if (answers.length !== questions.length || answers.some((a) => a.trim().length < 1 || a.trim().length > 500)) throw refused("answer_questions");

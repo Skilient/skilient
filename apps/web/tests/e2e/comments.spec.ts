@@ -75,6 +75,7 @@ test.describe("Comments, hide and mute", () => {
     // B deletes her comment: it stays as a placeholder so the reply keeps its context.
     await bPage.reload();
     await bPage.getByTestId("comment").filter({ hasText: "are you coming?" }).getByRole("button", { name: "Delete" }).click();
+    await bPage.getByTestId("confirm-dialog-confirm").click();
     await expect(bPage.getByTestId("comment-deleted")).toBeVisible();
     await expect(bPage.getByTestId("comment").filter({ hasText: "See you there." })).toBeVisible();
 
@@ -83,14 +84,14 @@ test.describe("Comments, hide and mute", () => {
     const bCard = bPage.getByTestId("post").filter({ hasText: text });
     // Not for me, Mute and Report sit in the post's ⋯ menu (phase 14).
     await bCard.getByRole("button", { name: "More for this post" }).click();
-    await bCard.getByRole("button", { name: "Not for me" }).click();
+    await bCard.getByRole("menuitem", { name: "Not for me" }).click();
     await expect(bPage.getByText("Hidden. You'll see fewer posts like this.")).toBeVisible();
     await bPage.getByRole("button", { name: "Undo" }).click();
     await expect(bPage.getByTestId("post").filter({ hasText: text })).toBeVisible();
 
     // Mute takes A's posts out of B's feed, and is undone from Friends → Blocked.
     await bPage.getByTestId("post").filter({ hasText: text }).getByRole("button", { name: "More for this post" }).click();
-    await bPage.getByTestId("post").filter({ hasText: text }).getByRole("button", { name: "Mute Asma" }).click();
+    await bPage.getByTestId("post").filter({ hasText: text }).getByRole("menuitem", { name: "Mute Asma" }).click();
     await expect(bPage.getByText(`You muted ${author.fullName}.`)).toBeVisible();
     await bPage.reload();
     await expect(bPage.getByTestId("post").filter({ hasText: text })).toHaveCount(0);

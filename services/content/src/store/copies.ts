@@ -30,6 +30,7 @@ import type { Tx } from "./db";
 export const COPIES_CONSUMER = "content.copies";
 export const COPY_EVENTS = [
   "user.created",
+  "user.banned",
   "user.deleted",
   "profile.updated",
   "friendship.changed",
@@ -52,6 +53,7 @@ export const COPY_EVENTS = [
 
 const OWNER: Record<(typeof COPY_EVENTS)[number], readonly string[]> = {
   "user.created": ["svc_identity"],
+  "user.banned": ["svc_identity"],
   "user.deleted": ["svc_identity"],
   "profile.updated": ["svc_people"],
   "friendship.changed": ["svc_people"],
@@ -76,6 +78,7 @@ const id = z.uuid();
 const nid = z.uuid().nullable();
 const S = {
   created: z.object({ role: z.enum(["student", "faculty", "recruiter", "university_admin"]), university_id: nid, visibility: z.string(), status: z.string(), onboarding_complete: z.boolean() }),
+  banned: z.object({ user_id: id, until: z.iso.datetime({ offset: true }).nullable() }),
   profile: z.object({
     user_id: id,
     role: z.enum(["student", "faculty", "recruiter", "university_admin"]),
@@ -136,6 +139,13 @@ export async function applyCopyEvent(
         insert into content.members (user_id, role, university_id, visibility, status, onboarding_complete, account_created_at)
         values (${user}, ${p.role}, ${p.university_id}, ${p.visibility}, ${p.status}, ${p.onboarding_complete}, ${event.at ?? null}::timestamptz)
         on conflict (user_id) do update set account_created_at = coalesce(content.members.account_created_at, excluded.account_created_at)`;
+      return "applied";
+    }
+    case "user.banned": {
+      const p = parse(S.banned);
+      if (!p) return "invalid_payload";
+      const until = p.until ?? "9999-12-31T00:00:00Z";
+      await tx`update content.members set banned_until = ${until}::timestamptz, updated_at = now() where user_id = ${p.user_id}`;
       return "applied";
     }
     case "user.deleted": {

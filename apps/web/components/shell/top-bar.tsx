@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, ChatCircleDots, Gear, User } from "@phosphor-icons/react/dist/ssr";
+import { Bell, ChatCircleDots, EyeSlash, Gear, User } from "@phosphor-icons/react/dist/ssr";
 import type { Route } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -10,16 +10,8 @@ import { SignOutButton } from "@/components/auth/sign-out-button";
 import { useCurrentUser } from "@/components/providers/current-user-provider";
 import { BadgePill } from "@/components/shell/badge-pill";
 import { useNavBadges } from "@/components/shell/nav-badges";
-import { Avatar, CommandMenu, ThemeToggle, Tooltip, type CommandItem } from "@/components/ui";
-import { ALL_NAV } from "@/lib/nav";
-
-/** Every place and level, for ⌘K. */
-const COMMANDS: CommandItem[] = ALL_NAV.flatMap((item) => [
-  { key: item.key, label: item.label, description: item.description, href: item.href, group: "Places" },
-  ...(item.levels ?? [])
-    .filter((l) => l.href !== item.href)
-    .map((l) => ({ key: `${item.key}-${l.href}`, label: l.label, description: item.label, href: l.href, group: item.label, keywords: l.group ? [...(l.keywords ?? []), l.group.toLowerCase()] : l.keywords })),
-]);
+import { Avatar, CommandMenu, ThemeToggle, Tooltip } from "@/components/ui";
+import { STUDENT_COMMANDS } from "@/lib/command-items";
 
 /** The account menu, top right (Jakob's law): profile, settings, theme, sign out. */
 function AccountMenu() {
@@ -57,25 +49,43 @@ function AccountMenu() {
         aria-label="Account menu"
         title={user.fullName}
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex size-11 items-center justify-center rounded-full"
+        className="inline-flex size-11 items-center justify-center rounded-full border border-transparent transition-[border-color,background-color,box-shadow] duration-[140ms] ease-out hover:border-[var(--glass-border-hover)] hover:bg-[var(--unselected-bg)] hover:shadow-[var(--glass-shadow)]"
         data-testid="account-menu"
         data-tour="account-menu"
       >
         <Avatar name={user.fullName} src={user.avatarUrl} size="sm" decorative />
       </button>
       {open ? (
-        <div id={id} className="absolute top-13 right-0 z-40 flex w-64 flex-col gap-1 rounded-lg bg-bg-elevated p-2 shadow-[var(--raised-l)]">
-          <p className="truncate px-3 pt-2 pb-1 text-body font-semibold">{user.fullName}</p>
-          <Link href={(user.username ? `/profile/${user.username}` : "/me") as Route} className="flex min-h-11 items-center gap-2 rounded-md px-3 hover:bg-bg-subtle">
+        <div
+          id={id}
+          className="glass-panel absolute top-13 right-0 z-40 flex w-64 max-w-[calc(100vw-2rem)] flex-col gap-1 bg-[image:var(--glass-bg-elevated)] p-2 backdrop-blur-2xl"
+        >
+          <p className="truncate px-3 pt-2 pb-1 text-body font-semibold text-text-primary">{user.fullName}</p>
+          <Link
+            href={(user.username ? `/profile/${user.username}` : "/me") as Route}
+            className="flex min-h-11 items-center gap-2 rounded-[10px] border border-transparent px-3 text-text-primary transition-colors duration-[140ms] hover:border-[var(--glass-border)] hover:bg-[var(--unselected-bg)]"
+          >
             <User aria-hidden weight="bold" className="size-5" /> Your profile
           </Link>
-          <Link href="/settings" className="flex min-h-11 items-center gap-2 rounded-md px-3 hover:bg-bg-subtle">
+          <Link
+            href="/settings/privacy"
+            className="flex min-h-11 items-center gap-2 rounded-[10px] border border-transparent px-3 text-text-primary transition-colors duration-[140ms] hover:border-[var(--glass-border)] hover:bg-[var(--unselected-bg)]"
+          >
+            <EyeSlash aria-hidden weight="bold" className="size-5" /> Privacy
+          </Link>
+          <Link
+            href="/settings"
+            className="flex min-h-11 items-center gap-2 rounded-[10px] border border-transparent px-3 text-text-primary transition-colors duration-[140ms] hover:border-[var(--glass-border)] hover:bg-[var(--unselected-bg)]"
+          >
             <Gear aria-hidden weight="bold" className="size-5" /> Settings
           </Link>
-          <Link href="/feedback" className="flex min-h-11 items-center gap-2 rounded-md px-3 hover:bg-bg-subtle">
+          <Link
+            href={(pathname && pathname !== "/feedback" ? `/feedback?from=${encodeURIComponent(pathname)}` : "/feedback") as Route}
+            className="flex min-h-11 items-center gap-2 rounded-[10px] border border-transparent px-3 text-text-primary transition-colors duration-[140ms] hover:border-[var(--glass-border)] hover:bg-[var(--unselected-bg)]"
+          >
             <ChatCircleDots aria-hidden weight="bold" className="size-5" /> Feedback
           </Link>
-          <div className="flex items-center justify-between gap-2 border-t border-border-muted px-1 pt-2">
+          <div className="flex items-center justify-between gap-2 border-t border-[var(--glass-border)] px-1 pt-2">
             <ThemeToggle />
             <SignOutButton variant="ghost" size="sm" />
           </div>
@@ -92,14 +102,14 @@ function AccountMenu() {
 export function TopBar() {
   const { notifications } = useNavBadges();
   return (
-    <header className="sticky top-0 z-20 bg-bg-page/90 backdrop-blur-md md:static md:bg-transparent md:backdrop-blur-none">
-      <div className="flex h-16 items-center gap-3 px-[var(--page-gutter)]">
-        <Link href="/feed" aria-label="Skilient home" className="shrink-0 rounded-full md:hidden">
+    <header className="sticky top-0 z-20 max-w-full bg-bg-page/90 backdrop-blur-md md:static md:bg-transparent md:backdrop-blur-none">
+      <div className="flex min-h-14 items-center gap-2 px-[var(--page-gutter)] py-1.5 sm:gap-3 md:min-h-16 md:py-2">
+        <Link href="/feed" aria-label="Skilient home" className="inline-flex size-10 shrink-0 items-center justify-center rounded-full md:hidden">
           <Image src="/brand/skilient-icon.svg" alt="" width={28} height={28} className="size-7 dark:hidden" />
           <Image src="/brand/skilient-icon-white.svg" alt="" width={28} height={28} className="hidden size-7 dark:block" />
         </Link>
         <div className="min-w-0 flex-1 md:max-w-md">
-          <CommandMenu items={COMMANDS} tourAnchor="nav-explore" />
+          <CommandMenu items={STUDENT_COMMANDS} tourAnchor="search" />
         </div>
         <div className="ml-auto flex items-center gap-2">
           <Tooltip label="Notifications" description="What happened since you were last here." placement="bottom">

@@ -50,10 +50,18 @@ export function overBudget(files: File[]): string | null {
  * Adds files to an image list: at most `max`, each downscaled, and the total within the
  * request budget. Throws an Error whose message is written for the user.
  */
-export async function prepareImages(existing: File[], added: File[], max = 4): Promise<File[]> {
+export async function prepareImages(
+  existing: File[],
+  added: File[],
+  max = 4,
+  onProgress?: (done: number, total: number) => void,
+): Promise<File[]> {
   if (existing.length + added.length > max) throw new Error(`Add up to ${max} images.`);
   const prepared: File[] = [];
-  for (const f of added) prepared.push(await downscaleForUpload(f));
+  for (let i = 0; i < added.length; i++) {
+    onProgress?.(i + 1, added.length);
+    prepared.push(await downscaleForUpload(added[i]!));
+  }
   const all = [...existing, ...prepared];
   const tooBig = overBudget(all);
   if (tooBig) throw new Error(tooBig);

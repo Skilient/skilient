@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { FormAlert } from "@/components/auth/form-alert";
 import { BatchSelect } from "@/components/profile/batch-select";
 import { DepartmentSelect } from "@/components/profile/department-select";
@@ -9,7 +9,7 @@ import { ImageUpload } from "@/components/profile/image-upload";
 import { LookingForFields } from "@/components/profile/looking-for-fields";
 import { UsernameField } from "@/components/profile/username-field";
 import { VisibilityFields } from "@/components/profile/visibility-fields";
-import { Button, Field, Input, Textarea } from "@/components/ui";
+import { Button, Field, Input, Textarea, useTrackDirty } from "@/components/ui";
 import { updateProfile } from "@/lib/actions/profile";
 import type { ActionError } from "@/lib/actions/result";
 import type { LookingFor, Visibility } from "@/lib/profile/options";
@@ -59,13 +59,13 @@ export function ProfileSettingsForm({
   const [pending, startTransition] = useTransition();
   const fields = error?.fields ?? {};
 
-  // Warn before leaving with unsaved changes.
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  // Guard both beforeunload and in-app navigation via UnsavedChangesProvider (UX-049).
+  useTrackDirty("Profile", dirty);
+
+  function markDirty() {
+    setDirty(true);
+    setSaved(false);
+  }
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -93,10 +93,8 @@ export function ProfileSettingsForm({
 
       <form method="post"
         onSubmit={onSubmit}
-        onChange={() => {
-          setDirty(true);
-          setSaved(false);
-        }}
+        onChange={markDirty}
+        onInput={markDirty}
         noValidate
         className="flex flex-col gap-6"
       >
@@ -119,11 +117,11 @@ export function ProfileSettingsForm({
         </Section>
 
         <Section title="Studies" description={universityName ? `At ${universityName}. Your university comes from your university email.` : undefined}>
-          <DepartmentSelect defaultValue={values.department} error={fields.department} options={departments} />
+          <DepartmentSelect defaultValue={values.department} error={fields.department} options={departments} onChange={markDirty} />
           <Field id="programme" label="Programme" error={fields.programme}>
             <Input id="programme" name="programme" maxLength={80} defaultValue={values.programme ?? ""} />
           </Field>
-          <BatchSelect defaultValue={values.graduationYear} error={fields.graduationYear} />
+          <BatchSelect defaultValue={values.graduationYear} error={fields.graduationYear} onChange={markDirty} />
           <Field id="campus" label="Campus (optional)" error={fields.campus}>
             <Input id="campus" name="campus" maxLength={60} defaultValue={values.campus ?? ""} />
           </Field>
@@ -133,8 +131,8 @@ export function ProfileSettingsForm({
           <VisibilityFields defaultValue={values.visibility} />
         </Section>
 
-        <Section title="Opportunities">
-          <LookingForFields defaultValues={values.lookingFor} defaultRecruiterVisible={values.recruiterVisible} showRecruiter={values.recruiterPortal} />
+        <Section title="Openings">
+          <LookingForFields defaultValues={values.lookingFor} defaultRecruiterVisible={values.recruiterVisible} showRecruiter={values.recruiterPortal} onChange={markDirty} />
         </Section>
 
         <div className="sticky bottom-0 -mx-[var(--page-gutter)] flex flex-wrap items-center justify-end gap-3 border-t border-border-default bg-bg-page/95 px-[var(--page-gutter)] py-3 backdrop-blur-sm">
@@ -150,7 +148,7 @@ export function ProfileSettingsForm({
             ) : null}
           </div>
           <Button type="submit" loading={pending} disabled={!dirty && !error}>
-            Save changes
+            {pending ? "Saving…" : "Save changes"}
           </Button>
         </div>
       </form>

@@ -139,7 +139,7 @@ async function recomputeOne(tx: Tx, userId: string): Promise<void> {
         left join github g on g.skill_id = k.skill_id
     ),
     dropped as (
-      delete from work.user_skills u where u.user_id = ${userId} and not exists (select 1 from computed c where c.skill_id = u.skill_id)
+      delete from work.user_skills u where u.user_id = ${userId} and u.level > 0 and not exists (select 1 from computed c where c.skill_id = u.skill_id)
     )
     insert into work.user_skills (user_id, skill_id, level, active_days, lines, hits, repos, last_used_at, ai_lines, ai_assisted, peer_verified, l2_at)
     select ${userId}, skill_id, level, active_days, lines, hits, repos, last_used_at, ai_lines, ai_assisted, peer_verified,

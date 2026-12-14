@@ -7,7 +7,7 @@ import { ServiceWorkerRegistrar } from "@/components/pwa/service-worker";
 import { AppShell } from "@/components/shell/app-shell";
 import { RestrictionBanner } from "@/components/shell/restriction-banner";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { getTourState } from "@/lib/data/portal";
+import { getNextBestAction, getTourState } from "@/lib/data/portal";
 import { eventTime } from "@/lib/format/time";
 import { notify } from "@/lib/services/notify";
 import { viewerClaims } from "@/lib/services/server";
@@ -36,10 +36,13 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   // A suspension or ban travels in the access token (`rst`, identity): no call per page (W13).
   const rst = user ? (await viewerClaims())?.rst : null;
   const restriction = rst ? { id: "", kind: rst.kind, untilLabel: rst.until ? eventTime(rst.until) : null } : null;
-  const tour = user && user.role === "student" && user.onboardingComplete ? await getTourState("student") : NO_TOUR;
+  const isOnboardedStudent = Boolean(user && user.role === "student" && user.onboardingComplete);
+  const tour = isOnboardedStudent ? await getTourState("student") : NO_TOUR;
+  // UX-120: only fetch nextBestAction when the student tour may still run (uncompleted/unskipped or replayed).
+  const nextAction = isOnboardedStudent && !tour.completed && !tour.skipped ? await getNextBestAction() : null;
   return (
     <CurrentUserProvider key={user?.id ?? "signed-out"} initialUser={user}>
-      <AppShell tour={tour}>
+      <AppShell tour={tour} nextAction={nextAction}>
         {restriction ? <RestrictionBanner restriction={restriction} /> : null}
         {children}
       </AppShell>

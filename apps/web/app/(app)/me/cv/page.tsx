@@ -11,6 +11,7 @@ import { qrDataUri } from "@/lib/cv/qr";
 import { siteUrl } from "@/lib/cv/site";
 import { verifyUrl } from "@/lib/cv/document";
 import { getMyCv } from "@/lib/data/cv";
+import { getPortals } from "@/lib/data/portals";
 import { getCvActivityChoices } from "@/lib/data/record";
 import { CvActivitiesPicker } from "@/components/record/cv-activities-picker";
 import { formatCode } from "@/lib/cv/signing/sign.ts";
@@ -22,10 +23,10 @@ export const metadata: Metadata = { title: "Your verified CV", robots: { index: 
  * rail: sections and order, share links (Spark+), versions, PDF export (Pro) and views.
  */
 export default async function MyCvPage() {
-  const [cv, activities] = await Promise.all([getMyCv(), getCvActivityChoices()]);
+  const [cv, activities, portals] = await Promise.all([getMyCv(), getCvActivityChoices(), getPortals()]);
   if (cv.state === "not_eligible") {
     return (
-      <main className="mx-auto w-full max-w-[680px] px-[var(--page-gutter)] py-8">
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[680px] px-[var(--page-gutter)] py-8">
         <h1 className="font-display text-h1">Your verified CV</h1>
         <EmptyState className="mt-6" title="Your CV starts after onboarding" description="Verified CVs are for students who finished onboarding." />
       </main>
@@ -33,7 +34,7 @@ export default async function MyCvPage() {
   }
   if (cv.state === "unavailable") {
     return (
-      <main className="mx-auto w-full max-w-[680px] px-[var(--page-gutter)] py-8">
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[680px] px-[var(--page-gutter)] py-8">
         <h1 className="font-display text-h1">Your verified CV</h1>
         <ErrorState
           className="mt-6"
@@ -48,27 +49,27 @@ export default async function MyCvPage() {
   const latest = cv.latest;
   const qr = latest.snapshot && !latest.revoked ? await qrDataUri(verifyUrl(site, latest.code)) : undefined;
   return (
-    <main className="mx-auto grid w-full max-w-[1200px] gap-8 px-[var(--page-gutter)] py-8 lg:grid-cols-[minmax(0,1fr)_360px]">
+    <main id="main-content" tabIndex={-1} className="mx-auto grid w-full max-w-[1200px] min-w-0 gap-8 px-[var(--page-gutter)] py-6 sm:py-8 lg:grid-cols-[minmax(0,1fr)_360px]">
       <div className="flex min-w-0 flex-col gap-4">
-        <FirstVisitTip id="cv" />
         <div>
           <h1 className="font-display text-h1">Your verified CV</h1>
           <p className="mt-1 text-body text-text-secondary">
-            Built from your verified work only and signed by Skilient, so anyone can check it with its code. Code{" "}
-            <span className="font-mono">{formatCode(latest.code)}</span>, issued {latest.issuedLabel}.
+            Built from your verified work and signed by Skilient. Anyone can verify code{" "}
+            <span className="font-mono">{formatCode(latest.code)}</span> (issued {latest.issuedLabel}).
           </p>
         </div>
+        <FirstVisitTip id="cv" />
         {latest.revoked || !latest.snapshot ? (
           <EmptyState
             title="Your newest version is revoked"
-            description="Anyone who checks its code sees Revoked, and your share links say the CV is no longer available. Issue it again under a new code from Versions."
+            description="Checking its code shows Revoked, and share links stop working. Issue a new code under Versions."
           />
         ) : (
           <CvPaper snapshot={latest.snapshot} code={latest.code} issuedAt={latest.issuedAt} siteUrl={site} qrDataUri={qr} />
         )}
       </div>
 
-      <aside className="flex flex-col gap-6" aria-label="CV controls">
+      <aside className="flex min-w-0 flex-col gap-6" aria-label="CV controls">
         <section aria-labelledby="refresh-h" className="rounded-lg border border-border-default bg-bg-surface p-5">
           <h2 id="refresh-h" className="text-h3">
             Updates
@@ -85,7 +86,13 @@ export default async function MyCvPage() {
           <h2 id="settings-h" className="mb-3 text-h3">
             What your CV shows
           </h2>
-          <CvSettingsForm initial={cv.settings} applyLabel={cv.nextRefreshLabel} />
+          <CvSettingsForm
+            initial={cv.settings}
+            applyLabel={cv.nextRefreshLabel}
+            recruiterPortal={portals.recruiter}
+            canRefresh={cv.rights.refreshOnDemand}
+            isRevoked={latest.revoked}
+          />
         </section>
 
         <section id="activities" aria-labelledby="activities-h" className="rounded-lg border border-border-default bg-bg-surface p-5">
@@ -99,7 +106,7 @@ export default async function MyCvPage() {
           <h2 id="links-h" className="mb-3 text-h3">
             Share links
           </h2>
-          <ShareLinks links={cv.links} canShare={cv.canShare} paused={cv.settings.visibility === "private"} />
+          <ShareLinks links={cv.links} canShare={cv.canShare} isSpark={cv.isSpark} paused={cv.settings.visibility === "private"} />
         </section>
 
         <section aria-labelledby="export-h" className="rounded-lg border border-border-default bg-bg-surface p-5">

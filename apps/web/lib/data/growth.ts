@@ -214,6 +214,8 @@ export interface TaskReview {
   skill: string;
   task: { title: string; brief: string; checklist: string[]; difficulty: string };
   repo: string | null;
+  startedAt: string | null;
+  startedLabel: string | null;
   submittedLabel: string | null;
   reviewsLeft: number;
 }
@@ -221,13 +223,13 @@ export interface TaskReview {
 export async function getTaskReview(id: string): Promise<TaskReview> {
   const r = await J<{
     id: string; status: TaskReview["status"]; note: string | null; student_id: string; skill: string;
-    title: string; brief: string; checklist: string[]; difficulty: string; repo: string | null; submitted_at: string | null; reviewsLeft: number;
+    title: string; brief: string; checklist: string[]; difficulty: string; repo: string | null; started_at?: string | null; submitted_at: string | null; reviewsLeft: number;
   }>((s) => s.taskReviewPage({ reviewId: id }));
   const card = (await cardsFor([r.student_id])).get(r.student_id);
   return {
     id: r.id, status: r.status, note: r.note, student: firstName(card?.name), university: card?.university ?? null, skill: r.skill,
     task: { title: r.title, brief: r.brief, checklist: r.checklist, difficulty: r.difficulty },
-    repo: r.repo, submittedLabel: when(r.submitted_at), reviewsLeft: r.reviewsLeft,
+    repo: r.repo, startedAt: r.started_at ?? null, startedLabel: r.started_at ? dayLabel(r.started_at) : null, submittedLabel: when(r.submitted_at), reviewsLeft: r.reviewsLeft,
   };
 }
 

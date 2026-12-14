@@ -152,7 +152,7 @@ export function CheckInConsole({
   const tone = result?.result === "green" ? "border-success" : result?.result === "amber" ? "border-warning" : "border-error";
 
   return (
-    <div className="flex flex-col gap-6" data-testid="check-in-console">
+    <div className="flex flex-col gap-4 sm:gap-6" data-testid="check-in-console">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${id}-session`}>Session</Label>
@@ -178,27 +178,29 @@ export function CheckInConsole({
         </p>
       </div>
 
-      <div role="status" aria-live="assertive" className="min-h-16">
-        {result ? (
-          <div className={cn("neu-card flex items-center gap-3 border-2 p-4", tone)} data-testid="check-in-result" data-result={result.result}>
-            {result.result === "green" ? (
-              <CheckCircle aria-hidden weight="fill" className="size-8 text-success" />
-            ) : result.result === "amber" ? (
-              <WarningCircle aria-hidden weight="fill" className="size-8 text-warning" />
-            ) : (
-              <XCircle aria-hidden weight="fill" className="size-8 text-error" />
-            )}
-            <p className="text-body">
-              <span className="font-semibold">{result.result === "green" ? "Checked in" : result.result === "amber" ? "Already checked in" : "Not checked in"}</span>
-              {result.name ? `: ${result.name}` : ""}
-              {result.message ? `. ${result.message}` : ""}
-              {result.claim ? " They'll be able to claim it when they join Skilient." : ""}
-            </p>
-          </div>
-        ) : null}
-      </div>
+      {/* UX-142: keep the live region mounted for screen readers without reserving empty vertical space on phones. */}
+      <div>
+        <div role="status" aria-live="assertive" className={result ? "mb-4" : "sr-only"} data-testid="check-in-status-region">
+          {result ? (
+            <div className={cn("neu-card flex items-center gap-3 border-2 p-4", tone)} data-testid="check-in-result" data-result={result.result}>
+              {result.result === "green" ? (
+                <CheckCircle aria-hidden weight="fill" className="size-8 text-success" />
+              ) : result.result === "amber" ? (
+                <WarningCircle aria-hidden weight="fill" className="size-8 text-warning" />
+              ) : (
+                <XCircle aria-hidden weight="fill" className="size-8 text-error" />
+              )}
+              <p className="text-body">
+                <span className="font-semibold">{result.result === "green" ? "Checked in" : result.result === "amber" ? "Already checked in" : "Not checked in"}</span>
+                {result.name ? `: ${result.name}` : ""}
+                {result.message ? `. ${result.message}` : ""}
+                {result.claim ? " They'll be able to claim it when they join Skilient." : ""}
+              </p>
+            </div>
+          ) : null}
+        </div>
 
-      <section aria-labelledby={`${id}-scan-h`} className="neu-card flex flex-col gap-3 p-5">
+        <section aria-labelledby={`${id}-scan-h`} className="neu-card flex flex-col gap-3 p-5">
         <h2 id={`${id}-scan-h`} className="text-h4">
           Scan a ticket
         </h2>
@@ -228,15 +230,24 @@ export function CheckInConsole({
             });
           }}
         >
-          <div className="flex min-w-64 flex-1 flex-col gap-1.5">
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:min-w-64">
             <Label htmlFor={`${id}-code`}>Ticket code</Label>
-            <Input id={`${id}-code`} value={code} onChange={(e) => setCode(e.target.value)} className="font-mono" autoComplete="off" data-testid="ticket-code" />
+            <Input
+              id={`${id}-code`}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              placeholder="Scan QR or enter 8-character code"
+              className="font-mono"
+              autoComplete="off"
+              data-testid="ticket-code"
+            />
           </div>
           <Button type="submit" variant="secondary" loading={pending}>
             Check in
           </Button>
         </form>
-      </section>
+        </section>
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section aria-labelledby={`${id}-search-h`} className="neu-card flex flex-col gap-3 p-5">

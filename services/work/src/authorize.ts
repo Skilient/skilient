@@ -116,6 +116,7 @@ export const callers: CallerPolicy<typeof WorkService> = {
   opsResolveReviewFlag: WEB,
   githubLoginOf: WEB,
   claimedSkills: WEB,
+  setClaimedSkills: WEB,
   myContributions: WEB,
   endorsementsGiven: WEB,
   opsProofTasks: WEB,

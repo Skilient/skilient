@@ -11,7 +11,8 @@
     "serve": "tsx src/up.ts",
     "typecheck": "tsc --noEmit -p .",
     "lint": "eslint --max-warnings=0 .",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "bundle:preview-seed": "node scripts/bundle-preview-seed.mjs"
   },
   "dependencies": {
     "@bufbuild/protobuf": "2.17.0",
@@ -23,6 +24,7 @@
     "@skilient/people": "workspace:*",
     "@skilient/platform": "workspace:*",
     "@skilient/trust": "workspace:*",
+    "esbuild": "0.28.2",
     "jose": "6.2.18",
     "postgres": "3.4.9"
   }

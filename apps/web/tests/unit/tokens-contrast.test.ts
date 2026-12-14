@@ -97,9 +97,9 @@ describe("token contrast (WCAG 2.2, both themes)", () => {
   });
 
   it.each(THEMES)("keeps tier finishes legible under ink text (%s)", () => {
-    // The tier badge prints ink (#1b1b19) on its finish in both themes.
-    for (const finish of ["#c6a16a", "#eaab93", "#e1592b", "#d6a21e", "#e9a35f", "#b48ad8"]) {
-      expect(contrast("#1b1b19", finish), finish).toBeGreaterThanOrEqual(4.5);
+    // The tier badge prints ink (#0d1018) on its finish in both themes.
+    for (const finish of ["#94a3b8", "#60a5fa", "#ff5c7c", "#facc15", "#f472b6", "#c084fc"]) {
+      expect(contrast("#0d1018", finish), finish).toBeGreaterThanOrEqual(4.5);
     }
   });
 });

@@ -146,3 +146,34 @@ export async function refreshStart(tx: Tx, eligibleOf: (ids: string[]) => Promis
     on conflict (owner, dedupe_key) do nothing`;
   return queue.length;
 }
+
+/**
+ * Queues a `cv-issue` refresh for every student whose latest unrevoked CV snapshot still lists
+ * an abandoned venture (UX-004). `issueCv` skips issuing if the new snapshot is unchanged.
+ */
+export async function queueRefreshForVenture(tx: Tx, ventureId: string): Promise<number> {
+  const rows = await tx<{ user_id: string }[]>`
+    with latest as (
+      select distinct on (user_id) user_id, snapshot, revoked_at
+        from credentials.cv_records
+       where user_id is not null
+       order by user_id, version desc
+    )
+    select user_id::text
+      from latest
+     where revoked_at is null
+       and exists (
+         select 1
+           from jsonb_array_elements(coalesce(snapshot -> 'projects', '[]'::jsonb)) p
+          where p ->> 'id' = ${ventureId}
+       )`;
+  if (!rows.length) return 0;
+  const users = rows.map((r) => r.user_id);
+  await tx`
+    insert into platform.jobs (kind, payload, dedupe_key, max_attempts)
+    select 'cv-issue', jsonb_build_object('user_id', u, 'source', 'monthly'),
+           'cv-venture-abandoned:' || ${ventureId}::text || ':' || u, 5
+      from unnest(${users}::uuid[]) u
+    on conflict (owner, dedupe_key) do nothing`;
+  return users.length;
+}

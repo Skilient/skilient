@@ -36,12 +36,25 @@ export function ticketPayload(secret: Buffer, eventId: string, registrationId: s
   return `SKT1.${registrationId}.${hmac24(secret, `ticket:${eventId}:${registrationId}:${userId}`)}`;
 }
 
+/** Printed 8-char code under the QR: first 8 uppercase hex of the ticket's HMAC (signed and unique per registration). */
+export function ticketShortCode(secret: Buffer, eventId: string, registrationId: string, userId: string): string {
+  return hmac24(secret, `ticket:${eventId}:${registrationId}:${userId}`).slice(0, 8).toUpperCase();
+}
+
 export const PAYLOAD = /^SKT1\.([0-9a-f-]{36})\.([0-9a-f]{24})$/;
+export const SHORT_CODE = /^[0-9A-F]{8}$/;
 
 /** Whether a scanned payload is this registration's ticket (constant time). */
 export function payloadMatches(secret: Buffer, eventId: string, registrationId: string, userId: string, payload: string): boolean {
   const want = Buffer.from(ticketPayload(secret, eventId, registrationId, userId));
   const got = Buffer.from(payload);
+  return want.length === got.length && timingSafeEqual(want, got);
+}
+
+/** Whether a typed 8-char printed code matches this registration's HMAC short code (constant time). */
+export function shortCodeMatches(secret: Buffer, eventId: string, registrationId: string, userId: string, code: string): boolean {
+  const want = Buffer.from(ticketShortCode(secret, eventId, registrationId, userId));
+  const got = Buffer.from(code.toUpperCase());
   return want.length === got.length && timingSafeEqual(want, got);
 }
 

@@ -4,9 +4,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionButton } from "@/components/societies/action-button";
 import { ApplyForm } from "@/components/societies/apply-form";
+import { InductionDecisionControls } from "@/components/societies/induction-decision-controls";
 import { PageTitle } from "@/components/uni/page-parts";
 import { Badge, EmptyState } from "@/components/ui";
-import { decideInductionApplication, publishInductionRound } from "@/lib/actions/societies";
+import { publishInductionRound } from "@/lib/actions/societies";
 import { isRefusal } from "@/lib/data/service-errors";
 import { getInductionRound, type InductionRound } from "@/lib/data/societies";
 import { INDUCTION_STATUS } from "@/lib/societies/constants";
@@ -84,21 +85,13 @@ export default async function InductionRoundPage({ params }: PageProps<"/societi
                           </div>
                         ))}
                       </dl>
-                      {a.status === "pending" || a.status === "shortlisted" ? (
-                        <span className="flex flex-wrap gap-2">
-                          {a.status === "pending" ? (
-                            <ActionButton action={decideInductionApplication} args={{ applicationId: a.id, action: "shortlist" }}>
-                              Shortlist
-                            </ActionButton>
-                          ) : null}
-                          <ActionButton action={decideInductionApplication} args={{ applicationId: a.id, action: "accept" }} variant="primary" testId="accept-application">
-                            Accept
-                          </ActionButton>
-                          <ActionButton action={decideInductionApplication} args={{ applicationId: a.id, action: "decline" }} variant="ghost">
-                            Decline
-                          </ActionButton>
-                        </span>
-                      ) : null}
+                      {a.note ? <p className="text-body-sm text-text-secondary">Note: {a.note}</p> : null}
+                      <InductionDecisionControls
+                        applicationId={a.id}
+                        applicantName={a.name}
+                        roleTitle={roleTitle(a.roleId)}
+                        status={a.status}
+                      />
                     </li>
                   );
                 })}

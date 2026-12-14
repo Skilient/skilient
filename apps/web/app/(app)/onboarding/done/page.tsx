@@ -4,6 +4,7 @@ import { WelcomeActions, WelcomeRoot } from "@/components/onboarding/welcome-con
 import { WelcomeScene } from "@/components/onboarding/welcome-scene";
 import { ClaimCard } from "@/components/record/claim-card";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { getPortals } from "@/lib/data/portals";
 import { getRecordWaiting } from "@/lib/data/record";
 import "./welcome.css";
 
@@ -20,11 +21,12 @@ export default async function WelcomePage({ searchParams }: PageProps<"/onboardi
   if (!user) redirect("/signin");
   // The tour it leads to is the student one; everyone else goes to their own home.
   if (user.role !== "student") redirect("/feed");
-  const [entries, sp] = await Promise.all([getRecordWaiting().catch(() => 0), searchParams]);
+  const [entries, portals, sp] = await Promise.all([getRecordWaiting().catch(() => 0), getPortals(), searchParams]);
   return (
     <WelcomeRoot replay={sp.replay === "1"}>
       <WelcomeScene
         firstName={user.fullName.split(/\s+/)[0] ?? null}
+        recruiterPortal={portals.recruiter}
         // PRD 5.30: walk-ins a society checked in by this email before they joined. Always mounted:
         // after claiming it keeps saying what was added, though nothing is waiting any more.
         claim={<ClaimCard waiting={entries} />}

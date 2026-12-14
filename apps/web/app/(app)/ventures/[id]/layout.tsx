@@ -8,7 +8,7 @@ import { VentureActions } from "@/components/ventures/venture-actions";
 import { VentureStatusBadge } from "@/components/ventures/status-badge";
 import { VentureTabs } from "@/components/ventures/venture-tabs";
 import { getVenture } from "@/lib/data/ventures";
-import { STAGE_OPTIONS, TYPE_LABELS, VISIBILITY_OPTIONS } from "@/lib/ventures/labels";
+import { MAX_MEMBERS, STAGE_OPTIONS, TYPE_LABELS, VISIBILITY_OPTIONS } from "@/lib/ventures/labels";
 
 export async function generateMetadata({ params }: LayoutProps<"/ventures/[id]">): Promise<Metadata> {
   const { id } = await params;
@@ -25,10 +25,11 @@ export default async function VentureLayout({ params, children }: LayoutProps<"/
   const stage = STAGE_OPTIONS.find((s) => s.value === v.stage)?.label;
   const visibility = VISIBILITY_OPTIONS.find((o) => o.value === v.visibility)!;
   const openSlots = v.roles.reduce((n, r) => n + Math.max(0, r.slots - r.filled), 0);
+  const allRolesFilled = v.roles.length > 0 && openSlots === 0;
+  const teamFull = v.counts.members >= v.teamSize || v.counts.members >= MAX_MEMBERS || allRolesFilled;
 
   return (
-    <main className="mx-auto flex max-w-[760px] flex-col gap-6 px-[var(--page-gutter)] py-8">
-      <FirstVisitTip id="venture" />
+    <main className="mx-auto flex w-full max-w-[760px] min-w-0 flex-col gap-6 px-[var(--page-gutter)] py-6 sm:py-8">
       <div>
         <Link href={(v.type === "startup" ? "/ventures?type=startup" : "/ventures") as Route} className="text-body-sm text-text-secondary underline underline-offset-4">
           {TYPE_LABELS[v.type].many}
@@ -82,14 +83,16 @@ export default async function VentureLayout({ params, children }: LayoutProps<"/
       <VentureActions
         ventureId={v.id}
         title={v.title}
+        ownerName={owner?.fullName ?? null}
         status={v.status}
         visibility={v.visibility}
         viewer={v.viewer}
         roles={v.roles.filter((r) => r.filled < r.slots).map((r) => ({ id: r.id, title: r.title }))}
         questions={v.questions}
-        teamFull={v.counts.members >= 6}
+        teamFull={teamFull}
         openSlots={openSlots}
       />
+      <FirstVisitTip id="venture" />
       {!v.viewer.isOwner ? <ReportButton targetType="venture" targetId={v.id} className="self-start" /> : null}
 
       {v.viewer.byLinkOnly ? (

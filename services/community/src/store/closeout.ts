@@ -311,6 +311,15 @@ export async function eventManage(db: Db, me: string | null, eventId: string, fi
   return fill({ ...(await cards(db, me, [eventId]))[0], ...r!.v });
 }
 
+/** Paid-ticket refund obligation summary for the cancel-event confirmation dialog (UX-017). */
+export async function eventPaidSummary(db: Db, eventId: string): Promise<{ paid_count: number; refunds_pkr: number; active_registrations: number }> {
+  const [p] = await db<{ paid_count: number; refunds_pkr: number; active_registrations: number }[]>`
+    select (select count(*)::int from community.event_payments where event_id = ${eventId} and status = 'approved') as paid_count,
+           (select coalesce(sum(amount_pkr), 0)::int from community.event_payments where event_id = ${eventId} and status = 'approved') as refunds_pkr,
+           (select count(*)::int from community.event_registrations where event_id = ${eventId} and status in ('confirmed', 'held', 'pending', 'waitlisted')) as active_registrations`;
+  return p!;
+}
+
 /** `add_event_staff(event, username)`; `user` is the username resolved by people (or null). */
 export async function addStaff(tx: Tx, me: string | null, eventId: string, user: string | null): Promise<void> {
   await requireEventOfficer(tx, eventId, me);

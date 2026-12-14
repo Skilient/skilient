@@ -35,7 +35,7 @@ Each is decided by the reading closest to today's behaviour, logged in `docs/dec
 - Q6: fair eligibility allowed graduates for 12 months after graduating; people's copy has no graduation date. Recommendation: people adds `graduated_at` to `profile.updated`; until then graduates are eligible.
 - Q7: hackathon and job-fair allowances counted from the licence's start (billing's quota period); market counts the last 12 months until billing (W12) publishes the period.
 - Q8: trust's ops metrics' contacts and hires series need a source; recommendation: trust counts `contact.changed` and `hire.recorded` it already handles (W12 or the next trust touch).
-- Q9: the university stats' venture activity (ventures, contributions, cross-university work) and the faculty panel need work's counts per student and the faculty portal. Recommendation: work adds `ActivityFacts(user_ids)`; until then those areas are empty.
+- Q9: the university stats' venture activity (ventures, contributions, cross-university work) need work's counts per student (the faculty panel was removed on 2026-12-14). Recommendation: work adds `ActivityFacts(user_ids)`; until then those areas are empty.
 - Q10: Openings' "this week" posts (the week's most informative posts) are content's survey counts; ideas are the faculty portal's. Recommendation: content adds `TopInformative(university, since)`; until then those lists are empty.
 - Q11: recruiter preferences (availability, city, remote) are market's own (people's sheet, W2 Q4); people's copies of those columns are imported once at the cutover.
 

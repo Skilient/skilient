@@ -89,6 +89,8 @@ One event engine, in `community`, with **a host** instead of a society:
 
 Co-hosts can be any mix (a society and a company; two students). Every co-host accepts the invite.
 
+**Hackathons are events** (Ahmed, round 12): an event of type `hackathon`, with teams in advanced mode. Skilient builds no judging (no judge roles, scoring or rubrics): the organiser judges outside Skilient and enters placements at close-out, as hosts do today (`event_results`). Results from verified hosts become Record `result` entries, worth what they are today. Market's university hackathons, `competition_judges`, the judge methods and the `hackathon_judge` notice retire in part 3.
+
 Why certificates only from verified hosts: if any student could issue signed "Attended" entries, friends would issue them to each other and the Record would stop meaning anything. The strategy memo makes the same call. An event certificate from a verified host is worth 5 rank points (Ahmed, round 11, section 5.2); unverified hosts issue none, so their events add nothing.
 
 ### 4.2 Two creation modes
@@ -197,7 +199,7 @@ Discovery: the event's post in the feed (University or Global by audience), `/ev
   - **it is worth 5 rank points** (Ahmed, round 11). It counts in ranking's **Record** part (`scoreRecord` in `services/ranking/src/domain/score.ts`), not the Credentials part, which gives 40 per uploaded credential. So event certificates are shown in the Credentials list but not stored as `work` credentials.
     - Which: `attended` and `completed` entries, one per event, from verified societies and verified organisations. Results and volunteering keep the points they have today (10 to 30, and 2 an hour).
     - Limits, the Record part's existing ones: the host was verified at least 30 days before (`hold_days`); at most 50 points from one host (`society_cap`, which now covers organisations too), so 10 events; at most 100 from the whole Record (`caps.record`).
-    - Build: new config value `record.attended` = 5 in formula **v3** (`ranking.formula`); ranking's copied facts gain verified organisations' entries and verification dates; the ranking reference world and its goldens get attendance cases.
+    - Build: new config value `record.attended` = 5 in formula **v3** (`ranking.formula`), which also drops Luminary's teacher-or-hire condition (Ahmed, round 12: the tier becomes total score and top share only); ranking's copied facts gain verified organisations' entries and verification dates; the ranking reference world and its goldens get attendance cases.
     - Paid tickets: the points come from checking in, not from paying, and the caps keep them small. Still, a student who can afford paid events can collect them faster. CLAUDE.md says "Never sell rank": Skilient sells no rank, but this is the closest the product comes, so it goes in `docs/decisions.md` with Ahmed's reason when part 3 is built.
   - Build: the profile's Credentials read merges `work`'s approved credentials with the person's signed event certificates in one call each (no call in a loop).
 - **Hosts see guests' name and email** (Ahmed, Q18), with a line on the form saying so.
@@ -398,7 +400,7 @@ Rows marked **Default** were not asked; they hold unless Ahmed says otherwise.
 | 4 | Existing faculty accounts | Deleted immediately, no notice (round 3); production run confirmed by Ahmed at that step |
 | 5 | Tables of removed features | Dropped (round 9) |
 | 6 | Proof tasks | Removed with paths (round 3) |
-| 7 | Faculty pieces of the dormant university portal (faculty CSV, teacher approvals, faculty-only judges) | **Default:** removed now; when the portal returns, judges are any invited Skilient account |
+| 7 | Faculty pieces of the dormant university portal (faculty CSV, teacher approvals, faculty-only judges) | Removed in part 1, with billing's faculty panel (round 12). Hackathons become events and Skilient builds no judging (round 12, section 4.1) |
 | 8 | `/faculty` marketing page | Deleted, no redirect (round 10) |
 | 9 | Certificates from student hosts | No; verified hosts only (round 1) |
 | 10 | Paid tickets | Any host; Skilient handles the money (round 5); section 5b |
@@ -510,6 +512,11 @@ Round 10 (2026-12-14, corrections):
 Round 11 (2026-12-14):
 - **Event certificates (Q53): worth 5 rank points each.** Attended and completed certificates from verified hosts, counted in ranking's Record part with its existing limits (30-day hold, 50 points per host, 100 for the Record). Formula v3 (section 5.2).
 
+Round 12 (2026-12-14, answers to part 1's questions):
+- **Hackathons: events, with no judging in Skilient.** "Judging and everything else go into organiser's headache": the organiser enters placements at close-out (section 4.1). Market's hackathons and judges retire in part 3.
+- **Luminary: the teacher-endorsement-or-hire condition goes** in formula v3 (section 5.2).
+- **Billing's faculty panel (`uni.faculty_panel`): removed** from university plans, grants and the registry in part 1 (billing `0003`).
+
 ## 14. Tools that would help
 
 - **Figma** (connected): if you have designs for chat, the image viewer or the survey, share the links and I build from them; otherwise I can put mockups into Figma for you to approve before building.
@@ -524,9 +531,9 @@ One PR per part, each on top of `ux-fixes` (PR #151, not merged). Each part ends
 
 | Part | What ships | Main services |
 | --- | --- | --- |
-| **1. Removals** | Faculty portal, faculty signup and accounts (deleted on Ahmed's go), code checks, paths, proof tasks, skill swap; the "AI-assisted" label off every surface; tables dropped; `0012_seed_starter_proof_tasks.sql` never ships; PRD 5.21 and 5.32 marked removed | work, identity, people, market, credentials, ranking, notify, trust, messaging, web |
+| **1. Removals** | Faculty portal, faculty signup and accounts (deleted on Ahmed's go), code checks, paths, proof tasks, skill swap, billing's faculty panel; the "AI-assisted" label off every surface; tables dropped; `0012_seed_starter_proof_tasks.sql` never ships; PRD 5.21 and 5.32 marked removed | work, identity, people, market, credentials, ranking, notify, trust, messaging, billing, web |
 | **2. Quick wins** | Public post preview (full for Global, teaser for University, first 3 comments, the bottom bar, Open Graph images, `noindex`); the image viewer with comments (intercepting route); the survey folded into the post footer, after reading | content, web |
-| **3. Events for everyone** | Hosts (student, society, organisation); simple and advanced creation; audiences incl. Public; organiser accounts and workspace with staff verification; guests by email code, tickets by email, check-in, claim and "claim with another email"; certificates only from verified hosts, 5 rank points each (formula v3); event and society chats; student limits | community, market, identity, credentials, ranking, content, messaging, notify, web |
+| **3. Events for everyone** | Hosts (student, society, organisation); simple and advanced creation; audiences incl. Public; organiser accounts and workspace with staff verification; guests by email code, tickets by email, check-in, claim and "claim with another email"; certificates only from verified hosts, 5 rank points each (formula v3, which also drops Luminary's teacher-or-hire condition); hackathons as events, judged by the organiser; event and society chats; student limits | community, market, identity, credentials, ranking, content, messaging, notify, web |
 | **3b. Paid tickets** | Skilient collects through a provider, holds, pays out (weekly 80% for verified hosts, after the event for others), refunds, fee config, host payout details; built on the simulated gateway, live after the provider and lawyer; receipt upload retires that day | billing, community, notify, trust, web |
 | **4. Project ideas** | Any student posts; global; votes; start a venture from an idea; comments; Openings card and Explore tab | work, web |
 | **5. Chat** | Message requests and the new setting; app-like screens; sent, delivered, seen; presence; swipe and long-press; any emoji; inbox pins, archive, filters; in-app toasts; iPhone home-screen prompt; load re-measured | messaging, realtime, people, notify, web |

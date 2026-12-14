@@ -51,16 +51,6 @@ export const FACT_SCHEMAS = {
     owner: "svc_ranking",
     schema: z.object({ l2: z.number().nullable(), venture: z.number().nullable(), endorsement: z.number().nullable() }),
   },
-  // work's next square on the first path the user follows.
-  "paths.next": {
-    owner: "svc_work",
-    schema: z.object({
-      role: z.string().regex(/^[a-z0-9_-]{1,40}$/),
-      path_label: z.string().min(1).max(80),
-      skill_id: z.string().regex(/^[a-z0-9_.+#-]{1,80}$/),
-      skill_label: z.string().min(1).max(80),
-    }),
-  },
 } as const;
 export type FactKey = keyof typeof FACT_SCHEMAS;
 export type Facts = { [K in FactKey]?: z.infer<(typeof FACT_SCHEMAS)[K]["schema"]> };
@@ -151,20 +141,12 @@ function actionableStep(i: ShellInputs, pending: number): { href: string; body: 
   if (!i.milestones.has("venture.member")) return { href: "/ventures", body: "Join or start a venture — verified team work adds the most points." };
   if (!i.milestones.has("contribution.logged")) return { href: "/ventures", body: "Log a contribution on your venture and ask a teammate to confirm it." };
   if (!i.milestones.has("endorsement.received")) return { href: "/me/work?tab=endorsements", body: "Ask a teammate to endorse your skills from your venture's Team tab." };
-  if (!i.milestones.has("skills.l2")) return { href: "/me/paths", body: "Follow a skill path or complete a proof task to reach L2." };
+  if (!i.milestones.has("skills.l2")) return { href: "/me/skills", body: "Push your own code to a connected repository to reach L2." };
   return { href: "/ventures", body: "Log verified work on a venture or ship a completed project." };
 }
 
-/** `next_best_action` (the paths step first, then `next_best_action_base`). */
+/** `next_best_action` (`next_best_action_base`; the paths step went with paths, December 2026). */
 export function nextBestAction(i: ShellInputs): Action {
-  const path = i.facts["paths.next"];
-  if (path)
-    return {
-      key: "path_next",
-      title: `Next on your ${path.path_label} path: ${path.skill_label}`,
-      body: "Start a proof task for it, or ask a senior through a skill swap.",
-      href: `/me/paths?role=${path.role}&skill=${path.skill_id}`,
-    };
   const r = i.facts["tier.next"] ?? UNRANKED;
   const next = r.next;
   const first = r.needs[0];

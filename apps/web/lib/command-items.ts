@@ -108,7 +108,6 @@ const PLACE_KEYWORDS: Record<string, string[]> = {
   me: ["profile", "account", "my page"],
   societies: ["clubs", "societies", "organizations"],
   events: ["workshops", "talks", "hackathons", "events"],
-  swaps: ["skill swap", "skill swaps", "swap", "teach", "learn", "mentoring"],
   explore: ["search", "find people", "discover", "explore"],
   leaderboard: ["rank", "ranking", "leaderboard", "tier"],
   friends: ["classmates", "connections", "friends", "requests"],

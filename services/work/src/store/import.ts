@@ -4,15 +4,11 @@ import { importServiceTables, type ImportRow, type TableImportSpec } from "@skil
 /**
  * Work's side of the W14 cutover import (docs/azure/work-status.md).
  * Imports ventures, applications, contributions, GitHub metadata (tokens are dropped per decision 2026-11-26),
- * skills, endorsements, credentials, review flags, code checks, paths, tasks, swaps, and event-fed copies.
+ * skills, endorsements, credentials, review flags, and event-fed copies.
  */
 const OWNED_SPECS: readonly TableImportSpec[] = [
   { table: "skills", conflict: ["id"], mode: "upsert", selfRef: { id: "id", parent: "parent_id" } },
   { table: "recognised_issuers", conflict: ["id"], mode: "upsert" },
-  { table: "code_check_prompts", conflict: ["id"], mode: "upsert" },
-  { table: "paths", conflict: ["role"], mode: "upsert" },
-  { table: "path_skills", conflict: ["role", "skill_id"], mode: "upsert" },
-  { table: "proof_tasks", conflict: ["id"], mode: "upsert" },
   { table: "ventures", conflict: ["id"] },
   { table: "venture_roles", conflict: ["id"] },
   { table: "venture_questions", conflict: ["venture_id", "position"] },
@@ -47,15 +43,6 @@ const OWNED_SPECS: readonly TableImportSpec[] = [
   { table: "credentials", conflict: ["id"] },
   { table: "review_flags", conflict: ["id"] },
   { table: "review_flag_commits", conflict: ["flag_id", "user_id", "repo_id", "sha"] },
-  { table: "code_checks", conflict: ["id"] },
-  { table: "path_follows", conflict: ["user_id", "role"] },
-  { table: "task_attempts", conflict: ["id"] },
-  { table: "task_reviews", conflict: ["id"] },
-  { table: "swaps", conflict: ["id"], deferredSelfRef: { id: "id", columns: ["mutual_of"] } },
-  { table: "swap_offers", conflict: ["user_id", "skill_id"] },
-  { table: "swap_wants", conflict: ["user_id", "skill_id"] },
-  { table: "swap_sessions", conflict: ["id"] },
-  { table: "swap_notes", conflict: ["id"] },
 ];
 
 const COPY_SPECS: readonly TableImportSpec[] = [
@@ -64,7 +51,6 @@ const COPY_SPECS: readonly TableImportSpec[] = [
   { table: "blocks", conflict: ["blocker_id", "blocked_id"], mode: "upsert" },
   { table: "competition_awards", conflict: ["student_id", "competition_id", "skill_id"], mode: "upsert" },
   { table: "ranking_tiers", conflict: ["user_id"], mode: "upsert" },
-  { table: "ranking_flags", conflict: ["flag_id"], mode: "upsert" },
   { table: "config", conflict: ["key"], mode: "upsert" },
 ];
 

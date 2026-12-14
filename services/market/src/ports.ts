@@ -56,8 +56,6 @@ export interface Tier {
 export interface SkillRow {
   skill: string;
   level: number;
-  checked: boolean;
-  ai: boolean;
 }
 export interface RecruiterCv {
   cv: Record<string, unknown> | null;
@@ -114,7 +112,7 @@ export interface Ports {
   catalogue(call: unknown): Promise<{ id: string; name: string; category: string }[]>;
   cvFacts(userId: string, call: unknown): Promise<Record<string, unknown>>;
   ventureCards(viewerId: string, ventureIds: readonly string[], call: unknown): Promise<Map<string, Record<string, unknown>>>;
-  /** Work's Openings items for a student (venture roles, paths, swaps, the week's new ventures). */
+  /** Work's Openings items for a student (venture roles, the week's new ventures). */
   openingItems(userId: string, categories: readonly string[], call: unknown): Promise<Map<string, Item[]>>;
   recruiterCv(q: { userId: string; code: string }, call: unknown): Promise<RecruiterCv>;
   openContactThread(input: { studentId: string; recruiterId: string; orgId: string; openingMessage: string; openingSentAt: string }, call: unknown): Promise<string>;
@@ -301,7 +299,7 @@ export function ports(clients: ClientFactory): Ports {
       const out = new Map<string, SkillRow[]>();
       for (let i = 0; i < userIds.length; i += 500) {
         const r = await work().skillsOf({ userIds: [...userIds].slice(i, i + 500) }, opt(call));
-        for (const e of r.skills) out.set(e.userId, [...(out.get(e.userId) ?? []), { skill: e.skillId, level: e.level, checked: e.codeCheckPassed, ai: e.aiAssisted }]);
+        for (const e of r.skills) out.set(e.userId, [...(out.get(e.userId) ?? []), { skill: e.skillId, level: e.level }]);
       }
       return out;
     },

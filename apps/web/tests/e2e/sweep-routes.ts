@@ -37,7 +37,7 @@ export const SWEEP: SweepRoute[] = [
   ]),
   ...r("student", [
     "/feed", "/explore", "/friends", "/chat", "/chat/[threadId]", "/notifications", "/leaderboard", "/me", "/me/credentials",
-    "/me/cv", "/me/score", "/me/skills", "/me/work", "/me/code-checks/[id]", "/openings", "/openings/applications/[id]",
+    "/me/cv", "/me/score", "/me/skills", "/me/work", "/openings", "/openings/applications/[id]",
     "/openings/contact-requests/[id]", "/openings/jobs/[id]", "/ventures", "/ventures/new", "/requests", "/feedback",
     "/appeals", "/events", "/events/[id]", "/events/[id]/attend", "/events/[id]/check-in", "/fairs/invite", "/fairs/[id]",
     "/competitions/[id]", "/ideas/[id]", "/moderation/[id]", "/billing/checkout/[session]", "/billing/return/[session]",
@@ -45,10 +45,9 @@ export const SWEEP: SweepRoute[] = [
     "/settings/notifications", "/settings/privacy", "/settings/profile", "/settings/security", "/agreement", "/onboarding",
     "/onboarding/[step]", "/onboarding/done", "/societies", "/societies/new", "/societies/[slug]", "/societies/[slug]/manage",
     "/societies/[slug]/manage/payments", "/societies/[slug]/inductions/new", "/societies/[slug]/inductions/[id]",
-    "/societies/[slug]/events/new", "/events/[id]/ticket", "/events/[id]/manage", "/me/tickets", "/me/record", "/me/paths", "/me/tasks/[id]", "/me/tasks/reviews/[id]",
-    "/swaps", "/swaps/[id]",
+    "/societies/[slug]/events/new", "/events/[id]/ticket", "/events/[id]/manage", "/me/tickets", "/me/record",
   ]),
-  ...["venture-roles", "inductions", "events", "ideas", "paths", "swaps", "this-week"].map(
+  ...["venture-roles", "inductions", "events", "ideas", "this-week"].map(
     (category): SweepRoute => ({ route: "/openings/[category]", role: "student", params: { category: `=${category}` } }),
   ),
   ...["/profile/[username]", "/profile/[username]/activity", "/profile/[username]/skills", "/profile/[username]/ventures"].map(
@@ -60,7 +59,7 @@ export const SWEEP: SweepRoute[] = [
   { route: "/post/[id]", role: "student", params: { id: "post" } },
   { route: "/u/[slug]/[[...page]]", role: "student", params: { slug: "uniSlug" } },
   ...r("faculty", [
-    "/teach", "/teach/apply", "/teach/code-checks", "/teach/code-checks/[id]", "/teach/ideas", "/teach/ideas/new",
+    "/teach", "/teach/apply", "/teach/ideas", "/teach/ideas/new",
     "/teach/ideas/[id]", "/teach/judging", "/teach/judging/[id]", "/teach/reviews", "/teach/reviews/[requestId]",
     "/teach/settings", "/teach/ventures/[id]",
   ]),
@@ -82,11 +81,11 @@ export const SWEEP: SweepRoute[] = [
   ),
   ...r("staff", [
     "/ops", "/ops/appeals", "/ops/appeals/[id]", "/ops/audit", "/ops/billing", "/ops/billing/[type]/[id]", "/ops/config",
-    "/ops/config/plans", "/ops/config/skills", "/ops/evidence", "/ops/evidence/code-checks/[id]", "/ops/evidence/credentials/[id]",
+    "/ops/config/plans", "/ops/config/skills", "/ops/evidence", "/ops/evidence/credentials/[id]",
     "/ops/evidence/flags/[id]", "/ops/evidence/ranking/[id]", "/ops/exam-periods", "/ops/feedback", "/ops/feedback/[id]",
     "/ops/graduation", "/ops/leads", "/ops/metrics", "/ops/orgs", "/ops/orgs/competitions", "/ops/orgs/spam", "/ops/reports",
     "/ops/reports/[id]", "/ops/sanctions", "/ops/societies", "/ops/societies/[id]", "/ops/staff", "/ops/teachers", "/ops/universities",
-    "/ops/universities/claims/[id]", "/ops/users", "/ops/record", "/ops/config/tasks",
+    "/ops/universities/claims/[id]", "/ops/users", "/ops/record",
   ]),
   { route: "/ops/config/[key]", role: "staff", params: { key: "=alerts.limits" } },
   { route: "/ops/users/[id]", role: "staff", params: { id: "studentId" } },

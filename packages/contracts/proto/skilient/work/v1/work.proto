@@ -4,7 +4,7 @@ package skilient.work.v1;
 
 // work: ventures (roles, questions, members, applications, invites, follows, updates, deliverables,
 // completions), the contribution log, the GitHub connection and its evidence, skills and levels,
-// endorsements, credentials, code checks, paths, proof tasks and skill swaps (docs/azure/prd.md, service
+// endorsements and credentials (docs/azure/prd.md, service
 // catalogue; docs/azure/work-function-bins.md maps every ported SQL function to a method here).
 //
 // Refusals carry a short snake_case reason in the x-refusal metadata (services/work/src/refusals.ts lists each
@@ -125,52 +125,6 @@ service WorkService {
   rpc MyCredentials(MyCredentialsRequest) returns (MyCredentialsResponse);
   rpc CredentialsFor(CredentialsForRequest) returns (CredentialsForResponse);
 
-  // ---- Code checks ----
-
-  rpc RequestCodeCheck(RequestCodeCheckRequest) returns (RequestCodeCheckResponse);
-  rpc StartCodeCheck(StartCodeCheckRequest) returns (StartCodeCheckResponse);
-  rpc SaveCodeCheck(SaveCodeCheckRequest) returns (SaveCodeCheckResponse);
-  rpc CodeCheckState(CodeCheckStateRequest) returns (CodeCheckStateResponse);
-  rpc MyCodeCheck(MyCodeCheckRequest) returns (MyCodeCheckResponse);
-  // CodeCheckSnippet serves the check's lines from GitHub to the student during the check (starting the clock)
-  // or to the staff grader who claimed it.
-  rpc CodeCheckSnippet(CodeCheckSnippetRequest) returns (CodeCheckSnippetResponse);
-
-  // ---- Paths and proof tasks ----
-
-  rpc MyPaths(MyPathsRequest) returns (MyPathsResponse);
-  rpc PathView(PathViewRequest) returns (PathViewResponse);
-  rpc FollowPath(FollowPathRequest) returns (FollowPathResponse);
-  rpc PathSkillDrawer(PathSkillDrawerRequest) returns (PathSkillDrawerResponse);
-  rpc StartTask(StartTaskRequest) returns (StartTaskResponse);
-  rpc LinkTaskRepo(LinkTaskRepoRequest) returns (LinkTaskRepoResponse);
-  rpc SubmitTask(SubmitTaskRequest) returns (SubmitTaskResponse);
-  rpc AbandonTask(AbandonTaskRequest) returns (AbandonTaskResponse);
-  rpc ChooseTaskCodeCheck(ChooseTaskCodeCheckRequest) returns (ChooseTaskCodeCheckResponse);
-  rpc MyTask(MyTaskRequest) returns (MyTaskResponse);
-  rpc TaskReviewPage(TaskReviewPageRequest) returns (TaskReviewPageResponse);
-  rpc AcceptTaskReview(AcceptTaskReviewRequest) returns (AcceptTaskReviewResponse);
-  rpc DeclineTaskReview(DeclineTaskReviewRequest) returns (DeclineTaskReviewResponse);
-  rpc ReviewTask(ReviewTaskRequest) returns (ReviewTaskResponse);
-
-  // ---- Skill swaps ----
-
-  rpc SaveSwapOffer(SaveSwapOfferRequest) returns (SaveSwapOfferResponse);
-  rpc SaveSwapWant(SaveSwapWantRequest) returns (SaveSwapWantResponse);
-  rpc RequestSwap(RequestSwapRequest) returns (RequestSwapResponse);
-  rpc RespondSwap(RespondSwapRequest) returns (RespondSwapResponse);
-  rpc CancelSwapRequest(CancelSwapRequestRequest) returns (CancelSwapRequestResponse);
-  rpc EndSwap(EndSwapRequest) returns (EndSwapResponse);
-  rpc ProposeSwapSession(ProposeSwapSessionRequest) returns (ProposeSwapSessionResponse);
-  rpc RespondSwapSession(RespondSwapSessionRequest) returns (RespondSwapSessionResponse);
-  rpc CancelSwapSession(CancelSwapSessionRequest) returns (CancelSwapSessionResponse);
-  rpc ConfirmSwapSession(ConfirmSwapSessionRequest) returns (ConfirmSwapSessionResponse);
-  rpc DecideSwapNote(DecideSwapNoteRequest) returns (DecideSwapNoteResponse);
-  rpc SwapsPage(SwapsPageRequest) returns (SwapsPageResponse);
-  rpc SwapPage(SwapPageRequest) returns (SwapPageResponse);
-  rpc SwapTeachers(SwapTeachersRequest) returns (SwapTeachersResponse);
-  rpc SwapNotesFor(SwapNotesForRequest) returns (SwapNotesForResponse);
-
   // ---- Web's own pages (W13) ----
 
   // GithubLoginOf is the login shown on a profile, where the reader may see the full profile ("" otherwise).
@@ -186,10 +140,6 @@ service WorkService {
 
   // ---- Staff (Trust reviewers on two-factor; every write audited before and after) ----
 
-  // OpsProofTasks is the proof-task bank with how many attempts each started and finished (JSON).
-  rpc OpsProofTasks(OpsProofTasksRequest) returns (OpsProofTasksResponse);
-  // OpsSaveProofTask adds (empty id) or edits one task; a reason of 3 to 500 characters; audited before and after.
-  rpc OpsSaveProofTask(OpsSaveProofTaskRequest) returns (OpsSaveProofTaskResponse);
   // OpsSkills lists the skill taxonomy with each skill's holders (/ops/config/skills; staff).
   rpc OpsSkills(OpsSkillsRequest) returns (OpsSkillsResponse);
   // OpsEditSkill adds, renames, retires or restores a skill (trust reviewers, audited).
@@ -203,10 +153,6 @@ service WorkService {
   rpc OpsCredentialCase(OpsCredentialCaseRequest) returns (OpsCredentialCaseResponse);
   rpc OpsClaimCredential(OpsClaimCredentialRequest) returns (OpsClaimCredentialResponse);
   rpc OpsReviewCredential(OpsReviewCredentialRequest) returns (OpsReviewCredentialResponse);
-  rpc OpsCodeCheckQueue(OpsCodeCheckQueueRequest) returns (OpsCodeCheckQueueResponse);
-  rpc OpsCodeCheckCase(OpsCodeCheckCaseRequest) returns (OpsCodeCheckCaseResponse);
-  rpc OpsClaimCodeCheck(OpsClaimCodeCheckRequest) returns (OpsClaimCodeCheckResponse);
-  rpc OpsGradeCodeCheck(OpsGradeCodeCheckRequest) returns (OpsGradeCodeCheckResponse);
   rpc OpsReviewFlagQueue(OpsReviewFlagQueueRequest) returns (OpsReviewFlagQueueResponse);
   rpc OpsReviewFlagCase(OpsReviewFlagCaseRequest) returns (OpsReviewFlagCaseResponse);
   rpc OpsClaimReviewFlag(OpsClaimReviewFlagRequest) returns (OpsClaimReviewFlagResponse);
@@ -225,9 +171,8 @@ service WorkService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // NoticeFacts: the titles and catalogue names notify's notices snapshot (W9): ventures, skills, credentials
-  // (title, review reason), task attempts (title, skill) and swap sessions (when, in Pakistan time, place and who
-  // proposed it). At most 200 of each.
+  // NoticeFacts: the titles and catalogue names notify's notices snapshot (W9): ventures, skills and credentials
+  // (title, review reason). At most 200 of each.
   rpc NoticeFacts(NoticeFactsRequest) returns (NoticeFactsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -243,7 +188,7 @@ service WorkService {
 
   // ---- Market (W11) ----
 
-  // OpeningItems: a student's Openings items work owns (venture_roles, paths, swaps, new_ventures). Market only.
+  // OpeningItems: a student's Openings items work owns (venture_roles, new_ventures). Market only.
   rpc OpeningItems(OpeningItemsRequest) returns (OpeningItemsResponse);
 }
 
@@ -933,8 +878,10 @@ message SkillLevel {
   int32 repos = 6;
   string last_used_at = 7;
   int32 ai_lines = 8;
-  bool ai_assisted = 9;
   bool peer_verified = 10;
+  // The "AI-assisted" label, retired with code checks (December 2026).
+  reserved 9;
+  reserved "ai_assisted";
 }
 
 message MySkillsResponse {
@@ -964,7 +911,7 @@ message SkillEvidenceResponse {
     string ai_agent = 11;
   }
   message Proof {
-    // pull_request | contribution | endorsement | ai_pull_request | code_check | proof_task
+    // pull_request | contribution | endorsement | ai_pull_request | code_check (passed before checks were retired)
     string kind = 1;
     int32 level = 2;
     string title = 3;
@@ -1007,9 +954,9 @@ message SkillsOfResponse {
     string skill_id = 2;
     int32 level = 3;
     bool peer_verified = 4;
-    bool ai_assisted = 5;
-    // A passed code check on the skill (market's talent index, W11).
-    bool code_check_passed = 6;
+    // The "AI-assisted" label and talent's code-check filter, retired (December 2026).
+    reserved 5, 6;
+    reserved "ai_assisted", "code_check_passed";
   }
   repeated Entry skills = 1;
 }
@@ -1130,197 +1077,7 @@ message CredentialsForResponse {
   repeated Credential credentials = 1;
 }
 
-// ---- Code checks ----
-
-message RequestCodeCheckRequest {
-  string skill_id = 1;
-}
-
-message RequestCodeCheckResponse {
-  string check_id = 1;
-}
-
-message StartCodeCheckRequest {
-  string check_id = 1;
-}
-
-message StartCodeCheckResponse {
-  // Set when the check was already in progress.
-  string deadline_at = 1;
-}
-
-message SaveCodeCheckRequest {
-  string check_id = 1;
-  // what | why | change
-  map<string, string> answers = 2;
-  bool submit = 3;
-}
-
-message SaveCodeCheckResponse {
-  string status = 1;
-}
-
-message CodeCheckStateRequest {
-  string skill_id = 1;
-}
-
-message CodeCheckStateResponse {
-  string check_id = 1;
-  string status = 2;
-  // Today's wording of what blocks a new check, or empty.
-  string blocker = 3;
-}
-
-message MyCodeCheckRequest {
-  string check_id = 1;
-}
-
-message MyCodeCheckResponse {
-  string json = 1;
-}
-
-message CodeCheckSnippetRequest {
-  string check_id = 1;
-}
-
-message CodeCheckSnippetResponse {
-  string path = 1;
-  int32 start_line = 2;
-  repeated string lines = 3;
-}
-
-// ---- Paths and tasks ----
-
-message MyPathsRequest {}
-
-message PathViewRequest {
-  string role = 1;
-}
-
-message FollowPathRequest {
-  string role = 1;
-  bool follow = 2;
-}
-
-message FollowPathResponse {}
-
-message PathSkillDrawerRequest {
-  string skill_id = 1;
-  string role = 2;
-}
-
-message StartTaskRequest {
-  string task_id = 1;
-}
-
-message StartTaskResponse {
-  string attempt_id = 1;
-}
-
-message LinkTaskRepoRequest {
-  string attempt_id = 1;
-  int64 repo_id = 2;
-}
-
-message LinkTaskRepoResponse {}
-
-message SubmitTaskRequest {
-  string attempt_id = 1;
-}
-
-message SubmitTaskResponse {
-  string status = 1;
-}
-
-message AbandonTaskRequest {
-  string attempt_id = 1;
-}
-
-message AbandonTaskResponse {}
-
-message ChooseTaskCodeCheckRequest {
-  string attempt_id = 1;
-}
-
-message ChooseTaskCodeCheckResponse {
-  string check_id = 1;
-}
-
-message MyTaskRequest {
-  string attempt_id = 1;
-}
-
-message TaskReviewPageRequest {
-  string review_id = 1;
-}
-
-message ReviewTaskRequest {
-  string review_id = 1;
-  bool confirm = 2;
-  string note = 3;
-  // One tick per checklist item, in order.
-  repeated bool ticks = 4;
-}
-
 // ---- Swaps ----
-
-message RequestSwapRequest {
-  string teacher_username = 1;
-  string skill_id = 2;
-  string note = 3;
-  string preferred_times = 4;
-  // A skill offered back (a mutual swap); empty for none.
-  string offered_skill_id = 5;
-}
-
-message RequestSwapResponse {
-  string swap_id = 1;
-}
-
-message RespondSwapRequest {
-  string swap_id = 1;
-  bool accept = 2;
-}
-
-message ProposeSwapSessionRequest {
-  string swap_id = 1;
-  string starts_at = 2;
-  int32 minutes = 3;
-  string place = 4;
-}
-
-message ProposeSwapSessionResponse {
-  string session_id = 1;
-}
-
-message RespondSwapSessionRequest {
-  string session_id = 1;
-  bool accept = 2;
-}
-
-message ConfirmSwapSessionRequest {
-  string session_id = 1;
-  bool happened = 2;
-  int32 minutes = 3;
-  // teacher_absent | learner_absent | rescheduled | other, when it didn't happen.
-  string reason = 4;
-  string note = 5;
-}
-
-message DecideSwapNoteRequest {
-  string note_id = 1;
-  bool approve = 2;
-}
-
-message SwapsPageRequest {}
-
-message SwapTeachersRequest {
-  string skill_id = 1;
-}
-
-message SwapNotesForRequest {
-  string user_id = 1;
-}
 
 // ---- Staff ----
 
@@ -1330,13 +1087,6 @@ message OpsReviewCredentialRequest {
   string reason = 3;
   // A recognised issuer's id when approving; empty for none.
   string issuer_id = 4;
-}
-
-message OpsGradeCodeCheckRequest {
-  string check_id = 1;
-  // {behaviour|design|change|accuracy: {pass, comment}} as JSON.
-  string rubric_json = 2;
-  string feedback = 3;
 }
 
 message OpsResolveReviewFlagRequest {
@@ -1357,102 +1107,6 @@ message FollowedVentureUpdatesResponse {
 
 message CorrectContributionResponse {
   string contribution_id = 1;
-}
-
-message MyPathsResponse {
-  string json = 1;
-}
-
-message PathViewResponse {
-  string json = 1;
-}
-
-message PathSkillDrawerResponse {
-  string json = 1;
-}
-
-message MyTaskResponse {
-  string json = 1;
-}
-
-message TaskReviewPageResponse {
-  string json = 1;
-}
-
-message AcceptTaskReviewRequest {
-  string review_id = 1;
-}
-
-message AcceptTaskReviewResponse {}
-
-message DeclineTaskReviewRequest {
-  string review_id = 1;
-}
-
-message DeclineTaskReviewResponse {}
-
-message ReviewTaskResponse {}
-
-message SaveSwapOfferRequest {
-  string skill_id = 1;
-  string note = 2;
-  bool on = 3;
-}
-
-message SaveSwapOfferResponse {}
-
-message SaveSwapWantRequest {
-  string skill_id = 1;
-  string note = 2;
-  bool on = 3;
-}
-
-message SaveSwapWantResponse {}
-
-message RespondSwapResponse {}
-
-message CancelSwapRequestRequest {
-  string swap_id = 1;
-}
-
-message CancelSwapRequestResponse {}
-
-message EndSwapRequest {
-  string swap_id = 1;
-}
-
-message EndSwapResponse {}
-
-message RespondSwapSessionResponse {}
-
-message CancelSwapSessionRequest {
-  string session_id = 1;
-}
-
-message CancelSwapSessionResponse {}
-
-message ConfirmSwapSessionResponse {}
-
-message DecideSwapNoteResponse {}
-
-message SwapsPageResponse {
-  string json = 1;
-}
-
-message SwapPageRequest {
-  string swap_id = 1;
-}
-
-message SwapPageResponse {
-  string json = 1;
-}
-
-message SwapTeachersResponse {
-  string json = 1;
-}
-
-message SwapNotesForResponse {
-  string json = 1;
 }
 
 message OpsCredentialQueueRequest {
@@ -1482,36 +1136,6 @@ message OpsClaimCredentialResponse {
 }
 
 message OpsReviewCredentialResponse {
-  bool ok = 1;
-}
-
-message OpsCodeCheckQueueRequest {
-  // credentials: pending | reviewed; code checks: submitted | graded; review flags: open.
-  string status = 1;
-}
-
-message OpsCodeCheckQueueResponse {
-  string json = 1;
-}
-
-message OpsCodeCheckCaseRequest {
-  string id = 1;
-}
-
-message OpsCodeCheckCaseResponse {
-  string json = 1;
-}
-
-message OpsClaimCodeCheckRequest {
-  string id = 1;
-  bool claim = 2;
-}
-
-message OpsClaimCodeCheckResponse {
-  bool ok = 1;
-}
-
-message OpsGradeCodeCheckResponse {
   bool ok = 1;
 }
 
@@ -1558,9 +1182,7 @@ message NoticeFactsRequest {
   repeated string venture_ids = 1;
   repeated string skill_ids = 2;
   repeated string credential_ids = 3;
-  repeated string attempt_ids = 4;
-  reserved 5;
-  repeated string session_ids = 6;
+  reserved 4, 5, 6;
 }
 message NoticeFactsResponse {
   message Named {
@@ -1572,19 +1194,6 @@ message NoticeFactsResponse {
     string title = 2;
     string review_reason = 3;
   }
-  message Attempt {
-    string id = 1;
-    string title = 2;
-    string skill = 3;
-  }
-  message Session {
-    string id = 1;
-    string swap_id = 2;
-    // "Fri 05 Dec, 18:30" (Pakistan time), as the stack formatted it.
-    string when = 3;
-    string place = 4;
-    string proposed_by = 5;
-  }
   message Venture {
     string id = 1;
     string title = 2;
@@ -1594,16 +1203,14 @@ message NoticeFactsResponse {
   repeated Venture ventures = 1;
   repeated Named skills = 2;
   repeated Credential credentials = 3;
-  repeated Attempt attempts = 4;
-  reserved 5;
-  repeated Session sessions = 6;
+  reserved 4, 5, 6;
 }
 
 // ---- For trust (W10): what was reported ----
 
 message ReportTargetsRequest {
   message Target {
-    // venture | swap
+    // venture
     string type = 1;
     string id = 2;
   }
@@ -1631,7 +1238,7 @@ message ReportTargetsResponse {
 
 message AppealSubjectsRequest {
   message Subject {
-    // credential | code_check
+    // credential
     string type = 1;
     string id = 2;
   }
@@ -1657,7 +1264,7 @@ message AppealSubjectsResponse {
 
 message OpeningItemsRequest {
   string user_id = 1;
-  // venture_roles | paths | swaps | new_ventures (the last: the university's ventures of the past week, for "this week").
+  // venture_roles | new_ventures (the last: the university's ventures of the past week, for "this week").
   repeated string categories = 2;
 }
 message OpeningItemsResponse {
@@ -1738,22 +1345,4 @@ message OpsGithubResyncRequest {
 }
 message OpsGithubResyncResponse {
   int64 queued = 1;
-}
-message OpsProofTasksRequest {}
-message OpsProofTasksResponse {
-  string json = 1;
-}
-message OpsSaveProofTaskRequest {
-  string id = 1;
-  string skill_id = 2;
-  string title = 3;
-  // starter | core | stretch.
-  string difficulty = 4;
-  string brief = 5;
-  repeated string checklist = 6;
-  bool active = 7;
-  string reason = 8;
-}
-message OpsSaveProofTaskResponse {
-  string id = 1;
 }

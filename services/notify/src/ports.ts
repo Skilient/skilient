@@ -27,15 +27,11 @@ export interface WorkFacts {
   ventures: Map<string, { title: string; ownerId: string; memberIds: string[] }>;
   skills: Map<string, string>;
   credentials: Map<string, { title: string; reviewReason: string | null }>;
-  attempts: Map<string, { title: string; skill: string }>;
-  sessions: Map<string, { swapId: string; when: string; place: string; proposedBy: string }>;
 }
 export interface WorkWants {
   ventureIds: Set<string>;
   skillIds: Set<string>;
   credentialIds: Set<string>;
-  attemptIds: Set<string>;
-  sessionIds: Set<string>;
 }
 
 /** Community's facts for notices (NoticeFacts). */
@@ -110,7 +106,7 @@ const opt = (call: unknown) => call as CallOptions;
 const cap = (xs: Iterable<string>, n = 200) => [...new Set(xs)].slice(0, n);
 const orNull = (s: string) => (s === "" ? null : s);
 
-export const emptyWork = (): WorkFacts => ({ ventures: new Map(), skills: new Map(), credentials: new Map(), attempts: new Map(), sessions: new Map() });
+export const emptyWork = (): WorkFacts => ({ ventures: new Map(), skills: new Map(), credentials: new Map() });
 export const emptyCommunity = (): CommunityFacts => ({
   societies: new Map(),
   events: new Map(),
@@ -156,16 +152,11 @@ export function ports(clients: ClientFactory): Ports {
       return new Map(r.messages.map((m) => [m.messageId, { threadId: m.threadId, excerpt: m.excerpt, ventureId: orNull(m.ventureId) }]));
     },
     async work(w, call) {
-      const r = await clients.client(WorkService).noticeFacts(
-        { ventureIds: cap(w.ventureIds), skillIds: cap(w.skillIds), credentialIds: cap(w.credentialIds), attemptIds: cap(w.attemptIds), sessionIds: cap(w.sessionIds) },
-        opt(call),
-      );
+      const r = await clients.client(WorkService).noticeFacts({ ventureIds: cap(w.ventureIds), skillIds: cap(w.skillIds), credentialIds: cap(w.credentialIds) }, opt(call));
       return {
         ventures: new Map(r.ventures.map((v) => [v.id, { title: v.title, ownerId: v.ownerId, memberIds: v.memberIds }])),
         skills: new Map(r.skills.map((s) => [s.id, s.name])),
         credentials: new Map(r.credentials.map((c) => [c.id, { title: c.title, reviewReason: orNull(c.reviewReason) }])),
-        attempts: new Map(r.attempts.map((a) => [a.id, { title: a.title, skill: a.skill }])),
-        sessions: new Map(r.sessions.map((s) => [s.id, { swapId: s.swapId, when: s.when, place: s.place, proposedBy: s.proposedBy }])),
       };
     },
     async community(w, call) {

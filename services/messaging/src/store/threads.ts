@@ -3,7 +3,7 @@ import { refused } from "../refusals";
 import { blockedWith, canViewProfile, dmBlocked, excerptSql, isMember, type Db, type Tx } from "./db";
 
 /**
- * Threads and members (ported from 20260929050000_chat.sql with the later get_or_create_dm (_skill_swap),
+ * Threads and members (ported from 20260929050000_chat.sql with the later get_or_create_dm,
  * my_threads (_chat_deleted_member), dm_blocked and thread_people (_recruiter_talent) and dm_receipt
  * (_chat_extras_explore)). Reading a thread publishes `thread.read {thread_id, user_id}` for notify (its
  * chat notices for the thread are read, W9).

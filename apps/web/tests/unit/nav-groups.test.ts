@@ -15,7 +15,6 @@ describe("sidebar level groups (2026-11-15)", () => {
       ["Overview", ["All openings", "This week"]],
       ["Build", ["Venture roles", "Project ideas"]],
       ["Join", ["Inductions", "Events"]],
-      ["Grow", ["Paths", "Skill swap"]],
     ]);
     const me = PRIMARY_NAV.find((p) => p.key === "me")!;
     expect(levelGroups(me).map((g) => g.heading)).toEqual(["You", "Proof", "Career", "Account"]);
@@ -33,7 +32,7 @@ describe("sidebar level groups (2026-11-15)", () => {
   it("still finds the level you are on", () => {
     const me = PRIMARY_NAV.find((p) => p.key === "me")!;
     expect(activeLevel(me, "/me/cv")?.label).toBe("CV");
-    expect(activeLevel(me, "/me/tasks/abc")?.label).toBe("Paths");
+    expect(activeLevel(me, "/me/record")?.label).toBe("Record");
     const openings = PRIMARY_NAV.find((p) => p.key === "openings")!;
     expect(activeLevel(openings, "/ideas/abc")?.label).toBe("Project ideas");
   });

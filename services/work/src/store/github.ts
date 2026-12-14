@@ -18,7 +18,6 @@ export type Stage =
   | { stage: "classify"; user_id: string; job_id: number; repo_id: number }
   | { stage: "harvest"; user_id: string; job_id?: number; repo_id: number }
   | { stage: "extract"; user_id: string; job_id?: number; repo_id: number; shas: string[]; pushed_at?: string }
-  | { stage: "code_check"; check_id: string }
   | { stage: "prs"; user_id: string }
   | { stage: "pr"; user_id: string; repo: string; number: number }
   | { stage: "webhook"; delivery_id: string }

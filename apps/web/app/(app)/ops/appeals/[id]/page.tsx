@@ -13,7 +13,6 @@ export const metadata: Metadata = { title: "Appeal" };
 const DECISION_LINKS: Partial<Record<string, (id: string) => string>> = {
   report_case: (id) => `/ops/reports/${id}`,
   credential: (id) => `/ops/evidence/credentials/${id}`,
-  code_check: (id) => `/ops/evidence/code-checks/${id}`,
 };
 
 /** /ops/appeals/[id] (screen spec 3.11): the original decision and the appeal; decide (never the original staff member). */

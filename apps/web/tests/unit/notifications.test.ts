@@ -79,13 +79,6 @@ describe("describeNotification", () => {
     expect(describeNotification({ ...base, type: "credential_expired", actorName: null, data: { title: "CCNA" } }).text).toContain("expired");
   });
 
-  it("links code-check notifications to the check", () => {
-    const ready = describeNotification({ ...base, type: "code_check_ready", actorName: null, entityId: "cc1", data: { skill: "Python" } });
-    expect(ready).toMatchObject({ href: "/me/code-checks/cc1", subject: "Your Python code check is ready" });
-    const pass = describeNotification({ ...base, type: "code_check_graded", actorName: null, entityId: "cc1", data: { skill: "Python", passed: true } });
-    expect(pass.text).toBe("You passed your Python code check. Python is now L4.");
-  });
-
   it("tells an account about sanctions and appeals without naming staff, and links to /appeals", () => {
     const suspended = describeNotification({ ...base, type: "account_restricted", entityType: "sanction", data: { kind: "suspend", until: "2026-10-09T10:00:00Z" } });
     expect(suspended.text).toBe("Your account is suspended until 9 October 2026. You can still read, appeal or delete your account.");

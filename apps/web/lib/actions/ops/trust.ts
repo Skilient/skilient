@@ -58,33 +58,3 @@ export async function resolveReviewFlag(id: number, upheld: boolean, why: string
   return run("ops.flag_resolve", [`/ops/evidence/flags/${id}`, "/ops/evidence"], (w) => w.opsResolveReviewFlag({ flagId: String(id), upheld, note: parsed.data.why }));
 }
 
-export async function claimCodeCheck(id: string, claim: boolean): Promise<ActionResult> {
-  if (!z.object({ id: uuid, claim: z.boolean() }).safeParse({ id, claim }).success) return invalid("ops.code_check_claim", "That code check doesn't exist.");
-  return run("ops.code_check_claim", [`/ops/evidence/code-checks/${id}`, "/ops/evidence"], (w) => w.opsClaimCodeCheck({ id, claim }));
-}
-
-const part = z.object({ pass: z.boolean(), comment: z.string().trim().max(500).optional() });
-
-/** 3 of the 4 rubric parts pass (PRD 5.21); the feedback goes to the student. */
-export async function gradeCodeCheck(
-  id: string,
-  rubric: { behaviour: z.input<typeof part>; design: z.input<typeof part>; change: z.input<typeof part>; accuracy: z.input<typeof part> },
-  feedback: string,
-): Promise<ActionResult<{ passed: boolean }>> {
-  const ctx = await actionContext("ops.code_check_grade");
-  const parsed = z
-    .object({ id: uuid, rubric: z.object({ behaviour: part, design: part, change: part, accuracy: part }), feedback: reason })
-    .safeParse({ id, rubric, feedback });
-  if (!parsed.success) {
-    ctx.done("refused", { error_code: "invalid_input" });
-    return fail("invalid_input", parsed.error.issues[0]?.message ?? "Mark all four parts and give feedback.");
-  }
-  return serviceAction(
-    ctx,
-    async () => {
-      await (await work()).opsGradeCodeCheck({ checkId: id, rubricJson: JSON.stringify(parsed.data.rubric), feedback: parsed.data.feedback });
-      return { passed: Object.values(parsed.data.rubric).filter((p) => p.pass).length >= 3 };
-    },
-    { revalidate: [`/ops/evidence/code-checks/${id}`, "/ops/evidence"] },
-  );
-}

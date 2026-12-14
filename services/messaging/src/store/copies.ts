@@ -12,7 +12,7 @@ import type { Tx } from "./db";
  * | profile.updated          | people   | visibility, university, read receipts                                        |
  * | friendship.changed       | people   | who may open a DM                                                            |
  * | block.changed            | people   | blocked DMs, hidden messages                                                 |
- * | conversation.allowed     | work (W5) | DMs an accepted application or a skill swap opens                           |
+ * | conversation.allowed     | work (W5) | DMs an accepted application opens                                           |
  * | venture.updated          | work (W5) | the venture's owner (pins); the team chat is made the first time (ventures_chat) |
  * | group.member_changed     | work (W5) | team chat membership follows the venture's (venture_members_chat); societies ignored |
  * | moderation.removed          | trust (W10) | a message removed by staff (target_type message)                          |
@@ -52,7 +52,7 @@ const S = {
   }),
   friendship: z.object({ user_a: id, user_b: id, friends: z.boolean() }),
   block: z.object({ blocker_id: id, blocked_id: id, blocked: z.boolean() }),
-  allowed: z.object({ user_a: id, user_b: id, reason: z.enum(["application", "swap"]), allowed: z.boolean() }),
+  allowed: z.object({ user_a: id, user_b: id, reason: z.enum(["application"]), allowed: z.boolean() }),
   venture: z.object({ venture_id: id, owner_id: id }),
   group: z.object({ kind: z.enum(["venture", "society"]), group_id: id, user_id: id, member: z.boolean() }),
   removal: z.object({ target_type: z.string(), target_id: id, staff_id: id.nullable().optional() }),

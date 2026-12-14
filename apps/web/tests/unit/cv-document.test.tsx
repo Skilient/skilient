@@ -62,11 +62,11 @@ describe("CV document", () => {
     expect(renderToStaticMarkup(<CvDocument {...at(s)} />)).toBe(html);
   });
 
-  it("puts AI-assisted on the project, and confirmed notes as bullets", () => {
-    const html = cvDocumentHtml(at(FULL_SNAPSHOT));
-    expect(text(html)).toContain("Developer · Startup · Team of 4 · AI-assisted");
+  it("puts confirmed notes as bullets, and no AI-assisted label (retired December 2026)", () => {
+    const html = cvDocumentHtml(at({ ...FULL_SNAPSHOT, projects: FULL_SNAPSHOT.projects.map((p) => ({ ...p, ai_assisted: true })) }));
+    expect(text(html)).toContain("Developer · Startup · Team of 4");
     expect(text(html)).toContain("Creator, Team lead · Project · Team of 3 A timetable planner");
-    expect(html.match(/AI-assisted/g)).toHaveLength(1);
+    expect(html).not.toMatch(/AI-assisted/);
     expect(html).toContain('<ul class="cv-points"><li>Built the timetable parser');
     expect(html).toContain('<p class="cv-dates">Jun 2026 – Sep 2026</p>');
     expect(html).toContain('<p class="cv-dates">Aug 2026 – Present</p>');

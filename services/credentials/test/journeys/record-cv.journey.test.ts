@@ -13,9 +13,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { helpers } from "../../../community/test/contract/helpers";
 import { endEvent, tick } from "../../../community/test/contract/world";
 import { publishTier } from "../../../ranking/test/contract/world";
-import { giveSkill, pastSwapSession } from "../../../work/test/contract/world";
 import { setConfirmedEmail } from "../../../identity/test/contract/world";
-import { usernameOf } from "../../../people/test/contract/world";
 import { check, cvEnvelopeOf, recordEnvelopeOf } from "../../src/signing/sign";
 import { exportMac, sha256Hex } from "../../src/store/cv";
 import { credentialsWorld, drain, jobs, stopWorlds, type CredentialsWorld } from "../contract/world";
@@ -259,30 +257,6 @@ describeTransports(
       });
 
       it.todo("W15: move CV and Record PDF rendering from web into credentials' render job (deferred from W14)");
-    });
-
-    describe("hand-offs left for W8", () => {
-      it("work: the Taught entry is issued on the teacher's Record from swap.closed", async () => {
-        const work = () => env().client(WorkService);
-        const teacher = await h.onboarded("Tara Teacher");
-        const learner = await h.onboarded("Lalo Learner");
-        await giveSkill(w, teacher.id, "typescript", 2);
-        await work().saveSwapOffer({ skillId: "typescript", note: "Happy to teach", on: true }, h.as(teacher.token));
-        const { swapId } = await work().requestSwap(
-          { teacherUsername: await usernameOf(w, teacher.id), skillId: "typescript", note: "Please", preferredTimes: "Evenings", offeredSkillId: "" },
-          h.as(learner.token),
-        );
-        await work().respondSwap({ swapId, accept: true }, h.as(teacher.token));
-        const { sessionId } = await work().proposeSwapSession({ swapId, startsAt: new Date(Date.now() + 86_400_000).toISOString(), minutes: 90, place: "Library" }, h.as(teacher.token));
-        await work().respondSwapSession({ sessionId, accept: true }, h.as(learner.token));
-        await pastSwapSession(w, sessionId);
-        await work().confirmSwapSession({ sessionId, happened: true, minutes: 90, reason: "", note: "" }, h.as(learner.token));
-        await work().endSwap({ swapId }, h.as(learner.token));
-        await settle();
-        await run();
-        const entries = (await cr().myEntries({ entryIds: [], sourceIds: [swapId] }, h.read(teacher.token))).entries;
-        expect(entries.map((e) => [e.kind, e.title, e.line, e.status, e.code.length])).toEqual([["taught", "Taught TypeScript to Lalo", "1 session · 1.5 h", "sealed", 10]]);
-      });
     });
   },
   credentialsWorld((x) => (w = x), worlds),

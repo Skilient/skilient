@@ -4,7 +4,7 @@
  * the SHA-256 of its RFC 8785 canonical JSON (lib/cv/signing/record.ts).
  * Integers and strings only. Client-safe.
  */
-export type RecordKind = "attended" | "completed" | "result" | "office_bearer" | "volunteer" | "venture_completed" | "taught" | "proof_task";
+export type RecordKind = "attended" | "completed" | "result" | "office_bearer" | "volunteer" | "venture_completed";
 
 export interface RecordEntryV1 {
   schema: "skilient.record/1";

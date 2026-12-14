@@ -12,7 +12,7 @@ export const REFUSALS = {
   invalid_input: { kind: "invalid_input", text: "invalid input", sqlstate: "22023" },
   no_such_user: { kind: "not_found", text: "no one has that username", sqlstate: "P0002" },
   self_message: { kind: "invalid_input", text: "you can't message yourself", sqlstate: "22023" },
-  dm_not_allowed: { kind: "not_allowed", text: "you can message friends, or the people on an application or skill swap you share", sqlstate: "42501" },
+  dm_not_allowed: { kind: "not_allowed", text: "you can message friends, or the people on an application you share", sqlstate: "42501" },
   not_in_chat: { kind: "not_allowed", text: "you're not in this chat", sqlstate: "42501" },
   conversation_closed: { kind: "not_allowed", text: "this conversation is closed", sqlstate: "42501" },
   message_length: { kind: "invalid_input", text: "messages are up to 10,000 characters", sqlstate: "23514" },

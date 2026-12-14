@@ -23,7 +23,7 @@ import { activeLevel, ALL_NAV, currentPlace, isActive, levelGroups, type NavItem
 /** Grouped rail sections (UX-088): Do, Proof, and People, using the shared nav config. */
 const RAIL_GROUP_KEYS: { id: string; heading: string; keys: readonly string[] }[] = [
   { id: "rail-do", heading: "Do", keys: ["home", "openings", "ventures", "chat"] },
-  { id: "rail-proof", heading: "Proof", keys: ["me", "swaps", "leaderboard"] },
+  { id: "rail-proof", heading: "Proof", keys: ["me", "leaderboard"] },
   { id: "rail-people", heading: "People", keys: ["societies", "events", "explore", "friends", "notifications", "feedback"] },
 ];
 

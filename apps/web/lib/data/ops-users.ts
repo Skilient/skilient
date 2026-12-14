@@ -69,7 +69,6 @@ export interface UserRecord {
   score: { total: number; tier: string | null; ranked: boolean; percentile: number | null; held: boolean; proof: number; momentum: number; adjustments: number; computed: string; formulaVersion: number } | null;
   skills: { skill: string; level: number; repos: number }[];
   credentials: Record<string, number>;
-  codeChecks: { id: string; skill: string; status: string; requested: string }[];
   cvs: { id: string; code: string; version: number; issued: string; revoked: string | null; revokedReason: string | null }[];
   sanctions: { id: string; kind: string; until: string | null; reason: string; created: string; lifted: boolean; staffName: string | null }[];
   restriction: { id: string; kind: string } | null;
@@ -128,7 +127,6 @@ export async function getUserRecord(id: string): Promise<UserRecord | null> {
     score: null,
     skills: [],
     credentials: {},
-    code_checks: [],
     cvs: [],
     sanctions: t.sanctions ?? [],
     restriction: t.restriction ?? null,
@@ -187,7 +185,6 @@ export async function getUserRecord(id: string): Promise<UserRecord | null> {
       : null,
     skills: ((r.skills as Raw[]) ?? []).map((k) => ({ skill: String(k.skill), level: Number(k.level), repos: Number(k.repos) })),
     credentials: (r.credentials as Record<string, number>) ?? {},
-    codeChecks: ((r.code_checks as Raw[]) ?? []).map((c) => ({ id: String(c.id), skill: String(c.skill), status: String(c.status), requested: dayLabel(String(c.requested_at)) })),
     cvs: ((r.cvs as Raw[]) ?? []).map((c) => ({
       id: String(c.id),
       code: String(c.code),

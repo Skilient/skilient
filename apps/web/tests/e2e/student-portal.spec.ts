@@ -125,7 +125,7 @@ test.describe("Student portal", () => {
 
     // Openings (phase 18): every category page shows its list or its empty state; shared lists may be filled by others.
     await axe(page, "openings");
-    for (const slug of ["venture-roles", "inductions", "events", "ideas", "paths", "swaps"]) {
+    for (const slug of ["venture-roles", "inductions", "events", "ideas"]) {
       await page.goto(`/openings/${slug}`);
       await expect(page.getByTestId("opening-list").or(page.locator("[data-empty-state]")).first()).toBeVisible();
     }

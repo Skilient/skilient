@@ -1,12 +1,12 @@
 /**
- * The Record's pure rules, ported from 20261112000001_the_record.sql and the stack's callers (close_swap,
- * complete_task, the venture completion trigger): each kind's title and evidence (the signed `evidence` is
+ * The Record's pure rules, ported from 20261112000001_the_record.sql and the stack's callers (the venture
+ * completion trigger): each kind's title and evidence (the signed `evidence` is
  * integers and strings only, so the canonical form never depends on how a decimal prints), ordinals, academic
  * years, the address hash and the CV's "Leadership and activities" labels. Dates and times are Pakistan time.
  */
 import { createHash } from "node:crypto";
 
-export type Kind = "attended" | "completed" | "result" | "office_bearer" | "volunteer" | "venture_completed" | "taught" | "proof_task";
+export type Kind = "attended" | "completed" | "result" | "office_bearer" | "volunteer" | "venture_completed";
 export type Evidence = Record<string, string | number>;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -41,12 +41,6 @@ export function decimal(x: number, places: number): string {
   const f = 10 ** places;
   const r = Math.sign(x) * Math.round(Math.abs(Number((x * f).toFixed(9)))) / f;
   return String(r);
-}
-
-/** `swap_hours_label(minutes)`: to_char(minutes / 60.0, 'FM9990.0') without a trailing ".0". */
-export function swapHoursLabel(minutes: number): string {
-  const s = (Math.round(Number(((minutes / 60) * 10).toFixed(9))) / 10).toFixed(1);
-  return `${s.replace(/\.0$/, "")} h`;
 }
 
 export interface Draft {
@@ -98,21 +92,6 @@ export const ventureCompleted = (title: string | null, teamSize: number, complet
   occurredOn: pktDate(completedAt),
 });
 
-const VERIFIED_BY: Record<string, string> = { github: "GitHub", peer: "a peer review" };
-export const proofTask = (title: string, skillId: string, skillLabel: string, verifiedBy: string, at: Date | string): Draft => ({
-  kind: "proof_task",
-  title,
-  evidence: { line: `${skillLabel} · verified by ${VERIFIED_BY[verifiedBy] ?? "a code check"}`, skill: skillId, verified_by: verifiedBy },
-  occurredOn: pktDate(at),
-});
-
-export const taught = (skillId: string, skillLabel: string, learnerFirstName: string | null, sessions: number, minutes: number, lastOn: string): Draft => ({
-  kind: "taught",
-  title: `Taught ${skillLabel} to ${learnerFirstName ?? "a student"}`,
-  evidence: { line: `${sessions}${sessions === 1 ? " session" : " sessions"} · ${swapHoursLabel(minutes)}`, sessions, minutes, skill: skillId },
-  occurredOn: lastOn,
-});
-
 /** correct_record_entry's new evidence for a place (results) or hours (volunteer hours). */
 export function correctedEvidence(e: { kind: string; evidence: Evidence }, change: { place?: number; hours?: number; title: string }): Evidence {
   let v: Evidence = { ...e.evidence };
@@ -141,8 +120,6 @@ export function activityLabel(kind: string, title: string, evidence: Evidence): 
       return `Completed ${title}`;
     case "venture_completed":
       return `Completed project ${title}`;
-    case "taught":
-      return `Taught ${title}`;
     default:
       return title;
   }

@@ -88,7 +88,6 @@ export const QUEUE_LABELS: Record<string, string> = {
   reports: "Reports",
   credentials: "Credentials",
   github_flags: "GitHub activity flags",
-  code_checks: "Code-check fallbacks",
   ranking_flags: "Ranking flags",
   teachers: "Teacher requests",
   orgs: "Recruiter verification",

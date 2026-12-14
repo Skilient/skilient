@@ -2,7 +2,6 @@ import { appendEvents, createConsumer, uuidv7, type Consumer, type LoggedEvent, 
 import type postgres from "postgres";
 import { z } from "zod";
 import type { Tx } from "./db";
-import { recordSwapFlag } from "./flags";
 
 /**
  * Ranking's event-fed copies (one consumer, `ranking.copies`): every fact the score reads, so the nightly run
@@ -23,7 +22,6 @@ import { recordSwapFlag } from "./flags";
  * | skill.changed                                | work        | levels, categories and labels                       |
  * | endorsement.given, endorsement.hidden        | work        | endorsements                                        |
  * | credential.changed                           | work        | credentials                                         |
- * | swap.flagged                                 | work        | swap_repeat and swap_ring flags                     |
  * | post.created, post.removed, survey.answered  | content     | posts and their micro-survey answers                |
  * | record.sealed, record.revoked                | credentials | Record entries (W8)                                 |
  * | society.status_changed                       | community   | societies' verification (W7)                        |
@@ -46,7 +44,6 @@ const OWNER = {
   "endorsement.given": "svc_work",
   "endorsement.hidden": "svc_work",
   "credential.changed": "svc_work",
-  "swap.flagged": "svc_work",
   "post.created": "svc_content",
   "post.removed": "svc_content",
   "survey.answered": "svc_content",
@@ -126,7 +123,6 @@ const S = {
     recognised: z.boolean().optional(),
     created_at: time.optional(),
   }),
-  swap: z.object({ kind: z.enum(["swap_repeat", "swap_ring"]), members: z.array(id).min(2).max(3) }).loose(),
   post: z.object({ post_id: id, author_id: id, created_at: time.optional() }),
   removed: z.object({ post_id: id, author_id: id, reason: z.string().max(40).optional() }),
   answer: z.object({ post_id: id, user_id: id, dimension: z.string().max(40), answer: z.boolean(), weight: z.number().min(0).max(10).optional() }),
@@ -303,14 +299,6 @@ export async function applyCopyEvent(tx: Tx, event: Event): Promise<CopyOutcome>
           on conflict (id) do update set status = excluded.status,
             expires_on = case when ${p.expires_on !== undefined} then excluded.expires_on else ranking.credentials.expires_on end,
             recognised = case when ${p.recognised !== undefined} then excluded.recognised else ranking.credentials.recognised end`;
-      return "applied";
-    }
-    case "swap.flagged": {
-      const p = parse(S.swap);
-      if (!p) return "invalid_payload";
-      const { kind, members, ...rest } = p as { kind: "swap_repeat" | "swap_ring"; members: string[] } & Record<string, unknown>;
-      const detail = Object.fromEntries(Object.entries(rest).filter(([k]) => ["swap_ids", "confirmations", "hours", "window_days"].includes(k)));
-      await recordSwapFlag(tx, kind, members, detail);
       return "applied";
     }
     case "post.created": {

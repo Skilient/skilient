@@ -53,7 +53,6 @@ const CATEGORY_GROUP: Readonly<Record<string, Exclude<NotificationGroup, "all">>
   invites: "ventures",
   ownership: "ventures",
   team: "ventures",
-  growth: "ventures",
   faculty: "ventures",
   record: "record",
   trust: "record",

@@ -12,7 +12,7 @@ import { work } from "@/lib/services/work";
  * names come from people and venture titles from work, in parallel.
  */
 
-export type RankingFlagKind = "ring" | "rapid_gain" | "swap_ring" | "swap_repeat";
+export type RankingFlagKind = "ring" | "rapid_gain";
 export type RankingFlagStatus = "open" | "cleared" | "upheld";
 
 export interface RankingFlagRow {

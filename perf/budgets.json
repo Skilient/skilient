@@ -828,146 +828,6 @@
     "p95Ms": 150,
     "dbTrips": 8
   },
-  "skilient.work.v1.WorkService/RequestCodeCheck": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/StartCodeCheck": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/SaveCodeCheck": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/CodeCheckState": {
-    "p95Ms": 150,
-    "dbTrips": 8
-  },
-  "skilient.work.v1.WorkService/MyCodeCheck": {
-    "p95Ms": 150,
-    "dbTrips": 8
-  },
-  "skilient.work.v1.WorkService/CodeCheckSnippet": {
-    "p95Ms": 1500,
-    "dbTrips": 8
-  },
-  "skilient.work.v1.WorkService/MyPaths": {
-    "p95Ms": 300,
-    "dbTrips": 40
-  },
-  "skilient.work.v1.WorkService/PathView": {
-    "p95Ms": 150,
-    "dbTrips": 8
-  },
-  "skilient.work.v1.WorkService/FollowPath": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/PathSkillDrawer": {
-    "p95Ms": 300,
-    "dbTrips": 30
-  },
-  "skilient.work.v1.WorkService/StartTask": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/LinkTaskRepo": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/SubmitTask": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/AbandonTask": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/ChooseTaskCodeCheck": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/MyTask": {
-    "p95Ms": 150,
-    "dbTrips": 8
-  },
-  "skilient.work.v1.WorkService/TaskReviewPage": {
-    "p95Ms": 150,
-    "dbTrips": 8
-  },
-  "skilient.work.v1.WorkService/AcceptTaskReview": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/DeclineTaskReview": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/ReviewTask": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/SaveSwapOffer": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/SaveSwapWant": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/RequestSwap": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/RespondSwap": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/CancelSwapRequest": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/EndSwap": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/ProposeSwapSession": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/RespondSwapSession": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/CancelSwapSession": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/ConfirmSwapSession": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/DecideSwapNote": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/SwapsPage": {
-    "p95Ms": 300,
-    "dbTrips": 40
-  },
-  "skilient.work.v1.WorkService/SwapPage": {
-    "p95Ms": 150,
-    "dbTrips": 8
-  },
-  "skilient.work.v1.WorkService/SwapTeachers": {
-    "p95Ms": 150,
-    "dbTrips": 8
-  },
-  "skilient.work.v1.WorkService/SwapNotesFor": {
-    "p95Ms": 150,
-    "dbTrips": 8
-  },
   "skilient.work.v1.WorkService/OpsCredentialQueue": {
     "p95Ms": 150,
     "dbTrips": 8
@@ -983,22 +843,6 @@
   "skilient.work.v1.WorkService/OpsReviewCredential": {
     "p95Ms": 250,
     "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/OpsCodeCheckQueue": {
-    "p95Ms": 150,
-    "dbTrips": 8
-  },
-  "skilient.work.v1.WorkService/OpsCodeCheckCase": {
-    "p95Ms": 150,
-    "dbTrips": 8
-  },
-  "skilient.work.v1.WorkService/OpsClaimCodeCheck": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/OpsGradeCodeCheck": {
-    "p95Ms": 400,
-    "dbTrips": 40
   },
   "skilient.work.v1.WorkService/OpsReviewFlagQueue": {
     "p95Ms": 150,
@@ -2958,14 +2802,6 @@
   "skilient.work.v1.WorkService/EndorsementsGiven": {
     "p95Ms": 60,
     "dbTrips": 1
-  },
-  "skilient.work.v1.WorkService/OpsProofTasks": {
-    "p95Ms": 80,
-    "dbTrips": 2
-  },
-  "skilient.work.v1.WorkService/OpsSaveProofTask": {
-    "p95Ms": 150,
-    "dbTrips": 6
   },
   "$w13-d": "W13 slice D (market, trust, billing): add this slice's lines below this marker",
   "skilient.market.v1.MarketService/MyUniAnnouncements": {

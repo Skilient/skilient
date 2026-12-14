@@ -10,7 +10,7 @@ import { RankingService } from "@skilient/contracts/ranking/v1/ranking_pb";
 import { describeTransports } from "@skilient/testing";
 import { afterAll, describe, expect, it } from "vitest";
 import { publishAs } from "../../../messaging/test/contract/world";
-import { rankingFlagsOf, rankingTiersOf } from "../../../work/test/contract/world";
+import { rankingTiersOf } from "../../../work/test/contract/world";
 import { teams } from "../contract/team";
 import { drain, nightly, rankingWorld, stopWorlds, type RankingWorld } from "../contract/world";
 
@@ -150,15 +150,13 @@ describeTransports(
     });
 
     describe("W6 hand-offs to work", () => {
-      it("paths' seniors: ranking's tiers reach work's copy; a ring reaches the peer-review check", async () => {
+      it("endorsers' tiers: ranking's tiers reach work's copy", async () => {
         const { owner, mate } = await t.team(["Senior One", "Senior Two"]);
-        const ring = await t.team(["Peer One", "Peer Two"], { complete: false });
         await nightly(w);
         expect(await rankingTiersOf(w, [owner.id, mate.id])).toEqual([
           { tier: "spark", ranked: true },
           { tier: "spark", ranked: true },
         ]);
-        expect((await rankingFlagsOf(w, [ring.owner.id, ring.mate.id])).map((f) => f.status)).toEqual(["open"]);
       });
     });
   },

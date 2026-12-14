@@ -11,8 +11,6 @@ export const OPENING_CATEGORIES = [
   "inductions",
   "events",
   "ideas",
-  "paths",
-  "swaps",
   "this_week",
   "jobs",
   "contact_requests",
@@ -22,7 +20,7 @@ export const OPENING_CATEGORIES = [
 ] as const;
 export type OpeningCategory = (typeof OPENING_CATEGORIES)[number];
 
-export type Pictogram = "rocket" | "flag" | "calendar" | "bulb" | "path" | "swap" | "pulse" | "briefcase" | "envelope" | "list" | "trophy" | "booth";
+export type Pictogram = "rocket" | "flag" | "calendar" | "bulb" | "pulse" | "briefcase" | "envelope" | "list" | "trophy" | "booth";
 
 export interface CategoryMeta {
   label: string;
@@ -67,22 +65,6 @@ export const CATEGORY_META: Record<OpeningCategory, CategoryMeta> = {
     pictogram: "bulb",
     empty: "No project ideas from faculty at {uni} yet.",
     action: { label: "Start your own venture", href: "/ventures/new" },
-  },
-  paths: {
-    label: "Paths",
-    blurb: "The next square on each path you follow.",
-    tone: "ink",
-    pictogram: "path",
-    empty: "Follow a role path to see your next skill square here.",
-    action: { label: "Follow a role path", href: "/me/paths" },
-  },
-  swaps: {
-    label: "Skill swap",
-    blurb: "Students at your university who teach what you want to learn.",
-    tone: "concrete",
-    pictogram: "swap",
-    empty: "Add a skill you want to learn on Skill swap. Teachers at {uni} appear here.",
-    action: { label: "Add a skill to learn", href: "/swaps?tab=learn" },
   },
   this_week: {
     label: "This week",
@@ -177,8 +159,6 @@ export const GRID_ORDER: readonly OpeningCategory[] = [
   "ideas",
   "inductions",
   "events",
-  "paths",
-  "swaps",
   "jobs",
   "applications",
   "contact_requests",

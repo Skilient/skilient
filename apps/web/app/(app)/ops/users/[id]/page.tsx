@@ -177,8 +177,7 @@ export default async function OpsUserPage({ params, searchParams }: PageProps<"/
               <p className="mt-2 text-body-sm text-text-secondary">No skills yet.</p>
             )}
             <p className="mt-3 text-body-sm">
-              Credentials: {Object.entries(r.credentials).map(([s, n]) => `${n} ${s}`).join(", ") || "none"} · Code checks:{" "}
-              {r.codeChecks.map((c) => `${c.skill} ${c.status}`).join(", ") || "none"}
+              Credentials: {Object.entries(r.credentials).map(([s, n]) => `${n} ${s}`).join(", ") || "none"}
             </p>
           </section>
         </div>

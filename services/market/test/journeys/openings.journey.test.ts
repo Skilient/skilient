@@ -28,7 +28,7 @@ describeTransports(
         const s = await h.student("Olivia Openings");
         await h.portals(boss, { recruiter: false, university: false, faculty: true });
         const closed = h.json<{ cards: Card[] }>(await h.m().openingsOverview({}, h.read(s.token))).cards.map((c) => c.category);
-        expect(closed).toEqual(["venture_roles", "inductions", "events", "ideas", "paths", "swaps", "this_week"]);
+        expect(closed).toEqual(["venture_roles", "inductions", "events", "ideas", "this_week"]);
         expect(await h.m().openings({ category: "jobs", sort: "newest", matchedOnly: false, query: "", after: 0 }, h.read(s.token)).then(() => "ok", (e: Error) => e.message)).toMatch(/unknown_category/);
 
         await h.portals(boss, { recruiter: true, university: true, faculty: true });

@@ -67,8 +67,7 @@ describe("shell rules", () => {
     const g = gettingStarted({ ...base, profileFinished: true, milestones: new Set(["cv.built"] as const), facts: { "tier.points": { l2: 15, venture: 150, endorsement: 15 } } });
     expect([g.done, g.items.find((x) => x.key === "venture")?.points]).toEqual([2, 150]);
   });
-  it("the next step: the path first, then ranking's first need, then the to-dos", () => {
-    expect(nextBestAction({ ...base, facts: { "paths.next": { role: "frontend", path_label: "Frontend", skill_id: "react", skill_label: "React" } } }).title).toBe("Next on your Frontend path: React");
+  it("the next step: ranking's first need, then the to-dos", () => {
     expect(nextBestAction(base).key).toBe("join_venture");
     expect(nextBestAction({ ...base, milestones: new Set(["venture.member"] as const) }).key).toBe("log_contribution");
     expect(nextBestAction({ ...base, facts: { "tier.next": { next: "flare", needs: [{ key: "points", need: 100, have: 40.5 }] } } }).title).toBe("Earn 60 more points to reach Flare");

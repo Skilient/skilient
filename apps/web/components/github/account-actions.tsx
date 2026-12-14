@@ -37,7 +37,7 @@ export function AccountActions({ syncing }: { syncing: boolean }) {
           </DialogTrigger>
           <DialogContent
             title="Disconnect GitHub?"
-            description="Skilient's access is revoked on GitHub and your repository and commit data is deleted. Skills confirmed by teammates, teachers or code checks stay on your profile."
+            description="Skilient's access is revoked on GitHub and your repository and commit data is deleted. Skills confirmed by teammates stay on your profile."
           >
             <DialogFooter>
               <DialogClose asChild>

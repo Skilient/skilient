@@ -1,5 +1,5 @@
 /**
- * Golden replays of endorsements.json, code_checks.json, growth.json, swaps.json and credentials.json
+ * Golden replays of endorsements.json and credentials.json
  * (packages/testing/test/work.golden.test.ts). Rules as replay.ts; plus: the staff check is the API's
  * (`requireTrustReviewer`, two-factor and the role from identity), replayed here from the recorded session's
  * level; an uploaded file's facts are media's (W9), replayed from what the recording put in storage; refusals
@@ -12,13 +12,9 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, describe, it } from "vitest";
 import { requireTrustReviewer } from "../../src/identity";
 import { REFUSALS, refusalText, type RefusalReason } from "../../src/refusals";
-import * as CC from "../../src/store/code-checks";
 import * as CR from "../../src/store/credentials";
 import * as E from "../../src/store/endorsements";
-import * as P from "../../src/store/paths";
-import * as S from "../../src/store/swaps";
-import * as T from "../../src/store/tasks";
-import { ASAD, changes, MINA, OMAR, replay, resolve, startWorld, ULA, VENTURE, type Tx } from "./replay";
+import { ASAD, changes, MINA, OMAR, replay, startWorld, ULA, VENTURE, type Tx } from "./replay";
 
 let pg: TestDatabase;
 let sql: postgres.Sql;
@@ -55,18 +51,6 @@ const RENAMED_2: Record<string, string> = {
   "public.user_skills": `select x.user_id, x.skill_id, x.level, x.peer_verified from work.user_skills x where x.user_id = any($1) and x.level >= 1 order by 1, 2`,
   "public.credentials": `select x.user_id, x.title, x.issuer, x.issued_on::text, x.expires_on::text, x.file_type, x.status, x.recognised_issuer_id, x.claimed_by, x.reviewer_id, x.review_reason
        from work.credentials x where x.user_id = any($1) order by 1, 2`,
-  "public.code_checks": `select x.user_id, x.skill_id, x.status, x.answers, x.started_at is not null as started, x.submitted_at is not null as submitted
-       from work.code_checks x where x.user_id = any($1) order by 1, 2, 3`,
-  "public.task_attempts": `select x.user_id, (select t.title from work.proof_tasks t where t.id = x.task_id) as task, x.status, x.route, x.repo_full_name
-       from work.task_attempts x where x.user_id = any($1) order by 1, 2`,
-  "public.path_follows": `select x.user_id, x.role from work.path_follows x where x.user_id = any($1) order by 1, 2`,
-  "public.swap_offers": `select x.user_id, x.skill_id, x.note from work.swap_offers x where x.user_id = any($1) order by 1, 2`,
-  "public.swap_wants": `select x.user_id, x.skill_id, x.note from work.swap_wants x where x.user_id = any($1) order by 1, 2`,
-  "public.swaps": `select x.teacher_id, x.learner_id, x.skill_id, x.offered_skill_id, x.status, x.note, x.preferred_times, x.close_reason
-       from work.swaps x where x.learner_id = any($1) order by 1, 2, 3, 5`,
-  "public.swap_sessions": `select x.minutes, x.place, x.status, x.confirmed_minutes, x.no_show_reason from work.swap_sessions x
-       join work.swaps s on s.id = x.swap_id where s.learner_id = any($1) order by 2, 3`,
-  "public.swap_notes": `select x.author_id, x.teacher_id, x.body, x.status from work.swap_notes x where x.author_id = any($1) order by 3`,
 };
 async function snapshot2(tx: Tx) {
   const out: Record<string, string[]> = {};
@@ -80,7 +64,6 @@ async function step(tx: Tx, run: (sp: Tx) => unknown) {
 }
 const value = (o: { result: Outcome } | Outcome) => (("result" in o ? o.result : o) as { value: string }).value;
 const orNull = (b: boolean) => (b ? true : null);
-const githubAccount = (tx: Tx, user: string, id: number, login: string) => tx`insert into work.github_accounts (user_id, github_id, login) values (${user}, ${id}, ${login})`;
 
 describe("endorsements.json", () => {
   it("endorse", () =>
@@ -113,109 +96,6 @@ describe("endorsements.json", () => {
       out["hide"] = await step(tx, (sp) => E.hideEndorsement(sp, MINA, h!.id, true));
       out["hide_not_mine"] = await call(tx, (sp) => E.hideEndorsement(sp, OMAR, h!.id, true));
       out["for_classmate_hidden"] = await call(tx, async (sp) => (await E.endorsementsFor(sp, ASAD, MINA)).map((r) => ({ skill_id: r.skill_id })));
-      return out;
-    }));
-});
-
-describe("code_checks.json", () => {
-  it("student", () =>
-    replay(sql, "code_checks", "student", async (tx) => {
-      const out: Json = {};
-      const req = (skill: string) => (sp: Tx) => CC.requestCodeCheck(sp, MINA, skill);
-      out["no_github"] = await call(tx, req("python"));
-      await githubAccount(tx, MINA, 9_900_001, "mina-gh");
-      out["no_l2"] = await call(tx, req("python"));
-      await tx`insert into work.user_skills (user_id, skill_id, level, active_days, lines, hits, repos) values (${MINA}, 'python', 2, 3, 200, 3, 1)`;
-      out["unknown_skill"] = await call(tx, req("no-such-skill"));
-      const first = await step(tx, req("python"));
-      out["requested"] = first;
-      out["open"] = await call(tx, req("python"));
-      const id = value(first);
-      out["state"] = await call(tx, async (sp) => {
-        const s = await CC.codeCheckState(sp, MINA, "python");
-        return [{ status: s.status, blocker: s.blocker ? REFUSALS[s.blocker].text : null }];
-      });
-      out["start_preparing"] = await call(tx, (sp) => CC.startCodeCheck(sp, MINA, id));
-      out["start_not_mine"] = await call(tx, (sp) => CC.startCodeCheck(sp, ASAD, id));
-      await tx`update work.code_checks set status = 'ready', ready_at = now(), repo_id = 1, sha = ${"f".repeat(40)}, path = 'a.py', start_line = 1, end_line = 30 where id = ${id}`;
-      out["start"] = await step(tx, (sp) => CC.startCodeCheck(sp, MINA, id));
-      out["save_not_served"] = await call(tx, (sp) => CC.saveCodeCheck(sp, MINA, id, { what: "x" }, false));
-      await tx`update work.code_checks set snippet_served_at = now(), deadline_at = now() + interval '20 minutes' where id = ${id}`;
-      out["save_bad_keys"] = await call(tx, (sp) => CC.saveCodeCheck(sp, MINA, id, { how: "x" }, false));
-      out["save"] = await step(tx, (sp) => CC.saveCodeCheck(sp, MINA, id, { what: "Adds" }, false));
-      out["submit"] = await step(tx, (sp) => CC.saveCodeCheck(sp, MINA, id, { what: "Adds", why: "Totals", change: "sum()" }, true));
-      out["save_after"] = await call(tx, (sp) => CC.saveCodeCheck(sp, MINA, id, { what: "x" }, false));
-      return out;
-    }));
-});
-
-describe("growth.json", () => {
-  it("tasks_paths", () =>
-    replay(sql, "growth", "tasks_paths", async (tx) => {
-      const out: Json = {};
-      const [t] = await tx<{ id: string }[]>`select id::text from work.proof_tasks where skill_id = 'docker' and active order by title limit 1`;
-      const start = await step(tx, (sp) => T.startTask(sp, ASAD, t!.id));
-      out["start"] = start;
-      out["start_again_same"] = await call(tx, async (sp) => (await T.startTask(sp, ASAD, t!.id)) === value(start));
-      out["start_unknown"] = await call(tx, (sp) => T.startTask(sp, ASAD, "9f000000-0000-4000-8000-0000000000ff"));
-      const id = value(start);
-      out["link_no_github"] = await call(tx, (sp) => T.linkTaskRepo(sp, ASAD, id, 5));
-      out["submit_no_repo"] = await call(tx, (sp) => T.submitTask(sp, ASAD, id));
-      await githubAccount(tx, ASAD, 9_900_002, "asad-gh");
-      out["link_unknown_repo"] = await call(tx, (sp) => T.linkTaskRepo(sp, ASAD, id, 5));
-      out["abandon"] = await step(tx, (sp) => T.abandonTask(sp, ASAD, id));
-      out["abandon_again"] = await call(tx, (sp) => T.abandonTask(sp, ASAD, id));
-      const follow = (role: string, on: boolean) => (sp: Tx) => P.followPath(sp, ASAD, role, on);
-      out["follow"] = await step(tx, follow("devops", true));
-      out["follow_again"] = await step(tx, follow("devops", true));
-      out["follow_second"] = await step(tx, follow("frontend", true));
-      out["follow_third"] = await call(tx, follow("backend", true));
-      out["follow_unknown"] = await call(tx, follow("astronaut", true));
-      out["unfollow"] = await step(tx, follow("devops", false));
-      return out;
-    }));
-});
-
-describe("swaps.json", () => {
-  it("swap", () =>
-    replay(sql, "swaps", "swap", async (tx) => {
-      const out: Json = {};
-      const req = (me: string, teacher: string, skill: string, note: string | null, times: string | null, offer: string | null) => (sp: Tx) =>
-        S.requestSwap(sp, me, resolve(teacher), skill, note, times, offer);
-      out["offer_no_l2"] = await call(tx, (sp) => S.saveSwapOffer(sp, OMAR, "typescript", "Happy to teach", true));
-      await tx`insert into work.user_skills (user_id, skill_id, level) values (${OMAR}, 'typescript', 2), (${ASAD}, 'python', 2)`;
-      out["offer"] = await step(tx, (sp) => S.saveSwapOffer(sp, OMAR, "typescript", " Happy to teach ", true));
-      out["want"] = await step(tx, (sp) => S.saveSwapWant(sp, ASAD, "typescript", null, true));
-      out["want_unknown"] = await call(tx, (sp) => S.saveSwapWant(sp, ASAD, "no-such-skill", null, true));
-      out["other_university"] = await call(tx, req(ULA, "wk_omar", "typescript", null, null, null));
-      out["not_taught"] = await call(tx, req(ASAD, "wk_omar", "react", null, null, null));
-      out["offer_back_no_l2"] = await call(tx, req(ASAD, "wk_omar", "typescript", null, null, "react"));
-      out["self"] = await call(tx, req(OMAR, "wk_omar", "typescript", null, null, null));
-      const r = await step(tx, req(ASAD, "wk_omar", "typescript", " Please ", "Evenings", "python"));
-      out["request"] = r;
-      out["again"] = await call(tx, req(ASAD, "wk_omar", "typescript", null, null, null));
-      const swap = value(r);
-      out["respond_not_teacher"] = await call(tx, (sp) => S.respondSwap(sp, ASAD, swap, true));
-      out["accept"] = await step(tx, (sp) => S.respondSwap(sp, OMAR, swap, true));
-      out["accept_again"] = await call(tx, (sp) => S.respondSwap(sp, OMAR, swap, true));
-      const at = async (days: number) => ((await tx<{ t: string }[]>`select (now() + make_interval(days => ${days}))::text as t`)[0]!.t);
-      const propose = (days: number, minutes: number, place: string) => async (sp: Tx) => S.proposeSwapSession(sp, OMAR, swap, await at(days), minutes, place);
-      out["propose_past"] = await call(tx, propose(-1, 60, "Library"));
-      out["propose_long"] = await call(tx, propose(1, 300, "Library"));
-      out["propose_no_place"] = await call(tx, propose(1, 60, " "));
-      const p = await step(tx, propose(1, 60, " Library, room 2 "));
-      out["propose"] = p;
-      const session = value(p);
-      out["respond_own"] = await call(tx, (sp) => S.respondSwapSession(sp, OMAR, session, true));
-      out["respond"] = await step(tx, (sp) => S.respondSwapSession(sp, ASAD, session, true));
-      const confirm = (me: string, happened: boolean, minutes: number | null, note: string | null) => (sp: Tx) => S.confirmSwapSession(sp, me, session, happened, minutes, null, note);
-      out["confirm_future"] = await call(tx, confirm(ASAD, true, 60, null));
-      await tx`update work.swap_sessions set starts_at = now() - interval '2 hours' where id = ${session}`;
-      out["confirm_teacher"] = await call(tx, confirm(OMAR, true, 60, null));
-      out["confirm_no_reason"] = await call(tx, confirm(ASAD, false, null, null));
-      out["confirm"] = await step(tx, confirm(ASAD, true, 60, " Thank you "));
-      out["end"] = await step(tx, (sp) => S.endSwap(sp, ASAD, swap));
-      out["end_again"] = await call(tx, (sp) => S.endSwap(sp, ASAD, swap));
       return out;
     }));
 });

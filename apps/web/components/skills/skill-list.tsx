@@ -1,20 +1,17 @@
 "use client";
 
-import { ArrowSquareOut, CheckCircle, Circle, LockSimple, Robot } from "@phosphor-icons/react/dist/ssr";
+import { ArrowSquareOut, CheckCircle, Circle, LockSimple } from "@phosphor-icons/react/dist/ssr";
 import type { Route } from "next";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { FormAlert } from "@/components/auth/form-alert";
 import { Badge, Button, Dialog, LoadingState, SideSheetContent, SkillChip, SkillLevelIcon } from "@/components/ui";
-import { requestCodeCheck } from "@/lib/actions/code-checks";
 import { loadSkillEvidence, type SkillEvidence } from "@/lib/actions/skills";
 import type { ActionError } from "@/lib/actions/result";
-import { STATUS_LABELS, type CodeCheckStatus } from "@/lib/code-checks/constants";
 import { cn } from "@/lib/cn";
 import type { ProfileSkill } from "@/lib/data/skills";
 import {
   agentName,
-  AI_ASSISTED,
   CATEGORY_LABELS,
   CATEGORY_NAMES,
   CATEGORY_ORDER,
@@ -70,9 +67,9 @@ export function SkillList({
                     className="rounded-sm transition-colors duration-[120ms] hover:[&>span]:border-border-strong"
                   >
                     {/* Named from its content (visible chip first, WCAG 2.5.3), the rest for screen readers only. */}
-                    <SkillChip name={s.name} level={s.level} peerVerified={s.peerVerified} aiAssisted={s.aiAssisted} />
+                    <SkillChip name={s.name} level={s.level} peerVerified={s.peerVerified} />
                     <span className="sr-only">
-                      {`, level ${s.level}: ${isOwner ? LEVELS[s.level].own : LEVELS[s.level].other}${s.peerVerified ? ", peer-verified" : ""}${s.aiAssisted ? ", AI-assisted" : ""}. Details`}
+                      {`, level ${s.level}: ${isOwner ? LEVELS[s.level].own : LEVELS[s.level].other}${s.peerVerified ? ", peer-verified" : ""}. Details`}
                     </span>
                   </button>
                 </li>
@@ -126,14 +123,6 @@ function SkillDrawer({
           <p className="flex items-start gap-2 text-body-sm text-text-primary">
             <CheckCircle aria-hidden weight="fill" className="mt-0.5 size-4 shrink-0 text-verified" />
             Peer-verified: at least two teammates endorsed {isOwner ? "you" : ownerName} for {skill.name}.
-          </p>
-        ) : null}
-        {skill.aiAssisted ? (
-          <p className="flex items-start gap-2 text-body-sm text-text-primary">
-            <Robot aria-hidden weight="bold" className="mt-0.5 size-4 shrink-0 text-text-secondary" />
-            <span>
-              <span className="font-semibold">{AI_ASSISTED.label}.</span> {isOwner ? AI_ASSISTED.own : AI_ASSISTED.other}
-            </span>
           </p>
         ) : null}
 
@@ -254,7 +243,6 @@ function EvidenceList({ skillId }: { skillId: string }) {
           </p>
         ) : (
           <>
-            <CodeCheckPanel skillId={skillId} state={state.data.codeCheck} />
             {state.data.proofs.some((p) => p.kind !== "ai_pull_request") ? (
               <>
                 <h4 className="text-label text-text-secondary uppercase">Accepted and vouched for</h4>
@@ -298,66 +286,6 @@ function EvidenceList({ skillId }: { skillId: string }) {
         )}
       </div>
     </section>
-  );
-}
-
-const OPEN: CodeCheckStatus[] = ["preparing", "ready", "in_progress", "submitted"];
-
-/** The code check path to L4 (PRD 5.5): request one, continue it, or see why not yet. */
-function CodeCheckPanel({ skillId, state }: { skillId: string; state: SkillEvidence["codeCheck"] }) {
-  const [error, setError] = useState<ActionError | null>(null);
-  const [pending, startTransition] = useTransition();
-  const status = state.status as CodeCheckStatus | null;
-  const open = status !== null && OPEN.includes(status);
-  return (
-    <div className="mb-4 flex flex-col gap-2 rounded-md border border-border-default px-4 py-3">
-      <h4 className="text-label text-text-secondary uppercase">Code check</h4>
-      {open && status && state.id ? (
-        <p className="text-body-sm">
-          {STATUS_LABELS[status]}.{" "}
-          <Link href={`/me/code-checks/${state.id}` as Route} className="font-semibold underline underline-offset-4">
-            {status === "submitted" ? "See your answers" : "Continue your code check"}
-          </Link>
-        </p>
-      ) : status === "passed" ? (
-        <p className="text-body-sm">You passed a code check for this skill.</p>
-      ) : state.blocker ? (
-        <p className="text-body-sm text-text-secondary">
-          {state.blocker[0].toUpperCase() + state.blocker.slice(1)}.
-          {status === "failed" && state.id ? (
-            <>
-              {" "}
-              <Link href={`/me/code-checks/${state.id}` as Route} className="underline underline-offset-4">
-                See your last result
-              </Link>
-            </>
-          ) : null}
-        </p>
-      ) : (
-        <>
-          <p className="text-body-sm text-text-secondary">
-            Explain a piece of your own code in 10 minutes. A Skilient reviewer grades it; passing makes this skill L4. One attempt every
-            30 days.
-          </p>
-          {error ? <FormAlert requestId={error.requestId}>{error.message}</FormAlert> : null}
-          <Button
-            size="sm"
-            variant="secondary"
-            className="self-start"
-            loading={pending}
-            onClick={() =>
-              startTransition(async () => {
-                setError(null);
-                const result = await requestCodeCheck(skillId);
-                if (result && !result.ok) setError(result);
-              })
-            }
-          >
-            Request a code check
-          </Button>
-        </>
-      )}
-    </div>
   );
 }
 

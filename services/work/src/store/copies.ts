@@ -3,7 +3,6 @@ import type postgres from "postgres";
 import { z } from "zod";
 import type { Tx } from "./db";
 import { memberChanged } from "./publish";
-import { swapsOnBlock } from "./swaps";
 import { dropTokens } from "./github";
 import { recomputeUserSkills } from "./skills";
 
@@ -19,11 +18,10 @@ import { recomputeUserSkills } from "./skills";
  * | friendship.changed  | people   | can_view_profile on team lists                                             |
  * | block.changed       | people   | blocked owners, hidden members, refused invites and endorsements           |
  * | user.deleted        | identity | the user's rows, as the stack's cascades did; user.deletion_confirmed      |
- * | tier.changed        | ranking  | work.ranking_tiers (compute_paths' seniors)                                |
- * | ranking_flag.changed| ranking  | work.ranking_flags (the proof-task peer-review check)                      |
+ * | tier.changed        | ranking  | work.ranking_tiers (endorsers' tiers in the CV facts)                      |
  */
 export const COPIES_CONSUMER = "work.copies";
-export const COPY_EVENTS = ["user.created", "profile.updated", "friendship.changed", "block.changed", "user.deleted", "tier.changed", "ranking_flag.changed", "competition.awarded"] as const;
+export const COPY_EVENTS = ["user.created", "profile.updated", "friendship.changed", "block.changed", "user.deleted", "tier.changed", "competition.awarded"] as const;
 
 const OWNER: Record<(typeof COPY_EVENTS)[number], readonly string[]> = {
   "user.created": ["svc_identity"],
@@ -32,7 +30,6 @@ const OWNER: Record<(typeof COPY_EVENTS)[number], readonly string[]> = {
   "block.changed": ["svc_people"],
   "user.deleted": ["svc_identity"],
   "tier.changed": ["svc_ranking"],
-  "ranking_flag.changed": ["svc_ranking"],
   "competition.awarded": ["svc_market"],
 };
 
@@ -55,7 +52,6 @@ const S = {
   block: z.object({ blocker_id: id, blocked_id: id, blocked: z.boolean() }),
   tier: z.object({ user_id: id, tier: z.enum(["raw", "spark", "flare", "shine", "radiant", "luminary"]).nullable(), ranked: z.boolean() }),
   award: z.object({ competition_id: id, student_id: id, kind: z.enum(["participant", "winner"]), skill_ids: z.array(z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/)).max(20) }),
-  flag: z.object({ flag_id: id, kind: z.string().max(40), members: z.array(id).max(50), status: z.enum(["open", "cleared", "upheld"]) }),
 };
 
 export type CopyOutcome = "applied" | "ignored" | "wrong_producer" | "invalid_payload" | "unknown_type";
@@ -103,11 +99,7 @@ export async function applyCopyEvent(tx: Tx, event: Pick<LoggedEvent, "type" | "
     case "block.changed": {
       const p = parse(S.block);
       if (!p) return "invalid_payload";
-      if (p.blocked) {
-        await tx`insert into work.blocks (blocker_id, blocked_id) values (${p.blocker_id}, ${p.blocked_id}) on conflict do nothing`;
-        // swaps_on_block: open requests between the two are cancelled and their swaps closed.
-        await swapsOnBlock(tx, p.blocker_id, p.blocked_id);
-      }
+      if (p.blocked) await tx`insert into work.blocks (blocker_id, blocked_id) values (${p.blocker_id}, ${p.blocked_id}) on conflict do nothing`;
       else await tx`delete from work.blocks where blocker_id = ${p.blocker_id} and blocked_id = ${p.blocked_id}`;
       return "applied";
     }
@@ -131,17 +123,6 @@ export async function applyCopyEvent(tx: Tx, event: Pick<LoggedEvent, "type" | "
          where exists (select 1 from work.skills k where k.id = s)
         on conflict (student_id, competition_id, skill_id) do update set kind = excluded.kind`;
       await recomputeUserSkills(tx, [p.student_id]);
-      return "applied";
-    }
-    case "ranking_flag.changed": {
-      const p = parse(S.flag);
-      if (!p) return "invalid_payload";
-      if (!["ring", "swap_ring", "swap_repeat"].includes(p.kind)) return "ignored";
-      if (p.status === "cleared") await tx`delete from work.ranking_flags where flag_id = ${p.flag_id}`;
-      else
-        await tx`
-          insert into work.ranking_flags (flag_id, kind, members, status) values (${p.flag_id}, ${p.kind}, ${p.members}::uuid[], ${p.status})
-          on conflict (flag_id) do update set members = excluded.members, status = excluded.status, updated_at = now()`;
       return "applied";
     }
     case "user.deleted": {
@@ -189,16 +170,9 @@ export async function deleteUser(tx: Tx, userId: string): Promise<void> {
   await tx`delete from work.github_commits where user_id = ${userId}`;
   await tx`delete from work.github_pull_requests where user_id = ${userId}`;
   await tx`delete from work.user_skills where user_id = ${userId}`;
-  // Evidence: endorsements either way, credentials (their files are media's), code checks, tasks, paths, swaps.
+  // Evidence: endorsements either way, credentials (their files are media's).
   const endorsees = await tx<{ id: string }[]>`delete from work.endorsements where endorser_id = ${userId} or endorsee_id = ${userId} returning endorsee_id::text as id`;
   const files = await tx<{ id: string; file_path: string }[]>`delete from work.credentials where user_id = ${userId} returning id::text, file_path`;
-  await tx`delete from work.code_checks where user_id = ${userId}`;
-  await tx`delete from work.task_reviews where reviewer_id = ${userId}`;
-  await tx`delete from work.task_attempts where user_id = ${userId}`;
-  await tx`delete from work.path_follows where user_id = ${userId}`;
-  await tx`delete from work.swap_offers where user_id = ${userId}`;
-  await tx`delete from work.swap_wants where user_id = ${userId}`;
-  await tx`delete from work.swaps where teacher_id = ${userId} or learner_id = ${userId}`;
   await tx`delete from work.competition_awards where student_id = ${userId}`;
   await tx`delete from work.ranking_tiers where user_id = ${userId}`;
   const others = [...new Set(endorsees.map((e) => e.id).filter((id) => id !== userId))];

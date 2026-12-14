@@ -42,7 +42,7 @@ export default async function MyRecordPage({ searchParams }: PageProps<"/me/reco
       <div className="flex flex-col gap-1">
         <h1 className="font-serif text-h1">Your Record</h1>
         <p className="max-w-prose text-body text-text-secondary">
-          Verified societies and Skilient sign your events, offices, results and taught hours here. Sealed entries are
+          Verified societies and Skilient sign your events, offices and results here. Sealed entries are
           cryptographically signed and checkable at /verify.
         </p>
         <p className="max-w-prose text-caption text-text-secondary" data-testid="record-terms-note">

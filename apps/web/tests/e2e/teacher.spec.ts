@@ -47,7 +47,7 @@ test.describe("Teacher portal @slice-d", () => {
     await expect(page).toHaveURL(/\/teach\/apply$/);
     await expect(page.getByRole("heading", { level: 1, name: "Teacher role" })).toBeVisible();
     await axe(page, "apply");
-    for (const path of ["/teach", "/teach/ideas", "/teach/ideas/new", "/teach/reviews", "/teach/code-checks", "/teach/settings"]) {
+    for (const path of ["/teach", "/teach/ideas", "/teach/ideas/new", "/teach/reviews", "/teach/settings"]) {
       await page.goto(path);
       await expect(page).toHaveURL(/\/teach\/apply$/);
     }

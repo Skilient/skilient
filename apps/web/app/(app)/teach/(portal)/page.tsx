@@ -43,12 +43,6 @@ export default async function TeachHomePage() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="teach-todo">
           <Stat label="Review requests" value={String(home.reviewRequests)} href="/teach/reviews" hint="Due in 14 days" />
           <Stat label="Supervision invites" value={String(home.invites)} hint={`${home.supervising} of ${home.superviseCap} ventures supervised`} />
-          <Stat
-            label="Code checks to grade"
-            value={home.gradingOptIn ? String(home.checksAvailable + home.checksMine) : "Off"}
-            href={home.gradingOptIn ? "/teach/code-checks" : "/teach/settings"}
-            hint={home.gradingOptIn ? `${home.gradingUsed} of ${home.gradingCap} this week` : "Turn on in settings"}
-          />
           <Stat label="Endorsements this month" value={`${home.endorsementsMonth} of ${home.endorsementsLimit}`} hint="Weight 1.5" />
         </div>
       </section>

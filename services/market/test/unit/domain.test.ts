@@ -25,10 +25,11 @@ const reason = (f: () => unknown) => {
 
 describe("talent_filters", () => {
   it("allows the listed keys and shapes", () => {
-    expect(reason(() => checkFilters({ skills: [{ skill: "python", min_level: 2 }], code_check: true, universities: ["99c10000-0000-4000-8000-00000000000a"], batch_from: "2025", active_days: 90, availability: ["internship"], city: "Lahore", remote: false }))).toBeNull();
+    expect(reason(() => checkFilters({ skills: [{ skill: "python", min_level: 2 }], universities: ["99c10000-0000-4000-8000-00000000000a"], batch_from: "2025", active_days: 90, availability: ["internship"], city: "Lahore", remote: false }))).toBeNull();
   });
   it("refuses unknown keys, bad levels, tiers, days and too many skills", () => {
     expect(reason(() => checkFilters({ salary: 1 }))).toBe("you_can_t_filter_by");
+    expect(reason(() => checkFilters({ code_check: true }))).toBe("you_can_t_filter_by"); // retired with code checks (December 2026)
     expect(reason(() => checkFilters([]))).toBe("filters_must_be_an_object");
     expect(reason(() => checkFilters({ skills: [{ skill: "python", min_level: 5 }] }))).toBe("each_skill_needs_a_name_and_a_level_from");
     expect(reason(() => checkFilters({ skills: Array.from({ length: 11 }, () => ({ skill: "go" })) }))).toBe("pick_up_to_10_skills");

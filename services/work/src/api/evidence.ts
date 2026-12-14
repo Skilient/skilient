@@ -5,18 +5,14 @@ import { callOf, from } from "@skilient/platform";
 import * as W from "@skilient/contracts/work/v1/work_pb";
 import { z } from "zod";
 import type { ApiDeps } from "../deps";
-import { GitHub, GitHubError, RateLimited } from "../gh/client";
-import { decodeBase64, sliceLines } from "../gh/snippet";
 import { requireTrustReviewer } from "../identity";
-import { REFUSALS, refused } from "../refusals";
-import * as CC from "../store/code-checks";
+import { refused } from "../refusals";
 import * as CR from "../store/credentials";
 import * as E from "../store/endorsements";
 import * as X from "../store/extras";
 import * as RF from "../store/review-flags";
 import { iso, meOf, parse, restrictedOf, Uuid, write } from "./util";
 
-const SkillId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/);
 const Text = (max: number) => z.string().max(max);
 /** A page as JSON in the method's own response message (one `json` field). */
 const json = <S extends DescMessage>(schema: S, v: unknown) => create(schema, { json: JSON.stringify(v ?? null) } as never);
@@ -28,7 +24,7 @@ function need(ctx: HandlerContext): string {
   return me;
 }
 
-/** Endorsements, credentials, code checks, and the Trust reviewers' queues for them and for GitHub flags. */
+/** Endorsements, credentials, and the Trust reviewers' queues for them and for GitHub flags. */
 export function evidenceApi(deps: ApiDeps): Partial<ServiceImpl<typeof W.WorkService>> {
   const { sql } = deps;
   /** `require_trust_reviewer()`: two-factor and the role, from identity (one call per request). */
@@ -127,70 +123,6 @@ export function evidenceApi(deps: ApiDeps): Partial<ServiceImpl<typeof W.WorkSer
       return create(W.CredentialsForResponseSchema, { credentials: (await CR.credentialsFor(sql, need(ctx), parse(Uuid, req.userId))).map(credential) });
     },
 
-    // ---- Code checks ----
-    async requestCodeCheck(req, ctx) {
-      const skill = parse(SkillId, req.skillId);
-      return write(deps, ctx, W.RequestCodeCheckRequestSchema, W.RequestCodeCheckResponseSchema, req, async (tx) => {
-        restrictedOf(ctx)();
-        return create(W.RequestCodeCheckResponseSchema, { checkId: await CC.requestCodeCheck(tx, meOf(ctx), skill) });
-      });
-    },
-    async startCodeCheck(req, ctx) {
-      const id = parse(Uuid, req.checkId);
-      return write(deps, ctx, W.StartCodeCheckRequestSchema, W.StartCodeCheckResponseSchema, req, async (tx) =>
-        create(W.StartCodeCheckResponseSchema, { deadlineAt: iso(await CC.startCodeCheck(tx, meOf(ctx), id)) }),
-      );
-    },
-    async saveCodeCheck(req, ctx) {
-      const id = parse(Uuid, req.checkId);
-      const answers = parse(z.record(z.string().max(20), z.string().max(20_000)), req.answers);
-      return write(deps, ctx, W.SaveCodeCheckRequestSchema, W.SaveCodeCheckResponseSchema, req, async (tx) =>
-        create(W.SaveCodeCheckResponseSchema, { status: await CC.saveCodeCheck(tx, meOf(ctx), id, answers, req.submit) }),
-      );
-    },
-    async codeCheckState(req, ctx) {
-      const s = await CC.codeCheckState(sql, need(ctx), parse(SkillId, req.skillId));
-      return create(W.CodeCheckStateResponseSchema, { checkId: s.checkId ?? "", status: s.status ?? "", blocker: s.blocker ? REFUSALS[s.blocker].text : "" });
-    },
-    async myCodeCheck(req, ctx) {
-      const c = await CC.myCodeCheck(sql, need(ctx), parse(Uuid, req.checkId));
-      if (!c) throw refused("check_not_found");
-      return create(W.MyCodeCheckResponseSchema, { json: JSON.stringify(c) });
-    },
-    async codeCheckSnippet(req, ctx) {
-      const me = need(ctx);
-      const check = parse(Uuid, req.checkId);
-      const user = callOf(ctx).user!;
-      const roles = user.aal === "aal2" ? await deps.identity.staffRoles(me, from(ctx)) : [];
-      const access = await CC.snippetAccess(sql, check, me, roles.some((r) => r === "trust_reviewer" || r === "super_admin"));
-      if (!access) throw refused("snippet_unavailable");
-      const gh = deps.github;
-      if (!gh) throw refused("github_unavailable");
-      const gone = async (reason: string) => {
-        if (access.role === "student") await sql.begin((tx) => CC.codeCheckUnavailable(tx, check, reason));
-        throw refused("snippet_gone");
-      };
-      if (!access.installation_id) return gone("the repository is no longer shared");
-      const github = new GitHub(gh.cfg, gh.fetch ?? fetch);
-      let content: string;
-      try {
-        const token = await github.installationToken(Number(access.installation_id));
-        const { data } = await github.request<{ content?: string; encoding?: string }>(
-          token,
-          `/repositories/${access.repo_id}/contents/${access.path.split("/").map(encodeURIComponent).join("/")}?ref=${access.sha}`,
-        );
-        if (!data?.content || data.encoding !== "base64") return gone("GitHub didn't send the file");
-        content = decodeBase64(data.content);
-      } catch (error) {
-        if (error instanceof GitHubError && [403, 404, 409].includes(error.status)) return gone("GitHub no longer shows this code");
-        if (error instanceof RateLimited) throw refused("github_unavailable");
-        throw error;
-      }
-      const lines = sliceLines(content, access.start_line, access.end_line);
-      if (access.role === "student") await sql.begin((tx) => CC.codeCheckServed(tx, check));
-      return create(W.CodeCheckSnippetResponseSchema, { path: access.path, startLine: access.start_line, lines });
-    },
-
     // ---- Web's own pages (W13) ----
     async githubLoginOf(req, ctx) {
       const me = need(ctx);
@@ -224,30 +156,6 @@ export function evidenceApi(deps: ApiDeps): Partial<ServiceImpl<typeof W.WorkSer
         endorsements: rows.map((r) => ({ id: r.id, endorseeId: r.endorsee_id, skillId: r.skill_id, ventureId: r.venture_id, createdAt: iso(r.created_at) })),
       });
     },
-    async opsProofTasks(_req, ctx) {
-      await staff(ctx);
-      return json(W.OpsProofTasksResponseSchema, await X.proofTaskBank(sql));
-    },
-    async opsSaveProofTask(req, ctx) {
-      const me = await staff(ctx);
-      const p = parse(
-        z.object({
-          id: z.union([z.literal(""), Uuid]),
-          skillId: SkillId,
-          title: z.string().min(5).max(120),
-          difficulty: z.enum(["starter", "core", "stretch"]),
-          brief: z.string().min(40).max(4000),
-          checklist: z.array(z.string().max(200)).max(10),
-          active: z.boolean(),
-          reason: Text(500),
-        }),
-        { id: req.id, skillId: req.skillId, title: req.title, difficulty: req.difficulty, brief: req.brief, checklist: req.checklist, active: req.active, reason: req.reason },
-      );
-      return write(deps, ctx, W.OpsSaveProofTaskRequestSchema, W.OpsSaveProofTaskResponseSchema, req, async (tx) =>
-        create(W.OpsSaveProofTaskResponseSchema, { id: await X.saveProofTask(tx, me, { ...p, id: p.id || null }) }),
-      );
-    },
-
     // ---- Staff: skills and accounts (W13) ----
     async opsSkills(_req, ctx) {
       await staff(ctx);
@@ -310,36 +218,6 @@ export function evidenceApi(deps: ApiDeps): Partial<ServiceImpl<typeof W.WorkSer
         await CR.reviewCredential(tx, me, id, req.approve, reason, issuer || null);
         return create(W.OpsReviewCredentialResponseSchema, { ok: true });
       });
-    },
-    async opsCodeCheckQueue(req, ctx) {
-      const me = await staff(ctx);
-      return json(W.OpsCodeCheckQueueResponseSchema, await CC.codeCheckQueue(sql, me, parse(z.enum(["submitted", "graded"]), req.status || "submitted")));
-    },
-    async opsCodeCheckCase(req, ctx) {
-      const me = await staff(ctx);
-      return json(W.OpsCodeCheckCaseResponseSchema, await CC.codeCheckCase(sql, me, parse(Uuid, req.id)));
-    },
-    async opsClaimCodeCheck(req, ctx) {
-      const me = await staff(ctx);
-      const id = parse(Uuid, req.id);
-      return write(deps, ctx, W.OpsClaimCodeCheckRequestSchema, W.OpsClaimCodeCheckResponseSchema, req, async (tx) => {
-        await CC.claimCodeCheck(tx, me, id, req.claim);
-        return create(W.OpsClaimCodeCheckResponseSchema, { ok: true });
-      });
-    },
-    async opsGradeCodeCheck(req, ctx) {
-      const me = await staff(ctx);
-      const id = parse(Uuid, req.checkId);
-      const feedback = parse(Text(4000), req.feedback);
-      let rubric: unknown;
-      try {
-        rubric = JSON.parse(parse(Text(10_000), req.rubricJson));
-      } catch {
-        throw refused("check_rubric");
-      }
-      return write(deps, ctx, W.OpsGradeCodeCheckRequestSchema, W.OpsGradeCodeCheckResponseSchema, req, async (tx) =>
-        create(W.OpsGradeCodeCheckResponseSchema, { ok: await CC.gradeCodeCheck(tx, me, id, rubric, feedback, deps.recompute) }),
-      );
     },
     async opsReviewFlagQueue(_req, ctx) {
       const me = await staff(ctx);

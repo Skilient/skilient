@@ -344,7 +344,7 @@ export function SkillsStep({
               onChange={setClaimed}
               max={10}
             />
-            <p className="text-caption text-text-secondary">Private to you until verified by GitHub, a teammate, or a proof task.</p>
+            <p className="text-caption text-text-secondary">Private to you until verified by GitHub or a teammate.</p>
           </div>
         </div>
       )}

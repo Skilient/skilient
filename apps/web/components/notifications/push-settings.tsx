@@ -48,7 +48,7 @@ export function describeSubscribeError(err: unknown): { state?: PushDeviceState;
 /**
  * Phone and browser notifications (PRD 5.34), next to instant email and digest: turn push on or off
  * for this device, and choose which kinds are pushed (chat messages, event reminders and changes,
- * Record entries, induction results, swap requests and reminders).
+ * Record entries and induction results).
  */
 export function PushSettings({ devices, categories }: { devices: number; categories: { category: string; label: string; push: boolean }[] }) {
   const router = useRouter();

@@ -197,7 +197,7 @@ export function AddSkillForm() {
       <h2 id={`${uid}-h`} className="text-h3">
         Add a skill
       </h2>
-      <p className="text-body-sm text-text-secondary">New skills have no GitHub detectors until a developer adds them; credentials, endorsements and code checks can still prove them.</p>
+      <p className="text-body-sm text-text-secondary">New skills have no GitHub detectors until a developer adds them; credentials and endorsements can still prove them.</p>
       {error ? <FormAlert>{error}</FormAlert> : null}
       {done ? <FormAlert tone="success">{done}</FormAlert> : null}
       <div className="grid gap-3 md:grid-cols-4">

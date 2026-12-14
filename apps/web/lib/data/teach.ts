@@ -1,7 +1,6 @@
 import "server-only";
 
 import { cache } from "react";
-import { getSnippet } from "@/lib/data/code-checks";
 import type { Audience, Difficulty, ReviewRequestStatus, SupervisionStatus, TeacherStatus } from "@/lib/teach/constants";
 
 /**
@@ -285,50 +284,6 @@ export async function getTeachersForVenture(...args: unknown[]): Promise<Teacher
   void args;
   return [];
 }
-
-// ---------------------------------------------------------------------------
-// Code-check grading
-// ---------------------------------------------------------------------------
-export interface TeacherCheckRow {
-  id: string;
-  student: string;
-  skill: string;
-  waiting: string;
-  dueLabel: string | null;
-  handOverLabel: string | null;
-  claimedByMe: boolean;
-  conflict: boolean;
-  gradedLabel: string | null;
-  status: string | null;
-}
-
-export async function getTeacherCodeChecks(...args: unknown[]): Promise<TeacherCheckRow[]> {
-  void args;
-  return [];
-}
-
-export interface TeacherCheckCase {
-  id: string;
-  status: "submitted" | "passed" | "failed" | string;
-  skill: string;
-  student: string;
-  waiting: string | null;
-  claimedByMe: boolean;
-  claimed: boolean;
-  conflict: boolean;
-  prompt: string | null;
-  answers: { what?: string; why?: string; change?: string } | null;
-  rubric: Record<string, { pass: boolean; comment?: string }> | null;
-  feedback: string | null;
-}
-
-export async function getTeacherCodeCheckCase(...args: unknown[]): Promise<TeacherCheckCase | null> {
-  void args;
-  return null;
-}
-
-/** The code, read from GitHub now, for the teacher who holds the check. */
-export const getTeacherSnippet = getSnippet;
 
 // ---------------------------------------------------------------------------
 // /ops: approvals and concentration flags

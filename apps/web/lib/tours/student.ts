@@ -18,7 +18,7 @@ export const studentTour: TourDefinition = {
     { anchor: "progress", path: "/feed", title: "Your progress", body: "Your tier, the one next step worth taking, and a getting-started checklist. Only you see your points." },
     { anchor: "nav-openings", title: "Openings", body: "Everything you can join or apply to. Let's look inside." },
     { anchor: "openings-this-week", path: "/openings", title: "This week", body: "The posts people found most useful, upcoming events and new teams at your university." },
-    { anchor: "openings-card", path: "/openings", title: "One card per kind", body: "Venture roles, project ideas, inductions, events, paths and skill swaps. Each card shows its newest opening; open one for the full list." },
+    { anchor: "openings-card", path: "/openings", title: "One card per kind", body: "Venture roles, project ideas, inductions and events. Each card shows its newest opening; open one for the full list." },
     { anchor: "nav-ventures", title: "Ventures", body: "Projects you build with others. Finished ventures count most toward your rank." },
     { anchor: "nav-chat", title: "Chat", body: "Messages with friends and your venture teams." },
     { anchor: "nav-me", title: "Me", body: "Your profile, Record, skills, CV and score: everything you have proved, in one place." },

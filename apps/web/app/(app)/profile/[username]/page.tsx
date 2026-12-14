@@ -11,8 +11,6 @@ import { getAwardsFor } from "@/lib/data/uni";
 import { getProfile } from "@/lib/data/profiles";
 import { getProfileSkills } from "@/lib/data/skills";
 import { getRecordHighlights } from "@/lib/data/record";
-import { getSwapNotesFor } from "@/lib/data/growth";
-import { hoursLabel } from "@/lib/growth/constants";
 import { ReportButton } from "@/components/reports/report-button";
 import { recordEntryTitle } from "@/lib/record/constants";
 import { formatCode } from "@/lib/cv/signing/sign.ts";
@@ -27,13 +25,12 @@ export default async function ProfileOverviewPage({ params }: PageProps<"/profil
   const lookup = await getProfile(username);
   if (lookup.kind !== "full") return null;
   const p = lookup.profile;
-  const [skills, endorsements, credentials, awards, highlights, swapNotes] = await Promise.all([
+  const [skills, endorsements, credentials, awards, highlights] = await Promise.all([
     getProfileSkills(p.userId, p.isOwner),
     getEndorsements(p.userId),
     getProfileCredentials(p.userId),
     getAwardsFor(p.userId).catch(() => []),
     getRecordHighlights(p.userId).catch(() => []),
-    getSwapNotesFor(p.userId).catch(() => ({ minutes: 0, notes: [] })),
   ]);
   const openTo = LOOKING_FOR.filter((o) => p.lookingFor.includes(o.value)).map((o) => o.label);
   const details = [
@@ -106,29 +103,6 @@ export default async function ProfileOverviewPage({ params }: PageProps<"/profil
                   </span>
                 }
               />
-            ))}
-          </ul>
-        </section>
-      ) : null}
-      {swapNotes.notes.length ? (
-        <section aria-labelledby="swap-notes" data-testid="swap-notes" className="glass-panel flex flex-col gap-4 p-5 sm:p-6">
-          <div className="flex flex-col gap-1">
-            <h2 id="swap-notes" className="text-h4">
-              Thank-you notes
-            </h2>
-            <p className="neu-mono text-text-secondary">{hoursLabel(swapNotes.minutes)} taught in skill swaps</p>
-          </div>
-          <ul className="flex flex-col gap-3">
-            {swapNotes.notes.map((n) => (
-              <li
-                key={`${n.author}-${n.on}-${n.body}`}
-                className="flex flex-col gap-1 rounded-[16px] border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] p-4"
-              >
-                <p className="text-body-sm break-words">&ldquo;{n.body}&rdquo;</p>
-                <p className="text-caption text-text-secondary">
-                  {n.author} · {n.skill} · {n.on}
-                </p>
-              </li>
             ))}
           </ul>
         </section>

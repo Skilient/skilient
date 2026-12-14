@@ -153,7 +153,7 @@ function sectionBody(s: CvSnapshotV1, section: CvSection): SectionBody | null {
           return {
             title: p.title,
             dates: projectDates(p),
-            meta: [role, capitalise(p.type), p.team_size > 1 ? `Team of ${p.team_size}` : null, p.ai_assisted ? "AI-assisted" : null]
+            meta: [role, capitalise(p.type), p.team_size > 1 ? `Team of ${p.team_size}` : null]
               .filter(Boolean)
               .join(" · "),
             description: p.description || null,

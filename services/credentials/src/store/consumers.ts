@@ -6,7 +6,7 @@ import type { Ports } from "../ports";
 import { deleteCvs, revokeAll } from "./cv";
 import { publish, type Tx } from "./db";
 import { queueRefreshForVenture } from "./issue";
-import { emptyFacts, eventClosed, S, swapClosed, taskCompleted, termConfirmed, ventureCompleted, wantedFacts, type IssuingFacts } from "./issuing";
+import { emptyFacts, eventClosed, S, termConfirmed, ventureCompleted, wantedFacts, type IssuingFacts } from "./issuing";
 import { deleteRecord, matchClaims } from "./record";
 
 /**
@@ -23,14 +23,12 @@ import { deleteRecord, matchClaims } from "./record";
  * | event.closed            | community | credentials.issuing  | the close-out's entries and held walk-ins           |
  * | society.term_changed    | community | credentials.issuing  | the Office bearer entry (confirmed)                 |
  * | venture.completed       | work      | credentials.issuing  | Venture completed entries                           |
- * | task.completed          | work      | credentials.issuing  | the proof task entry                                |
- * | swap.closed             | work      | credentials.issuing  | the teacher's Taught entry                          |
  * | user.created            | identity  | credentials.issuing  | held claims matched to the confirmed address        |
  */
 export const COPIES_CONSUMER = "credentials.copies";
 export const ISSUING_CONSUMER = "credentials.issuing";
 export const COPY_EVENTS = ["group.member_changed", "entitlement.changed", "user.banned", "user.deleted", "venture.updated"] as const;
-export const ISSUING_EVENTS = ["event.closed", "society.term_changed", "venture.completed", "task.completed", "swap.closed", "user.created"] as const;
+export const ISSUING_EVENTS = ["event.closed", "society.term_changed", "venture.completed", "user.created"] as const;
 
 const OWNER: Record<(typeof COPY_EVENTS)[number] | (typeof ISSUING_EVENTS)[number], string> = {
   "group.member_changed": "svc_community",
@@ -41,8 +39,6 @@ const OWNER: Record<(typeof COPY_EVENTS)[number] | (typeof ISSUING_EVENTS)[numbe
   "event.closed": "svc_community",
   "society.term_changed": "svc_community",
   "venture.completed": "svc_work",
-  "task.completed": "svc_work",
-  "swap.closed": "svc_work",
   "user.created": "svc_identity",
 };
 
@@ -128,12 +124,11 @@ export async function gatherFacts(events: readonly Event[], ports: Ports): Promi
   const w = wantedFacts(events);
   const call = startCall();
   const created = events.filter((e) => e.type === "user.created").map((e) => String(e.payload["user_id"] ?? e.subjects[0] ?? ""));
-  const [facts, ventures, names, accounts] = await Promise.all([
+  const [facts, ventures, accounts] = await Promise.all([
     w.eventIds.size || w.termIds.size || w.attendeeIds.size || w.societyIds.size
       ? ports.recordFacts({ eventIds: [...w.eventIds], termIds: [...w.termIds], attendeeIds: [...w.attendeeIds], societyIds: [...w.societyIds] }, call)
       : null,
     w.ventureIds.size ? ports.ventureTitles([...w.ventureIds], call) : new Map<string, string>(),
-    w.learnerIds.size ? ports.profiles([...w.learnerIds], call) : new Map(),
     created.length ? ports.accounts(created.filter((u) => id.safeParse(u).success), call) : new Map(),
   ]);
   if (facts) {
@@ -146,7 +141,6 @@ export async function gatherFacts(events: readonly Event[], ports: Ports): Promi
   // The walk-ins' addresses come from community, so the account check is a second call (identity's ResolveEmails).
   if (f.walkIns.size) f.accounts = await ports.resolveEmails([...f.walkIns.values()], call);
   f.ventures = ventures;
-  f.names = new Map([...names].map(([k, p]) => [k, (p as { name: string }).name]));
   for (const [u, a] of accounts as Map<string, { email: string; confirmed: boolean }>) f.emails.set(u, a.confirmed ? a.email : null);
   return f;
 }
@@ -176,18 +170,6 @@ export async function applyIssuingEvent(tx: Tx, event: Event, f: IssuingFacts & 
       const p = parse(S.venture);
       if (!p) return "invalid_payload";
       await ventureCompleted(tx, p, f);
-      return "applied";
-    }
-    case "task.completed": {
-      const p = parse(S.task);
-      if (!p) return "invalid_payload";
-      await taskCompleted(tx, p, event.at ?? new Date().toISOString());
-      return "applied";
-    }
-    case "swap.closed": {
-      const p = parse(S.swap);
-      if (!p) return "invalid_payload";
-      await swapClosed(tx, p, f);
       return "applied";
     }
     case "user.created": {

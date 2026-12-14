@@ -4,8 +4,8 @@ import { rankCommandItems, STUDENT_COMMANDS } from "@/lib/command-items";
 describe("Ctrl+K command menu indexing and ranking (UX-011)", () => {
   const topHrefs = (q: string) => rankCommandItems(STUDENT_COMMANDS, q).slice(0, 3).map((i) => i.href);
 
-  it("ranks Skill swap ahead of Openings skill swaps for 'swap'", () => {
-    expect(topHrefs("swap")[0]).toBe("/swaps");
+  it("ranks the Events place ahead of the Openings events card for 'events'", () => {
+    expect(topHrefs("events")[0]).toBe("/events");
   });
 
   it("finds Privacy centre first for 'privacy'", () => {

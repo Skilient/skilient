@@ -522,7 +522,7 @@ describe.skipIf(!DB)("work goldens on the current stack: reads", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Evidence and growth (added after the ventures recording; the seed and the helpers above are untouched).
+// Evidence (added after the ventures recording; the seed and the helpers above are untouched).
 // Their own snapshot set, so earlier cases' snapshots stay as recorded.
 // ---------------------------------------------------------------------------
 const VX = `(select v.title from public.ventures v where v.id = x.venture_id)`;
@@ -532,18 +532,6 @@ export const SNAPSHOTS_2: Record<string, string> = {
   "public.user_skills": `select x.user_id, x.skill_id, x.level, x.peer_verified from public.user_skills x where x.user_id = any($1) and x.level >= 1 order by 1, 2`,
   "public.credentials": `select x.user_id, x.title, x.issuer, x.issued_on::text, x.expires_on::text, x.file_type, x.status, x.recognised_issuer_id, x.claimed_by, x.reviewer_id, x.review_reason
        from public.credentials x where x.user_id = any($1) order by 1, 2`,
-  "public.code_checks": `select x.user_id, x.skill_id, x.status, x.answers, x.started_at is not null as started, x.submitted_at is not null as submitted
-       from public.code_checks x where x.user_id = any($1) order by 1, 2, 3`,
-  "public.task_attempts": `select x.user_id, (select t.title from public.proof_tasks t where t.id = x.task_id) as task, x.status, x.route, x.repo_full_name
-       from public.task_attempts x where x.user_id = any($1) order by 1, 2`,
-  "public.path_follows": `select x.user_id, x.role from public.path_follows x where x.user_id = any($1) order by 1, 2`,
-  "public.swap_offers": `select x.user_id, x.skill_id, x.note from public.swap_offers x where x.user_id = any($1) order by 1, 2`,
-  "public.swap_wants": `select x.user_id, x.skill_id, x.note from public.swap_wants x where x.user_id = any($1) order by 1, 2`,
-  "public.swaps": `select x.teacher_id, x.learner_id, x.skill_id, x.offered_skill_id, x.status, x.note, x.preferred_times, x.close_reason
-       from public.swaps x where x.learner_id = any($1) order by 1, 2, 3, 5`,
-  "public.swap_sessions": `select x.minutes, x.place, x.status, x.confirmed_minutes, x.no_show_reason from public.swap_sessions x
-       join public.swaps s on s.id = x.swap_id where s.learner_id = any($1) order by 2, 3`,
-  "public.swap_notes": `select x.author_id, x.teacher_id, x.body, x.status from public.swap_notes x where x.author_id = any($1) order by 3`,
 };
 
 async function snapshot2(tx: Tx): Promise<Record<string, string[]>> {
@@ -560,11 +548,6 @@ async function step2(tx: Tx, actor: StackActor, expr: string, params: unknown[] 
 
 const MONTH_OK = `now()`;
 void MONTH_OK;
-
-/** A GitHub account for a user, written as the owner (the connect flow's result). */
-async function githubAccount(tx: Tx, user: string, githubId: number, login: string): Promise<void> {
-  await tx.unsafe(`insert into public.github_accounts (user_id, github_id, login) values ($1, $2, $3)`, [user, githubId, login]);
-}
 
 describe.skipIf(!DB)("work goldens on the current stack: endorsements", () => {
   const G = "endorsements";
@@ -594,110 +577,6 @@ describe.skipIf(!DB)("work goldens on the current stack: endorsements", () => {
       out["hide"] = await step2(tx, as(MINA), `public.hide_endorsement($1, true)`, [(h as unknown as { id: string }).id]);
       out["hide_not_mine"] = await call(tx, as(OMAR), `public.hide_endorsement($1, true)`, [(h as unknown as { id: string }).id]);
       out["for_classmate_hidden"] = await rows(tx, as(ASAD), `select skill_id from public.endorsements_for($1) order by skill_id`, [MINA]);
-      return out;
-    }));
-});
-
-describe.skipIf(!DB)("work goldens on the current stack: code checks", () => {
-  const G = "code_checks";
-
-  it("request_code_check: blockers in order; start and save rules; code_check_state", () =>
-    check(G, "student", async (tx) => {
-      const out: Row = {};
-      const req = `public.request_code_check($1)`;
-      out["no_github"] = await call(tx, as(MINA), req, ["python"]);
-      await githubAccount(tx, MINA, 9_900_001, "mina-gh");
-      out["no_l2"] = await call(tx, as(MINA), req, ["python"]);
-      await tx.unsafe(`insert into public.user_skills (user_id, skill_id, level, active_days, lines, hits, repos) values ($1, 'python', 2, 3, 200, 3, 1)`, [MINA]);
-      out["unknown_skill"] = await call(tx, as(MINA), req, ["no-such-skill"]);
-      const first = await step2(tx, as(MINA), req, ["python"]);
-      out["requested"] = first;
-      out["open"] = await call(tx, as(MINA), req, ["python"]);
-      const id = (first.result as { value: string }).value;
-      out["state"] = await rows(tx, as(MINA), `select status, blocker from public.code_check_state($1)`, ["python"]);
-      out["start_preparing"] = await call(tx, as(MINA), `public.start_code_check($1)`, [id]);
-      out["start_not_mine"] = await call(tx, as(ASAD), `public.start_code_check($1)`, [id]);
-      await tx.unsafe(`update public.code_checks set status = 'ready', ready_at = now(), repo_id = 1, sha = $2, path = 'a.py', start_line = 1, end_line = 30 where id = $1`, [id, "f".repeat(40)]);
-      out["start"] = await step2(tx, as(MINA), `public.start_code_check($1)`, [id]);
-      out["save_not_served"] = await call(tx, as(MINA), `public.save_code_check($1, $2::text::jsonb, false)`, [id, JSON.stringify({ what: "x" })]);
-      await tx.unsafe(`update public.code_checks set snippet_served_at = now(), deadline_at = now() + interval '20 minutes' where id = $1`, [id]);
-      out["save_bad_keys"] = await call(tx, as(MINA), `public.save_code_check($1, $2::text::jsonb, false)`, [id, JSON.stringify({ how: "x" })]);
-      out["save"] = await step2(tx, as(MINA), `public.save_code_check($1, $2::text::jsonb, false)`, [id, JSON.stringify({ what: "Adds" })]);
-      out["submit"] = await step2(tx, as(MINA), `public.save_code_check($1, $2::text::jsonb, true)`, [id, JSON.stringify({ what: "Adds", why: "Totals", change: "sum()" })]);
-      out["save_after"] = await call(tx, as(MINA), `public.save_code_check($1, $2::text::jsonb, false)`, [id, JSON.stringify({ what: "x" })]);
-      return out;
-    }));
-});
-
-describe.skipIf(!DB)("work goldens on the current stack: tasks and paths", () => {
-  const G = "growth";
-  const TASK = `(select id from public.proof_tasks where skill_id = 'docker' and active order by title limit 1)`;
-
-  it("start_task, link_task_repo, submit_task, abandon_task; follow_path and its limit", () =>
-    check(G, "tasks_paths", async (tx) => {
-      const out: Row = {};
-      const start = await step2(tx, as(ASAD), `public.start_task(${TASK})`);
-      out["start"] = start;
-      out["start_again_same"] = await call(tx, as(ASAD), `public.start_task(${TASK}) = $1::uuid`, [(start.result as { value: string }).value]);
-      out["start_unknown"] = await call(tx, as(ASAD), `public.start_task('9f000000-0000-4000-8000-0000000000ff')`);
-      const id = (start.result as { value: string }).value;
-      out["link_no_github"] = await call(tx, as(ASAD), `public.link_task_repo($1, 5)`, [id]);
-      out["submit_no_repo"] = await call(tx, as(ASAD), `public.submit_task($1)`, [id]);
-      await githubAccount(tx, ASAD, 9_900_002, "asad-gh");
-      out["link_unknown_repo"] = await call(tx, as(ASAD), `public.link_task_repo($1, 5)`, [id]);
-      out["abandon"] = await step2(tx, as(ASAD), `public.abandon_task($1)`, [id]);
-      out["abandon_again"] = await call(tx, as(ASAD), `public.abandon_task($1)`, [id]);
-      const follow = `public.follow_path($1, $2)`;
-      out["follow"] = await step2(tx, as(ASAD), follow, ["devops", true]);
-      out["follow_again"] = await step2(tx, as(ASAD), follow, ["devops", true]);
-      out["follow_second"] = await step2(tx, as(ASAD), follow, ["frontend", true]);
-      out["follow_third"] = await call(tx, as(ASAD), follow, ["backend", true]);
-      out["follow_unknown"] = await call(tx, as(ASAD), follow, ["astronaut", true]);
-      out["unfollow"] = await step2(tx, as(ASAD), follow, ["devops", false]);
-      return out;
-    }));
-});
-
-describe.skipIf(!DB)("work goldens on the current stack: swaps", () => {
-  const G = "swaps";
-  const REQ = `public.request_swap(p_teacher => $1, p_skill => $2, p_note => $3, p_times => $4, p_offer => $5)`;
-
-  it("offers, wants, a request across the rules, accept, a session proposed, accepted, confirmed with a note, closed", () =>
-    check(G, "swap", async (tx) => {
-      const out: Row = {};
-      out["offer_no_l2"] = await call(tx, as(OMAR), `public.save_swap_offer($1, $2, true)`, ["typescript", "Happy to teach"]);
-      await tx.unsafe(`insert into public.user_skills (user_id, skill_id, level) values ($1, 'typescript', 2), ($2, 'python', 2)`, [OMAR, ASAD]);
-      out["offer"] = await step2(tx, as(OMAR), `public.save_swap_offer($1, $2, true)`, ["typescript", " Happy to teach "]);
-      out["want"] = await step2(tx, as(ASAD), `public.save_swap_want($1, $2, true)`, ["typescript", null]);
-      out["want_unknown"] = await call(tx, as(ASAD), `public.save_swap_want($1, $2, true)`, ["no-such-skill", null]);
-      out["other_university"] = await call(tx, as(ULA), REQ, ["wk_omar", "typescript", null, null, null]);
-      out["not_taught"] = await call(tx, as(ASAD), REQ, ["wk_omar", "react", null, null, null]);
-      out["offer_back_no_l2"] = await call(tx, as(ASAD), REQ, ["wk_omar", "typescript", null, null, "react"]);
-      out["self"] = await call(tx, as(OMAR), REQ, ["wk_omar", "typescript", null, null, null]);
-      const r = await step2(tx, as(ASAD), REQ, ["wk_omar", "typescript", " Please ", "Evenings", "python"]);
-      out["request"] = r;
-      out["again"] = await call(tx, as(ASAD), REQ, ["wk_omar", "typescript", null, null, null]);
-      const swap = (r.result as { value: string }).value;
-      out["respond_not_teacher"] = await call(tx, as(ASAD), `public.respond_swap($1, true)`, [swap]);
-      out["accept"] = await step2(tx, as(OMAR), `public.respond_swap($1, true)`, [swap]);
-      out["accept_again"] = await call(tx, as(OMAR), `public.respond_swap($1, true)`, [swap]);
-      const propose = `public.propose_swap_session(p_swap => $1::uuid, p_starts_at => now() + make_interval(days => $2), p_minutes => $3, p_place => $4)`;
-      out["propose_past"] = await call(tx, as(OMAR), propose, [swap, -1, 60, "Library"]);
-      out["propose_long"] = await call(tx, as(OMAR), propose, [swap, 1, 300, "Library"]);
-      out["propose_no_place"] = await call(tx, as(OMAR), propose, [swap, 1, 60, " "]);
-      const p = await step2(tx, as(OMAR), propose, [swap, 1, 60, " Library, room 2 "]);
-      out["propose"] = p;
-      const session = (p.result as { value: string }).value;
-      out["respond_own"] = await call(tx, as(OMAR), `public.respond_swap_session($1, true)`, [session]);
-      out["respond"] = await step2(tx, as(ASAD), `public.respond_swap_session($1, true)`, [session]);
-      const confirm = `public.confirm_swap_session(p_session => $1::uuid, p_happened => $2, p_minutes => $3, p_reason => $4, p_note => $5)`;
-      out["confirm_future"] = await call(tx, as(ASAD), confirm, [session, true, 60, null, null]);
-      await tx.unsafe(`update public.swap_sessions set starts_at = now() - interval '2 hours' where id = $1`, [session]);
-      out["confirm_teacher"] = await call(tx, as(OMAR), confirm, [session, true, 60, null, null]);
-      out["confirm_no_reason"] = await call(tx, as(ASAD), confirm, [session, false, null, null, null]);
-      out["confirm"] = await step2(tx, as(ASAD), confirm, [session, true, 60, null, " Thank you "]);
-      out["end"] = await step2(tx, as(ASAD), `public.end_swap($1)`, [swap]);
-      out["end_again"] = await call(tx, as(ASAD), `public.end_swap($1)`, [swap]);
       return out;
     }));
 });

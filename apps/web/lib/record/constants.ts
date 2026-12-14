@@ -8,14 +8,12 @@ export const KIND_LABELS: Record<RecordKind, string> = {
   office_bearer: "Office bearer",
   volunteer: "Volunteer",
   venture_completed: "Venture completed",
-  taught: "Taught",
-  proof_task: "Proof task",
 };
 
 /**
  * Display title for a Record entry (UX-132): prefixes the kind label unless the entry's title
- * already starts with that label (e.g. "Taught SQL to Ayesha" stays "Taught SQL to Ayesha",
- * never "Taught: Taught SQL to Ayesha").
+ * already starts with that label (e.g. "Attended Spring Hackathon" stays as it is, never
+ * "Attended: Attended Spring Hackathon").
  */
 export function recordEntryTitle(kind: RecordKind, title: string): string {
   const label = KIND_LABELS[kind];
@@ -29,7 +27,7 @@ export function recordEntryTitle(kind: RecordKind, title: string): string {
 }
 
 /** The kinds the ledger can be filtered by, in the stat tiles' order. */
-export const KIND_ORDER: RecordKind[] = ["office_bearer", "result", "volunteer", "completed", "attended", "venture_completed", "taught", "proof_task"];
+export const KIND_ORDER: RecordKind[] = ["office_bearer", "result", "volunteer", "completed", "attended", "venture_completed"];
 
 export const REVOKE_CATEGORIES = [
   { value: "issued_in_error", label: "Issued in error" },

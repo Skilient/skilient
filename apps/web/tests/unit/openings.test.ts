@@ -11,7 +11,7 @@ describe("Openings (PRD 5.34)", () => {
 
   it("shows portal cards only while their portal is on", () => {
     const off = visibleCategories({ recruiter: false, university: false });
-    expect(off).toEqual(["venture_roles", "inductions", "events", "ideas", "paths", "swaps", "this_week"]);
+    expect(off).toEqual(["venture_roles", "inductions", "events", "ideas", "this_week"]);
     expect(visibleCategories({ recruiter: true, university: false })).toEqual([...off, "jobs", "contact_requests", "applications", "competitions"]);
     expect(visibleCategories({ recruiter: false, university: true })).toEqual([...off, "competitions"]);
     expect(visibleCategories({ recruiter: true, university: true })).toContain("job_fairs");
@@ -35,15 +35,13 @@ describe("Openings (PRD 5.34)", () => {
 
   it("orders the grid: This week first, then the sidebar's groups, every category once", () => {
     expect([...GRID_ORDER].sort()).toEqual([...OPENING_CATEGORIES].sort());
-    const sql = ["venture_roles", "inductions", "events", "ideas", "paths", "swaps", "this_week"] as const;
+    const sql = ["venture_roles", "inductions", "events", "ideas", "this_week"] as const;
     expect(gridOrder(sql.map((category) => ({ category }))).map((c) => c.category)).toEqual([
       "this_week",
       "venture_roles",
       "ideas",
       "inductions",
       "events",
-      "paths",
-      "swaps",
     ]);
   });
 

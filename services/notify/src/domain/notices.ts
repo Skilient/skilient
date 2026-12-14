@@ -107,7 +107,7 @@ export function emptyWants(): Wants {
   return {
     comments: s(),
     messages: s(),
-    work: { ventureIds: s(), skillIds: s(), credentialIds: s(), attemptIds: s(), sessionIds: s() },
+    work: { ventureIds: s(), skillIds: s(), credentialIds: s() },
     community: {
       societyIds: s(),
       eventIds: s(),
@@ -152,12 +152,7 @@ export const NOTICE_EVENTS = {
   "venture.completed": "svc_work",
   "group.member_changed": "svc_work|svc_community",
   "endorsement.given": "svc_work",
-  "code_check.changed": "svc_work",
   "credential.changed": "svc_work",
-  "task.completed": "svc_work",
-  "task_review.changed": "svc_work",
-  "swap.changed": "svc_work",
-  "swap.closed": "svc_work",
   "tier.changed": "svc_ranking",
   "config.changed": "svc_trust",
   "society.status_changed": "svc_community",
@@ -341,20 +336,8 @@ export function want(e: Event, w: Wants): void {
     case "group.member_changed":
       if (p["kind"] === "venture" && p["member"] === false) add(w.work.ventureIds, p["group_id"]);
       return;
-    case "code_check.changed":
-      add(w.work.skillIds, p["skill_id"]);
-      return;
     case "credential.changed":
       add(w.work.credentialIds, p["credential_id"]);
-      return;
-    case "task_review.changed":
-      add(w.work.attemptIds, p["attempt_id"]);
-      add(w.cards, p["student_id"]);
-      return;
-    case "swap.changed":
-      add(w.work.skillIds, p["skill_id"]);
-      add(w.work.skillIds, p["offered_skill_id"]);
-      add(w.work.sessionIds, p["session_id"]);
       return;
     case "society.status_changed":
     case "society.join_changed":
@@ -444,13 +427,7 @@ function society(f: Facts, id: unknown): { society: string | null; slug: string 
   return { society: s?.name ?? null, slug: s?.slug ?? null };
 }
 const eventTitle = (f: Facts, id: unknown) => f.community.events.get(str(id) ?? "")?.title ?? null;
-const skill = (f: Facts, id: unknown) => f.work.skills.get(str(id) ?? "") ?? null;
-const firstName = (f: Facts, id: unknown) => {
-  const n = f.names.get(str(id) ?? "")?.name;
-  return n ? n.split(" ")[0]! : null;
-};
 
-/** The stack's date formats: `FMDy DD Mon, HH24:MI` for swap sessions (Pakistan time). */
 function notice(user: unknown, actor: unknown, type: string, entityType: string, entityId: unknown, data: Record<string, unknown> = {}): Notice[] {
   const u = str(user);
   const id = str(entityId);
@@ -568,13 +545,6 @@ export function build(e: Event, f: Facts): Op[] {
         username: f.names.get(String(p["endorsee_id"]))?.username ?? null,
       });
     }
-    case "code_check.changed": {
-      const s = p["status"];
-      const data = { skill: skill(f, p["skill_id"]) };
-      if (s === "ready") return notice(p["user_id"], null, "code_check_ready", "code_check", p["check_id"], data);
-      if (s === "passed" || s === "failed") return notice(p["user_id"], null, "code_check_graded", "code_check", p["check_id"], { ...data, passed: s === "passed" });
-      return [];
-    }
     case "credential.changed": {
       const c = f.work.credentials.get(String(p["credential_id"]));
       const s = p["status"];
@@ -587,50 +557,7 @@ export function build(e: Event, f: Facts): Op[] {
       if (s === "expired") return notice(p["user_id"], null, "credential_expired", "credential", p["credential_id"], { title: c?.title ?? null });
       return [];
     }
-    case "task.completed":
-      return notice(p["user_id"], null, "task_done", "task_attempt", p["attempt_id"], { title: p["task_title"] ?? null, skill: p["skill_label"] ?? null, by: p["verified_by"] ?? null });
-    case "task_review.changed": {
-      const a = f.work.attempts.get(String(p["attempt_id"]));
-      if (p["status"] === "offered")
-        return notice(p["reviewer_id"], null, "task_review_offer", "task_review", p["review_id"], { student: firstName(f, p["student_id"]), skill: a?.skill ?? null, title: a?.title ?? null });
-      if (p["status"] === "needs_changes") return notice(p["student_id"], null, "task_needs_changes", "task_attempt", p["attempt_id"], { title: a?.title ?? null, skill: a?.skill ?? null });
-      return [];
-    }
-    case "swap.changed": {
-      const t = p["teacher_id"];
-      const l = p["learner_id"];
-      const sk = skill(f, p["skill_id"]);
-      const ses = f.work.sessions.get(String(p["session_id"] ?? ""));
-      const id = p["swap_id"];
-      switch (p["status"]) {
-        case "requested":
-          return notice(t, l, "swap_request", "swap", id, { skill: sk, offered: skill(f, p["offered_skill_id"]) });
-        case "declined":
-          return notice(l, p["actor_id"], "swap_declined", "swap", id, { skill: sk });
-        case "expired":
-          return notice(l, null, "swap_declined", "swap", id, { skill: sk, expired: true });
-        case "accepted":
-          return notice(l, p["actor_id"], "swap_accepted", "swap", id, { skill: sk, mutual: p["mutual"] === true });
-        case "session_proposed":
-          return notice(p["actor_id"] === t ? l : t, p["actor_id"], "swap_session_proposed", "swap", id, { skill: sk, when: ses?.when ?? null });
-        case "session_accepted":
-          return notice(ses?.proposedBy ?? null, p["actor_id"], "swap_session_accepted", "swap", id, { skill: sk, when: ses?.when ?? null });
-        case "session_reminder":
-          return [t, l].flatMap((u) => notice(u, null, "swap_session_reminder", "swap", id, { skill: sk, place: ses?.place ?? null, when: ses?.when ?? null }));
-        case "session_ask":
-          return notice(l, t, "swap_session_ask", "swap", id, { skill: sk });
-        case "note_written":
-          return notice(t, l, "swap_note", "swap", id, { skill: sk });
-        case "closed": {
-          const sessions = typeof p["sessions"] === "number" ? p["sessions"] : 0;
-          return [t, l].flatMap((u) => notice(u, p["actor_id"], "swap_closed", "swap", id, { skill: sk, reason: p["reason"] ?? null, sessions, taught: u === t && sessions > 0 }));
-        }
-        default:
-          return [];
-      }
-    }
-    // Their notices come from swap.changed {closed} and from record.sealed (the close-out's Record entries).
-    case "swap.closed":
+    // Its notices come from record.sealed (the close-out's Record entries).
     case "event.closed":
       return [];
 
@@ -904,7 +831,7 @@ function officersBut(f: Facts, society: unknown, except: unknown): string[] {
   return (f.community.officers.get(String(society)) ?? []).filter((u) => u !== except);
 }
 
-/** Every user id a batch's names come from (task review offers name the student). */
+/** Every user id a batch's names come from. */
 export function wantsCards(w: Wants): string[] {
   return [...w.cards];
 }

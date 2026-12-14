@@ -6,8 +6,8 @@ import { config, portals, publish, type Db, type Row, type Tx } from "./db";
  * every source's items with `matched` (the student's L2+ skills), never ordered by payment; seen marks and the nav
  * badge (badge.count_changed `openings` for people's shell); the weekly "this week" build. Ported from
  * 20261114000001_openings.sql. Market's own categories come from its tables; society events and induction rounds
- * from community's events (copies), their titles from community's batch read; venture roles, paths, swaps and the
- * week's posts and ventures from work's and content's batch reads (`Outside`).
+ * from community's events (copies), their titles from community's batch read; venture roles and the week's posts
+ * and ventures from work's and content's batch reads (`Outside`).
  */
 
 export interface Item {
@@ -22,7 +22,7 @@ export interface Item {
   matched: boolean;
 }
 
-const BASE = ["venture_roles", "inductions", "events", "ideas", "paths", "swaps", "this_week"];
+const BASE = ["venture_roles", "inductions", "events", "ideas", "this_week"];
 
 /** `openings_categories()`. */
 export async function categories(db: Db): Promise<string[]> {

@@ -17,7 +17,6 @@ import {
   SealCheck,
   Sparkle,
   Stack,
-  Swap,
   Ticket,
   UserCircle,
   UsersFour,
@@ -98,10 +97,8 @@ export const PRIMARY_NAV: NavItem[] = [
       { label: "Venture roles", href: "/openings/venture-roles", keywords: ["roles", "teams"], group: "Build" },
       { label: "Project ideas", href: "/openings/ideas", match: ["/openings/ideas", "/ideas"], group: "Build" },
       { label: "Inductions", href: "/openings/inductions", keywords: ["societies", "recruitment"], group: "Join" },
-      { label: "Events", href: "/openings/events", match: ["/openings/events"], group: "Join" },
       // Every Openings card has its row, so its page never highlights "All openings" (design gates 2026-11-04).
-      { label: "Paths", href: "/openings/paths", keywords: ["what to learn"], group: "Grow" },
-      { label: "Skill swap", href: "/openings/swaps", keywords: ["learn", "teach", "skill swaps"], group: "Grow" },
+      { label: "Events", href: "/openings/events", match: ["/openings/events"], group: "Join" },
     ],
   },
   {
@@ -146,7 +143,6 @@ export const PRIMARY_NAV: NavItem[] = [
       { label: "Credentials", href: "/me/credentials", keywords: ["certificates"], group: "Proof", description: "Certificates you have added and their review status.", icon: Certificate },
       { label: "Score", href: "/me/score", keywords: ["rank", "tier"], group: "Proof", description: "Exactly how your rank is calculated.", icon: ChartLineUp },
       { label: "CV", href: "/me/cv", keywords: ["resume", "verified"], group: "Career", description: "Your signed, verifiable CV.", icon: FileText },
-      { label: "Paths", href: "/me/paths", match: ["/me/paths", "/me/tasks"], keywords: ["roadmap", "what to learn", "proof tasks", "ladder"], group: "Career", description: "Role ladders, proof tasks and what to prove next.", icon: Compass },
       { label: "Tickets", href: "/me/tickets", keywords: ["events", "registrations", "qr"], group: "Account", description: "Your event registrations, QR tickets and payment receipts.", icon: Ticket },
       { label: "Privacy", href: "/settings/privacy", keywords: ["visibility", "blocked", "leaderboard"], group: "Account", description: "Who sees your profile, CV and record, leaderboards and blocked people.", icon: EyeSlash },
       { label: "Settings", href: "/settings", keywords: ["account", "privacy", "security"], group: "Account", description: "Account, notifications, privacy, GitHub, appeals and deleting your account.", icon: Gear },
@@ -158,7 +154,6 @@ export const PRIMARY_NAV: NavItem[] = [
 export const SECONDARY_NAV: NavItem[] = [
   { key: "societies", label: "Societies", description: "Clubs and societies: follow, join, apply.", href: "/societies", icon: UsersFour, match: ["/societies"] },
   { key: "events", label: "Events", description: "Society talks, workshops, hackathons and socials.", href: "/events", icon: CalendarBlank, match: ["/events", "/u"] },
-  { key: "swaps", label: "Skill swap", description: "Teach what you know, learn from seniors at your university.", href: "/swaps", icon: Swap, match: ["/swaps"] },
   { key: "explore", label: "Explore", description: "Find people, ventures and skills.", href: "/explore", icon: MagnifyingGlass, match: ["/explore"] },
   { key: "leaderboard", label: "Leaderboard", description: "Where you stand at your university and overall.", href: "/leaderboard", icon: Medal, match: ["/leaderboard"] },
   { key: "friends", label: "Friends", description: "Your friends and their requests.", href: "/friends", icon: UsersThree, badge: "friends", match: ["/friends"] },
@@ -179,7 +174,7 @@ export interface MeHubTile {
 
 /**
  * Builds the /me hub tiles directly from the shared nav config (ME_NAV.levels + SECONDARY_NAV, UX-123)
- * so Record, Paths, Tickets, Privacy and Feedback never drift out of sync with the sidebar.
+ * so Record, Tickets, Privacy and Feedback never drift out of sync with the sidebar.
  */
 export function meHubLinks(username: string | null): MeHubTile[] {
   const fromMe: MeHubTile[] = (ME_NAV.levels ?? []).map((level) => {

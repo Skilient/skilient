@@ -26,7 +26,6 @@ export const ANALYTICS_EVENTS = {
   "message.sent": "svc_messaging",
   "venture.updated": "svc_work",
   "application.changed": "svc_work",
-  "task.completed": "svc_work",
   "tier.changed": "svc_ranking",
   "society.status_changed": "svc_community",
   "society.verified": "svc_community",
@@ -92,10 +91,6 @@ export function captures(type: string, p: Record<string, unknown>): Capture[] {
       if (p["previous_status"] === undefined || p["previous_status"] === null) return [{ user: u, event: "venture_created", props: { visibility: s(p["visibility"]) } }];
       if (p["status"] === "completed" && p["previous_status"] !== "completed") return [{ user: u, event: "venture_completed", props: { owner: true } }];
       return [];
-    }
-    case "task.completed": {
-      const u = s(p["user_id"]);
-      return u ? [{ user: u, event: "proof_task_done", props: { skill: s(p["skill_id"]), verified_by: s(p["verified_by"]) } }] : [];
     }
     case "tier.changed": {
       const u = s(p["user_id"]);

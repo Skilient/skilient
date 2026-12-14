@@ -26,7 +26,6 @@ export interface CutoverDataset {
   contribution_confirmations: ImportRow[];
   github_pull_requests: ImportRow[];
   application_threads: ImportRow[];
-  swaps: ImportRow[];
   skills: ImportRow[];
   user_skills: ImportRow[];
   endorsements: ImportRow[];
@@ -38,7 +37,6 @@ export interface CutoverDataset {
   society_members: ImportRow[];
   record_entries: ImportRow[];
   ranking_scores: ImportRow[];
-  anti_gaming_flags: ImportRow[];
   organizations: ImportRow[];
   org_members: ImportRow[];
   competition_awards: ImportRow[];
@@ -115,7 +113,6 @@ export function buildDerivedAndCopies(d: Partial<CutoverDataset>): DerivedTables
   const confirmations = d.contribution_confirmations ?? [];
   const prs = d.github_pull_requests ?? [];
   const apps = d.application_threads ?? [];
-  const swaps = d.swaps ?? [];
   const skills = d.skills ?? [];
   const userSkills = d.user_skills ?? [];
   const endorsements = d.endorsements ?? [];
@@ -127,7 +124,6 @@ export function buildDerivedAndCopies(d: Partial<CutoverDataset>): DerivedTables
   const societyMembers = d.society_members ?? [];
   const recordEntries = d.record_entries ?? [];
   const rankingScores = d.ranking_scores ?? [];
-  const antiGamingFlags = d.anti_gaming_flags ?? [];
   const orgs = d.organizations ?? [];
   const orgMembers = d.org_members ?? [];
   const competitionAwards = d.competition_awards ?? [];
@@ -338,15 +334,6 @@ export function buildDerivedAndCopies(d: Partial<CutoverDataset>): DerivedTables
       if (pair) dmAllowMap.set(`${pair[0]}:${pair[1]}:application`, { user_id_a: pair[0], user_id_b: pair[1], reason: "application" });
     }
   }
-  for (const sw of swaps) {
-    const a = sw.teacher_id ?? sw.initiator_id;
-    const b = sw.learner_id ?? sw.partner_id;
-    if (sw.status && sw.status !== "declined" && sw.status !== "cancelled" && a && b) {
-      const pair = orderedPair(String(a), String(b));
-      if (pair) dmAllowMap.set(`${pair[0]}:${pair[1]}:swap`, { user_id_a: pair[0], user_id_b: pair[1], reason: "swap" });
-    }
-  }
-
   // 6. Work copies
   const work_members: ImportRow[] = profiles.map((p) => ({
     user_id: p.user_id,
@@ -368,20 +355,6 @@ export function buildDerivedAndCopies(d: Partial<CutoverDataset>): DerivedTables
       tier: rs.tier,
       ranked: Boolean(rs.ranked ?? false),
       updated_at: rs.computed_at ?? now,
-    }));
-
-  const work_ranking_flags: ImportRow[] = antiGamingFlags
-    .filter(
-      (f) =>
-        (f.kind === "ring" || f.kind === "swap_ring" || f.kind === "swap_repeat") &&
-        (f.status === "open" || f.status === "upheld"),
-    )
-    .map((f) => ({
-      flag_id: f.id,
-      kind: f.kind,
-      members: f.members ?? [],
-      status: f.status ?? "open",
-      updated_at: f.reviewed_at ?? f.created_at ?? now,
     }));
 
   // 7. Community copies
@@ -659,8 +632,7 @@ export function buildDerivedAndCopies(d: Partial<CutoverDataset>): DerivedTables
         blocks: copy_blocks,
         competition_awards: copy_competition_awards,
         ranking_tiers: work_ranking_tiers,
-        ranking_flags: work_ranking_flags,
-        config: configSubset(latestCfg, ["endorsements.", "credentials.", "code_checks.", "github.", "swaps.", "tasks."], false),
+        config: configSubset(latestCfg, ["endorsements.", "credentials.", "github."], false),
       },
       community: {
         members: community_members,

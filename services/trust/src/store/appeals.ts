@@ -11,12 +11,11 @@ import { caseSanctions, liftRow, type SanctionRow } from "./sanctions";
  * decisions (sanctions, report cases) are undone here; work's and credentials' through appeal.overturned.
  */
 
-export const DECISION_TYPES = ["sanction", "report_case", "cv_revocation", "credential", "code_check", "record_revocation"] as const;
+export const DECISION_TYPES = ["sanction", "report_case", "cv_revocation", "credential", "record_revocation"] as const;
 export const OWNER_OF: Record<string, "work" | "credentials" | null> = {
   sanction: null,
   report_case: null,
   credential: "work",
-  code_check: "work",
   cv_revocation: "credentials",
   record_revocation: "credentials",
 };
@@ -225,7 +224,6 @@ async function overturn(tx: Tx, a: AppealRow, me: string, reason: string): Promi
   await publish(tx, [{ type: "appeal.overturned", subjects: [a.decision_id], payload: { appeal_id: a.id, decision_type: a.decision_type, decision_id: a.decision_id, staff_id: me } }]);
   const outcome: Record<string, Doc> = {
     credential: { credential_approved: true },
-    code_check: { code_check_passed: true },
     cv_revocation: { reissue_allowed: true },
     record_revocation: { reissued: true },
   };

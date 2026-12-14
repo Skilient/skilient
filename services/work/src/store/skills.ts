@@ -11,7 +11,8 @@ import { milestone } from "./shell";
  * L1: a skill seen in the student's shared repositories (commits or the repository's languages). L2: 3+ active
  * days and enough use for its category. L3: a merged pull request someone else approved, a confirmed
  * contribution tagged with the skill, a confirmed pre-venture commit, or a competition award. L4: endorsements
- * by enough teammates (or a supervisor) on entries that show the skill, a passed code check, or a won
+ * by enough teammates (or a supervisor) on entries that show the skill, a code check passed before code checks were
+ * retired (work.code_check_passes, December 2026), or a won
  * competition with enough endorsements. Each change is published as `skill.changed` (people's skill copy,
  * content's relevance); a skill that drops out is published at level 0.
  */
@@ -111,7 +112,7 @@ async function recomputeOne(tx: Tx, userId: string): Promise<void> {
        group by e.skill_id
       having count(distinct e.endorser_id) >= ${peerMin(tx)} or bool_or(e.endorser_kind = 'teacher')
       union
-      select c.skill_id from work.code_checks c where c.user_id = ${userId} and c.status = 'passed'
+      select c.skill_id from work.code_check_passes c where c.user_id = ${userId}
       union
       select a.skill_id
         from work.competition_awards a
@@ -131,7 +132,7 @@ async function recomputeOne(tx: Tx, userId: string): Promise<void> {
              coalesce(g.active_days, 0) as active_days, coalesce(g.lines, 0) as lines, coalesce(g.hits, 0) as hits,
              coalesce(g.repos, 0) as repos, g.last_used_at, coalesce(g.ai_lines, 0) as ai_lines,
              (coalesce(g.ai_major, false)
-              and not exists (select 1 from work.code_checks cc where cc.user_id = ${userId} and cc.skill_id = k.skill_id and cc.status = 'passed')) as ai_assisted,
+              and not exists (select 1 from work.code_check_passes cc where cc.user_id = ${userId} and cc.skill_id = k.skill_id)) as ai_assisted,
              (select count(distinct x.endorser_id) >= ${peerMin(tx)} or coalesce(bool_or(x.endorser_kind = 'teacher'), false)
                 from work.endorsements x where x.endorsee_id = ${userId} and x.skill_id = k.skill_id and not x.hidden) as peer_verified
         from (select skill_id from github union select skill_id from proofs) k
@@ -205,16 +206,15 @@ export const mySkills = (db: Db, me: string) =>
     repos: number;
     last_used_at: Date | null;
     ai_lines: number;
-    ai_assisted: boolean;
     peer_verified: boolean;
   }[]>`
-    select skill_id, level, active_days, lines, hits, repos, last_used_at, ai_lines, ai_assisted, peer_verified
+    select skill_id, level, active_days, lines, hits, repos, last_used_at, ai_lines, peer_verified
       from work.user_skills where user_id = ${me} and level >= 1 order by level desc, skill_id`;
 
 /** Skill levels of other people (profiles, talent; their owners decide visibility): level >= 1 only. */
 export const skillsOf = (db: Db, userIds: readonly string[]) =>
-  db<{ user_id: string; skill_id: string; level: number; peer_verified: boolean; ai_assisted: boolean }[]>`
-    select user_id::text, skill_id, level, peer_verified, ai_assisted from work.user_skills
+  db<{ user_id: string; skill_id: string; level: number; peer_verified: boolean }[]>`
+    select user_id::text, skill_id, level, peer_verified from work.user_skills
      where user_id = any(${[...userIds]}::uuid[]) and level >= 1 order by user_id, level desc, skill_id`;
 
 /** The taxonomy (names and categories) for the given ids, or all live skills. */
@@ -265,14 +265,8 @@ export async function mySkillProofs(db: Db, me: string, skill: string) {
                group by c.repo_id, c.via_pr) c
         join work.github_repos g on g.repo_id = c.repo_id
       union all
-      select 'code_check', 4, 'Code check passed', null, null, null, null, c.graded_at
-        from work.code_checks c where c.user_id = ${me} and c.skill_id = ${skill} and c.status = 'passed'
-      union all
-      select 'proof_task', 2, t.title,
-             'Verified by ' || case a.verified_by when 'github' then 'GitHub' when 'peer' then 'a peer review' else 'a code check' end,
-             case when a.repo_full_name is not null then 'https://github.com/' || a.repo_full_name end, null, null, a.done_at
-        from work.task_attempts a join work.proof_tasks t on t.id = a.task_id
-       where a.user_id = ${me} and a.skill_id = ${skill} and a.status = 'done'
+      select 'code_check', 4, 'Code check passed', null, null, null, null, c.passed_at
+        from work.code_check_passes c where c.user_id = ${me} and c.skill_id = ${skill}
     ) x order by occurred_at desc nulls last`;
 }
 

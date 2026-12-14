@@ -51,8 +51,6 @@ export interface SkillEvidence {
   items: EvidenceItem[];
   total: number;
   proofs: ProofItem[];
-  /** The latest code check on this skill, and why a new one can't be requested (null: it can). */
-  codeCheck: { id: string | null; status: string | null; blocker: string | null };
 }
 
 const input = z.object({ skillId: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/) });
@@ -69,7 +67,7 @@ export async function loadSkillEvidence(skillId: string): Promise<ActionResult<S
     async () => {
       const w = await work();
       // Work reads the signed-in student's own evidence only, never a user id from the browser.
-      const [e, check] = await Promise.all([w.skillEvidence({ skillId: parsed.data.skillId }), w.codeCheckState({ skillId: parsed.data.skillId })]);
+      const e = await w.skillEvidence({ skillId: parsed.data.skillId });
       const items: EvidenceItem[] = e.items.map((i) => ({
         sha: i.sha,
         repo: i.repoFullName || null,
@@ -97,7 +95,6 @@ export async function loadSkillEvidence(skillId: string): Promise<ActionResult<S
         items,
         total: e.total || items.length,
         proofs,
-        codeCheck: { id: check.checkId || null, status: check.status || null, blocker: check.blocker || null },
       };
     },
     { wording: { not_signed_in: "Your session expired. Sign in again to see your evidence." } },

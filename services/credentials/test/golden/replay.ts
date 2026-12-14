@@ -115,7 +115,6 @@ export function facts(): IssuingFacts & { emails: Map<string, string | null> } {
   f.societies = new Map([...SOCIETIES].map(([k, s]) => [k, { name: s.name, status: s.status }]));
   f.accounts = new Map([[F.EMAIL[F.ZARA]!, world.accounts.has(F.ZARA) ? F.ZARA : null]]);
   f.ventures = new Map([[F.VENTURE, F.VENTURE_TITLE]]);
-  f.names = new Map(F.ALL_USERS.map((u) => [u, F.NAME[u]!]));
   for (const [u, a] of world.accounts) f.emails.set(u, a.confirmed ? a.email : null);
   return f;
 }

@@ -103,9 +103,6 @@ describe("the Record's wording", () => {
     expect(R.volunteer("T", 210, "2026-11-01").evidence).toEqual({ line: "3.5 h · T", minutes: 210 });
     expect(R.volunteer("T", 180, "2026-11-01").evidence["line"]).toBe("3 h · T");
     expect(R.officeBearer("President", "president", "2025-09-01", "2026-08-31").evidence["line"]).toBe("President · Sep 2025 – Aug 2026");
-    expect(R.taught("android", "Android", "Nida", 2, 90, "2026-11-01")).toMatchObject({ title: "Taught Android to Nida", evidence: { line: "2 sessions · 1.5 h" } });
-    expect(R.swapHoursLabel(60)).toBe("1 h");
-    expect(R.swapHoursLabel(100)).toBe("1.7 h");
     expect(R.decimal(2.25, 1)).toBe("2.3");
   });
 

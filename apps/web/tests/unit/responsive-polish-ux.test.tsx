@@ -197,22 +197,19 @@ describe("Wave 2C responsive & polish UX checks", () => {
     expect(screen.getByRole("button", { name: "Less" })).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("UX-023: Standardizes Batch of YYYY and Skill swap terminology", () => {
+  it("UX-023: Standardizes Batch of YYYY", () => {
     render(<ProfileHeader fullName="Ali Raza" username="ali_raza" department="Computer Science" graduationYear={2027} />);
     expect(screen.getByText("Computer Science · Batch of 2027")).toBeInTheDocument();
     expect(personMeta("CS", 2028)).toBe("CS · Batch of 2028");
-    expect(CATEGORY_META.swaps.label).toBe("Skill swap");
   });
 
   it("UX-076: Empty-state actions on Openings point to concrete actionable steps", () => {
-    expect(CATEGORY_META.paths.action.href).toBe("/me/paths");
-    expect(CATEGORY_META.swaps.action.href).toBe("/swaps?tab=learn");
     expect(CATEGORY_META.applications.action.href).toBe("/me/cv");
   });
 
-  it("UX-024 & UX-132: Explains Corroborated and prevents duplicate Taught prefix", () => {
+  it("UX-024 & UX-132: Explains Corroborated and prevents a duplicate kind prefix", () => {
     expect(LEVELS[3].own.toLowerCase()).toContain("teammate-confirmed");
-    expect(recordEntryTitle("taught", "Taught SQL to Bilal")).toBe("Taught SQL to Bilal");
-    expect(recordEntryTitle("taught", "SQL session")).toBe("Taught: SQL session");
+    expect(recordEntryTitle("attended", "Attended Spring Hackathon")).toBe("Attended Spring Hackathon");
+    expect(recordEntryTitle("attended", "Spring Hackathon")).toBe("Attended: Spring Hackathon");
   });
 });

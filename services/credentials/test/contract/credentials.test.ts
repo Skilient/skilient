@@ -171,35 +171,6 @@ describeTransports(
         expect((await recordCopyOf(w, officer.id)).find((c) => c.kind === "result")!.status).toBe("revoked");
       });
 
-      it("work's swap.closed issues the teacher's Taught entry; task.completed the proof task entry", async () => {
-        const teacher = await h.onboarded("Tara Taught");
-        const learner = await h.onboarded("Lalo Learner");
-        const swap = crypto.randomUUID();
-        await w.work.begin((tx) =>
-          appendEvents(tx, [
-            {
-              type: "swap.closed",
-              subjects: [swap, teacher.id, learner.id],
-              payload: { swap_id: swap, teacher_id: teacher.id, learner_id: learner.id, skill_id: "typescript", skill_label: "TypeScript", sessions: 1, minutes: 60, last_session_on: "2026-11-20" },
-            },
-            {
-              type: "task.completed",
-              subjects: [teacher.id],
-              payload: { user_id: teacher.id, attempt_id: crypto.randomUUID(), skill_id: "typescript", skill_label: "TypeScript", task_title: "Build a list screen", verified_by: "github" },
-            },
-          ]),
-        );
-        await settle();
-        await jobs(w, host());
-        const mine = await cr().myEntries({ entryIds: [], sourceIds: [swap] }, h.read(teacher.token));
-        expect(mine.entries.map((e) => [e.kind, e.title, e.line, e.status])).toEqual([["taught", "Taught TypeScript to Lalo", "1 session · 1 h", "sealed"]]);
-        const record = JSON.parse((await cr().myRecord({}, h.read(teacher.token))).json) as { entries: { kind: string; line: string }[] };
-        expect(record.entries.map((e) => [e.kind, e.line]).sort()).toEqual([
-          ["proof_task", "TypeScript · verified by GitHub"],
-          ["taught", "1 session · 1 h"],
-        ]);
-      });
-
       it("ranking's TiersOf carries the percentile for the CV", async () => {
         const s = await h.onboarded("Tier Student");
         await publishTier(w, s.id, "spark", 0.7);

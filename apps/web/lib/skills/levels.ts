@@ -101,7 +101,7 @@ export function nextStep(level: number, category: SkillCategory, stats: SkillSta
     return "To reach L3 (corroborated), get a PR merged into someone else's repo, or have a teammate confirm a tagged venture contribution.";
   }
   if (level === 3) {
-    return "To reach L4, get endorsements from two teammates tied to your contributions, or pass a code check.";
+    return "To reach L4, get endorsements from two teammates tied to your contributions.";
   }
   return null;
 }
@@ -123,18 +123,6 @@ export const DETECTOR_LABELS: Record<string, string> = {
   path: "config",
   manifest: "added as a dependency",
   import: "imported",
-};
-
-/**
- * AI-assisted work (decisions 2026-10-03): commits an AI coding agent wrote in a pull request the
- * student opened and merged count like their own, and a skill mostly written that way carries this
- * label until a passed code check removes it.
- */
-export const AI_ASSISTED = {
-  label: "AI-assisted",
-  own: "Most of this skill's code came from an AI coding agent in pull requests you merged. Pass a code check to remove this label.",
-  other:
-    "Most of this skill's code came from an AI coding agent in pull requests they merged. A passed code check removes this label.",
 };
 
 /** The agent's name for an identity stored on a commit (display only; the list lives in platform_config). */

@@ -54,7 +54,7 @@ export interface EventDraft {
   link: string;
   sessions: SessionDraft[];
   tickets: TicketDraft[];
-  scope: "university" | "all" | "groups" | "universities";
+  scope: "university" | "all" | "groups" | "universities" | "public";
   departments: string[];
   universities: string[];
   batches: string;
@@ -147,7 +147,7 @@ export function buildEventDraft(p: Raw | null, duplicate: boolean, coverUrl: str
       paid: t.price_pkr != null,
       price: t.price_pkr != null ? Number(t.price_pkr) : 500,
     })),
-    scope: el.scope === "public" ? "all" : ((el.scope as EventDraft["scope"]) ?? "university"),
+    scope: (el.scope as EventDraft["scope"]) ?? "university",
     departments: (el.departments ?? []).map((x) => String(x).trim()).filter(Boolean),
     universities: (el.universities ?? []).map(String),
     batches: (el.batches ?? []).join(", "),
@@ -336,6 +336,7 @@ function StepperForm({ host, payload, duplicate, coverUrl, hasPaymentDetails, de
 
   function audienceLabel(): string {
     if (d.scope === "all") return "Students at any university";
+    if (d.scope === "public") return "Anyone, including people without an account";
     if (d.scope === "universities") return d.universities.map((u) => uniName.get(u) ?? "A university").join(", ") || "Universities you choose";
     if (d.scope === "groups") return [d.departments.join(", "), list(d.batches).join(", ")].filter(Boolean).join(" · ") || "Some departments or batches";
     return "Your university";
@@ -362,6 +363,7 @@ function StepperForm({ host, payload, duplicate, coverUrl, hasPaymentDetails, de
       ...(withGroups ? ([["groups", "Only some departments or batches"]] as [EventDraft["scope"], string][]) : []),
       ["universities", "Students at universities you choose"],
       ["all", "Students at any university on Skilient"],
+      ["public", "Anyone, including people without an account"],
     ];
     const q = uniQuery.trim().toLowerCase();
     const matches = universities.filter((u) => !d.universities.includes(u.id) && (!q || u.name.toLowerCase().includes(q))).slice(0, 8);
@@ -374,6 +376,9 @@ function StepperForm({ host, payload, duplicate, coverUrl, hasPaymentDetails, de
             {label}
           </label>
         ))}
+        {d.scope === "public" ? (
+          <HelperText>Anyone with the link sees the event and can register with their email, account or not. You see their name and email.</HelperText>
+        ) : null}
         {d.scope === "universities" ? (
           <div className="flex min-w-0 flex-col gap-2 pl-6" data-testid="university-picker">
             <Label htmlFor={`${id}-uni-q`}>Universities</Label>

@@ -88,6 +88,26 @@ service CommunityService {
   // EventTicket is the reader's ticket, with its signed payload once confirmed (never stored in replies).
   rpc EventTicket(EventTicketRequest) returns (EventTicketResponse);
 
+  // ---- Guests: people without an account (December 2026 rework, part 3.2) ----
+  // PublicEvent is what a signed-out visitor sees: the whole page for a public event, a teaser for any other, and
+  // which addresses may register as guests. Not found for drafts and removed events.
+  rpc PublicEvent(PublicEventRequest) returns (PublicEventResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // StartGuestRegistration checks the visitor's form, the bot check and the address's rule, and emails a 6-digit
+  // code (15 minutes, 5 tries). Limits per address and per network.
+  rpc StartGuestRegistration(StartGuestRegistrationRequest) returns (StartGuestRegistrationResponse);
+  // ConfirmGuestRegistration takes the seat under the ticket type's lock once the code matches: confirmed,
+  // pending for approval, or the waitlist. Its token opens the guest's ticket page (never stored in replies).
+  rpc ConfirmGuestRegistration(ConfirmGuestRegistrationRequest) returns (ConfirmGuestRegistrationResponse);
+  // GuestTicket is the guest's ticket page by its token, with the signed QR once confirmed.
+  rpc GuestTicket(GuestTicketRequest) returns (GuestTicketResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // UpdateGuestRegistration cancels the guest's registration (freeing the seat) or turns reminders and the host's
+  // messages off or on.
+  rpc UpdateGuestRegistration(UpdateGuestRegistrationRequest) returns (UpdateGuestRegistrationResponse);
+
   // ---- Manage, check-in, close-out ----
 
   rpc EventManage(EventManageRequest) returns (EventManageResponse);
@@ -151,6 +171,11 @@ service CommunityService {
   // (reference, reason), event messages (body, first 300 characters), invites (title), registrations (paid,
   // waitlist position) and officers per society. At most 200 of each.
   rpc NoticeFacts(NoticeFactsRequest) returns (NoticeFactsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // GuestContacts is notify's read for guests' emails (December 2026 rework, part 3.2): per registration, the
+  // guest's address and name, the event, the status and the ticket page's token. At most 200. Erased guests are left out.
+  rpc GuestContacts(GuestContactsRequest) returns (GuestContactsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
@@ -532,6 +557,8 @@ message DecideRegistrationRequest {
   string event_id = 1;
   string user_id = 2;
   bool accept = 3;
+  // A guest's registration instead of a user (December 2026 rework, part 3.2).
+  string registration_id = 4;
 }
 message DecideRegistrationResponse {
   string status = 1;
@@ -547,6 +574,60 @@ message EventTicketRequest {
 }
 message EventTicketResponse {
   string json = 1;
+}
+
+message PublicEventRequest {
+  string event_id = 1;
+}
+message PublicEventResponse {
+  string json = 1;
+}
+
+message StartGuestRegistrationRequest {
+  string event_id = 1;
+  string name = 2;
+  string email = 3;
+  string ticket_type_id = 4;
+  // The form's answers as a JSON array, as RegisterEvent takes them.
+  string answers_json = 5;
+  // The Turnstile token from the form.
+  string captcha_token = 6;
+  // The visitor's network, hashed by web (64 hex), for the per-network limit; "" when unknown.
+  string ip_hash = 7;
+}
+message StartGuestRegistrationResponse {
+  string pending_id = 1;
+  // How long the code lasts.
+  int32 minutes = 2;
+}
+
+message ConfirmGuestRegistrationRequest {
+  string pending_id = 1;
+  string code = 2;
+}
+message ConfirmGuestRegistrationResponse {
+  // confirmed | pending | waitlisted.
+  string status = 1;
+  int32 waitlist_position = 2;
+  string event_id = 3;
+  // Opens the guest's ticket page: /events/{event_id}/guest?t={token}.
+  string token = 4;
+}
+
+message GuestTicketRequest {
+  string token = 1;
+}
+message GuestTicketResponse {
+  string json = 1;
+}
+
+message UpdateGuestRegistrationRequest {
+  string token = 1;
+  // cancel | emails_off | emails_on
+  string action = 2;
+}
+message UpdateGuestRegistrationResponse {
+  string status = 1;
 }
 
 message EventManageRequest {
@@ -835,6 +916,33 @@ message RecordFactsResponse {
   repeated Society societies = 5;
 }
 
+message GuestContactsRequest {
+  repeated string registration_ids = 1;
+}
+message GuestContactsResponse {
+  message Guest {
+    string registration_id = 1;
+    string event_id = 2;
+    string email = 3;
+    string name = 4;
+    string event_title = 5;
+    string starts_at = 6;
+    string ends_at = 7;
+    string location = 8;
+    // The online link, only once confirmed.
+    string link = 9;
+    // The host's name: the society, the student or the organisation.
+    string host = 10;
+    string status = 11;
+    int32 waitlist_position = 12;
+    // The ticket page's token.
+    string token = 13;
+    bool emails_off = 14;
+    bool event_cancelled = 15;
+  }
+  repeated Guest guests = 1;
+}
+
 message NoticeFactsRequest {
   repeated string society_ids = 1;
   repeated string event_ids = 2;
@@ -910,6 +1018,8 @@ message NoticeFactsResponse {
     repeated string user_ids = 2;
     // Those holding a priced ticket.
     repeated string paid_user_ids = 3;
+    // Guests' registrations (December 2026 rework, part 3.2): notify emails them through GuestContacts.
+    repeated string guest_registration_ids = 4;
   }
   repeated Registrants registrants = 11;
   repeated Text terms = 12;

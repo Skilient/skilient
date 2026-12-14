@@ -34,10 +34,12 @@ function answerText(a: unknown): string {
  */
 export function buildEventAttendeesCsv(questions: readonly string[], rows: readonly Record<string, unknown>[]): string {
   const csv = toCsv([
-    ["Name", "Username", "Department", "Batch", "Status", "Ticket", "Team", "Registered at", "Sessions checked in", ...questions],
+    ["Name", "Username", "Guest email", "Department", "Batch", "Status", "Ticket", "Team", "Registered at", "Sessions checked in", ...questions],
     ...rows.map((r) => [
       r.name,
       r.username,
+      // A guest registered without an account: the host sees the address they gave (part 3.2).
+      r.guest === true ? r.email : "",
       r.department,
       r.batch,
       r.status,

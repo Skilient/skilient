@@ -5,6 +5,7 @@ import { noticeFacts } from "../store/notice-facts";
 import { recordFacts } from "../store/record-facts";
 import { reportTargets } from "../store/report-targets";
 import { eventsApi } from "./events";
+import { guestsApi } from "./guests";
 import { paymentsApi } from "./payments";
 import { societiesApi } from "./societies";
 import { parse, type ApiDeps } from "./util";
@@ -16,6 +17,7 @@ export function createApi(deps: ApiDeps): ServiceImpl<typeof CommunityService> {
   return {
     ...societiesApi(deps),
     ...eventsApi(deps),
+    ...guestsApi(deps),
     ...paymentsApi(deps),
     async societyCards(req) {
       const ids = parse(z.array(z.uuid()).max(200), req.societyIds);

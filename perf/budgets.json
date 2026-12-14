@@ -2828,5 +2828,37 @@
     "p95Ms": 30,
     "dbTrips": 3
   },
+  "skilient.community.v1.CommunityService/PublicEvent": {
+    "p95Ms": 150,
+    "dbTrips": 10
+  },
+  "skilient.community.v1.CommunityService/StartGuestRegistration": {
+    "p95Ms": 400,
+    "dbTrips": 20
+  },
+  "skilient.community.v1.CommunityService/ConfirmGuestRegistration": {
+    "p95Ms": 250,
+    "dbTrips": 30
+  },
+  "skilient.community.v1.CommunityService/GuestTicket": {
+    "p95Ms": 120,
+    "dbTrips": 10
+  },
+  "skilient.community.v1.CommunityService/UpdateGuestRegistration": {
+    "p95Ms": 200,
+    "dbTrips": 30
+  },
+  "skilient.community.v1.CommunityService/GuestContacts": {
+    "p95Ms": 80,
+    "dbTrips": 10
+  },
+  "skilient.identity.v1.IdentityService/SendAddressCode": {
+    "p95Ms": 200,
+    "dbTrips": 10
+  },
+  "skilient.identity.v1.IdentityService/CheckAddressCode": {
+    "p95Ms": 60,
+    "dbTrips": 5
+  },
   "$w13-end": "end of the W13 sections"
 }

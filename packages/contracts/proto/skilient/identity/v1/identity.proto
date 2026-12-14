@@ -83,6 +83,12 @@ service IdentityService {
   rpc EmailsOf(EmailsOfRequest) returns (EmailsOfResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // SendAddressCode emails a 6-digit code to an address with no account behind it, proving whoever enters it holds
+  // the address (December 2026 rework, part 3.2): community's guests registering for an event. 15 minutes, 5 tries,
+  // 5 an hour per address; a new code replaces the open one. Community only.
+  rpc SendAddressCode(SendAddressCodeRequest) returns (SendAddressCodeResponse);
+  // CheckAddressCode checks a code SendAddressCode sent: ok uses it up; a wrong code counts a try. Community only.
+  rpc CheckAddressCode(CheckAddressCodeRequest) returns (CheckAddressCodeResponse);
 
   // ---- Sign-up and sign-in ----
 
@@ -391,6 +397,28 @@ message EmailsOfResponse {
     bool two_factor = 5;
   }
   repeated Entry users = 1;
+}
+
+message SendAddressCodeRequest {
+  string email = 1;
+  // event_guest
+  string purpose = 2;
+  // What the code is for, shown in the email (the event's title).
+  string about = 3;
+}
+message SendAddressCodeResponse {
+  string challenge_id = 1;
+}
+
+message CheckAddressCodeRequest {
+  string challenge_id = 1;
+  string email = 2;
+  string purpose = 3;
+  string code = 4;
+}
+message CheckAddressCodeResponse {
+  // ok | wrong | expired
+  string result = 1;
 }
 
 message SignUpRequest {

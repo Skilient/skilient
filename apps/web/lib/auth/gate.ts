@@ -169,6 +169,17 @@ export function isPublicPostPath(pathname: string): boolean {
   return PUBLIC_POST_PATH.test(pathname);
 }
 
+const PUBLIC_EVENT_PATH = /^\/events\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/guest(?:\/calendar)?|\/opengraph-image(?:-[a-z0-9]+)?)?$/i;
+
+/**
+ * Signed-out visitors may open an event at /events/<uuid> (the whole page when it is public, a teaser otherwise), its
+ * link-preview card, and a guest's ticket page and calendar file by the token in their email (December 2026 rework,
+ * part 3.2); signed-in gates still apply.
+ */
+export function isPublicEventPath(pathname: string): boolean {
+  return PUBLIC_EVENT_PATH.test(pathname);
+}
+
 /** Signed-in users are sent home from these (PRD 5.2). */
 export function isAuthPage(pathname: string): boolean {
   return AUTH_PAGES.some((p) => matches(pathname, p)) && pathname !== "/signin/mfa";
@@ -232,7 +243,7 @@ export function decideRoute({ pathname, path, signedIn, aal, hasVerifiedFactor, 
   }
 
   if (!signedIn) {
-    if (isAuthPage(pathname) || pathname === "/reset-password" || isPublicPostPath(pathname)) return next;
+    if (isAuthPage(pathname) || pathname === "/reset-password" || isPublicPostPath(pathname) || isPublicEventPath(pathname)) return next;
     return redirect(withNext("/signin", path));
   }
 

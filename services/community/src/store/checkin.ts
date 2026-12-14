@@ -1,6 +1,6 @@
 import { rateLimit, uuidv7 } from "@skilient/platform";
 import { ticketCode } from "../domain/names";
-import { PAYLOAD, SHORT_CODE } from "../domain/ticket";
+import { guestHolder, PAYLOAD, SHORT_CODE } from "../domain/ticket";
 import { refused } from "../refusals";
 import { event as eventRow, inAudience, requireEventStaff, requireUser, type Db, type Event, type Filler, type Row, type Tx } from "./db";
 import { blockReason } from "./events";
@@ -58,23 +58,66 @@ export async function scan(tx: Tx, me: string | null, eventId: string, sessionIn
   const raw = (payload ?? "").trim();
   const m = PAYLOAD.exec(raw);
   if (m) {
-    const [r] = await tx<{ id: string; user_id: string; status: string }[]>`
-      select id::text, user_id::text, status from community.event_registrations where id = ${m[1]!} and event_id = ${eventId}`;
-    if (!r || !(await signer.matches(tx, eventId, r.id, r.user_id, raw))) return { result: "red", message: "Not registered for this event." };
-    if (r.status !== "confirmed") return fill({ result: "red", message: `This ticket isn't confirmed (${r.status}).`, name: `$name:${r.user_id}` });
-    return fill(await recordCheckin(tx, me, eventId, session, r.user_id, "scan"));
+    const [r] = await tx<Reg[]>`
+      select r.id::text, r.user_id::text, r.email_attendee_id::text as attendee_id, a.name as guest_name, r.status
+        from community.event_registrations r left join community.event_email_attendees a on a.id = r.email_attendee_id
+       where r.id = ${m[1]!} and r.event_id = ${eventId}`;
+    // A guest's ticket is signed for the attendee; once they have signed up, either ticket scans (December 2026 rework, part 3.2).
+    const ok =
+      r &&
+      ((r.user_id !== null && (await signer.matches(tx, eventId, r.id, r.user_id, raw))) ||
+        (r.attendee_id !== null && (await signer.matches(tx, eventId, r.id, guestHolder(r.attendee_id), raw))));
+    if (!r || !ok) return { result: "red", message: "Not registered for this event." };
+    return admit(tx, me, eventId, session, r, "scan", fill);
   }
   const compact = raw.replace(/[\s-]+/g, "").toUpperCase();
   if (!SHORT_CODE.test(compact)) return { result: "red", message: "That isn't a Skilient ticket." };
-  const regs = await tx<{ id: string; user_id: string; status: string }[]>`
-    select id::text, user_id::text, status from community.event_registrations where event_id = ${eventId}`;
-  const hmacIds = new Set(await signer.matchShortCode(tx, eventId, regs, compact));
+  const regs = await tx<Reg[]>`
+    select r.id::text, r.user_id::text, r.email_attendee_id::text as attendee_id, a.name as guest_name, r.status
+      from community.event_registrations r left join community.event_email_attendees a on a.id = r.email_attendee_id
+     where r.event_id = ${eventId}`;
+  const holders = regs.flatMap((r) => [
+    ...(r.user_id ? [{ id: r.id, user_id: r.user_id }] : []),
+    ...(r.attendee_id ? [{ id: r.id, user_id: guestHolder(r.attendee_id) }] : []),
+  ]);
+  const hmacIds = new Set(await signer.matchShortCode(tx, eventId, holders, compact));
   const matches = hmacIds.size > 0 ? regs.filter((r) => hmacIds.has(r.id)) : regs.filter((r) => ticketCode(r.id) === compact);
   if (matches.length === 0) return { result: "red", message: "Not registered for this event." };
   if (matches.length > 1) return { result: "red", message: "More than one ticket matches that code. Scan the QR or search by name." };
-  const r = matches[0]!;
-  if (r.status !== "confirmed") return fill({ result: "red", message: `This ticket isn't confirmed (${r.status}).`, name: `$name:${r.user_id}` });
-  return fill(await recordCheckin(tx, me, eventId, session, r.user_id, "manual"));
+  return admit(tx, me, eventId, session, matches[0]!, "manual", fill);
+}
+
+interface Reg {
+  id: string;
+  user_id: string | null;
+  attendee_id: string | null;
+  guest_name: string | null;
+  status: string;
+}
+
+/** A confirmed ticket checks in: a student by their user id, a guest as an email check-in, shown as "Guest". */
+async function admit(tx: Tx, me: string | null, eventId: string, session: string, r: Reg, method: "scan" | "manual", fill: Filler): Promise<Row> {
+  const who = r.user_id ? `$name:${r.user_id}` : `Guest · ${r.guest_name ?? "guest"}`;
+  if (r.status !== "confirmed") return fill({ result: "red", message: `This ticket isn't confirmed (${r.status}).`, name: who });
+  if (r.user_id) return fill(await recordCheckin(tx, me, eventId, session, r.user_id, method));
+  return { ...(await emailCheckin(tx, me, eventId, session, r.attendee_id!, method)), name: who, guest: true };
+}
+
+/** Checks an email attendee (a guest, or a walk-in added by address) in once per session: green, or amber with the first time. */
+async function emailCheckin(tx: Tx, me: string | null, eventId: string, session: string, attendeeId: string, method: string): Promise<Result> {
+  const [c] = await tx<{ checked_in_at: Date }[]>`
+    select checked_in_at from community.event_checkins where session_id = ${session} and email_attendee_id = ${attendeeId} and removed_at is null`;
+  if (c) return { result: "amber", first_at: c.checked_in_at.toISOString() };
+  const [row] = await tx<{ id: string }[]>`
+    insert into community.event_checkins (id, event_id, session_id, email_attendee_id, method, checked_in_by)
+    values (${uuidv7()}, ${eventId}, ${session}, ${attendeeId}, ${method}, ${me})
+    on conflict (session_id, email_attendee_id) where email_attendee_id is not null do update set removed_at = null, removed_reason = null, removed_by = null
+    returning id::text`;
+  await tx`update community.event_registrations set checked_in_at = coalesce(checked_in_at, now()) where event_id = ${eventId} and email_attendee_id = ${attendeeId}`;
+  await publish(tx, [checkedIn({ id: row!.id, event_id: eventId, session_id: session, user_id: null, method }, true)]);
+  await headcount(tx, eventId, session);
+  const [n] = await tx<{ now: Date }[]>`select now()`;
+  return { result: "green", at: n!.now.toISOString() };
 }
 
 /** People's FilterByName over a set of user ids: those whose name contains the query or username starts with it, by name. */
@@ -88,12 +131,23 @@ export async function search(db: Db, me: string | null, eventId: string, query: 
   const regs = await db<{ user_id: string; status: string; checked_in: boolean }[]>`
     select r.user_id::text, r.status,
            exists (select 1 from community.event_checkins c where c.event_id = r.event_id and c.user_id = r.user_id and c.removed_at is null) as checked_in
-      from community.event_registrations r where r.event_id = ${eventId} and r.status <> 'cancelled'`;
+      from community.event_registrations r where r.event_id = ${eventId} and r.status <> 'cancelled' and r.user_id is not null`;
   const by = new Map(regs.map((r) => [r.user_id, r]));
   const hits = await byName([...by.keys()], q.replace(/[%_]/g, ""), 20);
-  return fill(
-    hits.filter((u) => by.has(u)).map((u) => ({ user_id: u, name: `$name:${u}`, username: `$username:${u}`, status: by.get(u)!.status, checked_in: by.get(u)!.checked_in })),
-  );
+  // Guests by their name or address (December 2026 rework, part 3.2); staff check them in by address.
+  const guests = await db<{ name: string; email: string; status: string; checked_in: boolean }[]>`
+    select a.name, a.email, r.status,
+           exists (select 1 from community.event_checkins c where c.email_attendee_id = a.id and c.removed_at is null) as checked_in
+      from community.event_registrations r join community.event_email_attendees a on a.id = r.email_attendee_id
+     where r.event_id = ${eventId} and r.user_id is null and r.status <> 'cancelled' and a.email is not null
+       and (a.name ilike ${"%" + q.replace(/[%_\\]/g, "") + "%"} or a.email like ${q.toLowerCase().replace(/[%_\\]/g, "") + "%"})
+     order by a.name limit 20`;
+  return [
+    ...(await fill(
+      hits.filter((u) => by.has(u)).map((u) => ({ user_id: u, name: `$name:${u}`, username: `$username:${u}`, status: by.get(u)!.status, checked_in: by.get(u)!.checked_in })),
+    )),
+    ...guests.map((g) => ({ user_id: null, guest: true, name: g.name, email: g.email, status: g.status, checked_in: g.checked_in })),
+  ];
 }
 
 /** `check_in_person(event, session, user)`: a registered person, or a walk-in (eligible, seats left) registered on the spot. */
@@ -143,21 +197,13 @@ export async function byEmail(tx: Tx, me: string | null, eventId: string, sessio
     const [m] = await tx<{ x: boolean }[]>`select exists (select 1 from community.members where user_id = ${found.user_id} and role = 'student') as x`;
     if (m!.x) return fill(await personAt(tx, me, e, session, found.user_id));
   }
-  const [a] = await tx<{ id: string }[]>`
+  const [a] = await tx<{ id: string; name: string | null }[]>`
     insert into community.event_email_attendees (id, event_id, email, added_by) values (${uuidv7()}, ${eventId}, ${email}, ${me})
-    on conflict (event_id, email) do update set email = excluded.email returning id::text`;
-  const [c] = await tx<{ checked_in_at: Date }[]>`
-    select checked_in_at from community.event_checkins where session_id = ${session} and email_attendee_id = ${a!.id} and removed_at is null`;
-  if (c) return { result: "amber", name: email, first_at: c.checked_in_at.toISOString() };
-  const [row] = await tx<{ id: string }[]>`
-    insert into community.event_checkins (id, event_id, session_id, email_attendee_id, method, checked_in_by)
-    values (${uuidv7()}, ${eventId}, ${session}, ${a!.id}, 'email', ${me})
-    on conflict (session_id, email_attendee_id) where email_attendee_id is not null do update set removed_at = null, removed_reason = null, removed_by = null
-    returning id::text`;
-  await publish(tx, [checkedIn({ id: row!.id, event_id: eventId, session_id: session, user_id: null, method: "email" }, true)]);
-  await headcount(tx, eventId, session);
-  const [n] = await tx<{ now: Date }[]>`select now()`;
-  return { result: "green", name: email, at: n!.now.toISOString(), claim: true };
+    on conflict (event_id, email) do update set email = excluded.email returning id::text, name`;
+  const r = await emailCheckin(tx, me, eventId, session, a!.id, "email");
+  // A guest who registered with this address shows by their name.
+  const name = a!.name ? `Guest · ${a!.name}` : email;
+  return r.result === "green" ? { ...r, name, claim: true } : { ...r, name };
 }
 
 /** `event_headcount(event, session)`. */

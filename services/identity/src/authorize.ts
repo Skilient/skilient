@@ -21,7 +21,10 @@ export const callers: CallerPolicy<typeof IdentityService> = {
   getSignupDetails: ["people"],
   checkEmailDomains: ["people", "market"],
   resolveEmails: ["web", "community", "credentials", "trust", "market"],
-  emailsOf: ["credentials", "notify", "trust", "market", "billing"],
+  emailsOf: ["credentials", "notify", "trust", "market", "billing", "community"],
+  // Codes for an address with no account (December 2026 rework, part 3.2): community's guests.
+  sendAddressCode: ["community"],
+  checkAddressCode: ["community"],
   listSecurityEvents: WEB,
   listAuthenticators: WEB,
   listSessions: WEB,

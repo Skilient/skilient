@@ -124,6 +124,23 @@ describe("events into notices (the stack's triggers)", () => {
     expect(build({ type: "tier.changed", payload: { user_id: A, tier: "spark", ranked: true, previous_tier: "raw" } }, facts())).toEqual([]);
   });
 
+  it("guests (part 3.2): their status, reminders, messages and a cancellation are emails by registration, never notices", () => {
+    const G = "01a27000-0000-7000-8000-0000000000aa";
+    expect(build({ type: "event.registered", payload: { event_id: X, registration_id: G, user_id: null, guest: true, status: "waitlisted", reason: "registered", waitlist_position: 2 } }, facts())).toEqual([
+      { op: "email", kind: "guest_event", payload: { registration_id: G, what: "status", status: "waitlisted", reason: "registered", position: 2 } },
+    ]);
+    expect(build({ type: "event.registered", payload: { event_id: X, registration_id: G, user_id: null, guest: true, status: "cancelled", reason: "cancelled" } }, facts())).toEqual([]);
+    expect(build({ type: "event.reminder_due", payload: { event_id: X, user_ids: [], guest_registration_ids: [G], when: "1h" } }, facts())).toEqual([
+      { op: "email", kind: "guest_event", payload: { registration_id: G, what: "reminder", when: "1h" } },
+    ]);
+    const community = { ...emptyCommunity(), registrants: new Map([[X, { userIds: [A], paid: new Set<string>(), guestRegistrationIds: [G] }]]), messages: new Map([[X, "Bring a laptop."]]) };
+    const sent = build({ type: "event.message_sent", payload: { event_id: X, message_id: X, sender_id: A } }, facts({ community }));
+    expect(sent.map((o) => o.op)).toEqual(["notify", "email"]);
+    expect(sent[1]).toMatchObject({ payload: { registration_id: G, what: "message", body: "Bring a laptop." } });
+    const cancelled = build({ type: "event.updated", payload: { event_id: X, change: "cancelled" } }, facts({ community }));
+    expect(cancelled.filter((o) => o.op === "email")).toEqual([{ op: "email", kind: "guest_event", payload: { registration_id: G, what: "cancelled", reason: null } }]);
+  });
+
   it("Record: revoked only when it was sealed; the claim is an email", () => {
     expect(build({ type: "record.revoked", payload: { entry_id: X, user_id: A, status: "revoked", was_sealed: false } }, facts())).toEqual([]);
     expect(build({ type: "record.revoked", payload: { entry_id: X, user_id: A, status: "revoked", was_sealed: true } }, facts())[0]).toMatchObject({ type: "record_revoked" });

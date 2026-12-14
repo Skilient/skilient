@@ -80,6 +80,19 @@ export async function hostLimits(db: Db): Promise<HostLimits> {
   return r!.value;
 }
 
+/** Guests registering by email (`events.guests`, December 2026 rework part 3.2). */
+export interface GuestLimits {
+  /** Days after the event a guest's name and address are kept unless they signed up. */
+  keep_days: number;
+  /** Guest forms started (each sends a code) per address, and per network, an hour. */
+  per_email_hour: number;
+  per_network_hour: number;
+}
+export async function guestLimits(db: Db): Promise<GuestLimits> {
+  const [r] = await db<{ value: GuestLimits }[]>`select value from community.config where key = 'events.guests'`;
+  return r!.value;
+}
+
 // ---------------------------------------------------------------------------
 // Societies
 // ---------------------------------------------------------------------------

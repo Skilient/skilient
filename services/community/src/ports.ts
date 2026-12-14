@@ -40,6 +40,12 @@ export interface Ports {
   filterByName(userIds: string[], query: string, limit: number, call: unknown): Promise<string[]>;
   /** The confirmed account holding an address and the universities owning its domain (identity's ResolveEmails). */
   resolveEmail(email: string, call: unknown): Promise<ResolvedEmail>;
+  /** Emails a 6-digit code to a guest's address (identity's SendAddressCode); the challenge to check it against. */
+  sendGuestCode(email: string, eventTitle: string, call: unknown): Promise<string>;
+  /** Checks a guest's code (identity's CheckAddressCode): ok, wrong (a try counted) or expired. */
+  checkGuestCode(challengeId: string, email: string, code: string, call: unknown): Promise<"ok" | "wrong" | "expired">;
+  /** Confirmed addresses of accounts (identity's EmailsOf), for linking guests who sign up. */
+  confirmedEmails(userIds: readonly string[], call: unknown): Promise<Map<string, string>>;
   /** Published tiers (ranking's TiersOf), for member and attendee lists. */
   tiers(userIds: readonly string[], call: unknown): Promise<Record<string, string>>;
   /**
@@ -103,6 +109,19 @@ export function ports(clients: ClientFactory): Ports {
       const r = await clients.client(IdentityService).resolveEmails({ emails: [email] }, call as CallOptions);
       const e = r.emails.find((x) => x.email === email);
       return { user_id: e?.userId || null, university_ids: e?.universityIds ?? [] };
+    },
+    async sendGuestCode(email, eventTitle, call) {
+      const r = await clients.client(IdentityService).sendAddressCode({ email, purpose: "event_guest", about: eventTitle.slice(0, 300) }, call as CallOptions);
+      return r.challengeId;
+    },
+    async checkGuestCode(challengeId, email, code, call) {
+      const r = await clients.client(IdentityService).checkAddressCode({ challengeId, email, purpose: "event_guest", code }, call as CallOptions);
+      return r.result === "ok" ? "ok" : r.result === "wrong" ? "wrong" : "expired";
+    },
+    async confirmedEmails(userIds, call) {
+      if (userIds.length === 0) return new Map();
+      const r = await clients.client(IdentityService).emailsOf({ userIds: [...userIds].slice(0, 500) }, call as CallOptions);
+      return new Map(r.users.filter((u) => u.confirmed && !u.banned && u.email).map((u) => [u.userId, u.email.toLowerCase()]));
     },
     async tiers(userIds, call) {
       if (userIds.length === 0) return {};

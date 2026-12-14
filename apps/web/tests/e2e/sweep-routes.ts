@@ -62,6 +62,9 @@ export const SWEEP: SweepRoute[] = [
   // The photo viewer's own page (opened from a link or a reload; from the feed it opens as a modal over it).
   { route: "/post/[id]/photo/[n]", role: "student", params: { id: "post", n: "=1" } },
   { route: "/u/[slug]/[[...page]]", role: "student", params: { slug: "uniSlug" } },
+  // Signed out (December 2026 rework, part 3.2): an event's public page or teaser, and a guest's ticket page. The
+  // made-up ids render the not-found states; tests/e2e/event-guests.spec.ts covers the full pages and watches CSP.
+  ...r("visitor", ["/events/[id]", "/events/[id]/guest"]),
   ...r("recruiter", [
     "/recruit", "/recruit/analytics", "/recruit/candidates/[id]", "/recruit/competitions", "/recruit/competitions/new",
     "/recruit/competitions/[id]", "/recruit/contacts", "/recruit/jobs", "/recruit/jobs/new", "/recruit/jobs/[id]",

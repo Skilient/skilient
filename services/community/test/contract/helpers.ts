@@ -58,7 +58,7 @@ export function helpers(env: () => ContractEnv, world: () => CommunityWorld) {
   async function event(
     officer: Person,
     societyId: string,
-    opts: { title?: string; seats?: number; price?: number; startsIn?: number; hours?: number; question?: string; refundDays?: number; publish?: boolean } = {},
+    opts: { title?: string; seats?: number; price?: number; startsIn?: number; hours?: number; question?: string; refundDays?: number; publish?: boolean; scope?: string; approval?: "automatic" | "manual" } = {},
   ) {
     const starts = new Date(Date.now() + (opts.startsIn ?? 2 * 86_400_000));
     const ends = new Date(starts.getTime() + (opts.hours ?? 2) * 3600_000);
@@ -70,8 +70,8 @@ export function helpers(env: () => ContractEnv, world: () => CommunityWorld) {
         location: "Lab 2, Block C",
         sessions: [{ startsAt: starts.toISOString(), endsAt: ends.toISOString() }],
         ticketTypes: [{ name: "Seat", capacity: opts.seats ?? 1, pricePkr: opts.price ?? 0 }],
-        eligibility: { scope: "university" },
-        approvalMode: "automatic",
+        eligibility: { scope: opts.scope ?? "university" },
+        approvalMode: opts.approval ?? "automatic",
         questions: opts.question ? [{ label: opts.question, kind: "short", required: true }] : [],
         recordKinds: ["attended"],
         ...(opts.refundDays ? { refundPolicy: "until", refundDays: opts.refundDays } : {}),

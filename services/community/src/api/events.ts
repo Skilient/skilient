@@ -173,9 +173,14 @@ export function eventsApi(deps: ApiDeps): Partial<ServiceImpl<typeof C.Community
       });
     },
     async decideRegistration(req, ctx) {
-      const p = parse(z.object({ eventId: z.uuid(), userId: z.uuid() }), req);
+      // A student's registration by user id; a guest's (no account) by registration id (part 3.2).
+      const p = parse(
+        z.object({ eventId: z.uuid(), userId: z.union([z.literal(""), z.uuid()]), registrationId: z.union([z.literal(""), z.uuid()]) }).refine((x) => (x.userId === "") !== (x.registrationId === "")),
+        { eventId: req.eventId, userId: req.userId, registrationId: req.registrationId },
+      );
+      const who = p.userId ? { user: p.userId } : { registration: p.registrationId };
       return write(deps, ctx, C.DecideRegistrationRequestSchema, C.DecideRegistrationResponseSchema, req, async (tx) => ({
-        status: await R.decideRegistration(tx, meOf(ctx), p.eventId, p.userId, req.accept),
+        status: await R.decideRegistration(tx, meOf(ctx), p.eventId, who, req.accept),
       }));
     },
     async myTickets(_req, ctx) {

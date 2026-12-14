@@ -1,4 +1,4 @@
-import { eventCode, newSecret, openSecret, payloadMatches, sealSecret, shortCodeMatches, ticketPayload, ticketShortCode, windowOf } from "../domain/ticket";
+import { eventCode, manageMatches, manageToken, newSecret, openSecret, payloadMatches, sealSecret, shortCodeMatches, ticketPayload, ticketShortCode, windowOf } from "../domain/ticket";
 import type { Db } from "./db";
 
 /**
@@ -14,6 +14,9 @@ export interface Tickets {
   matchShortCode(db: Db, eventId: string, candidates: { id: string; user_id: string }[], code: string): Promise<string[]>;
   /** The self check-in codes valid now (this window and the one before). */
   codes(db: Db, eventId: string, at?: Date): Promise<{ current: string; previous: string; changesAt: Date }>;
+  /** A guest's ticket page token, and whether one matches (December 2026 rework, part 3.2). */
+  manageToken(db: Db, eventId: string, registrationId: string, attendeeId: string): Promise<string>;
+  manageMatches(db: Db, eventId: string, registrationId: string, attendeeId: string, token: string): Promise<boolean>;
 }
 
 export function tickets(key: Buffer): Tickets {
@@ -38,5 +41,7 @@ export function tickets(key: Buffer): Tickets {
       const w = windowOf(at);
       return { current: eventCode(secret, eventId, w), previous: eventCode(secret, eventId, w - 1), changesAt: new Date((w + 1) * 30_000) };
     },
+    manageToken: async (db, eventId, registrationId, attendeeId) => manageToken(await secretOf(db, eventId), eventId, registrationId, attendeeId),
+    manageMatches: async (db, eventId, registrationId, attendeeId, token) => manageMatches(await secretOf(db, eventId), eventId, registrationId, attendeeId, token),
   };
 }

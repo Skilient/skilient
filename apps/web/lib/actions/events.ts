@@ -246,10 +246,16 @@ export async function cancelRegistration(input: unknown) {
 export async function decideRegistration(input: unknown) {
   return proofAction({
     name: "events.decide_registration",
-    schema: z.object({ eventId: uuid, userId: uuid, accept: z.boolean() }),
+    // A student by user id; a guest, who has none, by their registration (December 2026 rework, part 3.2).
+    schema: z.union([z.object({ eventId: uuid, userId: uuid, accept: z.boolean() }), z.object({ eventId: uuid, registrationId: uuid, accept: z.boolean() })]),
     input,
     run: async (v) => {
-      await (await community()).decideRegistration({ eventId: v.eventId, userId: v.userId, accept: v.accept });
+      await (await community()).decideRegistration({
+        eventId: v.eventId,
+        userId: "userId" in v ? v.userId : "",
+        registrationId: "registrationId" in v ? v.registrationId : "",
+        accept: v.accept,
+      });
       return null;
     },
   });
@@ -323,7 +329,7 @@ export async function checkInScan(input: unknown) {
 export async function checkInSearch(input: unknown) {
   return proofAction<
     z.ZodObject<{ eventId: typeof uuid; query: z.ZodString }>,
-    { user_id: string; name: string; username: string | null; status: string; checked_in: boolean }[]
+    { user_id: string | null; guest?: boolean; email?: string; name: string; username: string | null; status: string; checked_in: boolean }[]
   >({
     name: "events.check_in_search",
     schema: z.object({ eventId: uuid, query: z.string().trim().max(80) }),

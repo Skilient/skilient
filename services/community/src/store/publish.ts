@@ -103,20 +103,22 @@ export const eventUpdated = (
 });
 
 export type RegistrationReason = "registered" | "promoted" | "decided" | "cancelled" | "hold_expired" | "walk_in";
+/** A guest's registration has no user id (December 2026 rework, part 3.2): `guest` is true and notify emails them through GuestContacts. */
 export const registered = (
-  r: { id: string; event_id: string; society_id: string | null; user_id: string; status: string; waitlist_position: number | null },
+  r: { id: string; event_id: string; society_id: string | null; user_id: string | null; status: string; waitlist_position: number | null },
   previous: string | null,
   reason: RegistrationReason,
   paid: boolean,
   actor: string | null,
 ): NewEvent => ({
   type: "event.registered",
-  subjects: [r.id, r.user_id, r.event_id],
+  subjects: r.user_id ? [r.id, r.user_id, r.event_id] : [r.id, r.event_id],
   payload: {
     registration_id: r.id,
     event_id: r.event_id,
     society_id: r.society_id,
     user_id: r.user_id,
+    guest: r.user_id === null,
     status: r.status,
     previous_status: previous,
     waitlist_position: r.waitlist_position,
@@ -126,10 +128,10 @@ export const registered = (
   },
 });
 
-export const reminderDue = (eventId: string, userIds: string[], when: "24h" | "1h", startsAt: Date): NewEvent => ({
+export const reminderDue = (eventId: string, userIds: string[], when: "24h" | "1h", startsAt: Date, guestRegistrationIds: string[] = []): NewEvent => ({
   type: "event.reminder_due",
   subjects: [eventId, ...userIds],
-  payload: { event_id: eventId, user_ids: userIds, when, starts_at: new Date(startsAt).toISOString() },
+  payload: { event_id: eventId, user_ids: userIds, guest_registration_ids: guestRegistrationIds, when, starts_at: new Date(startsAt).toISOString() },
 });
 
 export const checkedIn = (c: { id: string; event_id: string; session_id: string; user_id: string | null; method: string }, present: boolean): NewEvent => ({

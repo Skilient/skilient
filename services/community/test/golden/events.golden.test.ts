@@ -228,7 +228,7 @@ describe("registrations.json", () => {
       out["joined"] = await step(tx, reg(NIDA, { ...none, team: { code: c!.code.toLowerCase() } }));
       out["team_full"] = await call(tx, reg(MEHR, { ...none, team: { code: c!.code } }));
       out["page_captain"] = await call(tx, (sp) => E.eventPage(sp, SAMI, F.EVENT, fill));
-      const decide = (me: string, user: string, accept: boolean) => (sp: Tx) => R.decideRegistration(sp, me, F.EVENT, user, accept);
+      const decide = (me: string, user: string, accept: boolean) => (sp: Tx) => R.decideRegistration(sp, me, F.EVENT, { user }, accept);
       out["decide_member"] = await call(tx, decide(MEHR, SAMI, true));
       out["approve"] = await step(tx, decide(OSMAN, SAMI, true));
       out["approve_full"] = await step(tx, decide(OSMAN, NIDA, true));

@@ -146,22 +146,23 @@ export async function student(
       new Map([[id, { fullName: opts.fullName ?? "Test Student", emailDomain: uni.domain }]]),
     ),
   );
-  if (opts.onboard !== false) {
-    const o = opts.onboard ?? {};
-    const username = o.username ?? `u${Date.now().toString(36)}${++n}`;
-    // As the wizard's last step: the rows, then profile.updated for the services that copy it (W3).
-    await w.people.begin(async (tx) => {
-      const before = await profileFlags(tx, id);
-      await tx`
-        update people.profiles p set username = ${username}, department = ${o.department ?? "Computer Science"}, graduation_year = ${o.year ?? 2027},
-               visibility = ${o.visibility ?? "university"}, onboarding_complete = true,
-               department_id = (select d.id from people.departments d where d.university_id = p.university_id and lower(d.name) = lower(${o.department ?? "Computer Science"}))
-         where user_id = ${id}`;
-      await tx`update people.onboarding_state set step = 6, completed_at = now() where user_id = ${id}`;
-      await publishProfile(tx, id, before);
-    });
-  }
+  if (opts.onboard !== false) await finishOnboarding(w, id, opts.onboard ?? {});
   return { id, email, token: await w.token(id, opts.staffRoles?.length ? "aal2" : "aal1") };
+}
+
+/** The wizard's last step for a student made with `onboard: false`: the rows, then profile.updated for the services that copy it (W3). */
+export async function finishOnboarding(w: PeopleWorld, id: string, o: { username?: string; department?: string; year?: number; visibility?: string } = {}): Promise<void> {
+  const username = o.username ?? `u${Date.now().toString(36)}${++n}`;
+  await w.people.begin(async (tx) => {
+    const before = await profileFlags(tx, id);
+    await tx`
+      update people.profiles p set username = ${username}, department = ${o.department ?? "Computer Science"}, graduation_year = ${o.year ?? 2027},
+             visibility = ${o.visibility ?? "university"}, onboarding_complete = true,
+             department_id = (select d.id from people.departments d where d.university_id = p.university_id and lower(d.name) = lower(${o.department ?? "Computer Science"}))
+       where user_id = ${id}`;
+    await tx`update people.onboarding_state set step = 6, completed_at = now() where user_id = ${id}`;
+    await publishProfile(tx, id, before);
+  });
 }
 
 /** The username people holds for a user. */

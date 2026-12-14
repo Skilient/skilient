@@ -14,6 +14,25 @@ import type { ClientFactory } from "@skilient/platform";
 import type { TrustFacts } from "./domain/notices";
 
 /** What people's ProfileCards says about an actor or a reader. */
+/** A guest's registration as community reads it for their emails (GuestContacts). */
+export interface GuestContact {
+  registrationId: string;
+  eventId: string;
+  email: string;
+  name: string;
+  eventTitle: string;
+  startsAt: string;
+  endsAt: string | null;
+  location: string | null;
+  link: string | null;
+  host: string;
+  status: string;
+  waitlistPosition: number;
+  token: string;
+  emailsOff: boolean;
+  eventCancelled: boolean;
+}
+
 export interface Card {
   name: string;
   username: string;
@@ -47,7 +66,7 @@ export interface CommunityFacts {
   registrations: Map<string, { paid: boolean; position: number | null }>;
   officers: Map<string, string[]>;
   audiences: Map<string, string[]>;
-  registrants: Map<string, { userIds: string[]; paid: Set<string> }>;
+  registrants: Map<string, { userIds: string[]; paid: Set<string>; guestRegistrationIds: string[] }>;
 }
 export interface CommunityWants {
   societyIds: Set<string>;
@@ -89,6 +108,8 @@ export interface Ports {
   credentials(q: { entryIds: readonly string[]; correctionIds: readonly string[]; recordIds: readonly string[] }, call: unknown): Promise<CredentialsFacts>;
   /** Walk-ins' addresses (community's RecordFacts), read when the claim email is sent. */
   walkInEmails(attendeeIds: readonly string[], call: unknown): Promise<Map<string, string>>;
+  /** Guests' addresses, names and ticket links by registration (community's GuestContacts), read when their emails are sent. */
+  guestContacts(registrationIds: readonly string[], call: unknown): Promise<Map<string, GuestContact>>;
   /** Marks and returns a live university's launch recipients (people's ClaimLaunchRecipients; a write in people). */
   launchRecipients(universityId: string, call: unknown): Promise<{ university: string; recipients: { requestId: string; email: string }[] }>;
   scoredStudents(after: string | null, limit: number, call: unknown): Promise<string[]>;
@@ -189,7 +210,7 @@ export function ports(clients: ClientFactory): Ports {
         registrations: new Map(r.registrations.map((x) => [x.id, { paid: x.paid, position: x.waitlistPosition || null }])),
         officers: new Map(r.officers.map((o) => [o.societyId, o.userIds])),
         audiences: new Map(r.audiences.map((o) => [o.societyId, o.userIds])),
-        registrants: new Map(r.registrants.map((x) => [x.eventId, { userIds: x.userIds, paid: new Set(x.paidUserIds) }])),
+        registrants: new Map(r.registrants.map((x) => [x.eventId, { userIds: x.userIds, paid: new Set(x.paidUserIds), guestRegistrationIds: x.guestRegistrationIds }])),
       };
     },
     async credentials(q, call) {
@@ -209,6 +230,11 @@ export function ports(clients: ClientFactory): Ports {
       if (attendeeIds.length === 0) return new Map();
       const r = await clients.client(CommunityService).recordFacts({ eventIds: [], attendeeIds: cap(attendeeIds), termIds: [], societyIds: [] }, opt(call));
       return new Map(r.walkIns.map((w) => [w.attendeeId, w.email]));
+    },
+    async guestContacts(registrationIds, call) {
+      if (registrationIds.length === 0) return new Map();
+      const r = await clients.client(CommunityService).guestContacts({ registrationIds: cap(registrationIds) }, opt(call));
+      return new Map(r.guests.map((g) => [g.registrationId, { ...g, link: g.link || null, location: g.location || null, endsAt: g.endsAt || null }]));
     },
     async launchRecipients(universityId, call) {
       const r = await people().claimLaunchRecipients({ universityId }, opt(call));

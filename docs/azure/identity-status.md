@@ -32,6 +32,10 @@ Status values: **ticked** (evidence exists), **partial** (part ticked, the rest 
 | 22 | CI run on `azure` | run 45595907252 on a6d8af8: success | 2026-11-25 | ticked |
 | 23 | Duplicate sign-up wording | `src/api/signup.ts`: a confirmed address is refused with `already_registered` (web shows today's message), an unconfirmed one gets a fresh code; `test/contract/signup.test.ts`, journey "a duplicate email is told to sign in instead" | 2026-11-25 | ticked (Ahmed chose today's message) |
 
+## December rework, part 3.2 (2026-12-14): address codes
+
+`SendAddressCode` and `CheckAddressCode` (community only) prove a guest owns an address without an account: a six-digit code by email (kind `address_code`), five tries, a newer code replaces the old, 5 an hour per address. Contract test `test/contract/address-codes.test.ts`.
+
 ## What is left for later workstreams
 
 - Trust (W10) and market (W11) must publish the events identity's gate copies consume (`config.portals_changed`, `org.member_changed`); `packages/contracts/events.json` holds them and `tools/lint/test/events.test.ts` fails if either service lands without them. People's imports send `profile.gate_changed` (built, 2026-11-26).

@@ -302,7 +302,7 @@
         "notify",
         "trust"
       ],
-      "payload": "registration_id, event_id, society_id, user_id, status (confirmed | held | pending | waitlisted | cancelled | declined), previous_status, waitlist_position, reason (registered | promoted | decided | cancelled | hold_expired | walk_in), paid, actor_id (W7): event_registration, event_promoted, event_decided and hold_expired notices (W9), analytics (W10)"
+      "payload": "registration_id, event_id, society_id, user_id (null for a guest), guest (no account; part 3.2), status (confirmed | held | pending | waitlisted | cancelled | declined), previous_status, waitlist_position, reason (registered | promoted | decided | cancelled | hold_expired | walk_in), paid, actor_id (W7): event_registration, event_promoted, event_decided and hold_expired notices (W9), guests' status emails through GuestContacts (part 3.2), analytics (W10)"
     },
     "event.reminder_due": {
       "producers": [
@@ -311,7 +311,7 @@
       "consumers": [
         "notify"
       ],
-      "payload": "event_id, user_ids, when (24h | 1h), starts_at (W7): event_reminder (W9)"
+      "payload": "event_id, user_ids, when (24h | 1h), starts_at, guest_registration_ids (guests with emails on; part 3.2) (W7): event_reminder (W9), guests' reminder emails through GuestContacts"
     },
     "event.staff_changed": {
       "producers": [

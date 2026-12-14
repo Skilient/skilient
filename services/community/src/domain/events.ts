@@ -28,23 +28,32 @@ export interface BlockEvent {
 
 const sha = (s: string) => createHash("sha256").update(s, "utf8").digest("hex");
 
-/**
- * Pure registration-eligibility check shared by event_page, register_event, and event cards (UX-065).
- * Returns why a viewer can't register, or null when they can.
- */
-export function computeEventBlockReason(e: BlockEvent, m: BlockViewer | null, now: Date): EventBlock | null {
-  const block = (reason: RefusalReason, text: string, ...values: (string | number)[]): EventBlock => ({ reason, values, text });
+const block = (reason: RefusalReason, text: string, ...values: (string | number)[]): EventBlock => ({ reason, values, text });
+
+/** The event's status and registration window: what blocks students and guests alike. */
+export function eventWindowBlock(e: BlockEvent, now: Date): EventBlock | null {
   if (e.status === "cancelled") return block("block_cancelled", "This event was cancelled.");
   if (e.status === "ended" || e.ends_at < now) return block("block_ended", "This event has ended.");
   if (e.status === "draft") return block("block_draft", "This event isn't published yet.");
-  if (m?.role !== null && m?.role !== undefined && (m.role !== "student" || m.status !== "active")) {
-    return block("block_students_only", "Only students register for society events.");
-  }
   if (e.registration_opens_at && now < e.registration_opens_at) {
     const at = pktShort(e.registration_opens_at);
     return block("block_opens", `Registration opens ${at}.`, at);
   }
   if (e.registration_closes_at && now > e.registration_closes_at) return block("block_closed", "Registration has closed.");
+  return null;
+}
+
+/**
+ * Pure registration-eligibility check shared by event_page, register_event, and event cards (UX-065).
+ * Returns why a viewer can't register, or null when they can.
+ */
+export function computeEventBlockReason(e: BlockEvent, m: BlockViewer | null, now: Date): EventBlock | null {
+  if (e.status === "cancelled" || e.status === "ended" || e.ends_at < now || e.status === "draft") return eventWindowBlock(e, now);
+  if (m?.role !== null && m?.role !== undefined && (m.role !== "student" || m.status !== "active")) {
+    return block("block_students_only", "Only students register for society events.");
+  }
+  const w = eventWindowBlock(e, now);
+  if (w) return w;
   const scope = e.eligibility.scope ?? "university";
   if ((scope === "university" || scope === "groups") && m?.university_id !== e.university_id) {
     return block("block_university", `For students at $university:${e.university_id} only.`, e.university_id ?? "");
@@ -61,6 +70,43 @@ export function computeEventBlockReason(e: BlockEvent, m: BlockViewer | null, no
       const what = [departments.join(", ") || null, batches.length ? batches.join(", ") : null].filter((x) => x !== null).join(" ");
       return block("block_groups", `For ${what} only.`, what);
     }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Guests (December 2026 rework, part 3.2)
+// ---------------------------------------------------------------------------
+/**
+ * Which addresses an event takes from guests, people without an account (Ahmed, Q41): a public event takes any
+ * address; an event for all students, any university's address; a campus event or one for chosen universities, the
+ * addresses of those universities. An event for departments or batches takes no guests: it needs a profile.
+ */
+export type GuestRule = { kind: "any" } | { kind: "any_university" } | { kind: "universities"; ids: string[] } | { kind: "none" };
+
+export function guestRule(e: Pick<BlockEvent, "university_id" | "eligibility">): GuestRule {
+  const scope = e.eligibility.scope ?? "university";
+  if (scope === "public") return { kind: "any" };
+  if (scope === "all") return { kind: "any_university" };
+  if (scope === "universities") return { kind: "universities", ids: [...(e.eligibility.universities ?? [])] };
+  if (scope === "university" && e.university_id) return { kind: "universities", ids: [e.university_id] };
+  return { kind: "none" };
+}
+
+/**
+ * Why a guest can't register with this address, or null when they can. `universities` are those owning the
+ * address's domain (identity's ResolveEmails). Teams and paid tickets need an account until part 3b.
+ */
+export function guestBlockReason(e: BlockEvent & { team_max: number | null; paid: boolean }, universities: readonly string[], now: Date): EventBlock | null {
+  const w = eventWindowBlock(e, now);
+  if (w) return w;
+  const rule = guestRule(e);
+  if (rule.kind === "none" || e.team_max !== null || e.paid) return block("guests_sign_up", "Sign up to register for this event.");
+  if (rule.kind === "any_university" && universities.length === 0) return block("guest_university_email", "Use your university email to register.");
+  if (rule.kind === "universities" && !universities.some((u) => rule.ids.includes(u))) {
+    return rule.ids.length === 1
+      ? block("guest_email_of", `Use your $university:${rule.ids[0]} email to register.`, rule.ids[0]!)
+      : block("guest_university_email", "Use your university email to register.");
   }
   return null;
 }

@@ -14,8 +14,29 @@ import { isRefusal } from "@/lib/data/service-errors";
 import { getEvent, type EventCard as UniCard } from "@/lib/data/uni";
 import { EVENT_STATUS, eventTypeLabel, pkr, RECORD_KINDS, REGISTRATION_STATUS } from "@/lib/societies/constants";
 import { ImageLightbox } from "@/components/posts/photo-viewer";
+import { PublicEvent } from "@/components/events/public-event";
+import { SignUpBar } from "@/components/posts/public-preview";
+import { getPublicEvent } from "@/lib/data/event-guests";
+import { turnstileSiteKey } from "@/lib/security/turnstile";
+import { viewerClaims } from "@/lib/services/server";
 
-export const metadata: Metadata = { title: "Event" };
+/** Shown in link previews (WhatsApp, Instagram): what a signed-out visitor may see, never more (part 3.2). */
+export async function generateMetadata({ params }: PageProps<"/events/[id]">): Promise<Metadata> {
+  const { id } = await params;
+  if (await viewerClaims()) return { title: "Event" };
+  const e = await getPublicEvent(id).catch(() => null);
+  if (!e) return { title: "Event" };
+  const description = e.isPublic
+    ? `${e.startsLabel}${e.host.name ? `. Hosted by ${e.host.name}` : ""}. Register with your email.`
+    : `${e.startsLabel}. For ${e.university ? `${e.university} students` : "students"} on Skilient.`;
+  return {
+    title: e.title,
+    description,
+    robots: e.isPublic ? undefined : { index: false },
+    openGraph: { title: e.title, description, type: "website", siteName: "Skilient" },
+    twitter: { card: "summary_large_image", title: e.title, description },
+  };
+}
 
 /** A society event, or a university event from the phase 9 portal, or null (404). */
 async function loadEvent(id: string): Promise<{ kind: "society"; e: EventPageData } | { kind: "uni"; uni: UniCard } | null> {
@@ -45,6 +66,16 @@ function refundLine(e: EventPageData): string | null {
 export default async function EventPage({ params }: PageProps<"/events/[id]">) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
+  if (!(await viewerClaims())) {
+    const pub = await getPublicEvent(id);
+    if (!pub) notFound();
+    return (
+      <main id="main-content" tabIndex={-1} className="mx-auto flex w-full max-w-page flex-col gap-6 px-[var(--page-gutter)] pt-6 pb-44 sm:pb-32">
+        <PublicEvent e={pub} siteKey={turnstileSiteKey()} />
+        <SignUpBar next={`/events/${id}`} />
+      </main>
+    );
+  }
   const loaded = await loadEvent(id);
   if (!loaded) notFound();
   if (loaded.kind === "uni") {
@@ -129,7 +160,9 @@ export default async function EventPage({ params }: PageProps<"/events/[id]">) {
               ))}
             </ul>
             <p className="text-body-sm text-text-secondary">
-              {e.eligibility.scope === "all" || e.eligibility.scope === "public"
+              {e.eligibility.scope === "public"
+                ? "Open to everyone: people without an account register with their email."
+                : e.eligibility.scope === "all"
                 ? "Open to students at any university on Skilient."
                 : e.eligibility.scope === "universities"
                   ? "Open to students at the universities the host chose."

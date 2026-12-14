@@ -43,6 +43,13 @@ export function communityWorld(onWorld: (w: CommunityWorld) => void, worlds: Com
   };
 }
 
+/** Identity's EmailsOf, confirmed addresses only (the admin connection stands in for the onward call). */
+async function confirmedEmails(w: CommunityWorld, ids: string[]): Promise<Map<string, string>> {
+  const rows = await w.sql<{ id: string; email: string }[]>`
+    select id::text, lower(email) as email from identity.users where id = any(${ids}::uuid[]) and email_confirmed_at is not null`;
+  return new Map(rows.map((r) => [r.id, r.email]));
+}
+
 async function pending(sql: postgres.Sql, consumer: string, types: readonly string[]): Promise<number> {
   const [r] = await sql<{ n: number }[]>`
     select count(*)::int as n from platform.events e
@@ -54,7 +61,7 @@ async function pending(sql: postgres.Sql, consumer: string, types: readonly stri
 /** Runs every consumer until all have read what they handle: community's copies, then everyone else's, twice. */
 export async function drain(w: CommunityWorld): Promise<void> {
   for (let round = 0; round < 2; round++) {
-    const c = copiesConsumer({ sql: w.community });
+    const c = copiesConsumer({ sql: w.community, emailsOf: (ids) => confirmedEmails(w, ids) });
     for (let i = 0; i < 200 && (await pending(w.community, COPIES_CONSUMER, COPY_EVENTS)) > 0; i++) await c.runOnce();
     if ((await pending(w.community, COPIES_CONSUMER, COPY_EVENTS)) > 0) throw new Error("community's copies consumer did not catch up");
     await drainRanking(w);

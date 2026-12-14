@@ -48,7 +48,7 @@ export function CheckInConsole({
   const [code, setCode] = useState("");
   const [query, setQuery] = useState("");
   const [email, setEmail] = useState("");
-  const [found, setFound] = useState<{ user_id: string; name: string; status: string; checked_in: boolean }[] | null>(null);
+  const [found, setFound] = useState<{ user_id: string | null; guest?: boolean; email?: string; name: string; status: string; checked_in: boolean }[] | null>(null);
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -277,8 +277,9 @@ export function CheckInConsole({
             found.length ? (
               <ul className="flex flex-col gap-2">
                 {found.map((f) => (
-                  <li key={f.user_id} className="flex items-center justify-between gap-2 text-body-sm">
+                  <li key={f.user_id ?? `guest:${f.email}`} className="flex items-center justify-between gap-2 text-body-sm" data-testid={f.guest ? "check-in-guest" : undefined}>
                     <span>
+                      {f.guest ? <span className="text-text-secondary">Guest · </span> : null}
                       {f.name} <span className="text-text-secondary">· {f.status}</span>
                     </span>
                     <Button
@@ -287,7 +288,8 @@ export function CheckInConsole({
                       variant={f.checked_in ? "ghost" : "primary"}
                       onClick={() =>
                         startTransition(async () => {
-                          show(await checkInPerson({ eventId, sessionId, userId: f.user_id }));
+                          // A guest has no account: they check in by the address they registered with (part 3.2).
+                          show(f.user_id ? await checkInPerson({ eventId, sessionId, userId: f.user_id }) : await checkInEmail({ eventId, sessionId, email: f.email ?? "" }));
                         })
                       }
                     >

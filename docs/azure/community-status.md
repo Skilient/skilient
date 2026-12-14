@@ -30,6 +30,10 @@ Answered by Ahmed on 2026-11-28 (docs/decisions.md):
 2. **Walk-ins by email.** ResolveEmails stays in identity.
 3. **The call deadline under a seat rush.** Web calls RegisterEvent and CancelRegistration with a 10 s deadline and no automatic retry; W15 measures the wait on Azure.
 
+## December rework, part 3.2 (2026-12-14): guests
+
+People without an account register for events by email: `PublicEvent`, `StartGuestRegistration` (form held, code sent through identity), `ConfirmGuestRegistration`, `GuestTicket`, `UpdateGuestRegistration` (web), `GuestContacts` (notify). Guest registrations have no `user_id`; their name and address are in `event_email_attendees`, erased 180 days after the event (`events.guests`). Linked to a student's account at onboarding. Decisions in `docs/decisions.md` (2026-12-14, part 3.2); journey `test/journeys/guests.journey.test.ts`.
+
 ## Left for later workstreams
 
 - W8 credentials: make Record entries from `event.closed` (attended, completed, results with place and entrants, volunteer minutes, walk-ins by email hash) and `society.term_changed {status confirmed}`; read a result's label, a term's title and walk-ins' addresses back from community (a batch read to add when W8 is built); publish `record.sealed` with the evidence ranking reads.

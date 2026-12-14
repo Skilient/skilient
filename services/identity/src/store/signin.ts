@@ -131,6 +131,7 @@ export async function purgeSecurityData(tx: Tx): Promise<number> {
   rows += (await tx`delete from platform.rate_limit_events where created_at < now() - interval '1 day'`).count;
   rows += (await tx`delete from identity.auth_failures where created_at < now() - interval '1 day'`).count;
   rows += (await tx`delete from identity.security_alert_tokens where expires_at < now() - interval '1 day'`).count;
+  rows += (await tx`delete from identity.address_codes where expires_at < now() - interval '1 day'`).count;
   rows += (await tx`delete from identity.mfa_backup_codes where used_at < now() - interval '1 year'`).count;
   rows += (await tx`delete from identity.security_events where created_at < now() - interval '1 year'`).count;
   // Reset links live an hour; expired ones go with the rest (identity-only table, so no golden row to compare).

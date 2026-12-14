@@ -5,12 +5,14 @@
  * (never empty, never to someone active), the 60-a-day cap that parks the rest until tomorrow, and an ops alert that
  * goes past it.
  */
+import { CommunityService } from "@skilient/contracts/community/v1/community_pb";
 import { ContentService } from "@skilient/contracts/content/v1/content_pb";
 import { NotifyService } from "@skilient/contracts/notify/v1/notify_pb";
 import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
 import { describeTransports } from "@skilient/testing";
 import { afterAll, describe, expect, it } from "vitest";
 import { helpers } from "../../../community/test/contract/helpers";
+import { memoryOutbox } from "../../../identity/src/deps";
 import { usernameOf } from "../../../people/test/contract/world";
 import { drain, notifyWorld, stopWorlds, type NotifyWorld } from "../contract/world";
 import { fakeAzureEmail } from "../fakes";
@@ -113,6 +115,52 @@ describeTransports(
         const ok = fakeAzureEmail();
         await runNotifyJobs(w, env().host, { fetch: ok.impl }, ["email-drain"]);
         expect(ok.sent.map((s) => s.to)).toEqual([mail(a)]);
+      });
+
+      it("guests (no account) get their ticket, waitlist, the host's message and a cancellation by email (part 3.2)", async () => {
+        await w.notify`delete from notify.email_sends`;
+        await w.notify`delete from notify.email_queue`;
+        const community = () => env().client(CommunityService);
+        const visitor = () => ({ ...env().call(), headers: { "idempotency-key": crypto.randomUUID() } });
+        const register = async (eventId: string, ticketTypeId: string, name: string, email: string) => {
+          const { pendingId } = await community().startGuestRegistration({ eventId, name, email, ticketTypeId, answersJson: "[]", captchaToken: "", ipHash: "" }, visitor());
+          const code = /Your code is (\d{6})/.exec(memoryOutbox.filter((m) => m.to === email && m.kind === "address_code").at(-1)!.text)![1]!;
+          return community().confirmGuestRegistration({ pendingId, code }, visitor());
+        };
+        const host = await h.onboarded("Hira Host");
+        const s = await h.society(host);
+        const { eventId, ticketId } = await h.event(host, s.id, { title: "Robotics night", scope: "public", seats: 1 });
+        const first = await register(eventId, ticketId, "Faraz Guest", "faraz.guest@gmail.com");
+        const second = await register(eventId, ticketId, "Mina Guest", "mina.guest@gmail.com");
+        await settle();
+        const mailer = fakeAzureEmail();
+        await runNotifyJobs(w, env().host, { fetch: mailer.impl }, ["email-drain"]);
+        const to = (a: string) => mailer.sent.filter((m) => m.to === a);
+        expect(to("faraz.guest@gmail.com").map((m) => m.subject)).toEqual(["You're registered: Robotics night"]);
+        expect(to("faraz.guest@gmail.com")[0]!.text).toContain(`https://skilient.test/events/${eventId}/guest?t=${encodeURIComponent(first.token)}`);
+        expect(to("mina.guest@gmail.com").map((m) => m.subject)).toEqual(["You're on the waitlist: Robotics night"]);
+
+        // The host's message reaches both; with emails off, a guest gets only their own news.
+        await community().updateGuestRegistration({ token: second.token, action: "emails_off" }, visitor());
+        await community().messageRegistrants({ eventId, body: "Bring your own laptop." }, as(host.token));
+        await settle();
+        await runNotifyJobs(w, env().host, { fetch: mailer.impl }, ["email-drain"]);
+        expect(to("faraz.guest@gmail.com").at(-1)!.text).toContain("Bring your own laptop.");
+        expect(to("mina.guest@gmail.com")).toHaveLength(1);
+
+        // A cancelled seat goes to the waitlist; the event's cancellation reaches every guest.
+        await community().updateGuestRegistration({ token: first.token, action: "cancel" }, visitor());
+        await settle();
+        await runNotifyJobs(w, env().host, { fetch: mailer.impl }, ["email-drain"]);
+        expect(to("mina.guest@gmail.com").at(-1)!.subject).toBe("A spot opened: you're in for Robotics night");
+        await community().cancelSocietyEvent({ eventId, reason: "The lab is closed." }, as(host.token));
+        await settle();
+        await runNotifyJobs(w, env().host, { fetch: mailer.impl }, ["email-drain"]);
+        expect(to("mina.guest@gmail.com").at(-1)!).toMatchObject({ subject: "Cancelled: Robotics night" });
+        expect(to("mina.guest@gmail.com").at(-1)!.text).toContain("The lab is closed.");
+        expect(to("faraz.guest@gmail.com").map((m) => m.subject)).not.toContain("Cancelled: Robotics night");
+        // Nothing about guests stays in notify's queue.
+        expect((await w.notify`select 1 from notify.email_queue where kind = 'guest_event'`).length).toBe(0);
       });
     });
   },

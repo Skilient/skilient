@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { startCall, type Logger } from "@skilient/platform";
 import { mailBody, notificationEmailCategory, SECURITY_NOTIFICATION_TYPES, sendViaAcs, type EmailCategory, type EmailMessage, type SendResult } from "../domain/mail";
 import { describeNotification } from "../domain/describe";
-import { digestEmail, instantEmail, opsAlertEmail, recordClaimEmail, transactionalEmail, universityLaunchEmail } from "../domain/email";
-import type { Ports } from "../ports";
+import { digestEmail, guestEventEmail, instantEmail, opsAlertEmail, recordClaimEmail, transactionalEmail, universityLaunchEmail } from "../domain/email";
+import type { GuestContact, Ports } from "../ports";
 import { BLOCKED, CHANNEL, type Db, type Tx } from "./db";
 
 /**
@@ -246,6 +246,7 @@ interface Context {
   emails: Map<string, string>;
   names: Map<string, string>;
   walkIns: Map<string, string>;
+  guests: Map<string, GuestContact>;
 }
 
 async function loadContext(tx: Tx, rows: QueueRow[], ports: Ports, now: Date): Promise<Context> {
@@ -289,11 +290,13 @@ async function loadContext(tx: Tx, rows: QueueRow[], ports: Ports, now: Date): P
   const users = new Set<string>([...instant.map((i) => i.user_id), ...digest.keys()]);
   const actors = new Set<string>([...instant, ...[...digest.values()].flat()].map((i) => i.actor_id).filter((x): x is string => Boolean(x)));
   const attendees = rows.filter((r) => r.kind === "record_claim").map((r) => String(r.payload["attendee_id"] ?? ""));
+  const guestRegs = [...new Set(rows.filter((r) => r.kind === "guest_event").map((r) => String(r.payload["registration_id"] ?? "")).filter(Boolean))];
   const call = startCall();
-  const [emails, cards, walkIns] = await Promise.all([
+  const [emails, cards, walkIns, guests] = await Promise.all([
     ports.emails([...users], call),
     ports.cards([...actors], call),
     attendees.length ? ports.walkInEmails(attendees, call) : Promise.resolve(new Map<string, string>()),
+    guestRegs.length ? ports.guestContacts(guestRegs, call) : Promise.resolve(new Map<string, GuestContact>()),
   ]);
   void now;
   return {
@@ -304,6 +307,7 @@ async function loadContext(tx: Tx, rows: QueueRow[], ports: Ports, now: Date): P
     emails,
     names: new Map([...cards].map(([k, v]) => [k, v.name])),
     walkIns,
+    guests,
   };
 }
 
@@ -366,6 +370,43 @@ function buildEmail(row: QueueRow, ctx: Context, cfg: EmailConfig, now: Date): B
       if (!to || !event || !society) return { skip: "not_wanted" };
       return { emails: [recordClaimEmail(to, cfg.appUrl, event, society)], key: `record-claim-${row.payload["claim_id"]}`, userId: null, notificationId: null };
     }
+    case "guest_event":
+      return guestEmail(row, ctx, cfg);
+    default:
+      return { skip: "bad_message" };
+  }
+}
+
+/**
+ * A guest's event email (part 3.2): the address and ticket link come from community now, so an erased guest gets
+ * nothing; with emails off, only their own registration's news and a cancellation still go.
+ */
+function guestEmail(row: QueueRow, ctx: Context, cfg: EmailConfig): Built {
+  const id = String(row.payload["registration_id"] ?? "");
+  const g = ctx.guests.get(id);
+  if (!g || !g.email) return { skip: "no_address" };
+  const what = String(row.payload["what"] ?? "");
+  if (g.emailsOff && (what === "reminder" || what === "message" || what === "changed")) return { skip: "not_wanted" };
+  if (g.eventCancelled && what !== "cancelled") return { skip: "not_wanted" };
+  const facts = { eventId: g.eventId, eventTitle: g.eventTitle, startsAt: g.startsAt, location: g.location, link: g.link, host: g.host, token: g.token, waitlistPosition: g.waitlistPosition };
+  const str = (k: string) => (typeof row.payload[k] === "string" ? (row.payload[k] as string) : "");
+  switch (what) {
+    case "status": {
+      const status = str("status");
+      // The registration moved on since this was queued (a newer email says so).
+      if (status !== g.status) return { skip: "stale" };
+      return { emails: [guestEventEmail(g.email, cfg.appUrl, facts, { kind: "status", status, reason: str("reason") })], key: `guest-status-${id}-${status}-${str("reason")}`, userId: null, notificationId: null };
+    }
+    case "reminder":
+      if (g.status !== "confirmed") return { skip: "not_wanted" };
+      return { emails: [guestEventEmail(g.email, cfg.appUrl, facts, { kind: "reminder", when: str("when") })], key: `guest-reminder-${id}-${str("when")}`, userId: null, notificationId: null };
+    case "message":
+      if (!str("body")) return { skip: "bad_message" };
+      return { emails: [guestEventEmail(g.email, cfg.appUrl, facts, { kind: "message", body: str("body") })], key: `guest-message-${id}-${str("key")}`, userId: null, notificationId: null };
+    case "changed":
+      return { emails: [guestEventEmail(g.email, cfg.appUrl, facts, { kind: "changed" })], key: `guest-changed-${id}-${new Date(row.enqueued_at).getTime()}`, userId: null, notificationId: null };
+    case "cancelled":
+      return { emails: [guestEventEmail(g.email, cfg.appUrl, facts, { kind: "cancelled", reason: str("reason") || null })], key: `guest-cancelled-${id}`, userId: null, notificationId: null };
     default:
       return { skip: "bad_message" };
   }

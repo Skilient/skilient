@@ -86,4 +86,11 @@ export const callers: CallerPolicy<typeof CommunityService> = {
   recordFacts: ["credentials", "notify"],
   noticeFacts: ["notify"],
   reportTargets: ["trust"],
+  // Guests (part 3.2): web serves visitors without an account; notify reads guests' addresses for their emails.
+  publicEvent: WEB,
+  startGuestRegistration: WEB,
+  confirmGuestRegistration: WEB,
+  guestTicket: WEB,
+  updateGuestRegistration: WEB,
+  guestContacts: ["notify"],
 };

@@ -307,7 +307,11 @@ export interface ManageData extends EventCardData {
   paidSummary: { paidCount: number; refundsPkr: number; activeRegistrations: number };
   questions: string[];
   registrations: {
-    userId: string;
+    /** Null for a guest, who registered with their email and no account (December 2026 rework, part 3.2). */
+    userId: string | null;
+    registrationId: string | null;
+    guest: boolean;
+    email: string | null;
     name: string;
     username: string | null;
     department: string | null;
@@ -342,7 +346,10 @@ export async function getEventManage(id: string): Promise<ManageData> {
     },
     questions: (r.questions ?? []) as string[],
     registrations: ((r.registrations ?? []) as Raw[]).map((x) => ({
-      userId: String(x.user_id),
+      userId: str(x.user_id),
+      registrationId: str(x.registration_id),
+      guest: x.guest === true,
+      email: str(x.email),
       name: String(x.name),
       username: str(x.username),
       department: str(x.department),

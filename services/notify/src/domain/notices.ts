@@ -49,10 +49,10 @@ export interface ReadThread {
   user: string;
   threadId: string;
 }
-/** A one-off email (record_claim). */
+/** A one-off email: a walk-in's claim (record_claim), or a guest's event email (guest_event, part 3.2). */
 export interface Email {
   op: "email";
-  kind: "record_claim";
+  kind: "record_claim" | "guest_event";
   payload: Record<string, unknown>;
 }
 /** A job (university launch emails, the formula notice). */
@@ -428,6 +428,14 @@ function society(f: Facts, id: unknown): { society: string | null; slug: string 
 }
 const eventTitle = (f: Facts, id: unknown) => f.community.events.get(str(id) ?? "")?.title ?? null;
 
+/**
+ * Guests' event emails (part 3.2): one per registration. Only the registration id and what happened are queued;
+ * the address, name and ticket link are read from community (GuestContacts) when the email is sent.
+ */
+function guestEmails(registrationIds: readonly string[] | undefined, what: "status" | "reminder" | "message" | "changed" | "cancelled", data: Record<string, unknown>): Email[] {
+  return (registrationIds ?? []).filter(Boolean).map((id) => ({ op: "email", kind: "guest_event", payload: { registration_id: id, what, ...data } }));
+}
+
 function notice(user: unknown, actor: unknown, type: string, entityType: string, entityId: unknown, data: Record<string, unknown> = {}): Notice[] {
   const u = str(user);
   const id = str(entityId);
@@ -645,15 +653,27 @@ export function build(e: Event, f: Facts): Op[] {
           notice(u, p["actor_id"], "event_published", "event", id, { event: ev?.title ?? null, society: society(f, p["society_id"]).society, starts_at: ev?.startsAt ?? p["starts_at"] ?? null }),
         );
       const reg = f.community.registrants.get(String(id));
-      if (p["change"] === "details") return each(reg?.userIds ?? [], (u) => notice(u, p["actor_id"], "event_changed", "event", id, { event: ev?.title ?? null, starts_at: p["starts_at"] ?? null }));
+      if (p["change"] === "details")
+        return [
+          ...each(reg?.userIds ?? [], (u) => notice(u, p["actor_id"], "event_changed", "event", id, { event: ev?.title ?? null, starts_at: p["starts_at"] ?? null })),
+          ...guestEmails(reg?.guestRegistrationIds, "changed", {}),
+        ];
       if (p["change"] === "cancelled")
-        return each(reg?.userIds ?? [], (u) => notice(u, p["actor_id"], "event_cancelled", "event", id, { event: ev?.title ?? null, reason: ev?.cancelReason ?? null, paid: reg!.paid.has(u) }));
+        return [
+          ...each(reg?.userIds ?? [], (u) => notice(u, p["actor_id"], "event_cancelled", "event", id, { event: ev?.title ?? null, reason: ev?.cancelReason ?? null, paid: reg!.paid.has(u) })),
+          ...guestEmails(reg?.guestRegistrationIds, "cancelled", { reason: ev?.cancelReason ?? null }),
+        ];
       return [];
     }
     case "event.registered": {
       const ev = eventTitle(f, p["event_id"]);
       const r = f.community.registrations.get(String(p["registration_id"]));
       const position = typeof p["waitlist_position"] === "number" ? p["waitlist_position"] : null;
+      // A guest (no account) hears by email: registered, promoted from the waitlist, or the host's decision.
+      if (p["guest"] === true)
+        return ["registered", "promoted", "decided"].includes(String(p["reason"]))
+          ? guestEmails([String(p["registration_id"])], "status", { status: p["status"], reason: p["reason"], position })
+          : [];
       switch (p["reason"]) {
         case "registered":
           return notice(p["user_id"], null, "event_registration", "event", p["event_id"], { event: ev, status: p["status"], position });
@@ -669,7 +689,10 @@ export function build(e: Event, f: Facts): Op[] {
     }
     case "event.reminder_due": {
       const ev = f.community.events.get(String(p["event_id"]));
-      return each(ids(p["user_ids"]), (u) => notice(u, null, "event_reminder", "event", p["event_id"], { event: ev?.title ?? null, starts_at: ev?.startsAt ?? p["starts_at"] ?? null, when: p["when"] }));
+      return [
+        ...each(ids(p["user_ids"]), (u) => notice(u, null, "event_reminder", "event", p["event_id"], { event: ev?.title ?? null, starts_at: ev?.startsAt ?? p["starts_at"] ?? null, when: p["when"] })),
+        ...guestEmails(ids(p["guest_registration_ids"]), "reminder", { when: p["when"] }),
+      ];
     }
     case "event.cohost_changed": {
       if (p["status"] !== "pending") return [];
@@ -682,9 +705,11 @@ export function build(e: Event, f: Facts): Op[] {
       return p["staff"] === true ? notice(p["user_id"], p["actor_id"], "event_staff_added", "event", p["event_id"], { event: eventTitle(f, p["event_id"]) }) : [];
     case "event.message_sent": {
       const body = f.community.messages.get(String(p["message_id"])) ?? null;
-      return each(f.community.registrants.get(String(p["event_id"]))?.userIds ?? [], (u) =>
-        notice(u, p["sender_id"], "event_message", "event", p["event_id"], { event: eventTitle(f, p["event_id"]), body }),
-      );
+      const reg = f.community.registrants.get(String(p["event_id"]));
+      return [
+        ...each(reg?.userIds ?? [], (u) => notice(u, p["sender_id"], "event_message", "event", p["event_id"], { event: eventTitle(f, p["event_id"]), body })),
+        ...(body ? guestEmails(reg?.guestRegistrationIds, "message", { body, key: str(p["message_id"]) ?? "" }) : []),
+      ];
     }
     case "payment.changed": {
       const pay = f.community.payments.get(String(p["payment_id"]));

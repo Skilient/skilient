@@ -112,6 +112,15 @@ export const REFUSALS = {
   block_university: { kind: "precondition", text: "For students at % only.", sqlstate: "55000" },
   block_groups: { kind: "precondition", text: "For % only.", sqlstate: "55000" },
   block_universities: { kind: "precondition", text: "For students at the universities the host chose.", sqlstate: "55000" },
+
+  // Guests (December 2026 rework, part 3.2)
+  guests_sign_up: { kind: "precondition", text: "Sign up to register for this event.", sqlstate: "55000" },
+  guest_university_email: { kind: "precondition", text: "Use your university email to register.", sqlstate: "55000" },
+  guest_email_of: { kind: "precondition", text: "Use your % email to register.", sqlstate: "55000" },
+  guest_has_account: { kind: "conflict", text: "There's already an account with this email. Sign in to register.", sqlstate: "23505" },
+  guest_code_wrong: { kind: "invalid_input", text: "That code isn't right. Check the email and try again.", sqlstate: "22023" },
+  guest_code_expired: { kind: "precondition", text: "That code has expired. Ask for a new one.", sqlstate: "55000" },
+  guest_ticket_not_found: { kind: "not_found", text: "We couldn't find that ticket. Use the link in your latest email.", sqlstate: "P0002" },
   pick_ticket_type: { kind: "invalid_input", text: "pick a ticket type", sqlstate: "22023" },
   already_registered: { kind: "conflict", text: "you're already registered", sqlstate: "23505" },
   answer_the_form: { kind: "invalid_input", text: "answer the form", sqlstate: "22023" },

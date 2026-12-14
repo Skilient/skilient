@@ -22,7 +22,7 @@ interface Ticket {
 }
 
 /** The ticket type, locked. */
-async function lockTicket(tx: Tx, ticketId: string, eventId?: string): Promise<Ticket | undefined> {
+export async function lockTicket(tx: Tx, ticketId: string, eventId?: string): Promise<Ticket | undefined> {
   const [t] = eventId
     ? await tx<Ticket[]>`select id::text, event_id::text, capacity, price_pkr from community.event_ticket_types where id = ${ticketId} and event_id = ${eventId} for update`
     : await tx<Ticket[]>`select id::text, event_id::text, capacity, price_pkr from community.event_ticket_types where id = ${ticketId} for update`;
@@ -35,13 +35,13 @@ export async function seatsTaken(db: Db, ticketId: string): Promise<number> {
   return r!.n;
 }
 
-async function nextWaitlistPosition(db: Db, ticketId: string): Promise<number> {
+export async function nextWaitlistPosition(db: Db, ticketId: string): Promise<number> {
   const [r] = await db<{ n: number }[]>`
     select (coalesce(max(waitlist_position), 0) + 1)::int as n from community.event_registrations where ticket_type_id = ${ticketId} and status = 'waitlisted'`;
   return r!.n;
 }
 
-const regEvent = (r: { id: string; event_id: string; user_id: string; status: string; waitlist_position: number | null }, societyId: string | null, previous: string | null, reason: RegistrationReason, paid: boolean, actor: string | null) =>
+const regEvent = (r: { id: string; event_id: string; user_id: string | null; status: string; waitlist_position: number | null }, societyId: string | null, previous: string | null, reason: RegistrationReason, paid: boolean, actor: string | null) =>
   registered({ ...r, society_id: societyId }, previous, reason, paid, actor);
 
 /** `promote_waitlist(ticket)`: called with the ticket type locked; hands free seats to the waitlist in order. */
@@ -54,7 +54,7 @@ export async function promoteWaitlist(tx: Tx, ticketId: string): Promise<number>
   let n = 0;
   const events = [];
   while (free > 0) {
-    const [r] = await tx<{ id: string; user_id: string }[]>`
+    const [r] = await tx<{ id: string; user_id: string | null }[]>`
       select id::text, user_id::text from community.event_registrations
        where ticket_type_id = ${ticketId} and status = 'waitlisted' order by waitlist_position, registered_at limit 1 for update`;
     if (!r) break;
@@ -71,6 +71,19 @@ export async function promoteWaitlist(tx: Tx, ticketId: string): Promise<number>
   }
   await publish(tx, events);
   return n;
+}
+
+/** The form: required questions answered, answers at most 2,000 characters. */
+export function checkAnswers(questions: readonly { position: number; label: string; required: boolean }[], answers: readonly unknown[]): void {
+  const text = (i: number) => {
+    const a = answers[i];
+    return a === undefined || a === null ? null : typeof a === "string" ? a : JSON.stringify(a);
+  };
+  for (const q of questions) {
+    const a = text(q.position - 1);
+    if (q.required && ["", "[]"].includes((a ?? "").trim())) throw refusedWith("answer_question", q.label);
+    if ((a ?? "").length > 2000) throw refused("answers_length");
+  }
 }
 
 export interface RegisterInput {
@@ -95,16 +108,7 @@ export async function register(tx: Tx, me: string | null, eventId: string, p: Re
   if (!t) throw refused("pick_ticket_type");
   const [prev] = await tx<{ id: string; status: string }[]>`select id::text, status from community.event_registrations where event_id = ${eventId} and user_id = ${m.id}`;
   if (prev && prev.status !== "cancelled") throw refused("already_registered");
-  // The form: required questions answered, answers at most 2,000 characters.
-  const text = (i: number) => {
-    const a = p.answers[i];
-    return a === undefined || a === null ? null : typeof a === "string" ? a : JSON.stringify(a);
-  };
-  for (const q of questions) {
-    const a = text(q.position - 1);
-    if (q.required && ["", "[]"].includes((a ?? "").trim())) throw refusedWith("answer_question", q.label);
-    if ((a ?? "").length > 2000) throw refused("answers_length");
-  }
+  checkAnswers(questions, p.answers);
   // Teams: create one (you're the captain) or join with its code.
   let team: string | null = null;
   if (e.team_max !== null) {
@@ -173,10 +177,15 @@ export async function cancelRegistration(tx: Tx, me: string | null, eventId: str
 }
 
 /** `decide_registration(event, user, accept)`: manual approval takes a seat (or the waitlist); a paid ticket starts its hold. */
-export async function decideRegistration(tx: Tx, me: string | null, eventId: string, user: string, accept: boolean): Promise<string> {
+export async function decideRegistration(tx: Tx, me: string | null, eventId: string, who: { user: string } | { registration: string }, accept: boolean): Promise<string> {
   const e = await requireEventOfficer(tx, eventId, me);
-  const [r] = await tx<{ id: string; ticket_type_id: string }[]>`
-    select id::text, ticket_type_id::text from community.event_registrations where event_id = ${eventId} and user_id = ${user} and status = 'pending'`;
+  // A guest's registration is decided by its id (December 2026 rework, part 3.2).
+  const [r] =
+    "user" in who
+      ? await tx<{ id: string; user_id: string | null; ticket_type_id: string }[]>`
+          select id::text, user_id::text, ticket_type_id::text from community.event_registrations where event_id = ${eventId} and user_id = ${who.user} and status = 'pending'`
+      : await tx<{ id: string; user_id: string | null; ticket_type_id: string }[]>`
+          select id::text, user_id::text, ticket_type_id::text from community.event_registrations where event_id = ${eventId} and id = ${who.registration} and status = 'pending'`;
   if (!r) throw refused("nothing_to_decide");
   const t = (await lockTicket(tx, r.ticket_type_id))!;
   const L = await eventLimits(tx);
@@ -194,7 +203,7 @@ export async function decideRegistration(tx: Tx, me: string | null, eventId: str
            hold_expires_at = case when ${status} = 'held' then now() + make_interval(hours => ${L.hold_hours}) end
      where id = ${r.id}`;
   if (status === "held") await openPayment(tx, r.id);
-  await publish(tx, [regEvent({ id: r.id, event_id: eventId, user_id: user, status, waitlist_position: position }, e.society_id, "pending", "decided", t.price_pkr !== null, me)]);
+  await publish(tx, [regEvent({ id: r.id, event_id: eventId, user_id: r.user_id, status, waitlist_position: position }, e.society_id, "pending", "decided", t.price_pkr !== null, me)]);
   return status;
 }
 

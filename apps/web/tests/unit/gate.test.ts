@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PORTALS, closedPortalDecision, decideRoute, homeFor, isPortalPath, isPublicPath, isPublicPostPath, onboardingPath, requiresTwoFactor, safeNext, type GateInput, type GateState } from "@/lib/auth/gate";
+import { DEFAULT_PORTALS, closedPortalDecision, decideRoute, homeFor, isPortalPath, isPublicEventPath, isPublicPath, isPublicPostPath, onboardingPath, requiresTwoFactor, safeNext, type GateInput, type GateState } from "@/lib/auth/gate";
 
 const done: GateState = {
   has_profile: true,
@@ -243,6 +243,24 @@ describe("closed portals (phase 14, decisions 2026-11-02)", () => {
   });
   it("lists /features with the marketing pages", () => {
     expect(isPublicPath("/features")).toBe(true);
+  });
+});
+
+describe("public event pages and guests' tickets (/events/<uuid>, part 3.2)", () => {
+  const id = "019a0000-0000-7000-8000-000000000002";
+
+  it("lets signed-out visitors open the event, its card, and a guest's ticket and calendar", () => {
+    for (const p of [`/events/${id}`, `/events/${id}/guest`, `/events/${id}/guest/calendar`, `/events/${id}/opengraph-image`, `/events/${id}/opengraph-image-9f8e7d`]) {
+      expect(isPublicEventPath(p)).toBe(true);
+      expect(decideRoute(at(p, { signedIn: false, state: null }))).toEqual({ type: "next" });
+    }
+  });
+
+  it("keeps managing, check-in, tickets and new events behind sign-in", () => {
+    for (const p of ["/events", "/events/new", `/events/${id}/manage`, `/events/${id}/check-in`, `/events/${id}/ticket`, `/events/${id}/attend`, "/events/not-a-uuid", `/events/${id}/guest/x`]) {
+      expect(isPublicEventPath(p)).toBe(false);
+      expect(decideRoute(at(p, { signedIn: false, state: null }))).toEqual({ type: "redirect", to: `/signin?next=${encodeURIComponent(p)}` });
+    }
   });
 });
 

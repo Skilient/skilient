@@ -31,6 +31,11 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
+/** Who a decision is about: a student by user id, a guest by their registration (part 3.2). */
+function decideBy(r: { userId: string | null; registrationId: string | null }): { userId: string } | { registrationId: string } {
+  return r.userId ? { userId: r.userId } : { registrationId: r.registrationId ?? "" };
+}
+
 function answerText(a: unknown): string {
   if (typeof a !== "string") return "";
   if (a.startsWith("[")) {
@@ -146,10 +151,15 @@ export default async function ManageEventPage({ params, searchParams }: PageProp
             head={["Name", "Ticket", "Status", ...(m.team ? ["Team"] : []), ...m.questions, ""]}
             rows={regs.map((r) => [
               <span key="n" className="flex flex-col">
-                <span className="font-semibold">{r.name}</span>
-                <span className="text-caption text-text-secondary">
-                  {[r.department, r.batch].filter(Boolean).join(" · ")}
+                <span className="font-semibold">
+                  {r.name}
+                  {r.guest ? (
+                    <Badge tone="neutral" className="ms-2" data-testid="guest-badge">
+                      Guest
+                    </Badge>
+                  ) : null}
                 </span>
+                <span className="break-all text-caption text-text-secondary">{r.guest ? r.email : [r.department, r.batch].filter(Boolean).join(" · ")}</span>
               </span>,
               r.ticket ?? "",
               <Badge key="s" tone={REGISTRATION_STATUS[r.status]?.tone ?? "neutral"}>
@@ -159,10 +169,10 @@ export default async function ManageEventPage({ params, searchParams }: PageProp
               ...m.questions.map((_, i) => answerText(r.answers[i])),
               r.status === "pending" ? (
                 <span key="a" className="flex gap-2">
-                  <ActionButton action={decideRegistration} args={{ eventId: m.id, userId: r.userId, accept: true }} variant="primary" testId="approve-registration">
+                  <ActionButton action={decideRegistration} args={{ eventId: m.id, ...decideBy(r), accept: true }} variant="primary" testId="approve-registration">
                     Approve
                   </ActionButton>
-                  <ActionButton action={decideRegistration} args={{ eventId: m.id, userId: r.userId, accept: false }} variant="ghost">
+                  <ActionButton action={decideRegistration} args={{ eventId: m.id, ...decideBy(r), accept: false }} variant="ghost">
                     Decline
                   </ActionButton>
                 </span>

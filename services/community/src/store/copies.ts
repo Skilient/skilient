@@ -2,6 +2,7 @@ import { appendEvents, createConsumer, type Consumer, type LoggedEvent, type Log
 import type postgres from "postgres";
 import { z } from "zod";
 import type { Tx } from "./db";
+import { linkGuests } from "./guests";
 import { fileReleased, memberChanged, termChanged } from "./publish";
 
 /**
@@ -10,10 +11,11 @@ import { fileReleased, memberChanged, termChanged } from "./publish";
  *
  * | Event (v1)         | From     | Effect                                                                          |
  * | ------------------ | -------- | ------------------------------------------------------------------------------- |
- * | profile.updated    | people   | a members row: role, university, status, department hash, batch, onboarding     |
+ * | profile.updated    | people   | a members row: role, university, status, department hash, batch, onboarding; on |
+ * |                    |          | finishing onboarding, guest registrations under the confirmed address link       |
  * | friendship.changed | people   | "friends going" on event cards                                                  |
  * | user.deleted       | identity | the user's rows, as the stack's cascades did; user.deletion_confirmed           |
- * | config.changed     | trust    | societies.limits, events.ticket_limits and events.limits (staff edit them in /ops) |
+ * | config.changed     | trust    | societies.limits, events.ticket_limits, events.limits and events.guests (staff edit in /ops) |
  */
 export const COPIES_CONSUMER = "community.copies";
 export const COPY_EVENTS = ["profile.updated", "friendship.changed", "user.deleted", "config.changed"] as const;
@@ -26,7 +28,7 @@ const OWNER: Record<(typeof COPY_EVENTS)[number], readonly string[]> = {
 };
 
 /** The settings community keeps a copy of (trust owns them; services/trust/src/domain/config.ts isCopiedKey). */
-const CONFIG_KEYS = ["societies.limits", "events.ticket_limits", "events.limits"];
+const CONFIG_KEYS = ["societies.limits", "events.ticket_limits", "events.limits", "events.guests"];
 
 const id = z.uuid();
 const S = {
@@ -45,8 +47,34 @@ const S = {
 
 export type CopyOutcome = "applied" | "ignored" | "wrong_producer" | "invalid_payload" | "unknown_type";
 
-/** Applies one event (the consumer's handler; exported for tests and replays). */
-export async function applyCopyEvent(tx: Tx, event: Pick<LoggedEvent, "type" | "producer" | "payload" | "version" | "subjects">): Promise<CopyOutcome> {
+/**
+ * Confirmed addresses of students finishing onboarding in this batch (identity's EmailsOf, one call per batch, in
+ * the consumer's prepare): their guest registrations link to the account (December 2026 rework, part 3.2).
+ */
+export type EmailsOf = (userIds: string[]) => Promise<Map<string, string>>;
+
+async function onboardingEmails(sql: postgres.Sql, events: readonly LoggedEvent[], emailsOf?: EmailsOf): Promise<Map<string, string>> {
+  if (!emailsOf) return new Map();
+  const done = [
+    ...new Set(
+      events
+        .filter((e) => e.type === "profile.updated" && e.producer === "svc_people" && e.payload["onboarding_complete"] === true)
+        .map((e) => String(e.payload["user_id"] ?? ""))
+        .filter((u) => id.safeParse(u).success),
+    ),
+  ];
+  if (done.length === 0) return new Map();
+  const already = await sql<{ user_id: string }[]>`select user_id::text from community.members where user_id = any(${done}::uuid[]) and onboarding_complete`;
+  const fresh = done.filter((u) => !already.some((a) => a.user_id === u));
+  return fresh.length ? emailsOf(fresh.slice(0, 500)) : new Map();
+}
+
+/** Applies one event (the consumer's handler; exported for tests and replays). `emails` are prepare's addresses. */
+export async function applyCopyEvent(
+  tx: Tx,
+  event: Pick<LoggedEvent, "type" | "producer" | "payload" | "version" | "subjects">,
+  emails: Map<string, string> = new Map(),
+): Promise<CopyOutcome> {
   if (event.version !== 1) return "invalid_payload";
   const type = event.type as (typeof COPY_EVENTS)[number];
   if (!(type in OWNER)) return "unknown_type";
@@ -56,11 +84,14 @@ export async function applyCopyEvent(tx: Tx, event: Pick<LoggedEvent, "type" | "
       const r = S.profile.safeParse(event.payload);
       if (!r.success) return "invalid_payload";
       const p = r.data;
+      const [was] = await tx<{ done: boolean }[]>`select onboarding_complete as done from community.members where user_id = ${p.user_id}`;
       await tx`
         insert into community.members (user_id, role, university_id, department_hash, graduation_year, status, onboarding_complete)
         values (${p.user_id}, ${p.role}, ${p.university_id}, ${p.department_hash ?? null}, ${p.graduation_year ?? null}, ${p.status}, ${p.onboarding_complete})
         on conflict (user_id) do update set role = excluded.role, university_id = excluded.university_id, department_hash = excluded.department_hash,
           graduation_year = excluded.graduation_year, status = excluded.status, onboarding_complete = excluded.onboarding_complete, updated_at = now()`;
+      const email = emails.get(p.user_id);
+      if (p.onboarding_complete && !was?.done && email && p.role === "student") await linkGuests(tx, p.user_id, email);
       return "applied";
     }
     case "friendship.changed": {
@@ -144,15 +175,16 @@ export async function deleteUser(tx: Tx, userId: string): Promise<void> {
   await appendEvents(tx, events);
 }
 
-export function copiesConsumer(options: { sql: postgres.Sql; logger?: Logger; pollMs?: number }): Consumer {
+export function copiesConsumer(options: { sql: postgres.Sql; logger?: Logger; pollMs?: number; emailsOf?: EmailsOf }): Consumer {
   return createConsumer({
     sql: options.sql,
     name: COPIES_CONSUMER,
     types: COPY_EVENTS,
     pollMs: options.pollMs,
     logger: options.logger,
-    handle: async (tx, event) => {
-      const outcome = await applyCopyEvent(tx, event);
+    prepare: (events) => onboardingEmails(options.sql, events, options.emailsOf),
+    handle: async (tx, event, emails) => {
+      const outcome = await applyCopyEvent(tx, event, emails);
       if (outcome !== "applied" && outcome !== "ignored") options.logger?.warn("copies.skipped", { action: `consume.${event.type}`, outcome: "skipped", error_code: outcome });
     },
   });

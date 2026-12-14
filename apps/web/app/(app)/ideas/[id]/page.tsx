@@ -3,12 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge, Button, SkillChip } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { getIdea } from "@/lib/data/teach";
-import { AUDIENCE_LABELS, DIFFICULTY_LABELS } from "@/lib/teach/constants";
+import { getIdea } from "@/lib/data/ideas";
+import { AUDIENCE_LABELS, DIFFICULTY_LABELS } from "@/lib/ideas/constants";
 
 export const metadata: Metadata = { title: "Project idea", robots: { index: false, follow: false } };
 
-/** /ideas/[id] (PRD 5.21): a teacher's project idea, with "Start a venture from this idea" for students. */
+/** /ideas/[id]: a project idea, with "Start a venture from this idea" for students (rebuilt in part 4, scope section 6). */
 export default async function IdeaPage({ params }: PageProps<"/ideas/[id]">) {
   const { id } = await params;
   const [idea, user] = await Promise.all([getIdea(id), getCurrentUser()]);
@@ -20,9 +20,7 @@ export default async function IdeaPage({ params }: PageProps<"/ideas/[id]">) {
         <Link href="/explore?tab=ideas" className="text-body-sm text-text-secondary underline underline-offset-4">Project ideas</Link>
         <h1 className="mt-1 font-display text-h1">{idea.title}</h1>
         <p className="mt-1 text-body-sm text-text-secondary">
-          By {idea.teacherName}, {idea.teacherLine}
-          {idea.formerFaculty ? " (former faculty)" : ""} · {idea.university}
-          {idea.courseLabel ? ` · ${idea.courseLabel}` : ""}
+          By {idea.authorName}, {idea.authorLine} · {idea.university}
         </p>
         <p className="mt-2 flex flex-wrap items-center gap-2">
           <Badge tone={idea.isOpen ? "success" : "neutral"}>{idea.isOpen ? "Open" : "Closed"}</Badge>

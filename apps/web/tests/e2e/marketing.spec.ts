@@ -79,7 +79,7 @@ test.describe("Marketing: landing story", () => {
     "Ayesha signs up with her university email.",
     "She links GitHub, and her code starts to count.",
     "She builds with classmates, in a team of up to six.",
-    "Her teammates confirm the work. Faculty can too.",
+    "Her teammates confirm the work.",
     "Six tiers. Only verified work moves you up.",
     "Skilient signs her CV.",
     "She sends a link. Anyone can check it.",

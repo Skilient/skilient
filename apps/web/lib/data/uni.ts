@@ -68,20 +68,6 @@ export const getStructure = () => marketDoc<Structure>((m) => m.uniStructure({})
 export const getDomains = () =>
   marketDoc<{ domains: { domain: string; kind: string; source: string }[]; requests: { id: string; domain: string; kind: string; status: string; review_reason: string | null; created_at: string }[] }>((m) => m.uniDomains({}));
 
-export interface UniTeacher {
-  user_id: string;
-  name: string;
-  email: string;
-  department: string;
-  title: string;
-  status: string;
-  requested_at: string;
-  on_csv: boolean;
-}
-/** The faculty portal is not open yet (decision 2026-11-22): no teacher seats to list. */
-/** Faculty portal (deferred, decision 11 of 2026-11-22): no teacher seats yet. */
-export const getUniTeachers = async (status: "pending" | "approved" | "revoked"): Promise<UniTeacher[]> => (void status, []);
-
 export interface Ecosphere {
   modules: Record<ModuleKey, boolean>;
   branding: { primary?: { light: string; dark: string }; accent?: { light: string; dark: string }; logo_path?: string; cover_path?: string };
@@ -98,13 +84,11 @@ export type PageBlock =
   | { type: "links"; items: { label: string; url: string }[] }
   | { type: "announcements"; count: number }
   | { type: "events"; count: number }
-  | { type: "ventures"; ids: string[]; items?: { id: string; title: string; type: string; status: string }[] }
-  | { type: "faculty"; ids: string[]; items?: { name: string; title: string; department: string }[] };
+  | { type: "ventures"; ids: string[]; items?: { id: string; title: string; type: string; status: string }[] };
 export const getEcosphere = () => marketDoc<Ecosphere>((m) => m.uniEcosphere({}));
-/** The ventures and faculty a page can feature: each is another service's list (work, the faculty portal); none is offered yet. */
-export const getFeatureOptions = async (): Promise<{ ventures: { id: string; title: string }[]; faculty: { id: string; name: string; title: string; department: string }[] }> => ({
+/** The ventures a page can feature: work's list; none is offered yet. */
+export const getFeatureOptions = async (): Promise<{ ventures: { id: string; title: string }[] }> => ({
   ventures: [],
-  faculty: [],
 });
 
 export interface UniQuestion {
@@ -175,7 +159,7 @@ export const getStudentRecord = (id: string) => marketDoc<StudentRecord>((m) => 
 export interface StudentRecord {
   profile: { id: string; name: string; username: string | null; department: string | null; programme: string | null; batch: number | null; status: string; joined_at: string };
   skills: { name: string; level: number }[];
-  ventures: { title: string; type: string; status: string; role: string; entries: number; faculty_reviewed: boolean }[];
+  ventures: { title: string; type: string; status: string; role: string; entries: number }[];
   endorsements: { skill: string; by: string; kind: string; at: string }[];
   credentials: { title: string; issuer: string; issued_on: string }[];
   ranking: { tier: string | null; ranked: boolean; top_percent: number | null } | null;
@@ -249,7 +233,6 @@ export interface EcosphereHome {
   is_member: boolean;
   pages: { slug: string; title: string }[];
   semesters: { name: string; starts_on: string; ends_on: string }[];
-  teachers: { name: string; title: string; department: string }[] | null;
   jobs: { id: string; title: string; company: string; type: string; deadline: string }[] | null;
 }
 export const getEcosphereHome = (slug: string) => marketDoc<EcosphereHome>((m) => m.ecosphereHome({ slug: slug }));
@@ -297,8 +280,5 @@ export interface FairStudent { name: string; department: string | null; batch: n
 export const getBoothQueue = (boothId: string) => marketDoc<BoothQueue>((m) => m.boothQueue({ boothId: boothId }));
 export const getFairInvitePreview = (tokenHash: string) =>
   marketDoc<{ fair: string; university: string; starts_at: string; ends_at: string; email: string } | null>((m) => m.fairInvitePreview({ tokenHash: tokenHash }));
-export const getMyJudging = () => marketDoc<{ id: string; title: string; status: string; ends_at: string }[]>((m) => m.myJudging({}));
-export const getJudgeHackathon = (id: string) =>
-  marketDoc<{ competition: { id: string; title: string; status: string; ends_at: string; rubric: { criterion: string; weight: string }[] }; teams: { id: string; name: string; repo_url: string; frozen_sha: string | null; my_scores: Record<string, number> | null; my_total: number | null; my_feedback: string | null }[] }>((m) => m.judgeHackathon({ competitionId: id }));
 /** Recent posts and comments a moderator can hide: content's own list, which has no university method yet. */
 export const getRecentFeed = async (): Promise<{ posts: { id: string; type: string; excerpt: string; author: string; created_at: string; hidden: boolean }[]; comments: { id: string; excerpt: string; author: string; created_at: string; hidden: boolean }[] }> => ({ posts: [], comments: [] });

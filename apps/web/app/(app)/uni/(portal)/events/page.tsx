@@ -1,6 +1,6 @@
 import type { Metadata, Route } from "next";
 import Link from "next/link";
-import { ActionButton } from "@/components/teach/action-button";
+import { ActionButton } from "@/components/app/action-button";
 import { DataTable, PageTitle, Section } from "@/components/uni/page-parts";
 import { RpcForm, type FormAction } from "@/components/uni/rpc-form";
 import { cancelEvent, saveEvent } from "@/lib/actions/uni";
@@ -22,7 +22,7 @@ export default async function UniEventsPage() {
           <RpcForm testId="event-form" action={saveEvent as FormAction} after="reset" submitLabel="Create event" fields={[
             { name: "title", label: "Title", type: "text", required: true },
             { name: "type", label: "Type", type: "select", options: EVENT_TYPES.map((t) => ({ value: t, label: EVENT_TYPE_LABELS[t] })) },
-            { name: "scope", label: "Who can come", type: "select", options: [{ value: "university", label: "Our students and faculty" }, { value: "global", label: "Anyone on Skilient" }] },
+            { name: "scope", label: "Who can come", type: "select", options: [{ value: "university", label: "Our students" }, { value: "global", label: "Anyone on Skilient" }] },
             { name: "startsAt", label: "Starts", type: "datetime-local", required: true },
             { name: "endsAt", label: "Ends", type: "datetime-local", required: true },
             { name: "location", label: "Place", type: "text" },

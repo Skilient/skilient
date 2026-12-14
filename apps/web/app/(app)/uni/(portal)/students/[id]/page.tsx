@@ -47,12 +47,12 @@ export default async function StudentRecordPage({ params }: PageProps<"/uni/stud
         {r.skills.length === 0 ? <p className="text-body text-text-secondary">No verified skills yet.</p> : null}
       </Section>
       <Section title="Ventures and contributions" id="v-h">
-        <DataTable head={["Venture", "Type", "Status", "Role", "Entries", "Faculty review"]} empty="No ventures."
-          rows={r.ventures.map((v) => [v.title, v.type, v.status, v.role, v.entries, v.faculty_reviewed ? "Reviewed" : ""])} />
+        <DataTable head={["Venture", "Type", "Status", "Role", "Entries"]} empty="No ventures."
+          rows={r.ventures.map((v) => [v.title, v.type, v.status, v.role, v.entries])} />
       </Section>
       <Section title="Endorsements" id="e-h">
         <DataTable head={["Skill", "By", "When"]} empty="No endorsements."
-          rows={r.endorsements.map((e) => [e.skill, `${e.by}${e.kind === "teacher" ? " (faculty)" : ""}`, dayLabel(e.at)])} />
+          rows={r.endorsements.map((e) => [e.skill, e.by, dayLabel(e.at)])} />
       </Section>
       <Section title="Credentials" id="c-h">
         <DataTable head={["Credential", "Issuer", "Issued"]} empty="No checked credentials."

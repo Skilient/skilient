@@ -17,7 +17,6 @@ export const MODULES = [
   { key: "feed", label: "University Feed", help: "Off: your students post to Global only." },
   { key: "events", label: "Events", help: "Off: no university events are listed or created." },
   { key: "ideas", label: "Project ideas", help: "Off: university-only ideas are hidden from your students." },
-  { key: "teachers", label: "Teachers directory", help: "Off: the directory leaves your ecosphere page." },
   { key: "leaderboard", label: "University leaderboard", help: "Off: your students see the Global board only. Ranking doesn't change." },
   { key: "job_board", label: "Job board", help: "Off: the job list leaves your ecosphere page." },
 ] as const;
@@ -42,7 +41,6 @@ export const DASHBOARD_AREAS = [
   { key: "skills_gap", label: "Skills gap" },
   { key: "tiers", label: "Tiers" },
   { key: "outcomes", label: "Outcomes" },
-  { key: "faculty", label: "Faculty" },
   { key: "benchmark", label: "Benchmark" },
 ] as const;
 export type DashboardArea = (typeof DASHBOARD_AREAS)[number]["key"];

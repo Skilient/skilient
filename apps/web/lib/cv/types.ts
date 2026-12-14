@@ -46,6 +46,7 @@ export interface CvSnapshotV1 {
     completed: string | null; // YYYY-MM
     team_size: number;
     verified_entries: number;
+    /** Signed into CVs issued before the faculty portal was removed (December 2026); never shown. */
     faculty_confirmed: number;
     faculty_reviewed: boolean;
     deliverables: number;

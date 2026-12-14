@@ -64,13 +64,6 @@ test.describe("New look: axe on every screen, light and dark", () => {
       const { student, fixtures } = await studentWithContent();
       await axeSweep(browser, student, "student", fixtures, scheme);
     });
-
-    test(`faculty pages (${scheme})`, async ({ browser }) => {
-      test.setTimeout(400_000);
-      // The faculty portal waits (decision 11 of 2026-11-22).
-      test.skip(true, "the faculty portal waits");
-      void browser;
-    });
   }
 });
 

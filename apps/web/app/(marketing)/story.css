@@ -1230,7 +1230,7 @@
   }
 }
 
-/* Epilogue sections (FAQ, faculty features, organisations, join/talk) stay 100% visible and interactive. */
+/* Epilogue sections (FAQ, organisations, join/talk) stay 100% visible and interactive. */
 .epilogue,
 .epilogue > div > * {
   clip-path: none;
@@ -1256,7 +1256,7 @@
     }
 
     /* Everything that simply arrives. Epilogue sections are excluded so tall/bottom sections
-       (FAQ Questions, Faculty, Organisations) are never clipped invisible or unclickable. */
+       (FAQ Questions, Organisations) are never clipped invisible or unclickable. */
     [data-js] .reveal,
     [data-js] .request-inline,
     [data-js] .climb-head,
@@ -1267,7 +1267,7 @@
       animation-timeline: view();
       animation-range: entry 5% cover 30%;
     }
-    /* Chapter copy and inline visuals settle upward without clip-path hiding so /faculty
+    /* Chapter copy and inline visuals settle upward without clip-path hiding so the
        and organisation stories never render blank. */
     [data-js] .chapter-copy > *,
     [data-js] .inline-visual {

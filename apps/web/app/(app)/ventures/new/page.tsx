@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { VentureForm } from "@/components/ventures/venture-form";
 import { listTaxonomy } from "@/lib/data/skills";
-import { getIdea } from "@/lib/data/teach";
+import { getIdea } from "@/lib/data/ideas";
 
 export const metadata: Metadata = { title: "Start a venture" };
 
@@ -25,7 +25,7 @@ export default async function NewVenturePage({ searchParams }: PageProps<"/ventu
       <VentureForm
         skills={skills.map((s) => ({ id: s.id, name: s.name }))}
         defaultType={sp.type === "startup" ? "startup" : "project"}
-        idea={from ? { id: from.id, title: from.title, brief: from.brief, skillIds: from.skills.map((s) => s.id), teamSize: from.teamSize, teacher: from.teacherName } : undefined}
+        idea={from ? { id: from.id, title: from.title, brief: from.brief, skillIds: from.skills.map((s) => s.id), teamSize: from.teamSize, author: from.authorName } : undefined}
       />
     </main>
   );

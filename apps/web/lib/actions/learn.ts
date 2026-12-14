@@ -15,7 +15,7 @@ import { TIP_IDS } from "@/lib/tips";
  * rows and refuses unknown ids.
  */
 
-const tour = z.enum(["student", "faculty", "recruiter", "uni_admin"]);
+const tour = z.enum(["student", "recruiter", "uni_admin"]);
 
 export async function saveTourProgress(input: { tour: string; step: number; outcome: "progress" | "completed" | "skipped" }): Promise<ActionResult> {
   const ctx = await actionContext("learn.save_tour");

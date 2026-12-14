@@ -9,7 +9,7 @@ import { cn } from "@/lib/cn";
 
 /**
  * Venture page tabs (PRD 5.28): About, Team, Contributions, Updates, Deliverables, and Chat
- * for members, and Reviews (faculty supervision and reviews, phase 7). Manage is the owner's.
+ * for members. Manage is the owner's.
  * On narrow screens (UX-098), primary tabs stay inline while secondary tabs collapse into a
  * compact "More" menu so tabs never overflow off-screen at 320px/390px.
  */
@@ -26,7 +26,6 @@ export function VentureTabs({ id, isOwner, isMember = false }: { id: string; isO
   const secondaryTabs = [
     { href: `${base}/updates`, label: "Updates" },
     { href: `${base}/deliverables`, label: "Deliverables" },
-    { href: `${base}/reviews`, label: "Reviews" },
     ...(isMember ? [{ href: `${base}/chat`, label: "Chat" }] : []),
     ...(isOwner ? [{ href: `${base}/manage`, label: "Manage" }] : []),
   ];

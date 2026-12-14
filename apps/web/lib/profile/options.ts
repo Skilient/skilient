@@ -63,7 +63,7 @@ export const LOOKING_FOR = [
   { value: "project", label: "A project to join" },
   { value: "internship", label: "An internship" },
   { value: "job", label: "A job" },
-  { value: "mentorship", label: "Faculty mentorship" },
+  { value: "mentorship", label: "Mentorship" },
 ] as const;
 export type LookingFor = (typeof LOOKING_FOR)[number]["value"];
 

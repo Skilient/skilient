@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ActionButton } from "@/components/teach/action-button";
+import { ActionButton } from "@/components/app/action-button";
 import { Card, PageTitle, Section } from "@/components/uni/page-parts";
 import { PageEditor } from "@/components/uni/page-editor";
 import { RpcForm, type FormAction } from "@/components/uni/rpc-form";

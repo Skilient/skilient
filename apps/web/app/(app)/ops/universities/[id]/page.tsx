@@ -123,8 +123,8 @@ export default async function OpsUniversityPage({ params, searchParams }: PagePr
             </h2>
             <p className="text-body-sm text-text-secondary">
               {isLive
-                ? `Open since ${dayLabel(liveAt!)}: students and faculty can sign up.`
-                : "Closed: students and faculty see \u201cRequest it\u201d on the landing page. University officials can still sign up and claim the portal."}{" "}
+                ? `Open since ${dayLabel(liveAt!)}: students can sign up.`
+                : "Closed: students see \u201cRequest it\u201d on the landing page. University officials can still sign up and claim the portal."}{" "}
               Opening it emails everyone who asked for this university.
             </p>
             <RpcForm

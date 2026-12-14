@@ -24,11 +24,10 @@ export interface GateState {
 export interface Portals {
   recruiter: boolean;
   university: boolean;
-  faculty: boolean;
 }
 
-/** The student-first default: recruiter and university portals off, faculty on. */
-export const DEFAULT_PORTALS: Portals = { recruiter: false, university: false, faculty: true };
+/** The student-first default: recruiter and university portals off. */
+export const DEFAULT_PORTALS: Portals = { recruiter: false, university: false };
 
 /**
  * Where a closed portal's own sign-up and claim pages send people: the marketing page's
@@ -48,7 +47,6 @@ const PORTAL_ROUTES: { prefix: string; needs: (keyof Portals)[] }[] = [
   { prefix: "/companies", needs: ["recruiter"] },
   { prefix: "/uni", needs: ["university"] },
   { prefix: "/fairs", needs: ["university", "recruiter"] },
-  { prefix: "/teach", needs: ["faculty"] },
   // The student side of the recruiter portal (Openings categories and their detail pages).
   { prefix: "/openings/jobs", needs: ["recruiter"] },
   { prefix: "/openings/applications", needs: ["recruiter"] },
@@ -74,7 +72,6 @@ export function closedPortalDecision(pathname: string, portals: Portals): GateDe
 function portalOfRole(role: string | null): keyof Portals | null {
   if (role === "recruiter") return "recruiter";
   if (role === "university_admin") return "university";
-  if (role === "faculty") return "faculty";
   return null;
 }
 
@@ -99,13 +96,12 @@ export function homeFor(state: GateState): string {
   if (state.status === "deleting") return DELETE_PATH;
   if (!state.agreement_accepted) return "/agreement";
   if (!state.onboarding_complete) return onboardingPath(state.onboarding_step);
-  // Faculty have no student onboarding: their home is the teacher portal (PRD 5.21); recruiters'
-  // is the recruiter portal (PRD 5.20), where /recruit sends them on to /org/join until they
-  // belong to an organisation.
+  // Recruiters' home is the recruiter portal (PRD 5.20), where /recruit sends them on to /org/join
+  // until they belong to an organisation.
   if (state.role === "recruiter") return "/recruit";
   // University officials' home is their portal; without a seat it sends them on to /uni/claim.
   if (state.role === "university_admin") return "/uni";
-  return state.role === "faculty" ? "/teach" : "/feed";
+  return "/feed";
 }
 
 const AUTH_PAGES = ["/signin", "/signup", "/forgot-password"];
@@ -140,7 +136,6 @@ function matches(pathname: string, prefix: string): boolean {
 export const MARKETING_PATHS = [
   "/recruiters",
   "/universities",
-  "/faculty",
   "/about",
   "/pricing",
   "/features",
@@ -247,7 +242,9 @@ export function decideRoute({ pathname, path, signedIn, aal, hasVerifiedFactor, 
     return { type: "sign-out", to: "/signin?error=domain" };
   }
 
-  // An account whose portal is closed has nothing to open (phase 14 deleted them; this is the guard).
+  // An account whose portal is closed has nothing to open (phase 14 deleted them; this is the guard). Faculty
+  // accounts went with the faculty portal (December 2026 rework, part 1): any left are signed out the same way.
+  if (state.role === "faculty") return { type: "sign-out", to: "/signin?error=portal_closed" };
   const ownPortal = portalOfRole(state.role);
   if (ownPortal && flag && !flag[ownPortal]) return { type: "sign-out", to: "/signin?error=portal_closed" };
 
@@ -280,7 +277,7 @@ export function decideRoute({ pathname, path, signedIn, aal, hasVerifiedFactor, 
   if (state.role === "recruiter" && !RECRUITER_PREFIXES.some((p) => matches(pathname, p))) return redirect("/recruit");
   if (isRecruiterArea(pathname) && state.role !== "recruiter") return redirect(homeFor(state));
   if (state.role === "university_admin" && !UNI_ADMIN_PREFIXES.some((p) => matches(pathname, p))) return redirect("/uni");
-  // Students and recruiters never hold a portal seat (faculty may).
+  // Students and recruiters never hold a portal seat.
   if (matches(pathname, "/uni") && (state.role === "student" || state.role === "recruiter")) return redirect(homeFor(state));
 
   return next;

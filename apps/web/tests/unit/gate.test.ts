@@ -157,20 +157,12 @@ describe("decideRoute", () => {
   });
 });
 
-describe("faculty (PRD 5.21)", () => {
+describe("faculty accounts (removed December 2026)", () => {
   const faculty: GateState = { ...done, role: "faculty", username: null };
-  it("sends faculty to the teacher portal, not the student feed", () => {
-    expect(homeFor(faculty)).toBe("/teach");
-    expect(decideRoute(at("/signin", { state: faculty }))).toEqual({ type: "redirect", to: "/teach" });
-  });
-  it("keeps faculty out of the student onboarding", () => {
-    expect(decideRoute(at("/onboarding/university", { state: faculty }))).toEqual({ type: "redirect", to: "/teach" });
-  });
-  it("still asks faculty for the agreement first", () => {
-    expect(decideRoute(at("/teach", { state: { ...faculty, agreement_accepted: false } })).type).toBe("redirect");
-  });
-  it("lets faculty open the teacher portal", () => {
-    expect(decideRoute(at("/teach", { state: faculty }))).toEqual({ type: "next" });
+  it("signs them out wherever they go", () => {
+    for (const path of ["/feed", "/teach", "/chat", "/settings/security"]) {
+      expect(decideRoute(at(path, { state: faculty }))).toEqual({ type: "sign-out", to: "/signin?error=portal_closed" });
+    }
   });
 });
 
@@ -194,26 +186,25 @@ describe("recruiters (PRD 5.20)", () => {
     expect(decideRoute(at("/recruit", { state: recruiter, aal: "aal1" }))).toEqual({ type: "redirect", to: "/settings/security?required=1" });
     expect(decideRoute(at("/org/join", { state: recruiter, aal: "aal1" }))).toEqual({ type: "redirect", to: "/settings/security?required=1" });
   });
-  it("keeps students and faculty out of the recruiter portal", () => {
+  it("keeps students out of the recruiter portal", () => {
     expect(decideRoute(at("/recruit/search", { state: done, aal: "aal2" }))).toEqual({ type: "redirect", to: "/feed" });
-    expect(decideRoute(at("/org/join", { state: { ...done, role: "faculty" }, aal: "aal2" }))).toEqual({ type: "redirect", to: "/teach" });
   });
 });
 
 describe("the marketing site (PRD 5.1)", () => {
   it("is public, signed in or not", () => {
-    for (const p of ["/", "/recruiters", "/universities", "/faculty", "/about", "/pricing", "/request-university", "/request-university/confirm", "/join", "/terms", "/privacy", "/robots.txt", "/sitemap.xml", "/opengraph-image-pwu6ef", "/pricing/opengraph-image", "/demo"]) {
+    for (const p of ["/", "/recruiters", "/universities", "/about", "/pricing", "/request-university", "/request-university/confirm", "/join", "/terms", "/privacy", "/robots.txt", "/sitemap.xml", "/opengraph-image-pwu6ef", "/pricing/opengraph-image", "/demo"]) {
       expect(isPublicPath(p)).toBe(true);
     }
   });
   it("doesn't open app routes that merely share a prefix", () => {
-    for (const p of ["/uni", "/universitiesx", "/feed", "/pricing-admin"]) expect(isPublicPath(p)).toBe(false);
+    for (const p of ["/uni", "/universitiesx", "/feed", "/pricing-admin", "/faculty"]) expect(isPublicPath(p)).toBe(false);
   });
 });
 
 describe("closed portals (phase 14, decisions 2026-11-02)", () => {
   const student: GateState = { ...done, portals: DEFAULT_PORTALS };
-  const open = { recruiter: true, university: true, faculty: true };
+  const open = { recruiter: true, university: true };
 
   it("404s every recruiter and university route while their portals are off", () => {
     for (const p of ["/recruit", "/recruit/search", "/org/settings", "/companies/acme", "/uni", "/uni/people", "/fairs/f1", "/fairs/invite", "/openings/jobs", "/openings/jobs/j1", "/openings/applications/a1", "/openings/contact-requests/c1", "/openings/job-fairs"]) {
@@ -229,11 +220,6 @@ describe("closed portals (phase 14, decisions 2026-11-02)", () => {
     expect(decideRoute(at("/org/join?token=x", { state: student }))).toEqual({ type: "redirect", to: "/recruiters#talk" });
     expect(decideRoute(at("/uni/claim", { state: student }))).toEqual({ type: "redirect", to: "/universities#talk" });
     expect(decideRoute(at("/uni/join", { signedIn: false, state: null, portals: DEFAULT_PORTALS }))).toEqual({ type: "redirect", to: "/universities#talk" });
-  });
-  it("keeps the faculty portal open", () => {
-    const faculty: GateState = { ...done, role: "faculty", portals: DEFAULT_PORTALS };
-    expect(decideRoute(at("/teach", { state: faculty }))).toEqual({ type: "next" });
-    expect(closedPortalDecision("/teach/ideas", DEFAULT_PORTALS)).toBeNull();
   });
   it("signs out an account whose own portal is closed", () => {
     for (const role of ["recruiter", "university_admin"]) {

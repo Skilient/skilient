@@ -15,7 +15,7 @@ const ORBIT: OrbitItem[] = [
 export const metadata: Metadata = { title: copy.title, description: copy.description, alternates: { canonical: "/features" } };
 
 /**
- * /features (phase 14, decisions 2026-11-02 "Marketing routes"): what students, Student Pro, faculty
+ * /features (phase 14, decisions 2026-11-02 "Marketing routes"): what students, Student Pro
  * and organisations get, with no prices. /pricing redirects here (308). Organisations end on
  * "Talk to us" while their portals are off. No JavaScript.
  */
@@ -103,46 +103,7 @@ export default async function FeaturesPage() {
         </div>
       </Section>
 
-      <Section id="faculty" labelledBy="faculty-title" className="scroll-mt-4 epilogue" step="03 · Faculty">
-        <div className="grid gap-8 md:grid-cols-12 md:gap-6">
-          <SectionHeading id="faculty-title" className="md:col-span-4">
-            {copy.faculty.heading}
-          </SectionHeading>
-          <div className="glass-panel flex flex-col gap-6 p-6 sm:p-7 md:col-span-7 md:col-start-6" data-testid="features-faculty">
-            <ul className="flex flex-col gap-3">
-              {copy.faculty.items.map((line) => (
-                <li
-                  key={line}
-                  className="glass-interactive flex items-center gap-3.5 rounded-[var(--r-well)] border border-[var(--glass-border)] [background:var(--glass-bg-subtle)] px-4 py-3 text-body text-text-primary"
-                >
-                  <span
-                    aria-hidden
-                    className="inline-grid size-7 shrink-0 place-items-center rounded-full border border-[var(--selected-border)] [background:var(--selected-bg)] text-[var(--signal-ink)]"
-                  >
-                    <Check aria-hidden weight="bold" className="size-4" />
-                  </span>
-                  <span>{line}</span>
-                </li>
-              ))}
-            </ul>
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link href={copy.faculty.cta.href} className="neu-btn glass-interactive text-body">
-                {copy.faculty.cta.label}
-                <ArrowRight aria-hidden weight="bold" className="cta-arrow size-4" />
-              </Link>
-              <Link
-                href="/faculty"
-                className="glass-pill-unselected glass-interactive inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 py-2 text-body font-semibold text-text-primary"
-              >
-                See how faculty use Skilient
-                <ArrowRight aria-hidden weight="bold" className="cta-arrow size-4 text-[var(--signal-ink)]" />
-              </Link>
-            </div>
-          </div>
-        </div>
-      </Section>
-
-      <Section id="organisations" labelledBy="organisations-title" className="scroll-mt-4 epilogue" step="04 · Organisations">
+      <Section id="organisations" labelledBy="organisations-title" className="scroll-mt-4 epilogue" step="03 · Organisations">
         <div className="flex flex-col gap-3">
           <SectionHeading id="organisations-title">{copy.organisations.heading}</SectionHeading>
           <p className="max-w-[62ch] text-body-lg text-text-secondary">{copy.organisations.text}</p>

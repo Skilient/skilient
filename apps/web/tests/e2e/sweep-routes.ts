@@ -7,7 +7,7 @@
  * layout, and its full content is covered by the feature spec that creates the data (each watches the console
  * for CSP errors too).
  */
-export type SweepRole = "visitor" | "student" | "faculty" | "recruiter" | "official" | "staff";
+export type SweepRole = "visitor" | "student" | "recruiter" | "official" | "staff";
 
 export interface SweepFixtures {
   username: string;
@@ -30,7 +30,7 @@ const r = (role: SweepRole, routes: string[]): SweepRoute[] => routes.map((route
 
 export const SWEEP: SweepRoute[] = [
   ...r("visitor", [
-    "/", "/about", "/faculty", "/features", "/privacy", "/recruiters", "/terms", "/universities", "/verify", "/verify/[code]",
+    "/", "/about", "/features", "/privacy", "/recruiters", "/terms", "/universities", "/verify", "/verify/[code]",
     "/request-university", "/request-university/confirm", "/request-university/unsubscribe", "/signin", "/signin/code",
     "/signin/mfa", "/signup", "/signup/recruiter", "/signup/verify", "/forgot-password", "/reset-password", "/auth/confirmed",
     "/auth/link", "/auth/not-me", "/ui", "/cv/[username]", "/record/[username]", "/verify/transcript/[id]",
@@ -53,16 +53,11 @@ export const SWEEP: SweepRoute[] = [
   ...["/profile/[username]", "/profile/[username]/activity", "/profile/[username]/skills", "/profile/[username]/ventures"].map(
     (route): SweepRoute => ({ route, role: "student", params: { username: "username" } }),
   ),
-  ...["", "/team", "/updates", "/contributions", "/deliverables", "/chat", "/reviews", "/manage"].map(
+  ...["", "/team", "/updates", "/contributions", "/deliverables", "/chat", "/manage"].map(
     (tail): SweepRoute => ({ route: `/ventures/[id]${tail}`, role: "student", params: { id: "venture" } }),
   ),
   { route: "/post/[id]", role: "student", params: { id: "post" } },
   { route: "/u/[slug]/[[...page]]", role: "student", params: { slug: "uniSlug" } },
-  ...r("faculty", [
-    "/teach", "/teach/apply", "/teach/ideas", "/teach/ideas/new",
-    "/teach/ideas/[id]", "/teach/judging", "/teach/judging/[id]", "/teach/reviews", "/teach/reviews/[requestId]",
-    "/teach/settings", "/teach/ventures/[id]",
-  ]),
   ...r("recruiter", [
     "/recruit", "/recruit/analytics", "/recruit/candidates/[id]", "/recruit/competitions", "/recruit/competitions/new",
     "/recruit/competitions/[id]", "/recruit/contacts", "/recruit/jobs", "/recruit/jobs/new", "/recruit/jobs/[id]",
@@ -76,7 +71,7 @@ export const SWEEP: SweepRoute[] = [
     "/uni/settings/branding", "/uni/settings/calendar", "/uni/settings/domains", "/uni/settings/ecosphere", "/uni/sponsorship",
     "/uni/students", "/uni/students/[id]",
   ]),
-  ...["adoption", "activity", "skills", "tiers", "outcomes", "faculty", "benchmark"].map(
+  ...["adoption", "activity", "skills", "tiers", "outcomes", "benchmark"].map(
     (area): SweepRoute => ({ route: "/uni/dashboard/[area]", role: "official", params: { area: `=${area}` } }),
   ),
   ...r("staff", [
@@ -84,7 +79,7 @@ export const SWEEP: SweepRoute[] = [
     "/ops/config/plans", "/ops/config/skills", "/ops/evidence", "/ops/evidence/credentials/[id]",
     "/ops/evidence/flags/[id]", "/ops/evidence/ranking/[id]", "/ops/exam-periods", "/ops/feedback", "/ops/feedback/[id]",
     "/ops/graduation", "/ops/leads", "/ops/metrics", "/ops/orgs", "/ops/orgs/competitions", "/ops/orgs/spam", "/ops/reports",
-    "/ops/reports/[id]", "/ops/sanctions", "/ops/societies", "/ops/societies/[id]", "/ops/staff", "/ops/teachers", "/ops/universities",
+    "/ops/reports/[id]", "/ops/sanctions", "/ops/societies", "/ops/societies/[id]", "/ops/staff", "/ops/universities",
     "/ops/universities/claims/[id]", "/ops/users", "/ops/record",
   ]),
   { route: "/ops/config/[key]", role: "staff", params: { key: "=alerts.limits" } },

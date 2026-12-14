@@ -1,6 +1,6 @@
 import type { Route } from "next";
 import Link from "next/link";
-import { ActionButton } from "@/components/teach/action-button";
+import { ActionButton } from "@/components/app/action-button";
 import { Badge } from "@/components/ui";
 import { cancelRsvp, rsvpEvent } from "@/lib/actions/uni";
 import type { EventCard as Card } from "@/lib/data/uni";

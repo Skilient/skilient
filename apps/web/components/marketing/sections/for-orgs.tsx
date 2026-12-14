@@ -1,4 +1,4 @@
-import { ArrowRight, Buildings, ChalkboardTeacher, MagnifyingGlass } from "@phosphor-icons/react/dist/ssr";
+import { ArrowRight, Buildings, MagnifyingGlass } from "@phosphor-icons/react/dist/ssr";
 import { forOrgs, isBuilt } from "@/content/marketing";
 import { landingCopy, type PortalFlags } from "@/lib/portals/copy";
 import Link from "next/link";
@@ -16,16 +16,11 @@ const DOMAIN: Record<string, { band: string; tint: string; Icon: typeof Building
     tint: "color-mix(in srgb, var(--synergy) 14%, transparent)",
     Icon: Buildings,
   },
-  Faculty: {
-    band: "var(--verified)",
-    tint: "color-mix(in srgb, var(--verified) 14%, transparent)",
-    Icon: ChalkboardTeacher,
-  },
 };
 
 /**
- * Landing section 11 (PRD 5.1): recruiters, universities and faculty as full-width domain rows
- * (not three equal cards; decisions 2026-10-02). A row links to its page once that page ships.
+ * Landing section 11 (PRD 5.1): recruiters and universities as full-width domain rows
+ * (not equal cards; decisions 2026-10-02). A row links to its page once that page ships.
  */
 export function ForOrgs({ portals }: { portals?: PortalFlags }) {
   const rows = landingCopy(portals).forOrgsRows;

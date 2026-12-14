@@ -9,7 +9,6 @@ const CATEGORY_PORTAL: Readonly<Record<string, keyof Portals>> = {
   job_updates: "recruiter",
   recruiting: "recruiter",
   university: "university",
-  faculty: "faculty",
 };
 
 export function isNotificationCategoryVisible(category: string, portals: Portals): boolean {
@@ -53,7 +52,6 @@ const CATEGORY_GROUP: Readonly<Record<string, Exclude<NotificationGroup, "all">>
   invites: "ventures",
   ownership: "ventures",
   team: "ventures",
-  faculty: "ventures",
   record: "record",
   trust: "record",
   account: "account",

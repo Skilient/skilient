@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ActionButton } from "@/components/teach/action-button";
+import { ActionButton } from "@/components/app/action-button";
 import { Card, PageTitle } from "@/components/uni/page-parts";
 import { acceptFairInvite } from "@/lib/actions/uni";
 import { getCurrentUser } from "@/lib/auth/current-user";

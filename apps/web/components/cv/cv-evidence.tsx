@@ -66,12 +66,10 @@ export function CvEvidence({ snapshot: s }: { snapshot: CvSnapshotV1 }) {
               <li key={p.id} className="flex flex-col gap-1 px-4 py-3" data-testid="evidence-project">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold">{p.title}</span>
-                  {p.faculty_reviewed ? <Badge tone="verified">Reviewed by faculty</Badge> : null}
                 </div>
                 <p className="text-body-sm text-text-secondary">
                   {counts([
                     p.verified_entries > 0 && plural(p.verified_entries, "verified contribution"),
-                    p.faculty_confirmed > 0 && `${plural(p.faculty_confirmed, "entry", "entries")} confirmed by faculty`,
                     p.deliverables > 0 && plural(p.deliverables, "verified deliverable"),
                     p.repository ? `Code: ${p.repository}` : 0,
                   ]) || "Member of the team"}

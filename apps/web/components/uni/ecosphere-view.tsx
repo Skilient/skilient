@@ -68,8 +68,6 @@ export function Blocks({ blocks, announcements, events }: {
             return <ul key={i} className="flex flex-col gap-1">{events.slice(0, b.count).map((e) => <li key={e.id}><Link className="eco-accent underline" href={`/events/${e.id}` as Route}>{e.title}</Link> · {e.starts}</li>)}</ul>;
           case "ventures":
             return <ul key={i} className="grid gap-2 sm:grid-cols-2">{(b.items ?? []).map((v) => <li key={v.id} className="rounded-md border border-border-default p-3"><Link className="font-semibold underline-offset-4 hover:underline" href={`/ventures/${v.id}` as Route}>{v.title}</Link> <span className="text-text-secondary">· {v.type}</span></li>)}</ul>;
-          case "faculty":
-            return <ul key={i} className="grid gap-2 sm:grid-cols-3">{(b.items ?? []).map((f) => <li key={f.name} className="rounded-md border border-border-default p-3"><p className="font-semibold">{f.name}</p><p className="text-body-sm text-text-secondary">{f.title}, {f.department}</p></li>)}</ul>;
         }
       })}
     </div>

@@ -8,7 +8,7 @@ const PORTALS_OFF: PortalFlags = { recruiter: false, university: false };
 /**
  * Student-facing copy gated by `portals.enabled` (UX-046).
  * When the recruiter or university portal is off, student pages avoid promising
- * features from that portal and lead with campus projects, peer/faculty proof and
+ * features from that portal and lead with campus projects, peer proof and
  * verifiable CVs.
  */
 export function landingCopy(portals: PortalFlags = PORTALS_OFF) {
@@ -54,8 +54,8 @@ export function landingCopy(portals: PortalFlags = PORTALS_OFF) {
         return {
           ...item,
           a: closed.length
-            ? `Students, faculty${recruiter ? ", verified recruiters" : ""}${university ? " and authorised university staff" : ""} can join Skilient. ${closed.join(" and ")} can't sign up yet.`
-            : "Students and faculty with a university email, verified recruiters with a company email, and authorised university staff.",
+            ? `Students${recruiter ? ", verified recruiters" : ""}${university ? " and authorised university staff" : ""} can join Skilient. ${closed.join(" and ")} can't sign up yet.`
+            : "Students with a university email, verified recruiters with a company email, and authorised university staff.",
         };
       }
       if (item.q === "Can recruiters find me on Skilient?" && recruiter) {
@@ -83,7 +83,7 @@ export function welcomeDescription(recruiterPortal = false): string {
  */
 export function agreementPortalNotice(portals: PortalFlags = PORTALS_OFF): string | null {
   if (!portals.recruiter && !portals.university) {
-    return "Right now Skilient is open to students and faculty only. Sections below about recruiter accounts, recruiter visibility and university portals do not apply while those portals are off.";
+    return "Right now Skilient is open to students only. Sections below about recruiter accounts, recruiter visibility and university portals do not apply while those portals are off.";
   }
   if (!portals.recruiter) {
     return "Recruiter accounts aren't open on Skilient right now. Sections below about recruiter accounts and recruiter visibility do not apply while that portal is off.";

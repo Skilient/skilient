@@ -27,7 +27,7 @@ export function SignupForm({
 }: {
   siteKey: string | null;
   agreement: Agreement | null;
-  role?: "student" | "faculty" | "university_admin";
+  role?: "student" | "university_admin";
   /** The recruiter portal is open (phase 14): only then does the form point hiring visitors to it. */
   recruiterPortal?: boolean;
   /** The university portal is open: used to clarify agreement scope while closed (UX-046). */
@@ -221,7 +221,7 @@ export function SignupForm({
             <p className="flex items-start gap-1.5 text-body-sm text-text-secondary">
               <Buildings aria-hidden weight="bold" className="mt-0.5 size-4 shrink-0 text-text-muted" />
               <span>
-                Signing up as {role === "faculty" ? "faculty" : role === "university_admin" ? "an official" : "a student"} of <strong className="font-semibold text-text-primary">{chosen.name}</strong>.{" "}
+                Signing up as {role === "university_admin" ? "an official" : "a student"} of <strong className="font-semibold text-text-primary">{chosen.name}</strong>.{" "}
                 {!shared ? (
                   <button
                     type="button"
@@ -317,13 +317,6 @@ export function SignupForm({
         <p className="text-center text-body-sm text-text-muted">
           University officials use their official email. Next you turn on two-factor sign-in and send your authorisation letter.
         </p>
-      ) : role === "faculty" ? (
-        <p className="text-center text-body-sm text-text-muted">
-          Faculty sign up with their university email, then ask for the teacher role.{" "}
-          <Link href="/signup" className="font-semibold text-text-primary underline underline-offset-4">
-            I&apos;m a student
-          </Link>
-        </p>
       ) : (
         <>
           <div className="flex items-center gap-3 text-body-sm text-text-muted" aria-hidden>
@@ -338,12 +331,6 @@ export function SignupForm({
               Continue with Google
             </Button>
             <p className="text-center text-body-sm text-text-muted">Only your university Google account works.</p>
-            <p className="text-center text-body-sm text-text-muted">
-              Teaching at a university?{" "}
-              <Link href="/signup?role=faculty" className="font-semibold text-text-primary underline underline-offset-4">
-                Sign up as faculty
-              </Link>
-            </p>
             <p className="text-center text-body-sm text-text-muted">
               Hiring?{" "}
               <Link href={recruiterPortal ? "/signup/recruiter" : "/recruiters#talk"} className="font-semibold text-text-primary underline underline-offset-4">

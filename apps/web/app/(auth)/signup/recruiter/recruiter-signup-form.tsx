@@ -120,7 +120,7 @@ export function RecruiterSignupForm({ siteKey, agreement, defaultEmail }: { site
         Create recruiter account
       </Button>
       <p className="text-center text-body-sm text-text-muted">
-        A student or teacher?{" "}
+        A student?{" "}
         <Link href="/signup" className="font-semibold text-text-primary underline underline-offset-4">
           Sign up with your university email
         </Link>

@@ -157,36 +157,6 @@ export async function deleteProgramme(id: string): Promise<ActionResult> {
 }
 
 // ---------------------------------------------------------------------------
-// Teachers
-// ---------------------------------------------------------------------------
-export async function approveTeacher(userId: string): Promise<ActionResult> {
-  return rpcAction({ name: "uni.approve_teacher", schema: uuid, input: userId, run: async () => {
-      throw new ServiceError("market", "not_found", Code.NotFound, []);
-    }, revalidate: ["/uni/people"] });
-}
-export async function revokeTeacher(input: { userId: string; reason: string }): Promise<ActionResult> {
-  return rpcAction({ name: "uni.revoke_teacher", schema: z.object({ userId: uuid, reason }), input, run: async () => {
-      throw new ServiceError("market", "not_found", Code.NotFound, []);
-    }, revalidate: ["/uni/people"] });
-}
-export async function setTeacherDepartment(input: { userId: string; departmentId: string }): Promise<ActionResult> {
-  return rpcAction({ name: "uni.teacher_department", schema: z.object({ userId: uuid, departmentId: uuid }), input, run: async () => {
-      throw new ServiceError("market", "not_found", Code.NotFound, []);
-    }, revalidate: ["/uni/people"] });
-}
-const csvRow = z.object({ email, department: z.string().trim().max(80).optional(), title: z.string().trim().max(80).optional() });
-export async function importFaculty(input: { csv: string }): Promise<ActionResult<number>> {
-  const rows = input.csv
-    .split(/\r?\n/)
-    .map((l) => l.split(",").map((c) => c.trim().replace(/^"|"$/g, "")))
-    .filter((c) => c[0] && c[0].includes("@"))
-    .map(([e, department, title]) => ({ email: e, department, title }));
-  return rpcAction({ name: "uni.import_faculty", schema: z.array(csvRow).min(1, "Paste at least one row: email, department, title.").max(2000), input: rows, run: async () => {
-      throw new ServiceError("market", "not_found", Code.NotFound, []);
-    }, revalidate: ["/uni/people"] });
-}
-
-// ---------------------------------------------------------------------------
 // Ecosphere
 // ---------------------------------------------------------------------------
 const modulesSchema = z.object(Object.fromEntries(MODULES.map((m) => [m.key, z.boolean()])) as Record<(typeof MODULES)[number]["key"], z.ZodBoolean>);
@@ -229,7 +199,6 @@ const block = z.discriminatedUnion("type", [
   z.object({ type: z.literal("announcements"), count: z.number().int().min(1).max(10) }),
   z.object({ type: z.literal("events"), count: z.number().int().min(1).max(10) }),
   z.object({ type: z.literal("ventures"), ids: z.array(uuid).min(1).max(12) }),
-  z.object({ type: z.literal("faculty"), ids: z.array(uuid).min(1).max(12) }),
 ]);
 const pageSchema = z.object({
   id: optUuid,
@@ -386,11 +355,6 @@ export async function finishHackathon(id: string): Promise<ActionResult> {
   return rpcAction({ name: "uni.hackathon_finish", schema: uuid, input: id, run: async (v) => {
       await (await market()).finishHackathon({ competitionId: v });
     }, revalidate: ["/uni/hackathons"] });
-}
-export async function judgeScore(input: { teamId: string; scores: Record<string, number>; feedback?: string }): Promise<ActionResult> {
-  return rpcAction({ name: "teach.judge_score", schema: z.object({ teamId: uuid, scores: z.record(z.string(), z.number().min(0).max(10)), feedback: z.string().max(2000).optional() }), input, run: async (v) => {
-      await (await market()).judgeScoreTeam({ teamId: v.teamId, scoresJson: JSON.stringify(v.scores), feedback: v.feedback ?? "" });
-    }, revalidate: ["/teach/judging"] });
 }
 
 const fairSchema = z.object({ id: optUuid, title: text(3, 120, "The title"), description: z.string().trim().max(4000).optional(), startsAt: datetime, endsAt: datetime })

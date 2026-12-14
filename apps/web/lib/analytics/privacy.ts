@@ -42,7 +42,7 @@ const NEVER_RECORDED: RegExp[] = [
 /** PRD 10: heatmaps on marketing pages, Home, Openings and onboarding. */
 const HEATMAP_PAGES: RegExp[] = [
   /^\/$/,
-  /^\/(recruiters|universities|faculty|features|about|request-university|verify)$/,
+  /^\/(recruiters|universities|features|about|request-university|verify)$/,
   /^\/feed$/,
   /^\/openings(\/[^/]+)?$/,
   /^\/onboarding(\/|$)/,

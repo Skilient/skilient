@@ -44,7 +44,7 @@ vi.mock("@/lib/actions/ventures", () => ({
   createVenture: createVentureMock,
 }));
 
-vi.mock("@/lib/actions/teach", () => ({
+vi.mock("@/lib/actions/ideas", () => ({
   startVentureFromIdea: startVentureFromIdeaMock,
 }));
 

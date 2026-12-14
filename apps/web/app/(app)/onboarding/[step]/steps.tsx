@@ -302,7 +302,7 @@ export function SkillsStep({
       {() => (
         <div className="flex flex-col gap-5">
           <p className="text-body text-text-secondary">
-            Every skill on Skilient comes with proof (L1 in repos up to L4 vouched for). Teammates and teachers can
+            Every skill on Skilient comes with proof (L1 in repos up to L4 vouched for). Teammates can
             raise your level by confirming your work. Self-added skills stay private and earn no points until verified.
           </p>
           {skills.length ? (

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useTransition, type FormEvent } from "reac
 import { FormAlert } from "@/components/auth/form-alert";
 import { SkillPicker, type SkillOption } from "@/components/ventures/skill-picker";
 import { Button, Field, Input, Textarea } from "@/components/ui";
-import { startVentureFromIdea } from "@/lib/actions/teach";
+import { startVentureFromIdea } from "@/lib/actions/ideas";
 import { createVenture } from "@/lib/actions/ventures";
 import type { ActionError } from "@/lib/actions/result";
 import { cn } from "@/lib/cn";
@@ -54,14 +54,14 @@ export function Choice<T extends string>({
   );
 }
 
-/** A teacher's idea the venture starts from (PRD 5.21): the form arrives prefilled and the venture is linked to it. */
+/** The project idea the venture starts from: the form arrives prefilled and the venture is linked to it. */
 export interface IdeaPrefill {
   id: string;
   title: string;
   brief: string;
   skillIds: string[];
   teamSize: number;
-  teacher: string;
+  author: string;
 }
 
 const FIELD_SELECTORS: [string, string][] = [
@@ -144,7 +144,7 @@ export function VentureForm({ skills, defaultType, idea }: { skills: SkillOption
 
       {idea ? (
         <p className="rounded-md border border-border-default bg-bg-subtle px-4 py-3 text-body-sm" data-testid="idea-banner">
-          Starting from <strong>{idea.teacher}</strong>&apos;s project idea. {idea.teacher} is invited to supervise it once you start.
+          Starting from <strong>{idea.author}</strong>&apos;s project idea.
         </p>
       ) : (
       <Choice

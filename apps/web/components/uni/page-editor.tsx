@@ -7,12 +7,12 @@ import { controlBase } from "@/components/ui/field";
 import { savePage, uploadUniImage } from "@/lib/actions/uni";
 import type { PageBlock } from "@/lib/data/uni";
 
-type Options = { ventures: { id: string; title: string }[]; faculty: { id: string; name: string; title: string }[] };
+type Options = { ventures: { id: string; title: string }[] };
 type Page = { id: string; slug: string; title: string; published: boolean; position: number; blocks: PageBlock[] } | null;
 
 const BLOCK_LABELS: Record<PageBlock["type"], string> = {
   text: "Text", image: "Image", links: "Link list", announcements: "Latest announcements", events: "Upcoming events",
-  ventures: "Featured ventures", faculty: "Faculty spotlight",
+  ventures: "Featured ventures",
 };
 
 function emptyBlock(type: PageBlock["type"]): PageBlock {
@@ -23,7 +23,6 @@ function emptyBlock(type: PageBlock["type"]): PageBlock {
     case "announcements": return { type, count: 3 };
     case "events": return { type, count: 3 };
     case "ventures": return { type, ids: [] };
-    case "faculty": return { type, ids: [] };
   }
 }
 
@@ -120,9 +119,8 @@ function BlockFields({ block, options, onChange, label }: { block: PageBlock; op
     case "announcements":
     case "events":
       return <Input aria-label={`${label}: how many`} type="number" min={1} max={10} value={block.count} onChange={(e) => onChange({ ...block, count: Number(e.target.value) })} />;
-    case "ventures":
-    case "faculty": {
-      const list = block.type === "ventures" ? options.ventures.map((v) => ({ id: v.id, label: v.title })) : options.faculty.map((f) => ({ id: f.id, label: `${f.name}, ${f.title}` }));
+    case "ventures": {
+      const list = options.ventures.map((v) => ({ id: v.id, label: v.title }));
       if (list.length === 0) return <p className="text-body-sm text-text-secondary">Nothing to pick yet.</p>;
       return (
         <fieldset className="flex flex-wrap gap-x-4 gap-y-1"><legend className="sr-only">{label}</legend>

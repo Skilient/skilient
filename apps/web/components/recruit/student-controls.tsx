@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 import { FormAlert } from "@/components/auth/form-alert";
-import { ActionButton } from "@/components/teach/action-button";
+import { ActionButton } from "@/components/app/action-button";
 import { Button, Field, Input, Switch, Textarea } from "@/components/ui";
 import { blockCompany, saveRecruiterPrefs, unblockCompany } from "@/lib/features/privacy/actions";
 import { createTeam, inviteTeamMember, respondTeamInvite, submitRepo } from "@/lib/features/competitions/actions";

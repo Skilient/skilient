@@ -49,7 +49,6 @@ const SIGNUP_WORDING: Record<string, string> = {
   role_not_open: "This kind of account can't sign up here yet.",
   recruiter_portal_closed: "Recruiter accounts aren't open yet. Talk to us at skilient.com/recruiters.",
   university_portal_closed: "University accounts aren't open yet. Talk to us at skilient.com/universities.",
-  faculty_portal_closed: "Faculty accounts aren't open yet.",
   signup_refused: "Start again from the Skilient signup page.",
 };
 
@@ -108,8 +107,8 @@ const signUpSchema = z.object({
   universityId: z.union([z.uuid(), z.literal("")]).optional(),
   acceptAgreement: z.literal("on", { error: "Accept the User Agreement and Privacy Notice to continue." }),
   turnstileToken: z.string().max(4096).optional(),
-  // Faculty sign up here too (PRD 5.21); university officials too (PRD 5.23).
-  role: z.enum(["student", "faculty", "university_admin"]).optional(),
+  // University officials sign up here too (PRD 5.23). Faculty accounts were removed (December 2026 rework, part 1).
+  role: z.enum(["student", "university_admin"]).optional(),
 });
 
 /** Sign-up through identity, which checks every gate; the refusal becomes today's message on the right field. */
@@ -162,7 +161,7 @@ export async function signUp(formData: FormData): Promise<ActionResult> {
     return fail("invalid_input", "Check the highlighted fields.", { fields: fieldErrors(parsed.error.issues) });
   }
   const input = parsed.data;
-  const role = input.role === "faculty" ? AccountRole.FACULTY : input.role === "university_admin" ? AccountRole.UNIVERSITY_ADMIN : AccountRole.STUDENT;
+  const role = input.role === "university_admin" ? AccountRole.UNIVERSITY_ADMIN : AccountRole.STUDENT;
   // A domain several universities share needs a choice; the form shows the list (fast feedback only, identity decides).
   if (!input.universityId && role === AccountRole.STUDENT) {
     try {

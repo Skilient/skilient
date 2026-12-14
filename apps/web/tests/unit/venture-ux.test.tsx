@@ -61,8 +61,8 @@ vi.mock("@/lib/actions/ventures", () => ({
   confirmContribution: confirmContributionMock,
 }));
 
-vi.mock("@/lib/actions/teach", () => ({
-  startVentureFromIdea: vi.fn(async () => ({ ok: false, code: "not_now", message: "The faculty portal isn't open yet." })),
+vi.mock("@/lib/actions/ideas", () => ({
+  startVentureFromIdea: vi.fn(async () => ({ ok: false, code: "not_now", message: "Project ideas aren't open yet." })),
 }));
 
 vi.mock("@/lib/images/downscale", () => ({
@@ -187,7 +187,7 @@ describe("UX-098: VentureTabs puts secondary tabs in a More menu on phone", () =
     expect(moreButton).toHaveAttribute("aria-expanded", "true");
     const menu = screen.getByRole("menu", { name: "More venture sections" });
     expect(menu).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "Reviews" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Reviews" })).toBeNull();
     expect(screen.getByRole("menuitem", { name: "Chat" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Manage" })).toBeInTheDocument();
 

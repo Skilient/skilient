@@ -130,7 +130,6 @@ test.describe("Ops shell @slice-d", () => {
       "/ops/feedback",
       "/ops/societies",
       "/ops/record",
-      "/ops/teachers",
       "/ops/orgs",
       "/ops/universities",
       "/ops/leads",

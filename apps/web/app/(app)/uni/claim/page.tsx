@@ -1,7 +1,7 @@
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ActionButton } from "@/components/teach/action-button";
+import { ActionButton } from "@/components/app/action-button";
 import { ClaimForm } from "@/components/uni/claim-form";
 import { Card, PageTitle, Section } from "@/components/uni/page-parts";
 import { Badge } from "@/components/ui";
@@ -21,7 +21,7 @@ export const metadata: Metadata = { title: "Claim your university", robots: { in
 export default async function ClaimPage() {
   const [me, uni] = await Promise.all([getCurrentUser(), getMyUni()]);
   if (uni) redirect("/uni");
-  if (me?.role !== "university_admin" && me?.role !== "faculty") {
+  if (me?.role !== "university_admin") {
     return (
       <main className="mx-auto flex w-full max-w-prose flex-col gap-4 px-[var(--page-gutter)] py-8">
         <PageTitle title="Claim your university">University officials sign up with their official email first.</PageTitle>

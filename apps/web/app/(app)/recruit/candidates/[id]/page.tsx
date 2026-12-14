@@ -19,7 +19,7 @@ const LOOKING: Record<string, string> = { internship: "an internship", job: "a j
 
 /**
  * /recruit/candidates/[id] (PRD 5.20): the live CV's content with the verified badge, skills with
- * evidence, ventures with team role and faculty-review badges, tier and percentile, the "looking for"
+ * evidence, ventures with team role, tier and percentile, the "looking for"
  * line and availability. Opening one is logged (the student sees how many companies looked, and
  * names with Pro). Students who turned recruiter visibility off can't be opened.
  */
@@ -102,11 +102,9 @@ export default async function CandidatePage({ params }: PageProps<"/recruit/cand
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-h4">{pr.title}</h3>
                         <Badge>{pr.status === "completed" ? "Completed" : "In progress"}</Badge>
-                        {pr.faculty_reviewed ? <Badge tone="verified">Faculty reviewed</Badge> : null}
                       </div>
                       <p className="text-body-sm text-text-secondary">
                         {pr.role.replace(/_/g, " ")} · team of {pr.team_size} · {pr.verified_entries} verified entries
-                        {pr.faculty_confirmed ? ` · ${pr.faculty_confirmed} confirmed by faculty` : ""}
                         {pr.repository ? ` · ${pr.repository}` : ""}
                       </p>
                       {pr.description ? <p className="mt-1 text-body-sm">{pr.description}</p> : null}

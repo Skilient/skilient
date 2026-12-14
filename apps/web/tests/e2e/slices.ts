@@ -1,12 +1,11 @@
 /**
  * W13: which slice ports each spec to the new backend (tools/e2e-stack), and whether it has been ported.
  * `E2E_SLICE=a|b|c|d` runs one slice's files; CI runs the ported ones (`E2E_PORTED=1`) until W13 phase D, when
- * every spec is ported and this list stays only as the record of who owns what. Faculty portal specs are
- * skipped (decision 11 of 2026-11-22).
+ * every spec is ported and this list stays only as the record of who owns what.
  */
 export type Slice = "a" | "b" | "c" | "d";
 
-export const SPEC_SLICES: Record<string, { slice: Slice; ported: boolean; faculty?: true }> = {
+export const SPEC_SLICES: Record<string, { slice: Slice; ported: boolean }> = {
   // A: foundation (identity, people, the shell, auth, marketing, cross-cutting sweeps)
   "auth.spec.ts": { slice: "a", ported: true },
   "onboarding.spec.ts": { slice: "a", ported: true },
@@ -53,7 +52,6 @@ export const SPEC_SLICES: Record<string, { slice: Slice; ported: boolean; facult
   "ops-wrapup.spec.ts": { slice: "d", ported: true },
   "users-view-as.spec.ts": { slice: "d", ported: true },
   "config-metrics.spec.ts": { slice: "d", ported: true },
-  "teacher.spec.ts": { slice: "d", ported: false, faculty: true },
 };
 
 /** The spec files this run should load (Playwright `testMatch`), from E2E_SLICE and E2E_PORTED. */
@@ -61,6 +59,6 @@ export function selectedSpecs(env: Record<string, string | undefined> = process.
   const slice = env.E2E_SLICE as Slice | undefined;
   const portedOnly = env.E2E_PORTED === "1";
   return Object.entries(SPEC_SLICES)
-    .filter(([, s]) => !s.faculty && (!slice || s.slice === slice) && (!portedOnly || s.ported))
+    .filter(([, s]) => (!slice || s.slice === slice) && (!portedOnly || s.ported))
     .map(([file]) => `**/${file}`);
 }

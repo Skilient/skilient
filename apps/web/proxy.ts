@@ -74,7 +74,7 @@ export async function proxy(request: NextRequest) {
   if (!state && isPortalPath(pathname)) {
     try {
       const reply = await bind(MarketService, { requestId }).portalsState({});
-      portals = { recruiter: reply.recruiter, university: reply.university, faculty: reply.faculty };
+      portals = { recruiter: reply.recruiter, university: reply.university };
     } catch {
       portals = null;
     }

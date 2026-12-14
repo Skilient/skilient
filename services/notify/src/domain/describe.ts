@@ -370,7 +370,7 @@ export function describeNotification(n: NotificationInput): NotificationText {
     case "content_restored":
       return { text: `Skilient reviewed your ${n.data.kind === "comment" ? "comment" : "post"} and restored it.`, href: "/feed", subject: "Your post is back" };
     case "hackathon_judge":
-      return { text: `${who} asked you to judge ${str(n.data.title) ?? "a hackathon"}.`, href: "/teach/judging", subject: "You're judging a hackathon" };
+      return { text: `${who} asked you to judge ${str(n.data.title) ?? "a hackathon"}.`, href: `/competitions/${n.entityId}`, subject: "You're judging a hackathon" };
     case "fair_invite":
       return { text: "Your company was invited to a university job fair.", href: "/recruit", subject: "Job fair invite" };
     case "fair_called":

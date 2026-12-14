@@ -10,8 +10,7 @@ import { client, createAccount, createStudent, grantStaff, PASSWORD, signInWithP
 /**
  * The accounts and data every whole-app sweep needs (CSP sweep, design-gate sweep): one signed-in page per
  * role, with real content behind the profile, venture and post pages, arranged through the services (W13).
- * Shared so both sweeps open the same screens in the same state. The faculty portal waits (decision 11 of
- * 2026-11-22): its sweeps are skipped.
+ * Shared so both sweeps open the same screens in the same state.
  */
 
 /** A signed-in page; with `secret`, the two-factor step is passed with the authenticator's next code. */
@@ -87,7 +86,6 @@ export async function roleSession(
     const { student, fixtures } = await studentFixtures();
     return { page: await signedIn(browser, student, null, contextOptions), fixtures };
   }
-  if (role === "faculty") throw new Error("the faculty portal waits (decision 11 of 2026-11-22): skip faculty sweeps");
   if (role === "recruiter") {
     const domain = `sweep-${Math.random().toString(36).slice(2, 8)}.example.com`;
     const email = `rita@${domain}`;
@@ -99,7 +97,7 @@ export async function roleSession(
     return { page: await signedIn(browser, who, secret, contextOptions), fixtures: { orgSlug: org.slug } };
   }
   if (role === "official") {
-    // An unclaimed university that owns a faculty-and-student domain, away from the specs' own universities.
+    // An unclaimed university that owns a domain for students and officials, away from the specs' own universities.
     const rows = await sql()<{ id: string; domain: string }[]>`
       select d.university_id::text as id, d.domain from people.university_domains d
        where d.kind = 'both' and d.domain not in ('nutech.edu.pk', 'nu.edu.pk', 'preston.edu.pk')

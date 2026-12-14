@@ -46,14 +46,12 @@ test.describe("CSP sweep", () => {
   const roles: { role: SweepRole; title: string; timeout: number; portals?: boolean }[] = [
     { role: "visitor", title: "signed-out pages", timeout: 300_000 },
     { role: "student", title: "student pages", timeout: 600_000 },
-    { role: "faculty", title: "faculty pages", timeout: 300_000 },
     { role: "recruiter", title: "recruiter pages", timeout: 300_000, portals: true },
     { role: "official", title: "university official pages", timeout: 300_000, portals: true },
     { role: "staff", title: "staff pages", timeout: 400_000 },
   ];
   for (const r of roles) {
     test(r.title, r.portals ? { tag: "@portals" } : {}, async ({ browser }) => {
-      test.skip(r.role === "faculty", "the faculty portal waits (decision 11 of 2026-11-22)");
       test.setTimeout(r.timeout);
       const { page, fixtures } = await roleSession(browser, r.role);
       await sweep(page, r.role, fixtures);

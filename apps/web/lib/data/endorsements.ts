@@ -17,9 +17,6 @@ export interface Endorsement {
   hasEvidence: boolean;
   hidden: boolean;
   dateLabel: string;
-  /** A teacher's endorsement (weight 1.5, PRD 5.21); formerFaculty once their role was removed. */
-  faculty: boolean;
-  formerFaculty: boolean;
 }
 
 export interface SkillEndorsements {
@@ -27,8 +24,6 @@ export interface SkillEndorsements {
   skillName: string;
   /** Different teammates whose endorsement shows (hidden ones don't count). */
   endorsers: number;
-  /** A teacher endorsed this skill: it counts as peer-verified on its own. */
-  faculty: boolean;
   items: Endorsement[];
 }
 
@@ -37,7 +32,7 @@ export async function getEndorsements(userId: string): Promise<SkillEndorsements
   const cards = await cardsFor(r.endorsements.map((e) => e.endorserId));
   const bySkill = new Map<string, SkillEndorsements>();
   for (const e of r.endorsements) {
-    const group = bySkill.get(e.skillId) ?? { skillId: e.skillId, skillName: e.skillName, endorsers: 0, faculty: false, items: [] };
+    const group = bySkill.get(e.skillId) ?? { skillId: e.skillId, skillName: e.skillName, endorsers: 0, items: [] };
     const c = cards.get(e.endorserId);
     group.items.push({
       id: e.id,
@@ -52,14 +47,11 @@ export async function getEndorsements(userId: string): Promise<SkillEndorsements
       hasEvidence: e.hasEvidence,
       hidden: e.hidden,
       dateLabel: dayLabel(e.createdAt),
-      faculty: e.endorserKind === "teacher",
-      formerFaculty: false,
     });
     bySkill.set(e.skillId, group);
   }
   for (const group of bySkill.values()) {
     group.endorsers = new Set(group.items.filter((i) => !i.hidden).map((i) => i.endorser.id)).size;
-    group.faculty = group.items.some((i) => i.faculty && !i.hidden);
   }
   return [...bySkill.values()].sort((a, b) => b.endorsers - a.endorsers || a.skillName.localeCompare(b.skillName));
 }

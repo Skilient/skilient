@@ -405,8 +405,6 @@ export interface Contribution {
   correctedAt: string | null;
   confirmations: number;
   peerVerified: boolean;
-  /** The venture's supervisor confirmed it (PRD 5.21): counts as peer-verified. The faculty portal is deferred. */
-  facultyConfirmed: boolean;
   confirmedByMe: boolean;
   /** False once the author left or was removed: the entry stays but no longer counts. */
   byMember: boolean;
@@ -434,7 +432,6 @@ export async function getContributions(ventureId: string): Promise<Contribution[
     correctedAt: c.correctedAt || null,
     confirmations: c.confirmations,
     peerVerified: c.verified,
-    facultyConfirmed: false,
     confirmedByMe: c.confirmedByMe,
     byMember: c.byMember,
     beforeVenture: c.beforeVenture,

@@ -60,10 +60,10 @@ export const CATEGORY_META: Record<OpeningCategory, CategoryMeta> = {
   },
   ideas: {
     label: "Project ideas",
-    blurb: "Ideas from faculty that you can start a venture from.",
+    blurb: "Ideas from students that you can start a venture from.",
     tone: "tint",
     pictogram: "bulb",
-    empty: "No project ideas from faculty at {uni} yet.",
+    empty: "No project ideas yet.",
     action: { label: "Start your own venture", href: "/ventures/new" },
   },
   this_week: {

@@ -11,7 +11,7 @@ export interface UniversityRef {
 
 /** A university in the public directory. */
 export interface DirectoryUniversity extends UniversityRef {
-  /** Students and faculty can sign up here now (universities.live_at has passed). */
+  /** Students can sign up here now (universities.live_at has passed). */
   live: boolean;
 }
 
@@ -44,7 +44,7 @@ export function emailDomain(email: string): string | null {
 }
 
 /**
- * `requireLive` (students and faculty) narrows a match to live universities, or reports
+ * `requireLive` (students) narrows a match to live universities, or reports
  * `not_live`; university officials sign up before their university opens, so they pass false.
  */
 export function detectUniversity(email: string, directory: DomainDirectory, { requireLive = true } = {}): Detection {

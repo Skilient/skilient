@@ -143,7 +143,7 @@ describe("notification category portal gating (UX-048)", () => {
   });
 
   it("shows recruiter categories when the recruiter portal is enabled", () => {
-    const portals = { recruiter: true, university: false, faculty: true };
+    const portals = { recruiter: true, university: false };
     const visible = filterNotificationCategories(ALL_CATEGORIES, portals).map((c) => c.category);
     expect(visible).toContain("contact_requests");
     expect(visible).toContain("job_updates");
@@ -151,9 +151,9 @@ describe("notification category portal gating (UX-048)", () => {
     expect(visible).not.toContain("university");
   });
 
-  it("gates university and faculty categories by their respective flags", () => {
-    expect(isNotificationCategoryVisible("university", { recruiter: false, university: true, faculty: true })).toBe(true);
-    expect(isNotificationCategoryVisible("faculty", { recruiter: false, university: false, faculty: false })).toBe(false);
+  it("gates university categories by the university flag", () => {
+    expect(isNotificationCategoryVisible("university", { recruiter: false, university: true })).toBe(true);
+    expect(isNotificationCategoryVisible("university", { recruiter: false, university: false })).toBe(false);
   });
 });
 

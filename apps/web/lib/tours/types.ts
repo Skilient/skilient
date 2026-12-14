@@ -12,7 +12,7 @@ export interface TourStep {
 }
 
 export interface TourDefinition {
-  id: "student" | "faculty" | "recruiter" | "uni_admin";
+  id: "student" | "recruiter" | "uni_admin";
   /** Where the tour starts by itself the first time a verified user lands there. */
   startPath: string;
   steps: TourStep[];

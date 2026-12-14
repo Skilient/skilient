@@ -39,7 +39,8 @@ export function commandShortcutMeta(isMac: boolean | null): {
   const hint = isMac ? "⌘K" : "Ctrl K";
   return {
     hint,
-    ariaLabel: `Search or jump to… (${hint})`,
+    // The hint is visible text, so the name carries it as written (WCAG 2.5.3, label in name).
+    ariaLabel: `Search or jump to… ${hint}`,
     keyShortcut: isMac ? "Meta+K" : "Control+K",
   };
 }

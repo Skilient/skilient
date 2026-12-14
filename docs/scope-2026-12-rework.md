@@ -516,6 +516,7 @@ Round 12 (2026-12-14, answers to part 1's questions):
 - **Hackathons: events, with no judging in Skilient.** "Judging and everything else go into organiser's headache": the organiser enters placements at close-out (section 4.1). Market's hackathons and judges retire in part 3.
 - **Luminary: the teacher-endorsement-or-hire condition goes** in formula v3 (section 5.2).
 - **Billing's faculty panel (`uni.faculty_panel`): removed** from university plans, grants and the registry in part 1 (billing `0003`).
+- **Recruiters' skill competitions: stay off.** They don't become events; they stay in `market` behind the recruiter-portal flag.
 
 ## 14. Tools that would help
 
@@ -538,7 +539,7 @@ One PR per part, each on top of `ux-fixes` (PR #151, not merged). Each part ends
 | **4. Project ideas** | Any student posts; global; votes; start a venture from an idea; comments; Openings card and Explore tab | work, web |
 | **5. Chat** | Message requests and the new setting; app-like screens; sent, delivered, seen; presence; swipe and long-press; any emoji; inbox pins, archive, filters; in-app toasts; iPhone home-screen prompt; load re-measured | messaging, realtime, people, notify, web |
 
-**Status.** Part 1 was built on 2026-12-14 on `claude/upbeat-clarke-n6ums1` (on top of `ux-fixes`); its decisions are in `docs/decisions.md` under that date. Deleting the faculty accounts in production waits for Ahmed.
+**Status.** Part 1 was built on 2026-12-14 on `claude/upbeat-clarke-n6ums1` (on top of `ux-fixes`); its decisions are in `docs/decisions.md` under that date. Deleting the faculty accounts in production waits for Ahmed. Part 2 was built the same day on the same branch.
 
 **What Ahmed does by hand**
 - Payments: pick and contact providers (Safepay, Swich, Simpaisa, Easypaisa), a fintech lawyer on the aggregation question, a tax adviser. Part 3b goes live only after these.

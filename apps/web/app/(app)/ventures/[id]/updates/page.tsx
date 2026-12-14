@@ -4,6 +4,7 @@ import { UpdateComposer } from "@/components/ventures/update-composer";
 import { EmptyState } from "@/components/ui";
 import { deleteVentureUpdate } from "@/lib/actions/ventures";
 import { getVenture, getVentureUpdates } from "@/lib/data/ventures";
+import { ImageLightbox } from "@/components/posts/photo-viewer";
 
 const when = (iso: string) => new Date(iso).toLocaleDateString("en-PK", { day: "numeric", month: "short", year: "numeric" });
 
@@ -40,9 +41,11 @@ export default async function VentureUpdatesPage({ params }: PageProps<"/venture
               <p className="mt-2 text-body whitespace-pre-line break-words">{u.body}</p>
               {u.images.length ? (
                 <div className={u.images.length > 1 ? "mt-3 grid grid-cols-2 gap-1 overflow-hidden rounded-md" : "mt-3 overflow-hidden rounded-md"}>
-                  {u.images.map((img) => (
-                    // eslint-disable-next-line @next/next/no-img-element -- user image from our public bucket, already sized
-                    <img key={img.url} src={img.url} alt="" width={img.width} height={img.height} loading="lazy" className="size-full max-h-[480px] bg-bg-subtle object-cover" />
+                  {u.images.map((img, i) => (
+                    <ImageLightbox key={img.url} images={u.images} start={i} title={`Photo ${i + 1} of ${u.images.length} in this update`} className="size-full">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- user image from our public bucket, already sized */}
+                      <img src={img.url} alt="" width={img.width} height={img.height} loading="lazy" className="size-full max-h-[480px] bg-bg-subtle object-cover" />
+                    </ImageLightbox>
                   ))}
                 </div>
               ) : null}

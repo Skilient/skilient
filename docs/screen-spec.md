@@ -87,7 +87,7 @@ There are 103 screens, all live at launch. Each row gives the layout from phone 
 | Screen | Route | Layout | Key elements | States |
 | --- | --- | --- | --- | --- |
 | Feed | `/feed` | Main column + right rail (Your progress, from 1244 px; 2026-11-15) | See 3.13 (University Feed / Global Feed tabs, filter chips All, Ventures, Events, Announcements, Shipped; survey strip) | Empty university feed, new posts pill, cooldown, end of feed |
-| Post detail | `/post/[id]` | Main column | Post, join status, report | Removed, not visible to you |
+| Post detail | `/post/[id]` | Main column | Post, join status, report; signed out: the public preview (3.13) | Removed, not visible to you |
 | Profile | `/profile/[username]` | Cover + identity header; tabs: Overview, Ventures, Skills, Activity | Tier badge, provenance-marked skills, ventures with roles, endorsements, actions (Add friend, Message, Report) | Own, friend, stranger, restricted card, blocked |
 | Edit profile | `/settings/profile` | Settings layout: section list left, form right; sections stack on phone | Identity, avatar and cover crop, visibility, recruiter visibility, GitHub (App connection, repo exclusions, resync, held items), private L0 skills | Unsaved changes, upload progress, save error |
 | Explore | `/explore` | Search bar + tabs (People, Projects, Startups) + filter row | Department, skill, university filters; person rows with friendship state | No results (suggests clearing filters), loading |
@@ -227,9 +227,11 @@ No like, reaction, save or share controls on posts anywhere.
 
 | Screen | Route | Layout | Key elements | States |
 | --- | --- | --- | --- | --- |
-| Feed | `/feed?tab=university\|global` | Tabs + filter chips + list | University Feed / Global Feed, pinned announcement, "new posts" pill, survey strip under each surveyable post | Empty feed (suggest ventures and classmates), offline |
+| Feed | `/feed?tab=university\|global` | Tabs + filter chips + list | University Feed / Global Feed, pinned announcement, "new posts" pill, the survey question in each surveyable post's footer | Empty feed (suggest ventures and classmates), offline |
 | Composer | Sheet from Home | Card | Type picker, audience (University/Global), images, venture picker for invites, event and poll fields, draft saved | Cooldown, validation error |
-| Micro-survey strip | Under every surveyable post (not dismissible) | Slim strip | Question, tick and cross (44 px), one assigned question per reader per post; after answering, the public line + "Answered" | Unanswered, answered, change-answer window (10 min), own post (hidden) |
+| Micro-survey | In every surveyable post's footer, after Comment and Share (own line on phones; not dismissible) | Unboxed, secondary text | Question, quiet tick and cross (44 px), one assigned question per reader per post; appears at the qualified view in held space; after answering, the public line + "You said Yes · Change" + "Answers are final after 10 minutes" | Before the qualified view (space held, hidden), unanswered, answered, change-answer window (10 min), own post (hidden) |
+| Photo viewer | `/post/[id]/photo/[n]` (a modal over the feed from a post's photo; a page of its own when opened directly) | Photo stage + 360 px panel (desktop), full screen + Comments sheet (phone) | Close, counter, previous and next, panel toggle; panel: author, text, comments and comment box (read-only for visitors); keys: Esc, arrows; swipe, swipe down to close, pinch zoom. Chat, venture update and event images open the same stage without comments | One photo, last photo, no comments, signed out, University post signed out (back to the teaser) |
+| Public post | `/post/[id]` signed out | Main column + fixed sign-up bar | Global post: the card read-only and its first 3 comments; University post: author, first line, blurred first photo and "This post is for {University} students"; bar "Discover more of what's going on in your university's social sphere" with Sign up and Sign in; Open Graph image; never indexed | Global, University teaser, removed or hidden (404) |
 | Post insights | Post menu → Insights (author) | Sheet | Paid: per-dimension tick/cross breakdown, views, commenters. Free: upgrade explanation | Too few answers, free plan |
 | Comments | Post detail `/p/[id]` | Post + thread | One reply level, pinned comment, mentions | No comments, deleted comment |
 | Event and poll posts | In feed | Card variants | RSVP buttons / options with results after vote | Closed poll, past event |

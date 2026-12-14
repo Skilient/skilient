@@ -11,6 +11,7 @@ import { getEventPage, type EventPageData } from "@/lib/data/events";
 import { isRefusal } from "@/lib/data/service-errors";
 import { getEvent, type EventCard as UniCard } from "@/lib/data/uni";
 import { EVENT_STATUS, eventTypeLabel, pkr, RECORD_KINDS, REGISTRATION_STATUS } from "@/lib/societies/constants";
+import { ImageLightbox } from "@/components/posts/photo-viewer";
 
 export const metadata: Metadata = { title: "Event" };
 
@@ -60,8 +61,10 @@ export default async function EventPage({ params }: PageProps<"/events/[id]">) {
     <main className="mx-auto flex w-full max-w-page flex-col gap-6 px-[var(--page-gutter)] py-6" data-testid="event-page">
       <article className="neu-card flex flex-col overflow-hidden">
         {e.coverUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element -- event cover from the public bucket
-          <img src={e.coverUrl} alt="" className="h-44 w-full object-cover sm:h-64" />
+          <ImageLightbox images={[{ url: e.coverUrl, width: 0, height: 0 }]} title="Event cover" className="w-full rounded-none">
+            {/* eslint-disable-next-line @next/next/no-img-element -- event cover from the public bucket */}
+            <img src={e.coverUrl} alt="" className="h-44 w-full object-cover sm:h-64" />
+          </ImageLightbox>
         ) : null}
         <div className="flex flex-col gap-4 p-5">
           {e.society ? (

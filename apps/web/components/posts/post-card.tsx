@@ -28,8 +28,9 @@ const TYPE_LABEL: Partial<Record<PostCardData["type"], string>> = {
 };
 
 /**
- * One post (PRD 5.28, phase 14): a raised card, the author's name first, the survey strip in a
- * well, and Comment, Share and Copy link as the visible actions; Not for me, Mute and Report sit
+ * One post (PRD 5.28, phase 14): a raised card, the author's name first, and Comment, Share and
+ * Copy link as the visible actions, with the survey question beside them once the post has been
+ * read (December rework); Not for me, Mute and Report sit
  * in the `⋯` menu. No like, reaction or save controls exist. Share sends the post into a chat (phase 18).
  * In `readOnly` mode (signed-out /post/[id] preview), all interactions are omitted.
  */
@@ -51,7 +52,7 @@ export function PostCard({
   const [gone, setGone] = useState(false);
   const [folded, setFolded] = useState<"hidden" | "muted" | null>(null);
   const ref = useRef<HTMLElement>(null);
-  const { shownAt, qualified } = useQualifiedView(ref, post.id, !post.isMine && !readOnly);
+  const { qualified, qualifiedAt } = useQualifiedView(ref, post.id, !post.isMine && !readOnly);
   if (gone) return null;
   if (folded) {
     return <FoldedPost state={folded} postId={post.id} authorUsername={post.author.username} authorName={post.author.name} onUndo={() => setFolded(null)} />;
@@ -81,11 +82,11 @@ export function PostCard({
               {readOnly ? (
                 post.society ? post.society.name : post.author.name
               ) : post.society ? (
-                <Link href={`/societies/${post.society.slug}` as Route} className="inline-flex min-h-6 items-center underline-offset-4 hover:underline" data-testid="post-society">
+                <Link href={`/societies/${post.society.slug}` as Route} className="inline-flex min-h-[24px] items-center underline-offset-4 hover:underline" data-testid="post-society">
                   {post.society.name}
                 </Link>
               ) : post.author.username ? (
-                <Link href={`/profile/${post.author.username}` as Route} className="inline-flex min-h-6 items-center underline-offset-4 hover:underline">
+                <Link href={`/profile/${post.author.username}` as Route} className="inline-flex min-h-[24px] items-center underline-offset-4 hover:underline">
                   {post.author.name}
                 </Link>
               ) : (
@@ -98,7 +99,7 @@ export function PostCard({
             {readOnly ? (
               <time dateTime={post.createdAt}>{post.timeLabel}</time>
             ) : (
-              <Link href={`/post/${post.id}` as Route} className="inline-flex min-h-6 min-w-6 items-center px-0.5 hover:underline">
+              <Link href={`/post/${post.id}` as Route} className="inline-flex min-h-[24px] min-w-[24px] items-center px-0.5 hover:underline">
                 <time dateTime={post.createdAt}>{post.timeLabel}</time>
               </Link>
             )}
@@ -146,18 +147,14 @@ export function PostCard({
         </p>
       ) : null}
 
-      {post.images.length ? <PostImages images={post.images} priority={priority} /> : null}
+      {post.images.length ? <PostImages postId={post.id} images={post.images} priority={priority} /> : null}
       {post.event ? (readOnly ? <ReadOnlyEventBlock event={post.event} /> : <EventBlock postId={post.id} event={post.event} />) : null}
       {post.poll ? (readOnly ? <ReadOnlyPollBlock poll={post.poll} /> : <PollBlock postId={post.id} poll={post.poll} isMine={post.isMine} />) : null}
       {post.type === "invite" || post.type === "shipped" ? <VentureBlock post={post} readOnly={readOnly} /> : null}
 
       {post.link && !post.images.length ? <LinkPreview link={post.link} /> : null}
 
-      {!readOnly && post.survey ? (
-        <div className="neu-well-s p-3">
-          <SurveyStrip postId={post.id} survey={post.survey} shownAt={shownAt} qualified={qualified} publicLine={<PublicLine parts={post.publicLine} />} />
-        </div>
-      ) : post.publicLine.length ? (
+      {!readOnly && post.survey ? null : post.publicLine.length ? (
         <p className="text-body-sm text-text-secondary">
           <PublicLine parts={post.publicLine} />
         </p>
@@ -167,7 +164,7 @@ export function PostCard({
         </p>
       ) : null}
 
-      <footer className="proof-line flex-wrap justify-between gap-2 pt-3">
+      <footer className="proof-line flex-wrap gap-x-2 gap-y-1 pt-3">
         <div className="flex flex-wrap items-center gap-2 [&_[data-testid=post-share]]:border [&_[data-testid=post-share]]:border-[var(--glass-border)] [&_[data-testid=post-share]]:bg-[var(--unselected-bg)] [&_[data-testid=post-share]]:backdrop-blur-sm [&_[data-testid=post-share]]:transition-[border-color,background-color,color,transform,box-shadow] [&_[data-testid=post-share]]:duration-150 [&_[data-testid=post-share]]:hover:border-[var(--glass-border-hover)] [&_[data-testid=post-share]]:hover:bg-[image:var(--glass-bg)] [&_[data-testid=post-share]]:hover:text-[var(--signal-ink)] [&_[data-testid=post-share]]:active:scale-[0.97]">
           {!readOnly && showCommentsLink ? (
             <Link
@@ -181,13 +178,25 @@ export function PostCard({
           {!readOnly ? <ShareSheet postId={post.id} /> : null}
           <CopyLinkButton postId={post.id} />
         </div>
+        {!readOnly && post.survey ? (
+          <SurveyStrip
+            postId={post.id}
+            survey={post.survey}
+            shownAt={qualifiedAt}
+            qualified={qualified}
+            publicLine={post.publicLine.length ? <PublicLine parts={post.publicLine} /> : null}
+            className="max-sm:order-last max-sm:basis-full sm:flex-1"
+          />
+        ) : null}
         {readOnly ? null : post.isMine ? (
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="ml-auto flex flex-wrap items-center gap-1">
             {surveyed ? <InsightsButton postId={post.id} publicLine={post.publicLine} /> : null}
             {post.type !== "shipped" ? <PostMenu postId={post.id} body={post.body} canEdit={post.canEdit} onDeleted={() => setGone(true)} /> : null}
           </div>
         ) : (
-          <ViewerActions postId={post.id} authorUsername={post.author.username} authorName={post.author.name} onChange={setFolded} />
+          <div className="ml-auto">
+            <ViewerActions postId={post.id} authorUsername={post.author.username} authorName={post.author.name} onChange={setFolded} />
+          </div>
         )}
       </footer>
     </article>
@@ -300,11 +309,18 @@ function LinkPreview({ link }: { link: NonNullable<PostCardData["link"]> }) {
   );
 }
 
-function PostImages({ images, priority = false }: { images: PostCardData["images"]; priority?: boolean }) {
+/** The post's photos; each opens the viewer (scope 7) over this page, never the file itself. */
+function PostImages({ postId, images, priority = false }: { postId: string; images: PostCardData["images"]; priority?: boolean }) {
   return (
     <div className={cn("grid max-w-full gap-1 overflow-hidden rounded-md", images.length > 1 ? "grid-cols-2" : "grid-cols-1")}>
       {images.map((img, i) => (
-        <a key={img.url} href={img.url} target="_blank" rel="noopener noreferrer" className={cn("min-w-0", images.length === 3 && i === 0 && "row-span-2")}>
+        <Link
+          key={img.url}
+          href={`/post/${postId}/photo/${i + 1}` as Route}
+          scroll={false}
+          className={cn("min-w-0 cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring", images.length === 3 && i === 0 && "row-span-2")}
+          data-testid="post-photo"
+        >
           {/* eslint-disable-next-line @next/next/no-img-element -- user image from our public bucket, already sized */}
           <img
             src={img.url}
@@ -316,8 +332,8 @@ function PostImages({ images, priority = false }: { images: PostCardData["images
             decoding="async"
             className={cn("size-full max-w-full bg-bg-subtle object-cover", images.length > 1 ? "aspect-square" : "max-h-[520px]")}
           />
-          <span className="sr-only">Open image {i + 1} of {images.length}</span>
-        </a>
+          <span className="sr-only">Open photo {i + 1} of {images.length}</span>
+        </Link>
       ))}
     </div>
   );
@@ -335,7 +351,7 @@ function VentureBlock({ post, readOnly }: { post: PostCardData; readOnly: boolea
         {readOnly ? (
           <p className="text-h4">{v.title}</p>
         ) : (
-          <Link href={href} className="inline-flex min-h-6 items-center text-h4 underline-offset-4 hover:underline">
+          <Link href={href} className="inline-flex min-h-[24px] items-center text-h4 underline-offset-4 hover:underline">
             {v.title}
           </Link>
         )}
@@ -373,7 +389,7 @@ function VentureBlock({ post, readOnly }: { post: PostCardData; readOnly: boolea
         {readOnly ? (
           <p className="text-h4">{v.title}</p>
         ) : (
-          <Link href={href} className="inline-flex min-h-6 items-center text-h4 underline-offset-4 hover:underline">
+          <Link href={href} className="inline-flex min-h-[24px] items-center text-h4 underline-offset-4 hover:underline">
             {v.title}
           </Link>
         )}

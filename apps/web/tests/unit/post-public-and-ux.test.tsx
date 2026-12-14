@@ -174,7 +174,11 @@ describe("PostCard Copy link, read-only preview, UX-114 share toast, and UX-086 
       images: [{ url: "https://media.example.test/post-media/u1/img.webp", width: 800, height: 600 }],
     });
     render(<PostCard post={post} readOnly />);
-    expect(screen.getByText("Open image 1 of 1")).toBeInTheDocument();
+    expect(screen.getByText("Open photo 1 of 1")).toBeInTheDocument();
+    // The photo opens the viewer (scope 7), never the stored file in a new tab.
+    const link = screen.getByRole("link", { name: "Open photo 1 of 1" });
+    expect(link).toHaveAttribute("href", `/post/${post.id}/photo/1`);
+    expect(link).not.toHaveAttribute("target");
   });
 
   it("UX-114: ShareSheet status shows plain 'Sent to <name>' + Undo with no clock timestamp", async () => {

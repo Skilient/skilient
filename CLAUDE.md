@@ -249,3 +249,10 @@ Next.js 16 differs from older versions (`proxy.ts`, not `middleware.ts`; async `
 - Tour: `lib/tours/types.ts` (`path`, `media`, `cta`), `lib/tours/student.ts`, `lib/tours/active.ts` (running and ended flags for the tab; `html[data-tour]` hides `[data-tip-card]`), `components/tour/tour-host.tsx` (`TourHost` moves between pages and waits for anchors, `CoachMark` draws the spotlight). New anchor: add `data-tour="…"` and list it in `tests/unit/portal.test.ts`. New step: append within its page's run; the saved step is the list index.
 - E2E: `student-portal.spec.ts` (tour across pages, welcome), `chat.spec.ts` (deleted member), `onboarding.spec.ts`, `record.spec.ts` (claim card on the welcome screen).
 
+
+## Code map (December rework, part 2)
+
+- Public post: content's `PublicPost` returns the card and first three comments for a Global post, a teaser for a University one (`services/content/src/domain/public-post.ts` `isPreviewablePost`/`teaserLine`, `store/db.ts` `canPreviewPublicPost`/`publicAuthor`, `store/cards.ts` `publicPostRow`). Web: `getPublicPost` in `lib/data/posts.ts` (cached per request; the teaser's blur from `lib/images/blur.ts`), `components/posts/public-preview.tsx` (`SignUpBar`, `PublicComments`, `PostTeaser`), `generateMetadata` and `opengraph-image.tsx` in `app/(app)/post/[id]/` (`postOgImage` in `lib/og/image.tsx`); the gate's `PUBLIC_POST_PATH` lets visitors reach the post, its photos and its OG image.
+- Photo viewer: `components/posts/photo-viewer.tsx` (`Stage`; `PhotoModal`, `PhotoPage`, `ImageLightbox` for chat, venture update and event images), `components/posts/photo-view.tsx` (the server part: post, comments or public comments), routes `app/(app)/post/[id]/photo/[n]` and the `@modal` slot in `app/(app)/layout.tsx` (`@modal/(.)post/[id]/photo/[n]`, `default.tsx`, `[...catchAll]`). Post cards link each photo there (`PostImages`).
+- Survey: `components/posts/survey-strip.tsx` sits in the post card's footer and shows at `useQualifiedView`'s `qualifiedAt`.
+- E2E: `tests/e2e/public-post.spec.ts`, `survey.spec.ts`.

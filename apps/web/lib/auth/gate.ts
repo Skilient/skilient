@@ -159,9 +159,12 @@ export function isPublicPath(pathname: string): boolean {
   );
 }
 
-const PUBLIC_POST_PATH = /^\/post\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PUBLIC_POST_PATH = /^\/post\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/photo\/[1-4]|\/opengraph-image(?:-[a-z0-9]+)?)?$/i;
 
-/** Signed-out visitors may preview a single post at /post/<uuid> (read-only); signed-in gates still apply. */
+/**
+ * Signed-out visitors may preview a single post at /post/<uuid> (read-only), open its photos at /post/<uuid>/photo/<n>
+ * and fetch its link-preview card (scope 10); signed-in gates still apply.
+ */
 export function isPublicPostPath(pathname: string): boolean {
   return PUBLIC_POST_PATH.test(pathname);
 }

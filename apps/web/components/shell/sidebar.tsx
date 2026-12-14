@@ -300,7 +300,8 @@ export function Sidebar() {
             <div className={cn("mt-auto w-full border-t border-[var(--glass-border)] pt-2.5 lg:hidden", !isExpanded && "flex justify-center")}>
               <Link
                 href={profileHref}
-                aria-label={`${user.fullName}, your profile`}
+                // Collapsed, only the avatar shows; expanded, the visible name and handle name the link (WCAG 2.5.3).
+                aria-label={isExpanded ? undefined : `${user.fullName}, your profile`}
                 className={cn(
                   "group flex items-center rounded-[14px] border border-[var(--glass-border)] bg-[var(--unselected-bg)] transition-[border-color,background-color] duration-[140ms] hover:border-[var(--glass-border-hover)]",
                   isExpanded ? "w-full gap-2.5 p-2" : "size-11 justify-center p-1",
@@ -315,6 +316,7 @@ export function Sidebar() {
                         {user.username ? `@${user.username}` : "View profile"}
                       </span>
                     </div>
+                    <span className="sr-only">, your profile</span>
                     <CaretRight
                       aria-hidden
                       weight="bold"
@@ -350,7 +352,6 @@ export function Sidebar() {
             <Link
               href={profileHref}
               className="group flex min-w-0 items-center gap-2.5 rounded-[12px] p-1.5 transition-colors duration-[140ms] hover:bg-[var(--unselected-bg)]"
-              aria-label={`${user.fullName}, your profile`}
             >
               <Avatar name={user.fullName} src={user.avatarUrl} size="sm" decorative />
               <div className="min-w-0 flex-1">
@@ -361,6 +362,7 @@ export function Sidebar() {
                   {user.username ? `@${user.username}` : "View profile"}
                 </span>
               </div>
+              <span className="sr-only">, your profile</span>
               <CaretRight
                 aria-hidden
                 weight="bold"

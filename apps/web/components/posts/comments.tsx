@@ -30,11 +30,14 @@ export function Comments({
   comments,
   isPostAuthor,
   postAuthor,
+  anchorId = "comments",
 }: {
   postId: string;
   comments: CommentItem[];
   isPostAuthor: boolean;
   postAuthor?: { username: string | null; name: string | null; avatarUrl: string | null };
+  /** The section's id (`#comments` on the post page); the photo viewer, shown over that page, uses its own. */
+  anchorId?: string;
 }) {
   const top = comments.filter((c) => !c.parentId);
   const replies = (id: string) => comments.filter((c) => c.parentId === id);
@@ -83,8 +86,8 @@ export function Comments({
   );
 
   return (
-    <section id="comments" aria-labelledby="comments-heading" className="flex flex-col gap-4">
-      <h2 id="comments-heading" className="text-h4">
+    <section id={anchorId} aria-labelledby={`${anchorId}-heading`} className="flex flex-col gap-4">
+      <h2 id={`${anchorId}-heading`} className="text-h4">
         {live === 0 ? "Comments" : `${live} ${live === 1 ? "comment" : "comments"}`}
       </h2>
       <CommentForm

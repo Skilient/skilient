@@ -257,7 +257,12 @@ describe("shareable post previews (/post/<uuid>)", () => {
   });
 
   it("refuses non-UUID and sub-paths under /post when signed out", () => {
-    for (const p of ["/post", "/post/not-a-uuid", `/post/${id}/edit`, `/post/${id}-extra`, "/posts"]) {
+    expect(isPublicPostPath(`/post/${id}/photo/1`)).toBe(true);
+    expect(isPublicPostPath(`/post/${id}/photo/4`)).toBe(true);
+    expect(isPublicPostPath(`/post/${id}/opengraph-image`)).toBe(true);
+    expect(isPublicPostPath(`/post/${id}/opengraph-image-1a2b3c`)).toBe(true);
+    expect(decideRoute(at(`/post/${id}/photo/2`, { signedIn: false, state: null }))).toEqual({ type: "next" });
+    for (const p of ["/post", "/post/not-a-uuid", `/post/${id}/edit`, `/post/${id}-extra`, "/posts", `/post/${id}/photo/5`, `/post/${id}/photo/0`, `/post/${id}/photo/1/x`, `/post/${id}/opengraph-image/x`]) {
       expect(isPublicPostPath(p)).toBe(false);
       expect(decideRoute(at(p, { signedIn: false, state: null }))).toEqual({
         type: "redirect",

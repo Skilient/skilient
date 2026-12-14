@@ -48,12 +48,14 @@ export async function ensureViewRecorded(id: string): Promise<void> {
 }
 
 /**
- * Watches an element; returns when it first came on screen (ms timestamp, for the answer
- * latency) and whether it has qualified as a view.
+ * Watches an element; returns when it first came on screen, whether it has qualified as a
+ * view, and when it qualified (ms timestamps; the survey appears then and times its answer
+ * latency from that moment).
  */
 export function useQualifiedView(ref: RefObject<HTMLElement | null>, id: string, track: boolean) {
   const [shownAt, setShownAt] = useState<number | null>(null);
   const [qualified, setQualified] = useState(false);
+  const [qualifiedAt, setQualifiedAt] = useState<number | null>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el || !track || typeof IntersectionObserver === "undefined") return;
@@ -66,6 +68,7 @@ export function useQualifiedView(ref: RefObject<HTMLElement | null>, id: string,
           if (!hold) {
             hold = setTimeout(() => {
               setQualified(true);
+              setQualifiedAt((t) => t ?? performance.now());
               if (!sent.has(id)) {
                 pending.add(id);
                 schedule();
@@ -85,5 +88,5 @@ export function useQualifiedView(ref: RefObject<HTMLElement | null>, id: string,
       if (hold) clearTimeout(hold);
     };
   }, [ref, id, track]);
-  return { shownAt, qualified };
+  return { shownAt, qualified, qualifiedAt };
 }

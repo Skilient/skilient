@@ -2,7 +2,7 @@ import type { Card } from "../store/cards";
 
 /**
  * Inputs for deciding whether a post may be shown on a signed-out share preview (/post/[id]).
- * Mirrors `canViewPublicPost` in `src/store/db.ts` 1-to-1; fails closed for every non-global,
+ * Mirrors `canPreviewPublicPost` in `src/store/db.ts` (plus the audience); fails closed for every
  * moderated, hidden, venture-private, or banned/deleted-author post.
  */
 export interface PublicPostVisibilityInput {
@@ -18,8 +18,17 @@ export interface PublicPostVisibilityInput {
   author_banned_until: Date | null;
 }
 
+/**
+ * A global post that passes `isPreviewablePost` is shown in full to a signed-out visitor; a university-only post that
+ * passes it is shown as a teaser (decisions 2026-12-14, scope 10).
+ */
 export function isPubliclyViewablePost(p: PublicPostVisibilityInput, now: Date = new Date()): boolean {
-  if (p.audience !== "global") return false;
+  return p.audience === "global" && isPreviewablePost(p, now);
+}
+
+/** Every public-preview rule but the audience. Mirrors `canPreviewPublicPost` in `src/store/db.ts`. */
+export function isPreviewablePost(p: PublicPostVisibilityInput, now: Date = new Date()): boolean {
+  if (p.audience !== "global" && p.audience !== "university") return false;
   if (p.removed_at !== null) return false;
   if (p.hidden_by_university_at !== null) return false;
   if (p.stage === "held") return false;
@@ -72,4 +81,15 @@ export function sanitizePublicCard(c: Card): Card {
       : null,
     venture,
   };
+}
+
+export const TEASER_LINE_MAX = 140;
+
+/** A teaser's text: the body's first non-empty line, cut at a word boundary to at most 140 characters. */
+export function teaserLine(body: string): string {
+  const line = body.split(/\r?\n/).map((l) => l.trim()).find((l) => l.length > 0) ?? "";
+  if (line.length <= TEASER_LINE_MAX) return line;
+  const cut = line.slice(0, TEASER_LINE_MAX - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > TEASER_LINE_MAX / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }

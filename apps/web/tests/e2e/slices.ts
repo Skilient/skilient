@@ -26,6 +26,7 @@ export const SPEC_SLICES: Record<string, { slice: Slice; ported: boolean }> = {
   "posts.spec.ts": { slice: "b", ported: true },
   "comments.spec.ts": { slice: "b", ported: true },
   "survey.spec.ts": { slice: "b", ported: true },
+  "public-post.spec.ts": { slice: "b", ported: true },
   "chat.spec.ts": { slice: "b", ported: true },
   "chat-extras.spec.ts": { slice: "b", ported: true },
   "notifications.spec.ts": { slice: "b", ported: true },

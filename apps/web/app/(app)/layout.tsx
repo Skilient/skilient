@@ -21,9 +21,9 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
  * Signed-in area. proxy.ts has already gated the request; this seeds identity from the
  * server (getUser()) for useCurrentUser(). Keyed by user id so another account never
  * inherits client state. AppShell is the five-area student shell (phase 6). A suspended account
- * sees a banner on every page (phase 11).
+ * sees a banner on every page (phase 11). `modal` is the photo viewer opened over the current page (scope 7).
  */
-export default async function AppLayout({ children }: LayoutProps<"/">) {
+export default async function AppLayout({ children, modal }: LayoutProps<"/">) {
   const user = await getCurrentUser();
   if (user) {
     // Last-active time (at most one write an hour) decides who gets the daily digest.
@@ -46,6 +46,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         {restriction ? <RestrictionBanner restriction={restriction} /> : null}
         {children}
       </AppShell>
+      {modal}
       <UpgradeSheetHost />
       <AnalyticsIdentity />
       <ServiceWorkerRegistrar />

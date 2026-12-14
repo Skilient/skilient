@@ -158,7 +158,7 @@ describe("Wave 2C responsive & polish UX checks", () => {
     expect(card.className).toContain("glass-panel");
     expect(within(card).getByTestId("current-user-name")).toHaveTextContent("Ayesha Khan");
     expect(within(card).getByText("@ayesha")).toBeInTheDocument();
-    expect(within(card).getByRole("link", { name: "Ayesha Khan, your profile" })).toHaveAttribute("href", "/profile/ayesha");
+    expect(within(card).getByRole("link", { name: /^Ayesha Khan\s*@ayesha\s*, your profile$/ })).toHaveAttribute("href", "/profile/ayesha");
     expect(within(card).getByRole("button", { name: "Sign out" })).toBeInTheDocument();
   });
 

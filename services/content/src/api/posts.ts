@@ -18,13 +18,13 @@ import {
 import { callOf, GLOBAL_FEED } from "@skilient/platform";
 import { z } from "zod";
 import type { ApiDeps } from "../deps";
-import { sanitizePublicCard } from "../domain/public-post";
+import { sanitizePublicCard, teaserLine } from "../domain/public-post";
 import { cardRows, cards, publicPostRow } from "../store/cards";
 import { canViewPost } from "../store/db";
 import { urlHash } from "../domain/links/url";
 import { queuePreview } from "../store/links";
 import { createPost, deletePost, editPost, listPosts, pinnedAnnouncement, rsvpEvent, votePoll } from "../store/posts";
-import { cardMessage, Ids, meOf, onward, OptionalUuid, parse, restrictedOf, Uuid, write } from "./util";
+import { cardMessage, Ids, iso, meOf, onward, OptionalUuid, parse, restrictedOf, Uuid, write } from "./util";
 
 const NewPost = z.object({
   type: z.string().max(20),
@@ -105,15 +105,44 @@ export function postsApi(deps: ApiDeps): Partial<ServiceImpl<typeof ContentServi
       const r = parse(z.object({ postId: Uuid }), req);
       const c = await deps.config();
       const row = await publicPostRow(sql, r.postId, c["survey.public_min"]);
-      if (!row) return { publicLine: [] };
-      const [card] = await cards(deps, [row.card], null, onward(ctx));
-      if (!card) return { publicLine: [] };
-      const sanitized = sanitizePublicCard(card);
+      if (!row) return { publicLine: [], comments: [] };
+      // One people call names the author and the commenters.
+      const names = deps.people.cards([...new Set([row.card.author_id, ...row.comments.map((x) => x.author_id)])], onward(ctx));
+      if (row.card.audience !== "global") {
+        // A university-only post: a teaser (scope 10), never the full text or an image path for the browser.
+        const author = (await names).get(row.card.author_id);
+        const [first] = row.card.media;
+        return {
+          publicLine: [],
+          comments: [],
+          teaser: {
+            id: row.card.id,
+            type: row.card.type,
+            createdAt: iso(row.card.created_at),
+            authorName: author?.fullName ?? "",
+            authorAvatarPath: row.card.author_visible ? (author?.avatarPath ?? "") : "",
+            universityId: row.university_id ?? "",
+            firstLine: teaserLine(row.card.body),
+            imagePath: first?.path ?? "",
+            imageWidth: first?.width ?? 0,
+            imageHeight: first?.height ?? 0,
+            imageCount: row.card.media.length,
+            commentCount: row.card.comment_count,
+          },
+        };
+      }
+      const [card] = await cards(deps, [row.card], null, onward(ctx), names);
+      if (!card) return { publicLine: [], comments: [] };
+      const people = await names;
       return {
-        card: cardMessage(sanitized),
+        card: cardMessage(sanitizePublicCard(card)),
         publicLine: Object.entries(row.public_line)
           .sort(([a], [b]) => a.localeCompare(b))
           .map(([dimension, v]) => ({ dimension, count: v.count, phrase: v.phrase })),
+        comments: row.comments.map((x) => {
+          const a = people.get(x.author_id);
+          return { id: x.id, body: x.body, createdAt: iso(x.created_at), authorName: a?.fullName ?? "", authorAvatarPath: x.author_visible ? (a?.avatarPath ?? "") : "" };
+        }),
       };
     },
     async listPosts(req, ctx) {

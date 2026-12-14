@@ -57,6 +57,10 @@ export const SWEEP: SweepRoute[] = [
     (tail): SweepRoute => ({ route: `/ventures/[id]${tail}`, role: "student", params: { id: "venture" } }),
   ),
   { route: "/post/[id]", role: "student", params: { id: "post" } },
+  // Signed out: the sweep's post is for one university, so a visitor gets the teaser and the sign-up bar.
+  { route: "/post/[id]", role: "visitor", params: { id: "post" } },
+  // The photo viewer's own page (opened from a link or a reload; from the feed it opens as a modal over it).
+  { route: "/post/[id]/photo/[n]", role: "student", params: { id: "post", n: "=1" } },
   { route: "/u/[slug]/[[...page]]", role: "student", params: { slug: "uniSlug" } },
   ...r("recruiter", [
     "/recruit", "/recruit/analytics", "/recruit/candidates/[id]", "/recruit/competitions", "/recruit/competitions/new",

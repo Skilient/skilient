@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPubliclyViewablePost, sanitizePublicCard, type PublicPostVisibilityInput } from "../../src/domain/public-post";
+import { isPreviewablePost, isPubliclyViewablePost, sanitizePublicCard, TEASER_LINE_MAX, teaserLine, type PublicPostVisibilityInput } from "../../src/domain/public-post";
 import type { Card } from "../../src/store/cards";
 
 const now = new Date("2026-12-06T12:00:00Z");
@@ -50,6 +50,43 @@ describe("isPubliclyViewablePost", () => {
     expect(isPubliclyViewablePost(base({ author_exists: false }), now)).toBe(false);
     expect(isPubliclyViewablePost(base({ author_status: "deleting" }), now)).toBe(false);
     expect(isPubliclyViewablePost(base({ author_banned_until: new Date("2026-12-07T00:00:00Z") }), now)).toBe(false);
+  });
+});
+
+describe("isPreviewablePost (the teaser for university-only posts)", () => {
+  it("previews university-only posts that pass every other rule", () => {
+    expect(isPreviewablePost(base({ audience: "university" }), now)).toBe(true);
+    expect(isPubliclyViewablePost(base({ audience: "university" }), now)).toBe(false);
+  });
+
+  it("applies the moderation, venture and author rules to teasers too", () => {
+    for (const over of [
+      { stage: "held" },
+      { removed_at: new Date("2026-12-06T10:00:00Z") },
+      { hidden_by_university_at: new Date("2026-12-06T10:00:00Z") },
+      { venture_id: "v1", venture_visibility: "university" },
+      { author_deleted: true },
+      { author_status: "deleting" },
+      { author_banned_until: new Date("2026-12-07T00:00:00Z") },
+    ] as Partial<PublicPostVisibilityInput>[])
+      expect(isPreviewablePost(base({ audience: "university", ...over }), now)).toBe(false);
+    expect(isPreviewablePost(base({ audience: "friends" }), now)).toBe(false);
+  });
+});
+
+describe("teaserLine", () => {
+  it("keeps only the first non-empty line", () => {
+    expect(teaserLine("\n  Hackathon this Friday  \nSecond line with details")).toBe("Hackathon this Friday");
+    expect(teaserLine("")).toBe("");
+  });
+
+  it("cuts a long line at a word boundary with an ellipsis", () => {
+    const long = "word ".repeat(60).trim();
+    const t = teaserLine(long);
+    expect(t.length).toBeLessThanOrEqual(TEASER_LINE_MAX);
+    expect(t.endsWith("word…")).toBe(true);
+    const noSpaces = "x".repeat(300);
+    expect(teaserLine(noSpaces)).toBe(`${"x".repeat(TEASER_LINE_MAX - 1)}…`);
   });
 });
 

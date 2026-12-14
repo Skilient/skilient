@@ -60,6 +60,7 @@ vi.mock("@/components/shell/nav-badges", () => ({
 vi.mock("@/components/shell/sidebar", () => ({
   Sidebar: () => (
     <aside>
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a plain link on purpose: the test drives a full-page navigation */}
       <a href="/feed">Home</a>
     </aside>
   ),
@@ -310,12 +311,12 @@ describe("UX-122: Command menu shortcut label matches visible hint", () => {
 
     expect(commandShortcutMeta(false)).toEqual({
       hint: "Ctrl K",
-      ariaLabel: "Search or jump to… (Ctrl K)",
+      ariaLabel: "Search or jump to… Ctrl K",
       keyShortcut: "Control+K",
     });
     expect(commandShortcutMeta(true)).toEqual({
       hint: "⌘K",
-      ariaLabel: "Search or jump to… (⌘K)",
+      ariaLabel: "Search or jump to… ⌘K",
       keyShortcut: "Meta+K",
     });
     expect(commandShortcutMeta(null)).toEqual({
@@ -334,7 +335,7 @@ describe("UX-122: Command menu shortcut label matches visible hint", () => {
     try {
       const { unmount } = render(<CommandMenu items={[]} />);
       const trigger = screen.getByTestId("command-trigger");
-      expect(trigger).toHaveAttribute("aria-label", "Search or jump to… (Ctrl K)");
+      expect(trigger).toHaveAttribute("aria-label", "Search or jump to… Ctrl K");
       expect(trigger).toHaveAttribute("aria-keyshortcuts", "Control+K");
       expect(trigger.querySelector("kbd")?.textContent).toBe("Ctrl K");
       expect(trigger.textContent).not.toContain("⌘K");
@@ -343,7 +344,7 @@ describe("UX-122: Command menu shortcut label matches visible hint", () => {
       Object.defineProperty(Navigator.prototype, "platform", { configurable: true, get: () => "MacIntel" });
       render(<CommandMenu items={[]} />);
       const macTrigger = screen.getByTestId("command-trigger");
-      expect(macTrigger).toHaveAttribute("aria-label", "Search or jump to… (⌘K)");
+      expect(macTrigger).toHaveAttribute("aria-label", "Search or jump to… ⌘K");
       expect(macTrigger).toHaveAttribute("aria-keyshortcuts", "Meta+K");
       expect(macTrigger.querySelector("kbd")?.textContent).toBe("⌘K");
     } finally {

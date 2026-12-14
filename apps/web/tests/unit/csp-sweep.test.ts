@@ -7,7 +7,10 @@ function pages(dir: string): string[] {
   const out: string[] = [];
   for (const name of readdirSync(dir)) {
     const full = join(dir, name);
-    if (statSync(full).isDirectory()) out.push(...pages(full));
+    // A parallel-route slot (@modal) only renders inside other pages, never at a URL of its own.
+    if (statSync(full).isDirectory()) {
+      if (!name.startsWith("@")) out.push(...pages(full));
+    }
     else if (name === "page.tsx") out.push(full);
   }
   return out;

@@ -1,50 +1,59 @@
 import { EyeSlash } from "@phosphor-icons/react/dist/ssr";
-import type { Metadata, Route } from "next";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Comments } from "@/components/posts/comments";
 import { PostCard } from "@/components/posts/post-card";
+import { PostTeaser, PublicComments, SignUpBar } from "@/components/posts/public-preview";
 import { Button, EmptyState } from "@/components/ui";
 import { getComments, getPost, getPublicPost } from "@/lib/data/posts";
 import { viewerClaims } from "@/lib/services/server";
 
-export const metadata: Metadata = { title: "Post" };
+/** Shown in link previews (WhatsApp, Instagram): what a signed-out visitor may see, never more (scope 10). */
+export async function generateMetadata({ params }: PageProps<"/post/[id]">): Promise<Metadata> {
+  const { id } = await params;
+  if (await viewerClaims()) return { title: "Post" };
+  const view = await getPublicPost(id).catch(() => null);
+  if (!view) return { title: "Post" };
+  if (view.kind === "teaser") {
+    const t = view.teaser;
+    const title = `A post for ${t.universityName ? `${t.universityName} students` : "university students"}`;
+    return { title, description: t.firstLine || undefined, openGraph: { title, description: t.firstLine || undefined, type: "article", siteName: "Skilient" } };
+  }
+  const title = `${view.post.society?.name ?? view.post.author.name} on Skilient`;
+  const description = excerpt(view.post.body, 160);
+  return { title, description, openGraph: { title, description, type: "article", siteName: "Skilient" }, twitter: { card: "summary_large_image", title, description } };
+}
 
-/** /post/[id] (screen spec 3.3): full post for signed-in users, or a read-only preview with sign-up CTA when signed out. */
+const excerpt = (text: string, max: number) => {
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length <= max ? flat : `${flat.slice(0, max - 1).replace(/\s+\S*$/, "")}…`;
+};
+
+/**
+ * /post/[id] (screen spec 3.3): the full post for signed-in users. Signed out (scope 10): a global post in full with
+ * its first three comments, a university-only post as a teaser, and the sign-up bar along the bottom.
+ */
 export default async function PostPage({ params }: PageProps<"/post/[id]">) {
   const { id } = await params;
   const claims = await viewerClaims();
 
   if (!claims) {
-    const post = await getPublicPost(id);
-    if (!post) notFound();
-    const next = encodeURIComponent(`/post/${post.id}`);
+    const view = await getPublicPost(id);
+    if (!view) notFound();
+    const next = `/post/${id}`;
     return (
-      <main id="main-content" tabIndex={-1} className="mx-auto flex max-w-[680px] flex-col gap-5 px-[var(--page-gutter)] py-8">
+      <main id="main-content" tabIndex={-1} className="mx-auto flex max-w-[680px] flex-col gap-5 px-[var(--page-gutter)] pt-8 pb-44 sm:pb-32">
         <h1 className="sr-only">Post preview</h1>
-        <PostCard post={post} showCommentsLink={false} readOnly />
-        <section
-          aria-labelledby="public-post-cta-heading"
-          className="neu-card flex flex-col gap-4 p-5 sm:p-6"
-          data-testid="public-post-cta"
-        >
-          <div className="flex flex-col gap-1">
-            <h2 id="public-post-cta-heading" className="text-h3 font-semibold">
-              Join Skilient to take part
-            </h2>
-            <p className="text-body-sm text-text-secondary">
-              Sign up with your Pakistani university email to comment, vote in polls, RSVP to events, and see your campus feed.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <Button asChild size="lg">
-              <Link href={`/signup?next=${next}` as Route}>Create an account</Link>
-            </Button>
-            <Button asChild variant="secondary" size="lg">
-              <Link href={`/signin?next=${next}` as Route}>Sign in</Link>
-            </Button>
-          </div>
-        </section>
+        {view.kind === "post" ? (
+          <>
+            <PostCard post={view.post} showCommentsLink={false} readOnly />
+            <PublicComments comments={view.comments} total={view.post.commentCount} next={next} />
+          </>
+        ) : (
+          <PostTeaser teaser={view.teaser} />
+        )}
+        <SignUpBar next={next} />
       </main>
     );
   }

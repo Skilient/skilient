@@ -58,6 +58,7 @@ describe("ProfileSettingsForm unsaved changes guard (UX-049)", () => {
   it("warns via ConfirmDialog and beforeunload when navigating away with unsaved edits", () => {
     render(
       <UnsavedChangesProvider showBanner={false}>
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a plain link on purpose: the test drives a full-page navigation */}
         <a href="/settings">Settings</a>
         <ProfileSettingsForm values={BASE_VALUES} universityName="NUST" avatarUrl={null} coverUrl={null} />
       </UnsavedChangesProvider>,
@@ -101,6 +102,7 @@ describe("ProfileSettingsForm unsaved changes guard (UX-049)", () => {
 
     render(
       <UnsavedChangesProvider showBanner={false}>
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a plain link on purpose: the test drives a full-page navigation */}
         <a href="/settings">Settings</a>
         <ProfileSettingsForm values={BASE_VALUES} universityName="NUST" avatarUrl={null} coverUrl={null} />
       </UnsavedChangesProvider>,

@@ -22,6 +22,7 @@ describe("UnsavedChangesProvider (UX-018)", () => {
     render(
       <UnsavedChangesProvider>
         <SectionForm name="Details" />
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a plain link on purpose: the test drives a full-page navigation */}
         <a href="/feed">Leave link</a>
       </UnsavedChangesProvider>,
     );

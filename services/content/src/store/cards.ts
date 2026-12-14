@@ -1,6 +1,6 @@
 import type { ApiDeps, PersonCard } from "../deps";
 import { refused } from "../refusals";
-import { canViewPost, canViewProfile, canViewPublicPost, notBlocked, type Db } from "./db";
+import { canPreviewPublicPost, canViewPost, canViewProfile, notBlocked, publicAuthor, type Db } from "./db";
 
 /**
  * `post_cards(ids)`: everything a card needs, for the ids given, in their order, skipping any the reader can't
@@ -83,17 +83,31 @@ export async function cardRows(db: Db, me: string | null, ids: readonly string[]
      order by ids.ord`;
 }
 
+export interface PublicComment {
+  id: string;
+  body: string;
+  created_at: string;
+  author_id: string;
+  author_visible: boolean;
+}
+
 export interface PublicPostRow {
   card: CardRow;
+  university_id: string | null;
   public_line: Record<string, { count: number; phrase: string }>;
+  /** A global post's first three top-level comments (pinned first, then oldest); none for a university-only post. */
+  comments: PublicComment[];
 }
 
 /**
  * Single-query read for `PublicPost` (signed-out preview). Returns null when the post does not exist or fails
- * `canViewPublicPost`. Never assigns survey questions or reads viewer-specific state.
+ * `canPreviewPublicPost`; the caller shows a university-only post only as a teaser. Never assigns survey questions or
+ * reads viewer-specific state.
  */
 export async function publicPostRow(db: Db, postId: string, publicMin: number): Promise<PublicPostRow | null> {
-  const [row] = await db<(CardRow & { public_line: Record<string, { count: number; phrase: string }> })[]>`
+  const [row] = await db<
+    (CardRow & { university_id: string | null; public_line: Record<string, { count: number; phrase: string }>; comments: PublicComment[] })[]
+  >`
     select p.id::text, p.type, p.audience, p.body, p.created_at, p.edited_at, p.pinned_until, p.stage, p.author_id::text,
            exists (select 1 from content.members t where t.user_id = p.author_id and t.visibility = 'global') as author_visible,
            false as is_mine,
@@ -128,14 +142,26 @@ export async function publicPostRow(db: Db, postId: string, publicMin: number): 
              where p.link_url is not null and lp.url_hash = encode(sha256(convert_to(p.link_url, 'UTF8')), 'hex') and lp.status = 'ok') as link,
            false as author_muted,
            p.society_id::text,
+           p.university_id::text,
            coalesce((select jsonb_object_agg(d.dimension, jsonb_build_object('count', sc.ticks, 'phrase', d.public_phrase))
                        from content.post_survey_counts sc join content.survey_dimensions d on d.dimension = sc.dimension
-                      where sc.post_id = p.id and d.public and sc.ticks >= ${publicMin}), '{}'::jsonb) as public_line
+                      where p.audience = 'global' and sc.post_id = p.id and d.public and sc.ticks >= ${publicMin}), '{}'::jsonb) as public_line,
+           coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'body', x.body, 'created_at', x.created_at,
+                                                         'author_id', x.author_id, 'author_visible', x.author_visible) order by x.ord)
+                       from (select c.id::text, c.body, c.created_at, c.author_id::text,
+                                    exists (select 1 from content.members t where t.user_id = c.author_id and t.visibility = 'global') as author_visible,
+                                    row_number() over (order by c.pinned desc, c.created_at, c.id) as ord
+                               from content.post_comments c
+                              where p.audience = 'global' and c.post_id = p.id and c.parent_id is null
+                                and c.deleted_at is null and c.hidden_by_university_at is null
+                                and ${publicAuthor(db, "c.author_id")}
+                              order by c.pinned desc, c.created_at, c.id
+                              limit 3) x), '[]'::jsonb) as comments
       from content.posts p
-     where p.id = ${postId}::uuid and ${canViewPublicPost(db)}`;
+     where p.id = ${postId}::uuid and ${canPreviewPublicPost(db)}`;
   if (!row) return null;
-  const { public_line, ...card } = row;
-  return { card, public_line };
+  const { public_line, comments, university_id, ...card } = row;
+  return { card, university_id, public_line, comments };
 }
 
 export interface Card extends CardRow {

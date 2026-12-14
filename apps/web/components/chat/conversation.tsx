@@ -46,6 +46,7 @@ import { PushOffer } from "@/components/pwa/push-offer";
 import { loadSharedPreviews } from "@/lib/actions/community";
 import { signal, subscribe } from "@/lib/realtime/client";
 import { cn } from "@/lib/cn";
+import { ImageLightbox } from "@/components/posts/photo-viewer";
 
 type Status = "sent" | "sending" | "failed";
 type ReplyTarget = NonNullable<ChatMessage["replyTo"]>;
@@ -685,8 +686,10 @@ function MessageBubble({
           </button>
         ) : null}
         {m.imageUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element -- signed URL from our private bucket, already sized
-          <img src={m.imageUrl} alt="" width={m.imageWidth ?? undefined} height={m.imageHeight ?? undefined} className="mb-1 max-h-72 max-w-full w-auto rounded-md object-contain" />
+          <ImageLightbox images={[{ url: m.imageUrl, width: m.imageWidth ?? 0, height: m.imageHeight ?? 0 }]} title="Photo in this chat" className="mb-1 w-fit">
+            {/* eslint-disable-next-line @next/next/no-img-element -- signed URL from our private bucket, already sized */}
+            <img src={m.imageUrl} alt="" width={m.imageWidth ?? undefined} height={m.imageHeight ?? undefined} className="max-h-72 max-w-full w-auto rounded-md object-contain" />
+          </ImageLightbox>
         ) : null}
         {editing ? (
           <form method="post"

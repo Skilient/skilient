@@ -1788,6 +1788,9 @@ tables:
     key_columns:
       - student_id
     reversible: true
+    dropped_columns:
+      checked_skills: The "has passed a code check" talent filter was retired with code checks after the cutover
+        (docs/scope-2026-12-rework.md, section 3); dropped by market migration 0005_retire_code_check_filter.sql.
   - source: public.task_attempts
     status: dropped
     reason: Proof tasks retired after the cutover (docs/scope-2026-12-rework.md, section 3); dropped by work migration

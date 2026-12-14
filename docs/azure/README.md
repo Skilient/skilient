@@ -16,5 +16,6 @@ Related:
 - Product spec (unchanged by this move): [`../prd/README.md`](../prd/README.md)
 - Decisions, dated: [`../decisions.md`](../decisions.md). The entries from 2026-11-22 record the answers behind this PRD.
 - Supabase-era build plan, checklists and code map, kept as history only: [`../archive/supabase-era/`](../archive/supabase-era/)
+- Deleting the faculty accounts in production (December 2026 rework, part 1; on Ahmed's go): [`faculty-accounts-deletion.md`](faculty-accounts-deletion.md)
 
 Status (2026-12-06): W0–W14 complete and **production is live on Azure** (`https://skilient.com`, `https://realtime.skilient.com`) behind Cloudflare Proxy with origin IP lockdown, ACS email + Event Grid delivery webhook, and the Supabase data/storage cutover verified; see `deploy-status.md` and `cutover-status.md`.

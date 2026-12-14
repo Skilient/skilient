@@ -4,7 +4,7 @@ import { SWEEP, sweepPath, type SweepFixtures, type SweepRole } from "./sweep-ro
 import { ContentService } from "@skilient/contracts/content/v1/content_pb";
 import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
 import { WorkService } from "@skilient/contracts/work/v1/work_pb";
-import { client, createStudent, hasBackend, signInWithPassword, watchConsole, type TestStudent } from "./support";
+import { client, createStudent, hasBackend, signInWithPassword, type TestStudent, pickScheme, watchConsole } from "./support";
 
 /**
  * Phase 14 "New look" (decisions 2026-11-02, "How the app looks"): the shell (two-tier sidebar,
@@ -30,7 +30,9 @@ async function axeSweep(browser: Browser, who: TestStudent | null, role: SweepRo
   const failures: string[] = [];
   {
     // Less motion: every screen is measured in its end state (the welcome film would otherwise be mid-way).
-    const page = await (await browser.newContext({ colorScheme, reducedMotion: "reduce" })).newPage();
+    const context = await browser.newContext({ colorScheme, reducedMotion: "reduce" });
+    await pickScheme(context, colorScheme);
+    const page = await context.newPage();
     if (who) await signInWithPassword(page, who.email, who.password);
     for (const entry of SWEEP.filter((s) => s.role === role)) {
       const path = sweepPath(entry, fixtures);

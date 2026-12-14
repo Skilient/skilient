@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { randomBytes } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { BillingService } from "@skilient/contracts/billing/v1/billing_pb";
-import { client, createStudent, hasBackend, signInWithPassword, watchConsole } from "./support";
+import { client, createStudent, hasBackend, signInWithPassword, pickScheme, watchConsole } from "./support";
 import { sql as stackSql } from "@skilient/e2e-stack/fixtures";
 
 /**
@@ -15,7 +15,7 @@ const RULES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 async function axeBothThemes(page: Page, label: string) {
   for (const scheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
+    await pickScheme(page, scheme);
     await page.reload();
     await expect(page.locator("html")).toHaveClass(new RegExp(scheme));
     const results = await new AxeBuilder({ page }).withTags(RULES).analyze();

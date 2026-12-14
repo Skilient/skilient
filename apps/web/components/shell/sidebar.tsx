@@ -304,7 +304,7 @@ export function Sidebar() {
                 aria-label={isExpanded ? undefined : `${user.fullName}, your profile`}
                 className={cn(
                   "group flex items-center rounded-[14px] border border-[var(--glass-border)] bg-[var(--unselected-bg)] transition-[border-color,background-color] duration-[140ms] hover:border-[var(--glass-border-hover)]",
-                  isExpanded ? "w-full gap-2.5 p-2" : "size-11 justify-center p-1",
+                  isExpanded ? "w-full gap-2.5 p-2" : "size-[44px] justify-center p-1",
                 )}
               >
                 <Avatar name={user.fullName} src={user.avatarUrl} size="sm" decorative />

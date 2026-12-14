@@ -52,7 +52,7 @@ export function AddByUsername() {
           placeholder="@username"
           aria-invalid={message?.tone === "error" || undefined}
           aria-describedby={message ? `${id}-msg` : undefined}
-          className="h-11 min-w-0 flex-1"
+          className="h-[44px] min-w-0 flex-1"
         />
         <Button type="submit" loading={busy} loadingText="Sending…">
           Send request

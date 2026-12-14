@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { roleSession } from "./sweep-fixtures";
 import { SWEEP, sweepPath, type SweepFixtures, type SweepRole } from "./sweep-routes";
-import { hasBackend } from "./support";
+import { hasBackend, pickScheme } from "./support";
 
 /**
  * Design gates, the automated part (screen-spec §1, Gate B craft floor; phase 13, docs/design-gates.md).
@@ -31,6 +31,7 @@ async function gate(page: Page, path: string, theme: "light" | "dark", width: nu
   const out: string[] = [];
   const where = `${path} (${width}px ${theme})`;
   await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+  await pickScheme(page, theme);
   await page.goto(path, { waitUntil: "load" });
   await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => undefined);
 

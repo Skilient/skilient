@@ -16,7 +16,7 @@ export function ProgressChip({ tier, next, todo, children }: { tier: Tier | null
       <DialogTrigger asChild>
         <button
           type="button"
-          className="neu-tile flex min-h-11 w-full min-w-0 items-center gap-2.5 px-3 py-1.5 text-left transition-shadow duration-[140ms] ease-out active:shadow-[var(--pressed)] sm:min-h-14 sm:gap-3 sm:px-4 sm:py-2"
+          className="neu-tile flex min-h-[44px] w-full min-w-0 items-center gap-2.5 px-3 py-1.5 text-left transition-shadow duration-[140ms] ease-out active:shadow-[var(--pressed)] sm:min-h-14 sm:gap-3 sm:px-4 sm:py-2"
           data-tour="progress"
           data-testid="progress-chip"
         >

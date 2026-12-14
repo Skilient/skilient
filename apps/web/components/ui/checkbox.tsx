@@ -11,7 +11,7 @@ export const Checkbox = forwardRef<HTMLButtonElement, ComponentPropsWithoutRef<t
     <CheckboxPrimitive.Root
       ref={ref}
       className={cn(
-        "peer relative inline-flex size-6 shrink-0 items-center justify-center rounded-[7px] border border-[var(--control-border)] bg-bg-surface shadow-[var(--pressed-s)]",
+        "peer relative inline-flex size-[24px] shrink-0 items-center justify-center rounded-[7px] border border-[var(--control-border)] bg-bg-surface shadow-[var(--pressed-s)]",
         "transition-[box-shadow,background-color] duration-[140ms] ease-out",
         "data-[state=checked]:bg-accent data-[state=checked]:text-text-on-accent data-[state=checked]:shadow-[var(--raised-s)]",
         "data-[state=indeterminate]:bg-accent data-[state=indeterminate]:text-text-on-accent data-[state=indeterminate]:shadow-[var(--raised-s)]",

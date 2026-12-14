@@ -31,7 +31,7 @@ export function TierFinish({ tier, name, size = "md", className }: { tier: Tier;
       className={cn(
         "tier-finish inline-flex items-center gap-1.5 rounded-[var(--r-tag)] font-semibold text-[#1b1b19]",
         `tier-finish-${tier}`,
-        size === "sm" ? "min-h-6 px-2 py-0.5 text-[0.75rem]" : "min-h-8 px-3 py-1 text-[0.8125rem]",
+        size === "sm" ? "min-h-[24px] px-2 py-0.5 text-[0.75rem]" : "min-h-8 px-3 py-1 text-[0.8125rem]",
         className,
       )}
     >

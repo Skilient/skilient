@@ -121,7 +121,7 @@ export function CommandMenu({
         aria-label={shortcut.ariaLabel}
         aria-keyshortcuts={shortcut.keyShortcut}
         className={cn(
-          "neu-well flex min-h-11 w-full min-w-0 items-center gap-2 rounded-full px-4 py-1.5 text-left text-body text-text-secondary",
+          "neu-well flex min-h-[44px] w-full min-w-0 items-center gap-2 rounded-full px-4 py-1.5 text-left text-body text-text-secondary",
           "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
           className,
         )}

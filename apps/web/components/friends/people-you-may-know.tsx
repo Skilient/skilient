@@ -115,7 +115,7 @@ export function PeopleYouMayKnow({
               </div>
               <button
                 type="button"
-                className="neu-icon-btn size-11 shrink-0 text-text-secondary hover:text-text-primary"
+                className="neu-icon-btn size-[44px] shrink-0 text-text-secondary hover:text-text-primary"
                 aria-label={`Dismiss ${p.name}`}
                 data-testid="pymk-dismiss"
                 onClick={() => dismiss(p)}

@@ -50,7 +50,7 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
                 href={(t.key === "received" ? "/requests" : `/requests?tab=${t.key}`) as Route}
                 aria-current={tab === t.key ? "page" : undefined}
                 className={cn(
-                  "inline-flex h-11 items-center gap-2 border-b-2 px-3 text-body font-semibold whitespace-nowrap",
+                  "inline-flex h-[44px] items-center gap-2 border-b-2 px-3 text-body font-semibold whitespace-nowrap",
                   tab === t.key ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary",
                 )}
               >

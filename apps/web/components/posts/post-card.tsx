@@ -169,7 +169,7 @@ export function PostCard({
           {!readOnly && showCommentsLink ? (
             <Link
               href={`/post/${post.id}#comments` as Route}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--glass-border)] bg-[var(--unselected-bg)] px-4 text-body-sm font-semibold text-text-primary backdrop-blur-sm transition-[border-color,background-color,color,transform,box-shadow] duration-150 hover:border-[var(--glass-border-hover)] hover:bg-[image:var(--glass-bg)] hover:text-[var(--signal-ink)] active:scale-[0.97] active:shadow-[var(--pressed-s)]"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--glass-border)] bg-[var(--unselected-bg)] px-4 text-body-sm font-semibold text-text-primary backdrop-blur-sm transition-[border-color,background-color,color,transform,box-shadow] duration-150 hover:border-[var(--glass-border-hover)] hover:bg-[image:var(--glass-bg)] hover:text-[var(--signal-ink)] active:scale-[0.97] active:shadow-[var(--pressed-s)]"
             >
               <ChatCircle aria-hidden weight="bold" className="size-4" />
               {post.commentCount === 0 ? "Comment" : `${post.commentCount} ${post.commentCount === 1 ? "comment" : "comments"}`}
@@ -223,7 +223,7 @@ function CopyLinkButton({ postId }: { postId: string }) {
     <button
       type="button"
       onClick={copy}
-      className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--glass-border)] bg-[var(--unselected-bg)] px-4 text-body-sm font-semibold text-text-primary backdrop-blur-sm transition-[border-color,background-color,color,transform,box-shadow] duration-150 hover:border-[var(--glass-border-hover)] hover:bg-[image:var(--glass-bg)] hover:text-[var(--signal-ink)] active:scale-[0.97] active:shadow-[var(--pressed-s)]"
+      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--glass-border)] bg-[var(--unselected-bg)] px-4 text-body-sm font-semibold text-text-primary backdrop-blur-sm transition-[border-color,background-color,color,transform,box-shadow] duration-150 hover:border-[var(--glass-border-hover)] hover:bg-[image:var(--glass-bg)] hover:text-[var(--signal-ink)] active:scale-[0.97] active:shadow-[var(--pressed-s)]"
       data-testid="post-copy-link"
     >
       <LinkSimple aria-hidden weight="bold" className="size-4" />

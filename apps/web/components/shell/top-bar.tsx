@@ -49,7 +49,7 @@ function AccountMenu() {
         aria-label="Account menu"
         title={user.fullName}
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex size-11 items-center justify-center rounded-full border border-transparent transition-[border-color,background-color,box-shadow] duration-[140ms] ease-out hover:border-[var(--glass-border-hover)] hover:bg-[var(--unselected-bg)] hover:shadow-[var(--glass-shadow)]"
+        className="inline-flex size-[44px] items-center justify-center rounded-full border border-transparent transition-[border-color,background-color,box-shadow] duration-[140ms] ease-out hover:border-[var(--glass-border-hover)] hover:bg-[var(--unselected-bg)] hover:shadow-[var(--glass-shadow)]"
         data-testid="account-menu"
         data-tour="account-menu"
       >
@@ -63,25 +63,25 @@ function AccountMenu() {
           <p className="truncate px-3 pt-2 pb-1 text-body font-semibold text-text-primary">{user.fullName}</p>
           <Link
             href={(user.username ? `/profile/${user.username}` : "/me") as Route}
-            className="flex min-h-11 items-center gap-2 rounded-[10px] border border-transparent px-3 text-text-primary transition-colors duration-[140ms] hover:border-[var(--glass-border)] hover:bg-[var(--unselected-bg)]"
+            className="flex min-h-[44px] items-center gap-2 rounded-[10px] border border-transparent px-3 text-text-primary transition-colors duration-[140ms] hover:border-[var(--glass-border)] hover:bg-[var(--unselected-bg)]"
           >
             <User aria-hidden weight="bold" className="size-5" /> Your profile
           </Link>
           <Link
             href="/settings/privacy"
-            className="flex min-h-11 items-center gap-2 rounded-[10px] border border-transparent px-3 text-text-primary transition-colors duration-[140ms] hover:border-[var(--glass-border)] hover:bg-[var(--unselected-bg)]"
+            className="flex min-h-[44px] items-center gap-2 rounded-[10px] border border-transparent px-3 text-text-primary transition-colors duration-[140ms] hover:border-[var(--glass-border)] hover:bg-[var(--unselected-bg)]"
           >
             <EyeSlash aria-hidden weight="bold" className="size-5" /> Privacy
           </Link>
           <Link
             href="/settings"
-            className="flex min-h-11 items-center gap-2 rounded-[10px] border border-transparent px-3 text-text-primary transition-colors duration-[140ms] hover:border-[var(--glass-border)] hover:bg-[var(--unselected-bg)]"
+            className="flex min-h-[44px] items-center gap-2 rounded-[10px] border border-transparent px-3 text-text-primary transition-colors duration-[140ms] hover:border-[var(--glass-border)] hover:bg-[var(--unselected-bg)]"
           >
             <Gear aria-hidden weight="bold" className="size-5" /> Settings
           </Link>
           <Link
             href={(pathname && pathname !== "/feedback" ? `/feedback?from=${encodeURIComponent(pathname)}` : "/feedback") as Route}
-            className="flex min-h-11 items-center gap-2 rounded-[10px] border border-transparent px-3 text-text-primary transition-colors duration-[140ms] hover:border-[var(--glass-border)] hover:bg-[var(--unselected-bg)]"
+            className="flex min-h-[44px] items-center gap-2 rounded-[10px] border border-transparent px-3 text-text-primary transition-colors duration-[140ms] hover:border-[var(--glass-border)] hover:bg-[var(--unselected-bg)]"
           >
             <ChatCircleDots aria-hidden weight="bold" className="size-5" /> Feedback
           </Link>

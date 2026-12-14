@@ -4,7 +4,7 @@ import { ContentService } from "@skilient/contracts/content/v1/content_pb";
 import { WorkService } from "@skilient/contracts/work/v1/work_pb";
 import sharp from "sharp";
 import { expect, test, type Page } from "@playwright/test";
-import { client, createStudent, hasBackend, serviceSql, signInWithPassword, watchConsole } from "./support";
+import { client, createStudent, hasBackend, openComposer, serviceSql, signInWithPassword, watchConsole } from "./support";
 
 /**
  * Phase 3 slice 3 (PRD 5.6, 5.28): posts with images, University vs Global audiences
@@ -39,7 +39,7 @@ test.describe("Posts", () => {
   }
 
   async function post(page: Page, body: string) {
-    const composer = page.getByTestId("composer");
+    const composer = await openComposer(page);
     await composer.getByLabel(/What's on your mind|What's happening|Question/).fill(body);
     await composer.getByRole("button", { name: "Post", exact: true }).click();
   }
@@ -63,15 +63,19 @@ test.describe("Posts", () => {
     for (const share of await page.getByRole("button", { name: /share/i }).all()) await expect(share).toHaveAttribute("aria-haspopup", "dialog");
 
     // A University post with an image; the draft survives a reload until posted.
-    await page.getByTestId("composer").getByLabel("What's on your mind?").fill(text);
+    let form = await openComposer(page);
+    await form.getByLabel("What's on your mind?").fill(text);
     await page.reload();
-    await expect(page.getByTestId("composer").getByLabel("What's on your mind?")).toHaveValue(text);
-    await page.getByTestId("post-images").setInputFiles(await photo());
-    await expect(page.getByRole("list", { name: "Images to post" }).getByRole("listitem")).toHaveCount(1);
-    await page.getByTestId("composer").getByRole("button", { name: "Post", exact: true }).click();
+    await expect(page.getByTestId("composer-draft-badge")).toBeVisible();
+    form = await openComposer(page);
+    await expect(form.getByLabel("What's on your mind?")).toHaveValue(text);
+    await form.getByTestId("post-images").setInputFiles(await photo());
+    await expect(form.getByRole("list", { name: "Images to post" }).getByRole("listitem")).toHaveCount(1);
+    await form.getByRole("button", { name: "Post", exact: true }).click();
     const mine = page.getByTestId("post").filter({ hasText: text });
     await expect(mine).toBeVisible();
-    await expect(page.getByTestId("composer").getByLabel("What's on your mind?")).toHaveValue("");
+    await expect(form).toHaveCount(0);
+    await expect(page.getByTestId("composer-draft-badge")).toHaveCount(0);
     const img = mine.locator("img").first();
     await expect(img).toHaveAttribute("src", /\/post-media\/.+\.webp$/);
     // The stored image is the server's re-encode: 2,000 px wide at most, no EXIF.
@@ -84,7 +88,9 @@ test.describe("Posts", () => {
 
     // Cooldown: a second post straight away is refused.
     await post(page, "Too fast");
-    await expect(page.getByTestId("composer").getByRole("alert")).toContainText("Wait 30 seconds between posts.");
+    await expect(page.getByTestId("composer-form").getByRole("alert")).toContainText("Wait 30 seconds between posts.");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("composer-form")).toHaveCount(0);
 
     // Edit within 15 minutes shows "edited".
     await mine.getByRole("button", { name: "Edit" }).click();
@@ -137,7 +143,7 @@ test.describe("Posts", () => {
     // A poll to the Global Feed.
     await signInWithPassword(page, owner.email, owner.password);
     await page.goto("/feed?tab=global");
-    const composer = page.getByTestId("composer");
+    const composer = await openComposer(page);
     await composer.getByRole("radio", { name: "Poll" }).click();
     await composer.getByLabel("Question").fill(`Best study spot ${tag}?`);
     await composer.getByLabel("Option 1").fill("Library");
@@ -167,7 +173,8 @@ test.describe("Posts", () => {
     const plannerPage = await (await browser.newContext()).newPage();
     await signInWithPassword(plannerPage, planner.email, planner.password);
     await plannerPage.goto("/feed?tab=global");
-    await expect(plannerPage.getByTestId("composer").getByRole("radio", { name: "Event" })).toHaveCount(0);
+    await expect((await openComposer(plannerPage)).getByRole("radio", { name: "Event" })).toHaveCount(0);
+    await plannerPage.keyboard.press("Escape");
     const content = serviceSql("content");
     const [legacy] = await content<{ id: string }[]>`
       insert into content.posts (id, author_id, university_id, audience, type, body)
@@ -196,7 +203,7 @@ test.describe("Posts", () => {
     });
     await page.goto("/feed?tab=global");
     await page.waitForTimeout(30_500); // the 30 s cooldown after the poll
-    const oc = page.getByTestId("composer");
+    const oc = await openComposer(page);
     await oc.getByRole("radio", { name: "Venture invite" }).click();
     await oc.getByLabel("What's on your mind?").fill(`We need an electrical engineer ${tag}`);
     await oc.getByRole("radio", { name: "Global" }).click();

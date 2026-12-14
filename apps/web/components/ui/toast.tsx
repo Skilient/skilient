@@ -69,7 +69,7 @@ export function ToastCard({ title, description, tone = "info", requestId, undo, 
       </div>
       <ToastPrimitive.Close
         aria-label="Dismiss"
-        className="-m-2 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-text-secondary hover:bg-bg-subtle hover:text-text-primary"
+        className="-m-2 inline-flex size-[44px] shrink-0 items-center justify-center rounded-full text-text-secondary hover:bg-bg-subtle hover:text-text-primary"
       >
         <X aria-hidden className="size-4" weight="bold" />
       </ToastPrimitive.Close>

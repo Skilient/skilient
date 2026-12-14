@@ -5,9 +5,9 @@ import { isBuilt, nav } from "@/content/marketing";
 import { Wordmark } from "./wordmark";
 
 const linkClass =
-  "inline-flex h-11 items-center rounded-full px-3.5 text-body font-medium text-text-secondary transition-[color,box-shadow] duration-[140ms] ease-out hover:text-text-primary hover:shadow-[var(--raised-s)] active:shadow-[var(--pressed-s)]";
+  "inline-flex h-[44px] items-center rounded-full px-3.5 text-body font-medium text-text-secondary transition-[color,box-shadow] duration-[140ms] ease-out hover:text-text-primary hover:shadow-[var(--raised-s)] active:shadow-[var(--pressed-s)]";
 const joinClass =
-  "neu-btn min-h-11 px-5 text-body";
+  "neu-btn min-h-[44px] px-5 text-body";
 
 /**
  * Marketing top navigation (PRD 5.1): wordmark, organisation pages, Pricing, Verify a CV,

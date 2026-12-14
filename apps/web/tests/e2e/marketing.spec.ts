@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { randomBytes, randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { createStudent, hasBackend, serviceSql, signInWithPassword, sql, watchConsole } from "./support";
+import { createStudent, hasBackend, serviceSql, signInWithPassword, sql, pickScheme, watchConsole } from "./support";
 
 /**
  * Phase 12 slice 1 (PRD 5.1, docs/marketing-design-plan.md): the marketing frame, the hero and
@@ -12,7 +12,7 @@ const RULES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 async function axeBothThemes(page: Page, label: string) {
   for (const scheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
+    await pickScheme(page, scheme);
     await page.reload();
     await expect(page).toHaveTitle(/\S/);
     await expect(page.locator("html")).toHaveClass(new RegExp(scheme));

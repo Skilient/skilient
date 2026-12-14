@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { createStudent, hasBackend, signInWithPassword, watchConsole } from "./support";
+import { createStudent, hasBackend, openComposer, signInWithPassword, watchConsole } from "./support";
 
 /**
  * Phase 3 slice 4 (PRD 5.28): comments with one level of replies, @mentions that notify,
@@ -30,8 +30,9 @@ test.describe("Comments, hide and mute", () => {
 
     await signInWithPassword(page, author.email, author.password);
     await page.goto("/feed");
-    await page.getByTestId("composer").getByLabel("What's on your mind?").fill(text);
-    await page.getByTestId("composer").getByRole("button", { name: "Post", exact: true }).click();
+    const form = await openComposer(page);
+    await form.getByLabel("What's on your mind?").fill(text);
+    await form.getByRole("button", { name: "Post", exact: true }).click();
     const card = page.getByTestId("post").filter({ hasText: text });
     await expect(card.getByRole("link", { name: "Comment" })).toBeVisible();
     const postPath = new URL(await card.getByRole("link", { name: "Comment" }).getAttribute("href") as string, "http://x").pathname;

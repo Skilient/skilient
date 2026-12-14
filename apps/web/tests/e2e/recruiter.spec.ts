@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { IdentityService } from "@skilient/contracts/identity/v1/identity_pb";
 import { MarketService } from "@skilient/contracts/market/v1/market_pb";
 import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
-import { client, codeFrom, createStudent, hasBackend, latestEmail, PASSWORD, serviceSql, signInWithPassword, tokenFor, watchConsole, type TestStudent } from "./support";
+import { client, codeFrom, createStudent, hasBackend, latestEmail, PASSWORD, serviceSql, signInWithPassword, tokenFor, type TestStudent, pickScheme, watchConsole } from "./support";
 import { AccountRole, grantKeys, refreshTalent, roleAccount, staffSession, staffToken, twoFactorPage, until } from "./staff-helpers";
 
 /**
@@ -24,7 +24,7 @@ test.describe("Recruiter portal @slice-d", { tag: "@portals" }, () => {
   /** axe on the current page in the light theme and again in the dark theme. */
   async function axeBothThemes(page: Page, label: string) {
     for (const scheme of ["light", "dark"] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
+      await pickScheme(page, scheme);
       await page.reload();
       await expect(page).toHaveTitle(/\S/);
       await expect(page.locator("html")).toHaveClass(new RegExp(scheme));

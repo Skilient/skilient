@@ -109,7 +109,7 @@ export function ShareSheet({ postId }: { postId: string }) {
         <DialogTrigger asChild>
           <button
             type="button"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-body-sm font-semibold text-text-primary shadow-[var(--raised-s)] active:shadow-[var(--pressed-s)]"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-body-sm font-semibold text-text-primary shadow-[var(--raised-s)] active:shadow-[var(--pressed-s)]"
             data-testid="post-share"
           >
             <PaperPlaneTilt aria-hidden weight="bold" className="size-4" />

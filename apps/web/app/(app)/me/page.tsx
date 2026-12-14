@@ -55,7 +55,7 @@ export default async function MePage() {
         {links.map(({ href, title, description, icon: Icon }) => (
           <li key={href}>
             <Link href={href as Route} className="neu-tile flex h-full items-center gap-4 px-5 py-4 transition-shadow duration-[140ms] ease-out active:shadow-[var(--pressed)]">
-              <span aria-hidden className="neu-well-s inline-flex size-11 shrink-0 items-center justify-center rounded-full text-[var(--signal-ink)]">
+              <span aria-hidden className="neu-well-s inline-flex size-[44px] shrink-0 items-center justify-center rounded-full text-[var(--signal-ink)]">
                 <Icon weight="bold" className="size-5" />
               </span>
               <span className="min-w-0 flex-1">

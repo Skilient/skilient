@@ -175,7 +175,7 @@ function CommentRow({
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="flex flex-wrap items-center gap-x-2 text-body-sm">
           {c.author.username ? (
-            <Link href={`/profile/${c.author.username}` as Route} className="inline-flex min-h-6 items-center font-semibold underline-offset-4 hover:underline">
+            <Link href={`/profile/${c.author.username}` as Route} className="inline-flex min-h-[24px] items-center font-semibold underline-offset-4 hover:underline">
               {c.author.name}
             </Link>
           ) : (

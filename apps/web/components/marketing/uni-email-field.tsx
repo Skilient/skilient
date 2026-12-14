@@ -134,7 +134,7 @@ export function UniEmailField({
             {copy.submit}
           </button>
         </div>
-        <div id={statusId} aria-live="polite" className="min-h-6 text-body" data-testid={`${idPrefix}-status`}>
+        <div id={statusId} aria-live="polite" className="min-h-[24px] text-body" data-testid={`${idPrefix}-status`}>
           {visible ? (
             <p key={`${visible.kind}-${"domain" in visible ? visible.domain : ""}`} className="detect-in flex flex-wrap items-center gap-x-2 gap-y-1">
               <StatusIcon kind={visible.kind} />

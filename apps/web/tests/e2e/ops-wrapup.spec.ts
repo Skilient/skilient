@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { MarketService } from "@skilient/contracts/market/v1/market_pb";
-import { client, hasBackend, watchConsole } from "./support";
+import { client, hasBackend, pickScheme, watchConsole } from "./support";
 import { AccountRole, auditOf, freeUniversity, roleAccount, staffSession, twoFactorSession, until } from "./staff-helpers";
 
 /**
@@ -19,7 +19,7 @@ test.describe("Org documents and university onboarding @slice-d", { tag: "@porta
 
   async function axeBothThemes(page: Page, label: string) {
     for (const scheme of ["light", "dark"] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
+      await pickScheme(page, scheme);
       await page.reload();
       await expect(page).toHaveTitle(/\S/);
       await expect(page.locator("html")).toHaveClass(new RegExp(scheme));

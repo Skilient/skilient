@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { CredentialsService } from "@skilient/contracts/credentials/v1/credentials_pb";
 import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
-import { client, createStudent, hasBackend, signInWithPassword, watchConsole, type TestStudent } from "./support";
+import { client, createStudent, hasBackend, signInWithPassword, type TestStudent, pickScheme, watchConsole } from "./support";
 import { grantEntitlement, publishScore } from "./proof-helpers";
 
 /** The formatted code ("ABCDE-12345"), as the pages show it. */
@@ -33,7 +33,7 @@ test.describe("Verified CV @slice-c", () => {
   /** axe on the current page in the light theme and again in the dark theme. */
   async function axe(page: Page, label: string) {
     for (const scheme of ["light", "dark"] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
+      await pickScheme(page, scheme);
       await page.reload();
       await expect(page).toHaveTitle(/\S/);
       await expect(page.locator("html")).toHaveClass(new RegExp(scheme));

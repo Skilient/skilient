@@ -35,7 +35,7 @@ export default async function FeaturesPage() {
                 <a
                   key={a.id}
                   href={`#${a.id}`}
-                  className="glass-pill-unselected glass-interactive group inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-body font-semibold hover:shadow-[var(--accent-glow)]"
+                  className="glass-pill-unselected glass-interactive group inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 text-body font-semibold hover:shadow-[var(--accent-glow)]"
                 >
                   <span>{a.label}</span>
                   <ArrowDown aria-hidden weight="bold" className="size-4 text-[var(--signal-ink)] transition-transform duration-150 group-hover:translate-y-0.5" />

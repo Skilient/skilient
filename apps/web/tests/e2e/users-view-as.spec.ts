@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { createStudent, hasBackend, serviceSql, watchConsole } from "./support";
+import { createStudent, hasBackend, serviceSql, pickScheme, watchConsole } from "./support";
 import { auditOf, staffSession, twoFactorPage } from "./staff-helpers";
 
 /**
@@ -18,7 +18,7 @@ test.describe("Users, view-as and two-factor reset @slice-d", () => {
 
   async function axeBothThemes(page: Page, label: string) {
     for (const scheme of ["light", "dark"] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
+      await pickScheme(page, scheme);
       await page.reload();
       await expect(page).toHaveTitle(/\S/);
       await expect(page.locator("html")).toHaveClass(new RegExp(scheme));

@@ -73,7 +73,7 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
                   href={notificationsHref(tab.key, before)}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "inline-flex h-11 items-center gap-2 border-b-2 px-3 text-body font-semibold whitespace-nowrap",
+                    "inline-flex h-[44px] items-center gap-2 border-b-2 px-3 text-body font-semibold whitespace-nowrap",
                     active ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary",
                   )}
                 >

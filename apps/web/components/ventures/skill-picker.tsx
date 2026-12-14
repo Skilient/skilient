@@ -51,7 +51,7 @@ export function SkillPicker({
                 <button
                   type="button"
                   onClick={() => onChange(value.filter((v) => v !== sid))}
-                  className="inline-flex size-6 items-center justify-center rounded-sm text-text-secondary hover:bg-bg-subtle hover:text-text-primary"
+                  className="inline-flex size-[24px] items-center justify-center rounded-sm text-text-secondary hover:bg-bg-subtle hover:text-text-primary"
                   aria-label={`Remove ${byId.get(sid)?.name ?? sid}`}
                 >
                   <X aria-hidden weight="bold" className="size-3.5" />

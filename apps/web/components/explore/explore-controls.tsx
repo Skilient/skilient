@@ -7,7 +7,7 @@ import { Input } from "@/components/ui";
 import { exploreHref, type ExploreState } from "@/lib/explore/href";
 
 const selectClass =
-  "min-h-11 w-full max-w-full rounded-md border border-border-default bg-bg-surface px-3 py-2 text-body-sm text-text-primary focus-visible:outline-2 focus-visible:outline-focus-ring";
+  "min-h-[44px] w-full max-w-full rounded-md border border-border-default bg-bg-surface px-3 py-2 text-body-sm text-text-primary focus-visible:outline-2 focus-visible:outline-focus-ring";
 
 const THIS_YEAR = new Date().getFullYear();
 const BATCHES = Array.from({ length: 13 }, (_, i) => String(THIS_YEAR + 6 - i));

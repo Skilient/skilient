@@ -90,7 +90,7 @@ export function ReportButton({
             ref={triggerRef}
             type="button"
             {...triggerProps}
-            className={cn("inline-flex min-h-6 min-w-6 items-center underline-offset-4 hover:underline", className)}
+            className={cn("inline-flex min-h-[24px] min-w-[24px] items-center underline-offset-4 hover:underline", className)}
           >
             Report
           </button>

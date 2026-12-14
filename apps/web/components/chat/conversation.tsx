@@ -1037,7 +1037,7 @@ function Composer({
           rows={1}
           maxLength={10000}
           placeholder="Write a message"
-          className="min-h-11 flex-1 resize-none"
+          className="min-h-[44px] flex-1 resize-none"
         />
         <Button type="submit" aria-label="Send" disabled={preparing}>
           <PaperPlaneRight aria-hidden weight="bold" className="size-5" />

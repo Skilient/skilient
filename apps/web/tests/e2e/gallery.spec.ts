@@ -1,9 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { pickScheme } from "./support";
 
 for (const colorScheme of ["light", "dark"] as const) {
   test.describe(`UI gallery (${colorScheme} device theme)`, () => {
     test.use({ colorScheme });
+    test.beforeEach(({ page }) => pickScheme(page, colorScheme));
 
     test("renders every primitive in both themes", async ({ page }, testInfo) => {
       await page.goto("/ui");
@@ -82,6 +84,7 @@ test("theme toggle switches the document theme", async ({ page }) => {
 for (const colorScheme of ["light", "dark"] as const) {
   test.describe(`skill drawer (${colorScheme} device theme)`, () => {
     test.use({ colorScheme });
+    test.beforeEach(({ page }) => pickScheme(page, colorScheme));
 
     test("is keyboard-operable and has no axe violations when open", async ({ page }) => {
       await page.goto("/ui");

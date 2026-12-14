@@ -276,11 +276,11 @@ describe("UX-080: Tap targets >= 24px", () => {
     );
 
     const removeBtn = screen.getByRole("button", { name: "Remove React" });
-    expect(removeBtn.className).toContain("size-6");
+    expect(removeBtn.className).toContain("size-[24px]");
 
     const compactReport = screen.getByRole("button", { name: "Report" });
-    expect(compactReport.className).toContain("min-h-6");
-    expect(compactReport.className).toContain("min-w-6");
+    expect(compactReport.className).toContain("min-h-[24px]");
+    expect(compactReport.className).toContain("min-w-[24px]");
   });
 });
 

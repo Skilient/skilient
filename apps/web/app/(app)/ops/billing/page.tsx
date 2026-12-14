@@ -45,7 +45,7 @@ export default async function OpsBillingPage({ searchParams }: PageProps<"/ops/b
               <Link
                 href={(t.id === "accounts" ? "/ops/billing" : `/ops/billing?tab=${t.id}`) as Route}
                 aria-current={tab === t.id ? "page" : undefined}
-                className={cn("inline-flex h-11 items-center border-b-2 px-3 text-body font-semibold whitespace-nowrap", tab === t.id ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary")}
+                className={cn("inline-flex h-[44px] items-center border-b-2 px-3 text-body font-semibold whitespace-nowrap", tab === t.id ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary")}
               >
                 {t.label}
               </Link>
@@ -66,9 +66,9 @@ async function Accounts({ q }: { q: string }) {
         <form method="get" action="/ops/billing" className="flex flex-wrap items-end gap-2" role="search">
           <label className="flex flex-col gap-1 text-body-sm font-semibold">
             Name, username, domain or id
-            <input name="q" defaultValue={q} className="h-11 rounded-md border border-border-default bg-bg-surface px-3 text-body font-normal" data-testid="billing-search" />
+            <input name="q" defaultValue={q} className="h-[44px] rounded-md border border-border-default bg-bg-surface px-3 text-body font-normal" data-testid="billing-search" />
           </label>
-          <button type="submit" className="h-11 rounded-md bg-primary px-4 font-semibold text-text-on-primary">Search</button>
+          <button type="submit" className="h-[44px] rounded-md bg-primary px-4 font-semibold text-text-on-primary">Search</button>
         </form>
         {q ? (
           <DataTable

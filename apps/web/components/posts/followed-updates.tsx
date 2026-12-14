@@ -14,7 +14,7 @@ export function FollowedUpdates({ updates }: { updates: FollowedUpdate[] }) {
         {updates.map((u) => (
           <li key={u.id} className="rounded-lg border border-border-default bg-bg-surface p-4">
             <p className="text-body-sm">
-              <Link href={`/ventures/${u.ventureId}/updates` as Route} className="inline-flex min-h-6 items-center font-semibold underline-offset-4 hover:underline">
+              <Link href={`/ventures/${u.ventureId}/updates` as Route} className="inline-flex min-h-[24px] items-center font-semibold underline-offset-4 hover:underline">
                 {u.ventureTitle}
               </Link>
               <span className="text-text-secondary"> · update by {u.authorName}</span>

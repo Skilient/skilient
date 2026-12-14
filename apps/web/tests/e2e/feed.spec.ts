@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
 import { WorkService } from "@skilient/contracts/work/v1/work_pb";
-import { client, createStudent, hasBackend, serviceSql, signInWithPassword, watchConsole } from "./support";
+import { client, createStudent, hasBackend, openComposer, serviceSql, signInWithPassword, watchConsole } from "./support";
 
 /**
  * Phase 3 slice 6 (PRD 5.28 feed algorithm): paging a ranked feed shows every post once,
@@ -63,8 +63,9 @@ test.describe("Ranked feed", () => {
     const writerPage = await (await browser.newContext()).newPage();
     await signInWithPassword(writerPage, writer.email, writer.password);
     await writerPage.goto("/feed");
-    await writerPage.getByTestId("composer").getByLabel("What's on your mind?").fill(`Fresh news ${tag}`);
-    await writerPage.getByTestId("composer").getByRole("button", { name: "Post", exact: true }).click();
+    const writerForm = await openComposer(writerPage);
+    await writerForm.getByLabel("What's on your mind?").fill(`Fresh news ${tag}`);
+    await writerForm.getByRole("button", { name: "Post", exact: true }).click();
     await expect(writerPage.getByTestId("post").filter({ hasText: `Fresh news ${tag}` })).toBeVisible();
     await expect(page.getByTestId("new-posts-pill")).toContainText("1 new post", { timeout: 15_000 });
     await expect(page.getByTestId("post").filter({ hasText: `Fresh news ${tag}` })).toHaveCount(0);

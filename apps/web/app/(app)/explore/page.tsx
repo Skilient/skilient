@@ -58,7 +58,7 @@ export default async function ExplorePage({ searchParams }: PageProps<"/explore"
                 href={exploreHref(state, { tab: t.value })}
                 aria-current={tab === t.value ? "page" : undefined}
                 className={cn(
-                  "inline-flex min-h-11 items-center border-b-2 px-3 py-2 text-body font-semibold whitespace-nowrap",
+                  "inline-flex min-h-[44px] items-center border-b-2 px-3 py-2 text-body font-semibold whitespace-nowrap",
                   tab === t.value ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary",
                 )}
               >

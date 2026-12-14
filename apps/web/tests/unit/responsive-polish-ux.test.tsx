@@ -179,14 +179,14 @@ describe("Wave 2C responsive & polish UX checks", () => {
     expect(classesOf(btn)).not.toContain("h-10");
 
     const badge = screen.getByText("Verified");
-    expect(classesOf(badge)).toContain("min-h-6");
+    expect(classesOf(badge)).toContain("min-h-[24px]");
     expect(classesOf(badge)).not.toContain("h-6");
 
     const chip = screen.getByText("TypeScript").parentElement!;
     expect(classesOf(chip)).toContain("min-h-7");
     expect(classesOf(chip)).not.toContain("h-7");
 
-    expect(classesOf(container.querySelector(".tier-finish")!)).toContain("min-h-6");
+    expect(classesOf(container.querySelector(".tier-finish")!)).toContain("min-h-[24px]");
   });
 
   it("UX-077: TipCard supports mobile collapse toggle and dismiss", () => {

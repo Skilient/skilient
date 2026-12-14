@@ -58,7 +58,7 @@ export function VentureTabs({ id, isOwner, isMember = false }: { id: string; isO
                 href={t.href as Route}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "inline-flex min-h-11 items-center rounded-full px-4 py-2 text-body-sm font-semibold whitespace-nowrap transition-all duration-[160ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
+                  "inline-flex min-h-[44px] items-center rounded-full px-4 py-2 text-body-sm font-semibold whitespace-nowrap transition-all duration-[160ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
                   active ? "glass-pill-selected" : "glass-pill-unselected",
                 )}
               >
@@ -75,7 +75,7 @@ export function VentureTabs({ id, isOwner, isMember = false }: { id: string; isO
                 href={t.href as Route}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "inline-flex min-h-11 items-center rounded-full px-4 py-2 text-body-sm font-semibold whitespace-nowrap transition-all duration-[160ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
+                  "inline-flex min-h-[44px] items-center rounded-full px-4 py-2 text-body-sm font-semibold whitespace-nowrap transition-all duration-[160ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
                   active ? "glass-pill-selected" : "glass-pill-unselected",
                 )}
               >
@@ -92,7 +92,7 @@ export function VentureTabs({ id, isOwner, isMember = false }: { id: string; isO
             aria-label={activeSecondary ? `More sections (${activeSecondary.label} selected)` : "More sections"}
             onClick={() => setMoreOpen((v) => !v)}
             className={cn(
-              "inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 py-2 text-body-sm font-semibold whitespace-nowrap transition-all duration-[160ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
+              "inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 py-2 text-body-sm font-semibold whitespace-nowrap transition-all duration-[160ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
               activeSecondary ? "glass-pill-selected" : "glass-pill-unselected",
             )}
           >
@@ -115,7 +115,7 @@ export function VentureTabs({ id, isOwner, isMember = false }: { id: string; isO
                       aria-current={active ? "page" : undefined}
                       onClick={() => setMoreOpen(false)}
                       className={cn(
-                        "flex min-h-11 items-center rounded-[12px] px-3.5 text-body-sm font-semibold transition-all duration-[160ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
+                        "flex min-h-[44px] items-center rounded-[12px] px-3.5 text-body-sm font-semibold transition-all duration-[160ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
                         active ? "glass-pill-selected" : "glass-pill-unselected",
                       )}
                     >

@@ -139,7 +139,10 @@ export function TourHost({
       requestAnimationFrame(() => {
         const wanted = cta?.focus ? findAnchor(cta.focus) : null;
         const field = wanted?.querySelector<HTMLElement>("textarea, input:not([type=hidden]), [contenteditable=true]") ?? wanted;
-        if (field) {
+        // A button anchor (the feed's composer opens a dialog) is pressed, so the CTA does what it says.
+        if (field instanceof HTMLButtonElement) {
+          field.click();
+        } else if (field) {
           field.scrollIntoView({ block: "center" });
           field.focus({ preventScroll: true });
         } else back?.focus?.();

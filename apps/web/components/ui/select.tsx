@@ -48,7 +48,7 @@ export function SelectItem({ className, children, ...props }: ComponentPropsWith
   return (
     <SelectPrimitive.Item
       className={cn(
-        "relative flex min-h-11 cursor-default items-center rounded-md pr-3 pl-8 text-body text-text-primary outline-none select-none",
+        "relative flex min-h-[44px] cursor-default items-center rounded-md pr-3 pl-8 text-body text-text-primary outline-none select-none",
         "data-[highlighted]:bg-bg-subtle data-[disabled]:text-text-disabled",
         className,
       )}

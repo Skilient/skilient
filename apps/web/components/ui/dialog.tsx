@@ -46,7 +46,7 @@ function CloseButton() {
   return (
     <DialogPrimitive.Close
       aria-label="Close"
-      className="neu-icon-btn absolute top-4 right-4 size-11 border border-[var(--glass-border)] bg-[var(--unselected-bg)] text-text-secondary transition-colors hover:border-[var(--glass-border-hover)] hover:text-text-primary"
+      className="neu-icon-btn absolute top-4 right-4 size-[44px] border border-[var(--glass-border)] bg-[var(--unselected-bg)] text-text-secondary transition-colors hover:border-[var(--glass-border-hover)] hover:text-text-primary"
     >
       <X aria-hidden className="size-4" weight="bold" />
     </DialogPrimitive.Close>

@@ -28,7 +28,7 @@ export default async function OpsAppealsPage({ searchParams }: PageProps<"/ops/a
                 href={(o ? "/ops/appeals" : "/ops/appeals?status=decided") as Route}
                 aria-current={open === o ? "page" : undefined}
                 className={cn(
-                  "inline-flex h-11 items-center border-b-2 px-3 text-body font-semibold",
+                  "inline-flex h-[44px] items-center border-b-2 px-3 text-body font-semibold",
                   open === o ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary",
                 )}
               >

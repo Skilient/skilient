@@ -70,7 +70,7 @@ export default async function OpsUniversityPage({ params, searchParams }: PagePr
                 href={(t.id === "overview" ? `/ops/universities/${id}` : `/ops/universities/${id}?tab=${t.id}`) as Route}
                 aria-current={tab === t.id ? "page" : undefined}
                 className={cn(
-                  "inline-flex h-11 items-center border-b-2 px-3 text-body font-semibold whitespace-nowrap",
+                  "inline-flex h-[44px] items-center border-b-2 px-3 text-body font-semibold whitespace-nowrap",
                   tab === t.id ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary",
                 )}
               >

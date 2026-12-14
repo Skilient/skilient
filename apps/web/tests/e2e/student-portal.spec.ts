@@ -80,7 +80,9 @@ test.describe("Student portal", () => {
     await expect(popover).toContainText("You're set");
     await page.getByTestId("tour-cta").click();
     await expect(popover).toHaveCount(0);
-    await expect(page.getByTestId("composer").locator("textarea").first()).toBeFocused();
+    // "Write your first post" opens the composer with its text box focused.
+    await expect(page.getByTestId("composer-form").locator("textarea").first()).toBeFocused();
+    await page.keyboard.press("Escape");
     const tour = async () => (await client(PeopleService, await tokenFor(me.email)).learnState({ tour: "student" })).tour;
     await expect.poll(async () => (await tour())?.completed ?? false, { timeout: 30_000 }).toBe(true);
     // With the tour out of the way the page can be used again: a nav tooltip on hover.

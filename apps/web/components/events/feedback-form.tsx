@@ -55,7 +55,7 @@ export function FeedbackForm({ eventId }: { eventId: string }) {
               aria-checked={rating === n}
               aria-label={`${n} out of 5`}
               onClick={() => setRating(n)}
-              className={cn("neu-mono inline-flex size-11 items-center justify-center rounded-full", rating === n ? "neu-chip text-text-primary" : "neu-well-s text-text-secondary")}
+              className={cn("neu-mono inline-flex size-[44px] items-center justify-center rounded-full", rating === n ? "neu-chip text-text-primary" : "neu-well-s text-text-secondary")}
             >
               {n}
             </button>

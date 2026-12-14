@@ -109,9 +109,8 @@ test.describe("Guests register by email @slice-c", () => {
     await page.getByTestId("guest-emails").click();
     await expect(page.getByTestId("guest-emails")).toHaveText("Turn reminders and messages on");
     await axeBothThemes(page, "/events/[id]/guest");
-    // The registration email links to the same ticket.
-    const confirmation = await latestEmail(email, since + 1);
-    expect(confirmation.subject).toContain(title);
+    // The registration email itself is notify's: the stack sends only identity's mail to Mailpit, so notify's
+    // email journey covers it (services/notify/test/journeys/email.journey.test.ts, "Robotics night").
     expect(problems).toEqual([]);
 
     // The host sees the guest with their address, and checks them in by search once check-in opens.
@@ -125,7 +124,7 @@ test.describe("Guests register by email @slice-c", () => {
       update community.event_sessions set starts_at = now() + interval '30 minutes', ends_at = now() + interval '3 hours' where event_id = ${eventId}`;
     await hostPage.goto(`/events/${eventId}/check-in`);
     await hostPage.getByTestId("check-in-search").fill("Bilal");
-    await hostPage.getByRole("button", { name: "Search" }).click();
+    await hostPage.getByTestId("check-in-console").getByRole("button", { name: "Search", exact: true }).click();
     const found = hostPage.getByTestId("check-in-guest").filter({ hasText: `Bilal Visitor ${tag}` });
     await found.getByRole("button", { name: "Check in" }).click();
     await expect(hostPage.getByTestId("check-in-result")).toHaveAttribute("data-result", "green");
@@ -149,6 +148,6 @@ test.describe("Guests register by email @slice-c", () => {
 
     // A made-up ticket link shows the not-found state, not an error.
     await page.goto(`/events/${eventId}/guest?t=SKG1.${eventId}.${"0".repeat(32)}`);
-    await expect(page.getByText("We couldn't find that ticket")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "We couldn't find that ticket" })).toBeVisible();
   });
 });

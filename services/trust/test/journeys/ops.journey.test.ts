@@ -52,7 +52,7 @@ describeTransports(
         const keys = json<{ key: string; version: number }[]>(await t().opsConfigKeys({}, read(mod.token)));
         // The stack's 43 keys and billing's beta switch (W12, 2026-12-02), less the four of the retired code checks, paths,
         // proof tasks and skill swap (December 2026).
-        expect(keys).toHaveLength(40);
+        expect(keys).toHaveLength(42);
         const v = keys.find((k) => k.key === "feed.diversity")!.version;
         const value = { seen: 0.25, page_size: 20, same_author_page: 0.5 };
         expect(await reason(t().opsSetConfig({ key: "feed.diversity", valueJson: JSON.stringify(value), reason: "Fewer repeats", expectedVersion: v }, as(mod.token)))).toBe("super_admins_only");

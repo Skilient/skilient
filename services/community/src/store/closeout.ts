@@ -300,7 +300,11 @@ export async function eventManage(db: Db, me: string | null, eventId: string, fi
         'pending', (select count(*) from community.event_registrations r where r.event_id = e.id and r.status in ('pending', 'held')),
         'waitlist', (select count(*) from community.event_registrations r where r.event_id = e.id and r.status = 'waitlisted'),
         'capacity', (select coalesce(sum(t.capacity), 0) from community.event_ticket_types t where t.event_id = e.id),
-        'checked_in', (select count(distinct coalesce(c.user_id, c.email_attendee_id)) from community.event_checkins c where c.event_id = e.id and c.removed_at is null)),
+        -- Students, and guests who registered (part 3.2); walk-ins added by address stay out, as before.
+        'checked_in', (select count(distinct coalesce(c.user_id, c.email_attendee_id)) from community.event_checkins c
+                        where c.event_id = e.id and c.removed_at is null
+                          and (c.user_id is not null or exists (select 1 from community.event_registrations g
+                                                                  where g.email_attendee_id = c.email_attendee_id and g.user_id is null and g.status <> 'cancelled')))),
       'questions', coalesce((select jsonb_agg(q.label order by q.position) from community.event_questions q where q.event_id = e.id), '[]'::jsonb),
       'registrations', coalesce((
         select jsonb_agg(case when r.user_id is not null

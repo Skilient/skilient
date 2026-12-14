@@ -45,7 +45,7 @@ Sizes are relative: S is days, XL is the largest piece of this scope.
 ### 3.1 What goes, layer by layer
 
 **Web (`apps/web`)**
-- Routes: `app/(app)/teach/**`, `app/(app)/ops/teachers`, `app/(app)/swaps/**`, `app/(app)/me/paths`, `app/(app)/me/tasks/**`, `app/(app)/me/code-checks/**`, `app/(app)/ops/config/tasks`, `app/(marketing)/faculty` (308 to `/features`), the faculty signup option, `/teach/judging`.
+- Routes: `app/(app)/teach/**`, `app/(app)/ops/teachers`, `app/(app)/swaps/**`, `app/(app)/me/paths`, `app/(app)/me/tasks/**`, `app/(app)/me/code-checks/**`, `app/(app)/ops/config/tasks`, `app/(marketing)/faculty` (**deleted, no redirect**: it 404s; links to it come out of the footer, the sitemap's `BUILT_PAGES`, `/features#faculty` and PR #151's "Free for faculty" link; Ahmed, round 10), the faculty signup option, `/teach/judging`.
 - Components: `components/teach/*`, `components/code-checks/*`, `components/growth/*`; venture Reviews tab and `faculty-controls.tsx`; thank-you notes on the profile; the path ladder; `ProgressCard` and `next_best_action` steps that point at paths or tasks.
 - Lib: `lib/data/{teach,growth,code-checks}.ts`, `lib/actions/{teach,growth,code-checks}.ts`, `lib/actions/ops/{teachers,proof-tasks}.ts`, `lib/teach/*`, `lib/growth/*`, `lib/tours/faculty.ts`, faculty and growth steps in `lib/tours/student.ts`, `lib/tips.ts`, `lib/nav.ts` (Paths, Swaps, Project ideas until 6 lands), `lib/ops/nav.ts`, `lib/openings/constants.ts` (ideas card wording), `lib/analytics/{events,privacy}.ts`, `lib/ranking/labels.ts`, `lib/cv/types.ts` (`faculty_reviewed`), `lib/auth/{gate,email-domain,current-user-types}.ts` (faculty role), marketing copy (`content/marketing.ts` faculty sections, `/features#faculty`, landing story lines, PR #151's "Free for faculty" link).
 - Tests: `tests/e2e/{teacher,growth,code-checks}.spec.ts`, `tests/unit/{code-check,paths-seed,skills-paths-swaps-ux}.test.*`, sweep routes, tour anchors in `tests/unit/portal.test.ts`.
@@ -55,7 +55,7 @@ Sizes are relative: S is days, XL is the largest piece of this scope.
 - `identity`: role `faculty` in signup, gate state and tokens; domain kinds `faculty`/`both` collapse to `student`.
 - `people`: role `faculty` in profiles; learn state for faculty tours.
 - `market` (dormant university portal): faculty CSV, teacher approvals in `/uni/people`, the faculty engagement panel, faculty-only hackathon judges.
-- `credentials`: stop issuing `taught` and `proof_task`; CV snapshot loses `faculty_reviewed`.
+- `credentials`: the `taught` and `proof_task` Record kinds come out of the kinds check and the code (none were ever issued, round 10); CV snapshot loses `faculty_reviewed`.
 - `messaging`: `dm_allowances` reason `swap`.
 - `ranking`: swap-ring and swap-repeat flags; teacher endorsement weight 1.5.
 - `notify`: notice types for swaps, tasks, code checks, teacher digest, faculty approvals (`describe.ts`, `notices.ts`, catalogue rows).
@@ -69,7 +69,7 @@ Sizes are relative: S is days, XL is the largest piece of this scope.
 
 1. **Skill level L4.** Without code checks and faculty endorsements, L4 ("Demonstrated") comes only from a teammate endorsement tied to an evidence item. Passed code checks that already gave someone L4: **kept** (Ahmed, Q1).
 2. **"AI-assisted" label.** A passed code check was the only way to remove it. With code checks gone, the label can never be removed, so **the label is removed from the product** (Ahmed, Q2).
-3. **Record entries already issued** as `taught` or `proof_task` are signed and verifiable at `/verify/[code]`. Recommendation: keep them as they are (revoking signed entries because a feature was retired would break trust in the Record); stop issuing new ones. (Q3, default.)
+3. **Record entries for Taught and Proof task: none were ever issued** (Ahmed, round 10), so nothing needs keeping. The tables of every removed feature (code checks, paths, proof tasks, skill swaps, and swap DM allowances in `messaging`) are dropped in part 1, and the `taught` and `proof_task` kinds are removed from `credentials`. The rest of the Record (attended, completed, result, office bearer, volunteer, venture completed) stays: event certificates are Record entries.
 4. **Existing faculty accounts** in production. Phase 14 deleted closed-portal recruiter and official accounts; faculty were kept. **Deleted immediately**, no notice (Ahmed, Q4); run in production only after Ahmed confirms at that step.
 5. **Data.** Migrations are forward-only. **Dropped** in a forward-only migration in the same release (Ahmed, Q5); Azure backups keep the old data for their retention period.
 6. **Proof tasks** hang off paths ("a task per next skill") but are also non-GitHub evidence, which the strategy memo values. **Removed with paths** (Ahmed, Q6).
@@ -89,7 +89,7 @@ One event engine, in `community`, with **a host** instead of a society:
 
 Co-hosts can be any mix (a society and a company; two students). Every co-host accepts the invite.
 
-Why certificates only from verified hosts: if any student could issue signed "Attended" entries, friends would issue them to each other and the Record would stop meaning anything. The strategy memo makes the same call. Attendance never adds rank either way.
+Why certificates only from verified hosts: if any student could issue signed "Attended" entries, friends would issue them to each other and the Record would stop meaning anything. The strategy memo makes the same call. An event certificate from a verified host is worth 5 rank points (Ahmed, round 11, section 5.2); unverified hosts issue none, so their events add nothing.
 
 ### 4.2 Two creation modes
 
@@ -184,14 +184,22 @@ Discovery: the event's post in the feed (University or Global by audience), `/ev
 4. **Check-in**: the scanner reads guest QRs like member ones and shows "Guest".
 5. **Close-out** issues entries held against the guest's email hash (the walk-in path that exists).
 6. **Claim email**: "Your certificate for <event> is waiting. Sign up to claim it."
-7. **Sign up** with the same email → on first sign-in a full-screen moment, "You have 1 certificate waiting", → Claim → it lands in the Record (and the profile, if they pin it).
+7. **Sign up** with the same email → on first sign-in a full-screen moment, "You have 1 certificate waiting", → Claim → it appears in the profile's **Credentials** section (round 10).
 8. **A different email**: a student who registered with Gmail but signed up with their university email uses "Claim with another email" in `/me/record`: enter the Gmail address, enter the code sent to it, entries move. This is the piece that makes Gmail registrations work.
 
 ### 5.2 Decided
 
 - **Who can register as a guest** (Ahmed, Q15, Q19): Public events take any email; campus events take emails on that university's domain; all-students events take any university email.
 - **Non-students** (Ahmed, Q16): certificates wait 180 days for a claim; a student can claim with another email (step 8); someone who never becomes a student never receives one.
-- **"Credentials"** (Q17, default): the **Record**, Skilient's signed certificates, where event entries already live. `/me/credentials` stays the place for outside certificates a student uploads.
+- **"Credentials"** (Ahmed, Q17, round 10): **the certificates on the profile.** A claimed or issued event certificate appears automatically in the profile's **Credentials** section, next to the outside certificates a student uploads and staff approve:
+  - labelled with the host and "Verified" (signed by Skilient, checkable at `/verify/[code]`), instead of "Recognised issuer";
+  - the owner can hide one from the profile; it stays theirs;
+  - **it is worth 5 rank points** (Ahmed, round 11). It counts in ranking's **Record** part (`scoreRecord` in `services/ranking/src/domain/score.ts`), not the Credentials part, which gives 40 per uploaded credential. So event certificates are shown in the Credentials list but not stored as `work` credentials.
+    - Which: `attended` and `completed` entries, one per event, from verified societies and verified organisations. Results and volunteering keep the points they have today (10 to 30, and 2 an hour).
+    - Limits, the Record part's existing ones: the host was verified at least 30 days before (`hold_days`); at most 50 points from one host (`society_cap`, which now covers organisations too), so 10 events; at most 100 from the whole Record (`caps.record`).
+    - Build: new config value `record.attended` = 5 in formula **v3** (`ranking.formula`); ranking's copied facts gain verified organisations' entries and verification dates; the ranking reference world and its goldens get attendance cases.
+    - Paid tickets: the points come from checking in, not from paying, and the caps keep them small. Still, a student who can afford paid events can collect them faster. CLAUDE.md says "Never sell rank": Skilient sells no rank, but this is the closest the product comes, so it goes in `docs/decisions.md` with Ahmed's reason when part 3 is built.
+  - Build: the profile's Credentials read merges `work`'s approved credentials with the person's signed event certificates in one call each (no call in a loop).
 - **Hosts see guests' name and email** (Ahmed, Q18), with a line on the form saying so.
 - **Guests get reminders** (24 h and 1 h before) and the host's event messages by email, with an unsubscribe link (Q20, default).
 
@@ -386,12 +394,12 @@ Rows marked **Default** were not asked; they hold unless Ahmed says otherwise.
 | --- | --- | --- |
 | 1 | L4 from passed code checks | Kept (round 3) |
 | 2 | "AI-assisted" label | Removed from the product (round 3) |
-| 3 | Record entries already issued as Taught or Proof task | **Default:** kept as issued; none issued after |
+| 3 | Record entries already issued as Taught or Proof task | None were issued (round 10); removed features' tables dropped, both kinds removed |
 | 4 | Existing faculty accounts | Deleted immediately, no notice (round 3); production run confirmed by Ahmed at that step |
 | 5 | Tables of removed features | Dropped (round 9) |
 | 6 | Proof tasks | Removed with paths (round 3) |
 | 7 | Faculty pieces of the dormant university portal (faculty CSV, teacher approvals, faculty-only judges) | **Default:** removed now; when the portal returns, judges are any invited Skilient account |
-| 8 | `/faculty` marketing page | **Default:** 308 to `/features` |
+| 8 | `/faculty` marketing page | Deleted, no redirect (round 10) |
 | 9 | Certificates from student hosts | No; verified hosts only (round 1) |
 | 10 | Paid tickets | Any host; Skilient handles the money (round 5); section 5b |
 | 11 | Organisations verified before publishing | Yes (round 2, 4.3.1) |
@@ -400,7 +408,7 @@ Rows marked **Default** were not asked; they hold unless Ahmed says otherwise.
 | 14 | Student host limits | 3 upcoming events; account 14 days old (round 8) |
 | 15 | Signed-out view of non-public events | A teaser with "Sign up to register" (round 5) |
 | 16 | Non-students and certificates | Claim with another email; non-students never receive one (round 1) |
-| 17 | "Credentials" means | **Default:** the Record |
+| 17 | "Credentials" means | The certificates in the profile's Credentials section (round 10); event certificates show there automatically, worth 5 rank points (round 11) |
 | 18 | Guest data hosts see | Name and email (round 5) |
 | 19 | Guests for campus events | Yes, with that university's email domain (round 5) |
 | 20 | Guest reminders and host messages by email | **Default:** yes, with an unsubscribe link |
@@ -436,6 +444,7 @@ Rows marked **Default** were not asked; they hold unless Ahmed says otherwise.
 | 50 | Fee rate | Decided later in config, starts at 0% (round 7) |
 | 51 | Verified hosts' early payouts | Weekly, 80%, 20% held until 3 days after (round 8) |
 | 52 | Interim for societies' paid tickets | Receipt upload continues until 3b (round 7) |
+| 53 | Rank for event certificates | 5 points each, within the Record part's limits (round 11) |
 
 ## 13. Answers
 
@@ -453,7 +462,7 @@ Round 2 (2026-12-14):
 
 Round 3 (2026-12-14):
 - **Code checks (Q1, Q2): keep L4 already earned through a passed code check; remove the "AI-assisted" label** from profiles, the CV, evidence lists and talent views, since nobody could clear it again. The underlying `ai_assisted` data stays in `work` (a forward-only migration can drop it later).
-- **Proof tasks (Q6): removed with paths.** Record entries already issued as `proof_task` stay valid; none are issued after this.
+- **Proof tasks (Q6): removed with paths.** (Round 10: no `proof_task` entries were ever issued; the kind is removed.)
 - **Faculty accounts (Q4): deleted immediately**, with no notice email, through identity's normal account deletion; faculty signup closes in the same release. The production deletion is run only after Ahmed confirms it at that step.
 - **Survey (Q26): keep the tick and cross, keep the "final after 10 minutes" note.** Two changes only: it **appears after the post has been read** (the qualified view), and it **stops being a separate boxed strip**: it becomes part of the post's own footer, so it doesn't pull the eye away from the post. Not chosen: fewer questions, a Skip, results after answering (the public line behaves as today).
 
@@ -489,16 +498,24 @@ Round 8 (2026-12-14):
 
 Round 9 (2026-12-14):
 - **Message requests (Q33): a new setting in Settings → Chat, default "My university".** Choices: Everyone on Skilient, My university, Friends only.
-- **Old data (Q5): tables of removed features are dropped** in a forward-only migration in the same release. Record entries already issued stay in `credentials`.
+- **Old data (Q5): tables of removed features are dropped** in a forward-only migration in the same release. (Round 10: none of the removed features ever issued a Record entry, so nothing needs keeping.)
 - **Native app (Q36): not now; PWA only**, with an "Add to Home Screen" moment on iPhone after the first chat so push works there.
 - **Refund costs (Q46): whoever cancels bears the gateway's fee.** The host cancels: the buyer gets everything back and the fee comes out of the host's payout. The buyer cancels within policy: the refund is the price minus the gateway's fee, shown before they confirm.
+
+Round 10 (2026-12-14, corrections):
+- **`/faculty` (Q8): deleted, no redirect.** Links to it are removed.
+- **"Credentials" (Q17): the certificates that go on the profile.** Event certificates appear automatically in the profile's Credentials section, signed and verifiable (section 5.2). Round 11 gives each 5 rank points.
+- **Record certificates already issued (Q3): none were ever issued**, so nothing needs keeping and the tables are dropped. Read as: the removed features' tables and the `taught` and `proof_task` kinds; the Record itself stays, since event certificates are Record entries.
+
+Round 11 (2026-12-14):
+- **Event certificates (Q53): worth 5 rank points each.** Attended and completed certificates from verified hosts, counted in ranking's Record part with its existing limits (30-day hold, 50 points per host, 100 for the Record). Formula v3 (section 5.2).
 
 ## 14. Tools that would help
 
 - **Figma** (connected): if you have designs for chat, the image viewer or the survey, share the links and I build from them; otherwise I can put mockups into Figma for you to approve before building.
 - **Sentry** (connected): I can read production errors for the post links and chat before changing them.
 - **PostHog MCP server** (not connected): real numbers on survey answer rates, chat use and event funnels would settle several questions above with data instead of opinion.
-- **A production count** (you run it, or connect read access): faculty accounts, passed code checks, skill swaps, proof tasks, `taught` and `proof_task` entries, events and registrations. Sizes the data side of section 3.
+- **A production count** (you run it, or connect read access): faculty accounts, passed code checks, events and registrations. Sizes the data side of section 3.
 - **Skills already here**: `impeccable` for critique and polish of the chat, viewer and survey screens; Playwright for screenshots in both themes.
 
 ## 15. Build plan
@@ -509,7 +526,7 @@ One PR per part, each on top of `ux-fixes` (PR #151, not merged). Each part ends
 | --- | --- | --- |
 | **1. Removals** | Faculty portal, faculty signup and accounts (deleted on Ahmed's go), code checks, paths, proof tasks, skill swap; the "AI-assisted" label off every surface; tables dropped; `0012_seed_starter_proof_tasks.sql` never ships; PRD 5.21 and 5.32 marked removed | work, identity, people, market, credentials, ranking, notify, trust, messaging, web |
 | **2. Quick wins** | Public post preview (full for Global, teaser for University, first 3 comments, the bottom bar, Open Graph images, `noindex`); the image viewer with comments (intercepting route); the survey folded into the post footer, after reading | content, web |
-| **3. Events for everyone** | Hosts (student, society, organisation); simple and advanced creation; audiences incl. Public; organiser accounts and workspace with staff verification; guests by email code, tickets by email, check-in, claim and "claim with another email"; certificates only from verified hosts; event and society chats; student limits | community, market, identity, credentials, content, messaging, notify, web |
+| **3. Events for everyone** | Hosts (student, society, organisation); simple and advanced creation; audiences incl. Public; organiser accounts and workspace with staff verification; guests by email code, tickets by email, check-in, claim and "claim with another email"; certificates only from verified hosts, 5 rank points each (formula v3); event and society chats; student limits | community, market, identity, credentials, ranking, content, messaging, notify, web |
 | **3b. Paid tickets** | Skilient collects through a provider, holds, pays out (weekly 80% for verified hosts, after the event for others), refunds, fee config, host payout details; built on the simulated gateway, live after the provider and lawyer; receipt upload retires that day | billing, community, notify, trust, web |
 | **4. Project ideas** | Any student posts; global; votes; start a venture from an idea; comments; Openings card and Explore tab | work, web |
 | **5. Chat** | Message requests and the new setting; app-like screens; sent, delivered, seen; presence; swipe and long-press; any emoji; inbox pins, archive, filters; in-app toasts; iPhone home-screen prompt; load re-measured | messaging, realtime, people, notify, web |
@@ -517,5 +534,5 @@ One PR per part, each on top of `ux-fixes` (PR #151, not merged). Each part ends
 **What Ahmed does by hand**
 - Payments: pick and contact providers (Safepay, Swich, Simpaisa, Easypaisa), a fintech lawyer on the aggregation question, a tax adviser. Part 3b goes live only after these.
 - Say go before faculty accounts are deleted in production (part 1).
-- Optionally: a production count (faculty accounts, passed code checks, swaps, proof tasks, Taught and Proof task entries, paid society events) to size part 1's data work.
+- Optionally: a production count (faculty accounts, passed code checks, paid society events) to size part 1's data work.
 - Confirm or change the eight defaults in section 12.

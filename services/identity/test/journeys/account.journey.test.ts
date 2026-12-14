@@ -71,7 +71,7 @@ describeTransports(
     // portals.spec.ts:34
     it("the signup hook refuses recruiter and official accounts", async () => {
       const tag = `${env().transport}-${Date.now().toString(36)}`;
-      await publish(w(), "trust", "config.portals_changed", { recruiter: false, university: false, faculty: true });
+      await publish(w(), "trust", "config.portals_changed", { recruiter: false, university: false });
       await expect(signUp(`rita-${tag}@acme-${tag}.test`, { role: AccountRole.RECRUITER })).rejects.toSatisfy(refusedWith("recruiter_portal_closed")); // "Recruiter accounts aren't open yet."
       await expect(signUp(`off-${tag}@${NUTECH.domain}`, { role: AccountRole.UNIVERSITY_ADMIN })).rejects.toSatisfy(refusedWith("university_portal_closed")); // "University accounts aren't open yet."
       expect(await w().sql`select 1 from identity.users where email in (${`rita-${tag}@acme-${tag}.test`}, ${`off-${tag}@${NUTECH.domain}`})`).toEqual([]);
@@ -83,7 +83,7 @@ describeTransports(
     // portals.spec.ts:67
     it("switching the flag back restores routes and signup", async () => {
       const tag = `${env().transport}-${Date.now().toString(36)}`;
-      await publish(w(), "trust", "config.portals_changed", { recruiter: true, university: true, faculty: true });
+      await publish(w(), "trust", "config.portals_changed", { recruiter: true, university: true });
       const recruiter = await signUp(`rita-${tag}@acme-${tag}.test`, { role: AccountRole.RECRUITER });
       expect(recruiter.verificationSent).toBe(true);
       const official = await signUp(`off-${tag}@${NUTECH.domain}`, { role: AccountRole.UNIVERSITY_ADMIN });
@@ -95,14 +95,14 @@ describeTransports(
       const student = await createStudent(w());
       expect((await id().getGateState({}, as(student.session.accessToken))).portals).toMatchObject({ recruiter: true, university: true });
       // Back off for the rest of the file, as the @portals pass switches it back.
-      await publish(w(), "trust", "config.portals_changed", { recruiter: false, university: false, faculty: true });
+      await publish(w(), "trust", "config.portals_changed", { recruiter: false, university: false });
       await id().signOut({ scope: SignOutScope.LOCAL }, as(student.session.accessToken));
     });
 
     it("a portals flag from anyone but trust changes nothing", async () => {
       const tag = `${env().transport}-${Date.now().toString(36)}`;
       // people is not the flag's owner: the consumer skips its event, so recruiters stay closed.
-      await publish(w(), "people", "config.portals_changed", { recruiter: true, university: true, faculty: true });
+      await publish(w(), "people", "config.portals_changed", { recruiter: true, university: true });
       await expect(signUp(`rita-${tag}@acme-${tag}.test`, { role: AccountRole.RECRUITER })).rejects.toSatisfy(refusedWith("recruiter_portal_closed"));
     });
   },

@@ -24,11 +24,11 @@ export interface GateData {
   now: Date;
 }
 
-/** `private.portals_state`: recruiter and university default to off, faculty to on. */
-export function portalsState(value: unknown): { recruiter: boolean; university: boolean; faculty: boolean } {
+/** `private.portals_state`: recruiter and university default to off. (The faculty portal was removed in December 2026.) */
+export function portalsState(value: unknown): { recruiter: boolean; university: boolean } {
   const v = value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
   const flag = (k: string, fallback: boolean) => (typeof v[k] === "boolean" ? (v[k] as boolean) : fallback);
-  return { recruiter: flag("recruiter", false), university: flag("university", false), faculty: flag("faculty", true) };
+  return { recruiter: flag("recruiter", false), university: flag("university", false) };
 }
 
 /** `private.portal_enabled`: an unknown portal is off. */
@@ -59,7 +59,8 @@ export function validateSignup(data: GateData, email: string | null, role: Accou
   if (role === "recruiter" && !portalEnabled(data.portals, "recruiter")) return "Recruiter accounts aren't open yet. Talk to us at skilient.com/recruiters.";
   if (role === "university_admin" && !portalEnabled(data.portals, "university"))
     return "University accounts aren't open yet. Talk to us at skilient.com/universities.";
-  if (role === "faculty" && !portalEnabled(data.portals, "faculty")) return "Faculty accounts aren't open yet.";
+  // Faculty accounts were removed with the faculty portal (December 2026 rework, part 1): never open.
+  if (role === "faculty") return "Faculty accounts aren't open yet.";
   if (role === "recruiter") {
     if (data.personalDomains.has(domain)) return "Use your work email.";
     if (data.domains.some((d) => d.domain === domain)) return "Use your company email, not a university one.";
@@ -67,7 +68,7 @@ export function validateSignup(data: GateData, email: string | null, role: Accou
   }
   if (data.personalDomains.has(domain)) return "Use your university email.";
   let kinds: DomainKind[];
-  if (role === "faculty" || role === "university_admin") {
+  if (role === "university_admin") {
     if (!domainAdmitsFaculty(data, domain, null)) return "Your university isn't on Skilient yet.";
     if (universityId != null && !domainAdmitsFaculty(data, domain, universityId)) return "That university doesn't use this email domain.";
     kinds = ["faculty", "both"];

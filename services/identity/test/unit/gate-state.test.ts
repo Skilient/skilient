@@ -46,7 +46,7 @@ describe("gate state rules", () => {
       agreement_accepted: true,
       email_allowed: false,
       status: "active",
-      portals: { recruiter: false, university: false, faculty: true },
+      portals: { recruiter: false, university: false },
     });
   });
 
@@ -58,7 +58,8 @@ describe("gate state rules", () => {
       validateSignup(data, "a@uni.test", "student", "9a000000-0000-4000-8000-0000000000ff"),
       validateSignup(data, "a@acme.test", "recruiter"),
       validateSignup(data, "a@uni.test", "university_admin"),
-      validateSignup({ ...data, portals: { faculty: false } }, "a@uni.test", "faculty"),
+      // Faculty accounts were removed (December 2026): refused whatever the stored flag says.
+      validateSignup({ ...data, portals: { faculty: true } }, "a@uni.test", "faculty"),
       validateSignup({ ...data, portals: { recruiter: true } }, "a@mail.test", "recruiter"),
       validateSignup({ ...data, portals: { recruiter: true } }, "a@uni.test", "recruiter"),
     ];

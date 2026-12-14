@@ -121,7 +121,7 @@ export interface StatsFacts {
 const groups = (m: Map<string, number>) => suppressGroups([...m].map(([label, count]) => ({ label, count })));
 const tally = <T>(xs: T[], key: (x: T) => string) => xs.reduce((m, x) => m.set(key(x), (m.get(key(x)) ?? 0) + 1), new Map<string, number>());
 
-/** `uni_stats_compute(university)`: the areas the portal's dashboard reads. Venture activity and faculty wait (see the status doc). */
+/** `uni_stats_compute(university)`: the areas the portal's dashboard reads. Venture activity waits (see the status doc). */
 export async function computeStats(tx: Tx, universityId: string, studentsList: { id: string; graduation_year: number | null }[], f: StatsFacts): Promise<void> {
   const ids = studentsList.map((s) => s.id);
   const total = ids.length;
@@ -179,7 +179,6 @@ export async function computeStats(tx: Tx, universityId: string, studentsList: {
       by_department: suppressGroups([...byDeptTop].map(([label, ps]) => ({ label, count: ps.length }))).map((g) => ({ ...g, median_top_percent: Math.ceil((1 - median(byDeptTop.get(g.label)!)) * 100) })),
     },
     outcomes: Object.fromEntries(Object.entries(o).map(([k, n]) => [k, hideSmall(Number(n))])),
-    faculty: { teachers: [] },
   };
   for (const [area, data] of Object.entries(areas))
     await tx`
@@ -199,11 +198,11 @@ export async function writeBenchmark(tx: Tx, perUniversity: { universityId: stri
   await tx`delete from market.student_record_access_log where at < now() - interval '2 years'`;
 }
 
-const AREA_KEY: Record<string, string> = { skills_gap: "uni.skills_gap", outcomes: "uni.outcomes", faculty: "uni.faculty_panel", benchmark: "uni.benchmark" };
+const AREA_KEY: Record<string, string> = { skills_gap: "uni.skills_gap", outcomes: "uni.outcomes", benchmark: "uni.benchmark" };
 
 /** `uni_dashboard(area)`: the stored area, trimmed to totals without the full dashboard. */
 export async function dashboard(db: Db, seat: Seat, area: string): Promise<Row> {
-  if (!["adoption", "activity", "skills", "skills_gap", "tiers", "outcomes", "faculty", "benchmark"].includes(area)) throw refused("unknown_area");
+  if (!["adoption", "activity", "skills", "skills_gap", "tiers", "outcomes", "benchmark"].includes(area)) throw refused("unknown_area");
   if (!(await entitled(db, seat.university_id, AREA_KEY[area] ?? "uni.dashboard"))) return { locked: true, plan: null };
   if ((seat.role === "career" && !["outcomes", "adoption"].includes(area)) || seat.role === "comms") throw refused("your_role_doesn_t_include_this_dashboard");
   const full = await entitled(db, seat.university_id, "uni.dashboard_full");
@@ -216,14 +215,13 @@ export async function dashboard(db: Db, seat: Seat, area: string): Promise<Row> 
   return { ...v, locked: false, full, exports: await entitled(db, seat.university_id, "uni.exports"), plan: null };
 }
 
-/** `uni_home()`: the numbers and the to-dos (teacher requests wait with the faculty portal). `hasDepartments` from people. */
+/** `uni_home()`: the numbers and the to-dos. `hasDepartments` from people. */
 export async function home(db: Db, seat: Seat, hasDepartments: boolean): Promise<Row> {
   const admin = seat.role === "owner" || seat.role === "admin";
   const [r] = await db<{ v: Row }[]>`
     select jsonb_build_object(
       'numbers', coalesce((select s.data from market.uni_stats s where s.university_id = ${seat.university_id} and s.area = 'home'), '{}'::jsonb),
       'todos', jsonb_build_object(
-        'teacher_requests', case when ${seat.role} in ('owner', 'admin', 'coordinator') then 0 end,
         'open_cases', case when ${admin} then (select count(*) from market.university_hides h where h.university_id = ${seat.university_id} and h.status = 'hidden') end,
         'pending_invites', case when ${admin} then (select count(*) from market.university_admin_invites i where i.university_id = ${seat.university_id} and i.used_at is null and i.revoked_at is null and i.expires_at > now()) end,
         'upcoming_events', (select count(*) from market.uni_events e where e.university_id = ${seat.university_id} and e.cancelled_at is null and e.starts_at > now()),

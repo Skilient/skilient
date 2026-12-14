@@ -60,10 +60,13 @@ describeTransports(
         expect(await reason(t().opsSetConfig({ key: "feed.diversity", valueJson: JSON.stringify(value), reason: "Fewer repeats", expectedVersion: v + 3 }, as(boss.token)))).toBe("stale_version");
         expect((await t().opsSetConfig({ key: "feed.diversity", valueJson: JSON.stringify(value), reason: "Fewer repeats", expectedVersion: v }, as(boss.token))).version).toBe(v + 1);
         expect(await reason(t().opsSetConfig({ key: "feed.diversity", valueJson: JSON.stringify(value), reason: "Again", expectedVersion: v + 1 }, as(boss.token)))).toBe("config_unchanged");
-        await t().opsSetConfig({ key: "portals.enabled", valueJson: JSON.stringify({ faculty: true, recruiter: true, university: false }), reason: "Recruiter pilot", expectedVersion: 1 }, as(boss.token));
+        // portals.enabled is at version 2 (trust 0004 removed the faculty switch).
+        const pv = keys.find((k) => k.key === "portals.enabled")!.version;
+        expect(pv).toBe(2);
+        await t().opsSetConfig({ key: "portals.enabled", valueJson: JSON.stringify({ recruiter: true, university: false }), reason: "Recruiter pilot", expectedVersion: pv }, as(boss.token));
         await settle();
         expect(await configCopyOf(w, "feed.diversity")).toEqual({ version: v + 1, value });
-        expect(await portalsCopyOf(w.sql)).toEqual({ faculty: true, recruiter: true, university: false });
+        expect(await portalsCopyOf(w.sql)).toEqual({ recruiter: true, university: false });
         const history = json<{ versions: { version: number; staff_name: string }[] }>(await t().opsConfigHistory({ key: "feed.diversity" }, read(mod.token)));
         expect(history.versions[0]).toMatchObject({ version: v + 1, staff_name: "Sara Config" });
         const values = await env().client(TrustService, "ranking").configValues({ keys: ["feed.diversity"] }, env().call());

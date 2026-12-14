@@ -43,9 +43,9 @@ export async function opsMetrics(db: Db): Promise<Doc> {
     select jsonb_build_object(
       'signups', (select jsonb_agg(jsonb_build_object('day', d.day,
                     'student', coalesce((select value from trust.metric_counts m where m.metric = 'signups' and m.day = d.day and m.label = 'student'), 0),
-                    'faculty', coalesce((select value from trust.metric_counts m where m.metric = 'signups' and m.day = d.day and m.label = 'faculty'), 0),
                     'recruiter', coalesce((select value from trust.metric_counts m where m.metric = 'signups' and m.day = d.day and m.label = 'recruiter'), 0),
                     'official', coalesce((select sum(value) from trust.metric_counts m where m.metric = 'signups' and m.day = d.day
+                                            -- 'faculty': the removed faculty portal's past signups are not officials.
                                             and m.label not in ('student', 'faculty', 'recruiter')), 0)) order by d.day) from days d),
       'activity', (select jsonb_agg(jsonb_build_object('day', d.day,
                     'posts', coalesce((select sum(value) from trust.metric_counts m where m.metric = 'posts' and m.day = d.day), 0),

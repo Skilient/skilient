@@ -27,10 +27,11 @@ describe("cutover import into trust", () => {
 
   it("imports every earlier and current config version and reads full history via opsConfigHistory", async () => {
     const report = await importOwned(sql, {
+      // Version 2 of portals.enabled is trust 0004's (the faculty switch removed), so the imported history starts at 3.
       config: [
         {
           key: "portals.enabled",
-          version: 2,
+          version: 3,
           value: { recruiter: true, university: false },
           reason: "Enable recruiter pilot",
           staff_id: STAFF,
@@ -39,7 +40,7 @@ describe("cutover import into trust", () => {
         },
         {
           key: "portals.enabled",
-          version: 3,
+          version: 4,
           value: { recruiter: true, university: true },
           reason: "Enable university pilot",
           staff_id: STAFF,
@@ -62,7 +63,7 @@ describe("cutover import into trust", () => {
     expect(report.feedback).toBe(1);
 
     const history = (await opsConfigHistory(sql, "portals.enabled")) as { versions: { version: number }[] };
-    expect(history.versions.map((v) => v.version)).toEqual(expect.arrayContaining([1, 2, 3]));
+    expect(history.versions.map((v) => v.version)).toEqual(expect.arrayContaining([1, 2, 3, 4]));
   });
 
   it("refuses unrecognized columns strictly", async () => {

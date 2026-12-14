@@ -60,7 +60,9 @@ describe("config", () => {
   it("publishes only keys other services copy (never alerts.recipients' addresses), and the portals flag for identity", () => {
     for (const k of ["feed.score", "survey.weights", "ranking.formula", "teacher.limits", "societies.limits", "events.ticket_limits", "graduates.rule", "billing.live_mode", "billing.add_ons", "billing.lifecycle", "billing.hire_fees", "billing.company", "billing.simulated_testers"]) expect(isCopiedKey(k), k).toBe(true);
     for (const k of ["alerts.recipients", "alerts.limits", "analytics.muted_events", "portals.enabled"]) expect(isCopiedKey(k), k).toBe(false);
-    expect(portalsPayload({ faculty: true, recruiter: false, university: true })).toEqual({ faculty: true, recruiter: false, university: true });
+    expect(portalsPayload({ recruiter: false, university: true })).toEqual({ recruiter: false, university: true });
+    // The removed faculty switch is never passed on (December 2026 rework, part 1).
+    expect(portalsPayload({ faculty: true, recruiter: true, university: false })).toEqual({ recruiter: true, university: false });
     expect(portalsPayload(null)).toBeNull();
   });
 });

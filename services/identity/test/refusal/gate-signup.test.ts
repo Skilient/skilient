@@ -76,12 +76,12 @@ describe("gate-fact copies and sign-up tables", () => {
   });
 
   it("config.portals_changed (trust) sets the portals flag; a forged producer is ignored", async () => {
-    await emit(people, "config.portals_changed", { recruiter: true, university: true, faculty: false }); // not trust's
+    await emit(people, "config.portals_changed", { recruiter: true, university: true }); // not trust's
     await drain();
     expect(await identity`select value from identity.gate_config`).toEqual([]);
-    await emit(trust, "config.portals_changed", { recruiter: true, university: false, faculty: true });
+    await emit(trust, "config.portals_changed", { recruiter: true, university: false });
     await drain();
-    expect(await identity`select value from identity.gate_config where key = 'portals.enabled'`).toEqual([{ value: { recruiter: true, university: false, faculty: true } }]);
+    expect(await identity`select value from identity.gate_config where key = 'portals.enabled'`).toEqual([{ value: { recruiter: true, university: false } }]);
   });
 
   it("profile.gate_changed (people) and org.member_changed (market) update the gate state", async () => {

@@ -14,11 +14,10 @@ type Method = keyof ServiceImpl<typeof MarketService>;
 const R: (keyof Portals)[] = ["recruiter"];
 const U: (keyof Portals)[] = ["university"];
 const BOTH: (keyof Portals)[] = ["university", "recruiter"];
-const FACULTY: (keyof Portals)[] = ["faculty"];
 
 /**
  * Which portal each method belongs to (web's PORTAL_ROUTES: /recruit, /org, /companies, the student side's
- * /openings/{jobs,applications,contact-requests} and Settings' recruiter parts, /uni, /fairs, /teach). With the
+ * /openings/{jobs,applications,contact-requests} and Settings' recruiter parts, /uni, /fairs). With the
  * portal off the method refuses as not found, so web returns 404 there too. Staff methods, Openings, sales leads,
  * events, the /u pages and other services' batch reads are not gated.
  */
@@ -47,7 +46,9 @@ export const PORTAL: Partial<Record<Method, (keyof Portals)[]>> = {
   saveJobFair: U, setJobFairStatus: U, inviteFairCompany: U, uniFair: U, uniFairs: U,
   acceptFairInvite: BOTH, fairInvitePreview: BOTH, saveBooth: BOTH, addBoothSlots: BOTH, leaveFairBooth: BOTH, myFairBooths: BOTH, joinFairQueue: BOTH,
   boothQueue: BOTH, fairCallNext: BOTH, answerFairCall: BOTH, fairMark: BOTH, bookFairSlot: BOTH, fairView: BOTH,
-  judgeScoreTeam: FACULTY, myJudging: FACULTY, judgeHackathon: FACULTY,
+  // Hackathon judges were faculty, whose portal was removed (December 2026 rework, part 1): judging stays with the
+  // (closed) university portal until it is decided who judges.
+  judgeScoreTeam: U, myJudging: U, judgeHackathon: U,
 };
 
 export function createApi(deps: ApiDeps): ServiceImpl<typeof MarketService> {

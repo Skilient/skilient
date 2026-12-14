@@ -45,7 +45,7 @@ export function helpers(env: () => ContractEnv, world: () => MarketWorld) {
   const staff = (fullName: string, roles: string[]) => account({ role: "student", fullName, staffRoles: roles });
 
   /** The portals flag, set as staff set it (trust's /ops config, config.portals_changed). */
-  async function portals(boss: Person, value: { recruiter: boolean; university: boolean; faculty: boolean }): Promise<void> {
+  async function portals(boss: Person, value: { recruiter: boolean; university: boolean }): Promise<void> {
     const t = env().client(TrustService);
     const keys = json<{ key: string; version: number }[]>(await t.opsConfigKeys({}, read(boss.token)));
     const k = keys.find((x) => x.key === "portals.enabled")!;

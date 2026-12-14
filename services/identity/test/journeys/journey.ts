@@ -167,7 +167,7 @@ export function journeyWorlds(): {
       await w.sql`insert into identity.personal_email_domains (domain) values (${PERSONAL})`;
       await w.sql`insert into identity.agreement_versions (version, title, published_at) values (1, 'v1', now() - interval '1 day')`;
       // The gate facts, as people and trust publish them.
-      await publish(w, "trust", "config.portals_changed", { recruiter: false, university: false, faculty: true });
+      await publish(w, "trust", "config.portals_changed", { recruiter: false, university: false });
       for (const u of [NUTECH, NU]) await publish(w, "people", "university.domains_changed", { university_id: u.id, live_at: "2026-01-01T00:00:00Z", domains: [{ domain: u.domain, kind: "both" }] });
       return { ...o, secrets: { ...o.secrets, "google-oauth-client-secret": GOOGLE_SECRET } };
     },

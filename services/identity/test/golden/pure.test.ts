@@ -34,8 +34,9 @@ const ADMIN = "9b000000-0000-4000-8000-000000000003";
 const MOD = "9b000000-0000-4000-8000-000000000004";
 const IP = "1".repeat(64);
 const NOW = new Date("2026-11-25T12:00:00Z");
-const CLOSED = { faculty: true, recruiter: false, university: false };
-const OPEN = { recruiter: true, university: true, faculty: false };
+// The faculty portal and its flag were removed (December 2026 rework, part 1); its recorded cases were dropped.
+const CLOSED = { recruiter: false, university: false };
+const OPEN = { recruiter: true, university: true };
 const world = (portals: unknown): GateData => ({
   domains: [
     { domain: "golden-uni.test", universityId: UNI, kind: "both", universityLiveAt: new Date(NOW.getTime() - 86_400_000) },
@@ -91,7 +92,6 @@ describe("signup gates (signup.json)", () => {
       state: await outcome(() => portalsState(value)),
       recruiter: await outcome(() => portalEnabled(value, "recruiter")),
       university: await outcome(() => portalEnabled(value, "university")),
-      faculty: await outcome(() => portalEnabled(value, "faculty")),
       unknown: await outcome(() => portalEnabled(value, "golden")),
     });
     expectGolden("signup", "portals_state", { closed: await read(CLOSED), open: await read(OPEN) });
@@ -112,8 +112,6 @@ describe("signup gates (signup.json)", () => {
         student_unknown_domain: await off("new@golden-nowhere.test", "student"),
         invalid_email: await off("not-an-email", "student"),
         null_email: await off(null, "student"),
-        faculty_ok: await off("prof@golden-uni.test", "faculty"),
-        faculty_not_live: await off("prof@golden-closed.test", "faculty"),
         recruiter_closed: await off("hr@golden-company.test", "recruiter"),
         university_admin_closed: await off("office@golden-uni.test", "university_admin"),
       },

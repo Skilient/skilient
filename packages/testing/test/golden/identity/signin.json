@@ -78,7 +78,6 @@
         "onboarding_complete": false,
         "onboarding_step": 1,
         "portals": {
-          "faculty": true,
           "recruiter": false,
           "university": false
         },
@@ -98,7 +97,6 @@
         "onboarding_complete": true,
         "onboarding_step": 6,
         "portals": {
-          "faculty": true,
           "recruiter": false,
           "university": false
         },

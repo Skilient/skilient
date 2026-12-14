@@ -159,7 +159,7 @@
         "identity",
         "market"
       ],
-      "payload": "recruiter, university, faculty (W10)"
+      "payload": "recruiter, university (W10; the faculty switch was removed in December 2026)"
     },
     "contact.changed": {
       "producers": [

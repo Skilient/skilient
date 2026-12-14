@@ -33,7 +33,7 @@ describeTransports(
     describe("university portal (flag on)", () => {
       it("an owner, an admin, a department, a domain, an announcement, an event with check-in, a hide restored", async () => {
         const boss = await h.staff("Sara Campus", ["super_admin", "accounts", "moderator"]);
-        await h.portals(boss, { recruiter: true, university: true, faculty: true });
+        await h.portals(boss, { recruiter: true, university: true });
         await universityPlan(w, NU.id);
         await h.settle();
         const owner = await h.official("Omar Owner");
@@ -103,7 +103,7 @@ describeTransports(
 
       it("a fair's queue: concurrent joins get unique positions; a call opens a DM labelled with the company", async () => {
         const boss = await h.staff("Sara Fair", ["super_admin", "accounts"]);
-        await h.portals(boss, { recruiter: true, university: true, faculty: true });
+        await h.portals(boss, { recruiter: true, university: true });
         await universityPlan(w, NU.id);
         await h.settle();
         const domain = `fairco-${Date.now().toString(36)}.test`;

@@ -29,7 +29,7 @@ export interface GateState {
   agreement_accepted: boolean;
   email_allowed: boolean;
   status: ProfileStatus;
-  portals: { recruiter: boolean; university: boolean; faculty: boolean };
+  portals: { recruiter: boolean; university: boolean };
 }
 
 /**

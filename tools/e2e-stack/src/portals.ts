@@ -18,7 +18,7 @@ try {
       setConfig(tx, {
         me: "00000000-0000-4000-8000-00000000e2e0",
         key: "portals.enabled",
-        value: { recruiter: open, university: open, faculty: true },
+        value: { recruiter: open, university: open },
         reason: open ? "E2E: @portals pass" : "E2E: @portals pass finished",
         expected: cur?.version ?? (null as unknown as number),
       }),

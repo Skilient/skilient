@@ -37,9 +37,9 @@ export function isCopiedKey(key: string): boolean {
 }
 
 /** The portals flag's event for identity's gate (config.portals_changed), from portals.enabled's value. */
-export function portalsPayload(value: unknown): { recruiter: boolean; university: boolean; faculty: boolean } | null {
+export function portalsPayload(value: unknown): { recruiter: boolean; university: boolean } | null {
   const v = value as Record<string, unknown> | null;
   if (!v || typeof v !== "object") return null;
   const b = (k: string) => v[k] === true;
-  return { recruiter: b("recruiter"), university: b("university"), faculty: b("faculty") };
+  return { recruiter: b("recruiter"), university: b("university") };
 }

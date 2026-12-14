@@ -20,11 +20,6 @@
                 "category": "record",
                 "label": "Your Record",
                 "push": true
-              },
-              {
-                "category": "growth",
-                "label": "Paths, tasks and swaps",
-                "push": true
               }
             ],
             "devices": 1
@@ -59,11 +54,6 @@
               {
                 "category": "record",
                 "label": "Your Record",
-                "push": true
-              },
-              {
-                "category": "growth",
-                "label": "Paths, tasks and swaps",
                 "push": true
               }
             ],
@@ -102,11 +92,6 @@
                 "category": "record",
                 "label": "Your Record",
                 "push": true
-              },
-              {
-                "category": "growth",
-                "label": "Paths, tasks and swaps",
-                "push": true
               }
             ],
             "devices": 0
@@ -133,11 +118,6 @@
               {
                 "category": "record",
                 "label": "Your Record",
-                "push": true
-              },
-              {
-                "category": "growth",
-                "label": "Paths, tasks and swaps",
                 "push": true
               }
             ],

@@ -31,7 +31,7 @@ describeTransports(
     describe("recruiter portal (flag on)", () => {
       it("an organisation, a teammate, search, a contact request into a DM, a job to a hire, signed webhooks", async () => {
         const boss = await h.staff("Sara Recruit", ["super_admin", "accounts"]);
-        await h.portals(boss, { recruiter: true, university: true, faculty: true });
+        await h.portals(boss, { recruiter: true, university: true });
         const domain = `kestrel-${Date.now().toString(36)}.test`;
         const { orgId, admin } = await h.organisation("Kestrel Labs", domain, boss);
         expect(h.json(await h.m().myOrg({}, h.read(admin.token)))).toMatchObject({ id: orgId, status: "verified", role: "admin" });
@@ -114,7 +114,7 @@ describeTransports(
 
       it("a competition's repositories are frozen at their latest commit; a private one is recorded unreadable", async () => {
         const boss = await h.staff("Sara Freeze", ["super_admin", "accounts"]);
-        await h.portals(boss, { recruiter: true, university: true, faculty: true });
+        await h.portals(boss, { recruiter: true, university: true });
         const { orgId } = await h.organisation("Freeze Co", `freeze-${Date.now().toString(36)}.test`, boss);
         const s1 = await h.student("Team One");
         const s2 = await h.student("Team Two");
@@ -143,10 +143,10 @@ describeTransports(
       it("who viewed my profile and blocked companies: refused while the portal is off, there when it is on", async () => {
         const boss = await h.staff("Sara Settings", ["super_admin", "accounts"]);
         const s = await h.student("Sana Settings");
-        await h.portals(boss, { recruiter: false, university: false, faculty: true });
+        await h.portals(boss, { recruiter: false, university: false });
         expect(await h.m().myProfileViewers({}, h.read(s.token)).then(() => "ok", (e: Error) => e.message)).toMatch(/portal_closed/);
         expect(await h.m().myBlockedCompanies({}, h.read(s.token)).then(() => "ok", (e: Error) => e.message)).toMatch(/portal_closed/);
-        await h.portals(boss, { recruiter: true, university: true, faculty: true });
+        await h.portals(boss, { recruiter: true, university: true });
         const { orgId } = await h.organisation("Blocked Co", `blocked-${Date.now().toString(36)}.test`, boss);
         await h.m().blockCompany({ orgId }, h.as(s.token));
         expect(h.json<{ name: string }[]>(await h.m().myBlockedCompanies({}, h.read(s.token))).map((x) => x.name)).toEqual(["Blocked Co"]);

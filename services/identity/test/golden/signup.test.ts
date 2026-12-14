@@ -21,7 +21,7 @@ import { ADMIN, anonymous, call, changes, EMAIL, EXTRA, IP, MOD, NEWBIE, PEER, r
 
 const UNI = "9a000000-0000-4000-8000-000000000001";
 const UNI_CLOSED = "9a000000-0000-4000-8000-000000000002";
-const PORTALS_DEFAULT = { faculty: true, recruiter: false, university: false };
+const PORTALS_DEFAULT = { recruiter: false, university: false };
 const USERNAME: Record<string, string> = { [STUDENT]: "golden1", [PEER]: "golden2", [ADMIN]: "golden3", [MOD]: "golden4" };
 
 /** The recording's seed, for identity's gate copies (fed here through the consumers' own write functions). */
@@ -127,7 +127,6 @@ describe("sign-up, gate and agreement goldens", () => {
       const out = {
         recruiter: await signup(tx, account(NEWBIE, "golden.hr@golden-company.test", { role: "recruiter", full_name: "Golden HR" })),
         recruiter_university_domain_refused: await signup(tx, account("9b000000-0000-4000-8000-0000000000a3", "hr@golden-uni.test", { role: "recruiter" })),
-        faculty: await signup(tx, account(EXTRA, "golden.prof@golden-uni.test", { role: "faculty", university_id: UNI })),
         google_ignores_role: await signup(tx, account("9b000000-0000-4000-8000-0000000000a4", "golden.g@golden-uni.test", { role: "recruiter" }, "google")),
       };
       // Outside the recording's snapshot: the Google sign-up asked for recruiter and became a student.
@@ -149,7 +148,7 @@ describe("sign-up, gate and agreement goldens", () => {
   it("signup.json#guard_uni_admin_email_change", () =>
     replay(sql, "signup", "guard_uni_admin_email_change", async (tx) => {
       await seedGate(tx);
-      await applyPortalsChanged(tx, { recruiter: true, university: true, faculty: true });
+      await applyPortalsChanged(tx, { recruiter: true, university: true });
       await createAccount(tx, account(NEWBIE, "golden.office@golden-uni.test", { role: "university_admin", university_id: UNI }));
       return {
         same_university: await call(tx, (sp) => changeEmail(sp, NEWBIE, { email: "golden.office2@golden-uni.test" })),

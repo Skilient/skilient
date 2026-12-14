@@ -12,7 +12,7 @@ import { z } from "zod";
  * | Event (v1)                   | Owner  | Payload                                                                    | Copy                          |
  * | ---------------------------- | ------ | -------------------------------------------------------------------------- | ----------------------------- |
  * | `university.domains_changed` | people | university_id, live_at (RFC 3339 or null), domains [{domain, kind}]        | identity.allowed_domains      |
- * | `config.portals_changed`     | trust  | recruiter, university, faculty (booleans)                                  | identity.gate_config          |
+ * | `config.portals_changed`     | trust  | recruiter, university (booleans)                                           | identity.gate_config          |
  * | `profile.gate_changed`       | people | user_id, has_profile, role, university_id, onboarding_complete, onboarding_step, status | identity.profile_facts |
  * | `org.member_changed`         | market | user_id, org_domain (or null when the recruiter leaves their organisation) | identity.recruiter_org_domains |
  *
@@ -41,7 +41,7 @@ export const DomainsChanged = z.object({
   domains: z.array(z.object({ domain: Domain, kind: z.enum(["student", "faculty", "both"]) })).max(200),
 });
 
-export const PortalsChanged = z.object({ recruiter: z.boolean(), university: z.boolean(), faculty: z.boolean() });
+export const PortalsChanged = z.object({ recruiter: z.boolean(), university: z.boolean() });
 
 export const ProfileGateChanged = z.object({
   user_id: z.uuid(),

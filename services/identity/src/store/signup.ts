@@ -55,7 +55,9 @@ export async function createAccount(tx: Tx, input: NewAccount): Promise<{ userId
   const email = input.email.trim().toLowerCase();
   const domain = emailDomain(email);
   const asked = input.role ?? "student";
-  const role: AccountRole = input.provider === "email" && (asked === "faculty" || asked === "recruiter" || asked === "university_admin") ? asked : "student";
+  // Faculty accounts were removed (December 2026 rework, part 1); the gate refuses them before this runs.
+  if (asked === "faculty") throw refuse("not_allowed", "signup refused: faculty accounts are closed");
+  const role: AccountRole = input.provider === "email" && (asked === "recruiter" || asked === "university_admin") ? asked : "student";
   const data = await loadGateData(tx, [domain]);
   const [now] = await tx<{ now: Date }[]>`select now() as now`;
 
@@ -67,14 +69,14 @@ export async function createAccount(tx: Tx, input: NewAccount): Promise<{ userId
     complete = true;
     visibility = "friends";
   } else {
-    const kinds = role === "faculty" || role === "university_admin" ? ["faculty", "both"] : ["student", "both"];
+    const kinds = role === "university_admin" ? ["faculty", "both"] : ["student", "both"];
     const owners = [...new Set(data.domains.filter((d) => d.domain === domain && kinds.includes(d.kind)).map((d) => d.universityId))];
     if (owners.length === 0) throw refuse("not_allowed", `signup refused: ${domain ?? "(none)"} is not a university email domain`);
     const chosen = input.provider === "email" && input.universityId && UUID.test(input.universityId) ? input.universityId.toLowerCase() : null;
     universityId = chosen && owners.includes(chosen) ? chosen : null;
     if (universityId == null && owners.length === 1) universityId = owners[0]!;
     if (role === "university_admin" && universityId == null) throw refuse("not_allowed", "signup refused: choose the university");
-    complete = (role === "faculty" && universityId != null) || role === "university_admin";
+    complete = role === "university_admin";
     visibility = role === "university_admin" ? "friends" : "university";
   }
   const step = role === "student" ? 1 : 6;

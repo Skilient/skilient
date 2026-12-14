@@ -673,9 +673,10 @@ export function build(e: Event, f: Facts): Op[] {
     }
     case "event.cohost_changed": {
       if (p["status"] !== "pending") return [];
-      return each(officersBut(f, p["society_id"], p["actor_id"]), (u) =>
-        notice(u, p["actor_id"], "event_cohost", "event", p["event_id"], { event: eventTitle(f, p["event_id"]), society: society(f, p["host_society_id"]).society }),
-      );
+      const data = { event: eventTitle(f, p["event_id"]), society: p["host_society_id"] ? society(f, p["host_society_id"]).society : null };
+      // A student asked to co-host (December 2026 rework, part 3): the notice is theirs; a society: its officers'.
+      if (p["user_id"]) return p["user_id"] === p["actor_id"] ? [] : notice(p["user_id"], p["actor_id"], "event_cohost", "event", p["event_id"], { ...data, you: true });
+      return each(officersBut(f, p["society_id"], p["actor_id"]), (u) => notice(u, p["actor_id"], "event_cohost", "event", p["event_id"], data));
     }
     case "event.staff_changed":
       return p["staff"] === true ? notice(p["user_id"], p["actor_id"], "event_staff_added", "event", p["event_id"], { event: eventTitle(f, p["event_id"]) }) : [];

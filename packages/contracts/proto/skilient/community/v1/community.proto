@@ -409,13 +409,16 @@ message EventQuestion {
 }
 
 message Eligibility {
-  // university | all | groups.
+  // university | all | groups | universities | public (December 2026 rework, part 3).
   string scope = 1;
   repeated string departments = 2;
   repeated int32 batches = 3;
+  // The chosen universities' ids, for scope universities (1 to 20).
+  repeated string universities = 4;
 }
 
 message SaveSocietyEventRequest {
+  // The host society; empty when as_me is set.
   string society_id = 1;
   // Empty for a new draft.
   string event_id = 2;
@@ -444,6 +447,10 @@ message SaveSocietyEventRequest {
   int32 refund_days = 22;
   // Co-hosts by slug: verified societies, who accept.
   repeated string cohosts = 23;
+  // The caller hosts the event as themself, a student (December 2026 rework, part 3).
+  bool as_me = 24;
+  // Co-hosts by username: students, who accept.
+  repeated string cohost_usernames = 25;
 }
 message SaveSocietyEventResponse {
   string event_id = 1;
@@ -471,6 +478,7 @@ message EventEditPayloadResponse {
 
 message AnswerCohostRequest {
   string event_id = 1;
+  // The co-host society the caller answers for; empty when the caller was invited as themself.
   string society_id = 2;
   bool accept = 3;
 }

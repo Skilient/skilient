@@ -14,7 +14,9 @@ const EventType = z.enum(["talk", "workshop", "hackathon", "competition", "other
 const Instant = z.union([z.literal(""), z.iso.datetime({ offset: true })]);
 
 const EventInput = z.object({
-  societyId: z.uuid(),
+  // The host society, or none when the caller hosts as themself (asMe; December 2026 rework, part 3).
+  societyId: z.union([z.literal(""), z.uuid()]),
+  asMe: z.boolean(),
   eventId: z.union([z.literal(""), z.uuid()]),
   type: EventType,
   title: Text(300),
@@ -24,7 +26,14 @@ const EventInput = z.object({
   link: Text(600),
   sessions: z.array(z.object({ title: Text(200), startsAt: Instant, endsAt: Instant })).max(30),
   ticketTypes: z.array(z.object({ name: Text(100), capacity: z.number().int().min(1).max(20000), pricePkr: z.number().int().min(0).max(1_000_000) })).max(10),
-  eligibility: z.object({ scope: Text(20), departments: z.array(Text(200)).max(50), batches: z.array(z.number().int().min(1900).max(2200)).max(20) }).optional(),
+  eligibility: z
+    .object({
+      scope: Text(20),
+      departments: z.array(Text(200)).max(50),
+      batches: z.array(z.number().int().min(1900).max(2200)).max(20),
+      universities: z.array(z.uuid()).max(20),
+    })
+    .optional(),
   teamMin: z.number().int().min(0).max(6),
   teamMax: z.number().int().min(0).max(6),
   approvalMode: z.enum(["", "automatic", "manual"]),
@@ -39,7 +48,8 @@ const EventInput = z.object({
   refundPolicy: z.enum(["", "none", "until"]),
   refundDays: z.number().int().min(0).max(60),
   cohosts: z.array(Text(80)).max(10),
-});
+  cohostUsernames: z.array(Text(40)).max(10),
+}).refine((p) => p.asMe !== (p.societyId !== ""), { message: "a host society or as_me, not both" });
 
 /** Society events: create, publish, cancel, pages; registrations and tickets; check-in; manage and close-out. */
 export function eventsApi(deps: ApiDeps): Partial<ServiceImpl<typeof C.CommunityService>> {
@@ -47,11 +57,13 @@ export function eventsApi(deps: ApiDeps): Partial<ServiceImpl<typeof C.Community
   return {
     async saveSocietyEvent(req, ctx) {
       const p = parse(EventInput, req);
+      // Students asked to co-host, by username (people's batch read, once, before the transaction).
+      const named = p.cohostUsernames.length ? await deps.ports.resolve(p.cohostUsernames, onward(ctx)) : new Map<string, string>();
       return write(deps, ctx, C.SaveSocietyEventRequestSchema, C.SaveSocietyEventResponseSchema, req, async (tx) => {
         const eventId = await E.saveEvent(
           tx,
           meOf(ctx),
-          p.societyId,
+          p.asMe ? { type: "user" } : { type: "society", id: p.societyId },
           {
             id: opt(p.eventId),
             type: p.type,
@@ -62,7 +74,12 @@ export function eventsApi(deps: ApiDeps): Partial<ServiceImpl<typeof C.Community
             link: p.link,
             sessions: p.sessions.map((s) => ({ title: s.title, starts_at: s.startsAt, ends_at: s.endsAt })),
             ticket_types: p.ticketTypes.map((t) => ({ name: t.name, capacity: t.capacity, price_pkr: t.pricePkr || null })),
-            eligibility: { scope: p.eligibility?.scope || "university", departments: p.eligibility?.departments ?? [], batches: p.eligibility?.batches ?? [] },
+            eligibility: {
+              scope: p.eligibility?.scope || "university",
+              departments: p.eligibility?.departments ?? [],
+              batches: p.eligibility?.batches ?? [],
+              universities: p.eligibility?.universities ?? [],
+            },
             team: p.teamMin || p.teamMax ? { min: p.teamMin, max: p.teamMax } : null,
             approval_mode: p.approvalMode || "automatic",
             registration_opens_at: opt(p.registrationOpensAt),
@@ -74,6 +91,7 @@ export function eventsApi(deps: ApiDeps): Partial<ServiceImpl<typeof C.Community
             refund_policy: p.refundPolicy || "none",
             refund_days: p.refundDays || null,
             cohosts: p.cohosts,
+            cohost_users: [...named.values()],
           },
           deps.files,
           deps.tickets.seal,
@@ -85,8 +103,11 @@ export function eventsApi(deps: ApiDeps): Partial<ServiceImpl<typeof C.Community
       const eventId = id(req.eventId);
       const me = meOf(ctx);
       // The checks first, then the event post (content, as the officer; idempotent per event), then the publish.
-      const { event, body } = await E.publishChecks(sql, me, eventId);
-      const postId = await deps.ports.eventPost({ eventId, societyId: event.society_id, body, startsAt: event.starts_at, place: event.location, url: event.link }, onward(ctx));
+      const { event, body, audience } = await E.publishChecks(sql, me, eventId);
+      const postId = await deps.ports.eventPost(
+        { eventId, societyId: event.society_id, audience: event.society_id ? "university" : audience, body, startsAt: event.starts_at, place: event.location, url: event.link },
+        onward(ctx),
+      );
       return write(deps, ctx, C.PublishEventRequestSchema, C.PublishEventResponseSchema, req, async (tx) => {
         await E.markPublished(tx, me, eventId, postId);
         return { postId };
@@ -100,12 +121,12 @@ export function eventsApi(deps: ApiDeps): Partial<ServiceImpl<typeof C.Community
       });
     },
     async eventEditPayload(req, ctx) {
-      return { json: json(await E.editPayload(sql, meOf(ctx), id(req.eventId))) };
+      return { json: json(await E.editPayload(sql, meOf(ctx), id(req.eventId), filler(deps, ctx))) };
     },
     async answerCohost(req, ctx) {
-      const p = parse(z.object({ eventId: z.uuid(), societyId: z.uuid() }), req);
+      const p = parse(z.object({ eventId: z.uuid(), societyId: z.union([z.literal(""), z.uuid()]) }), req);
       return write(deps, ctx, C.AnswerCohostRequestSchema, C.AnswerCohostResponseSchema, req, async (tx) => {
-        await E.answerCohost(tx, meOf(ctx), p.eventId, p.societyId, req.accept);
+        await E.answerCohost(tx, meOf(ctx), p.eventId, opt(p.societyId), req.accept);
         return {};
       });
     },

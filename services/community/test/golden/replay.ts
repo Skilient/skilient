@@ -20,6 +20,8 @@
  *    and check-in codes are made with the port's own key.
  * 6. A list whose stack order has ties is compared as a set: event_manage's registrations are ordered by status,
  *    waitlist position and registered_at, and registrations made in one transaction share now().
+ * 7. Keys added after the recording (December 2026 rework, part 3: who hosts, student co-hosts) are dropped from
+ *    the port's documents; their values are asserted by the contract tests.
  */
 import { createHash, randomBytes } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -317,6 +319,14 @@ export async function startWorld(): Promise<{ pg: TestDatabase; sql: postgres.Sq
   return { pg, sql };
 }
 
+/** Rule 7: keys the stack never had. */
+const ADDED_AFTER_RECORDING = new Set(["host", "host_type", "host_user_id", "cohost_users", "my_cohost_invite", "cohost_invites"]);
+function dropAdded(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(dropAdded);
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value as Row).filter(([k]) => !ADDED_AFTER_RECORDING.has(k)).map(([k, v]) => [k, dropAdded(v)]));
+  return value;
+}
+
 /** Rule 2: drops foreign tables from every `changes` (and an empty `changes` stays empty). */
 export function dropForeign(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(dropForeign);
@@ -366,7 +376,7 @@ export async function replay(sql: postgres.Sql, group: string, name: string, run
     });
   const recorded = JSON.parse(readFileSync(join(DIR, `${group}.json`), "utf8")) as Row;
   if (!(name in recorded)) throw new Error(`no golden case ${group}/${name}`);
-  const actual = renumber(dropForeign(asSets(normalise(F.typed(value)))));
+  const actual = renumber(dropForeign(asSets(dropAdded(normalise(F.typed(value))))));
   const expected = renumber(dropForeign(asSets(recorded[name])));
   if (process.env["GOLDEN_DIFF_DIR"] && JSON.stringify(actual) !== JSON.stringify(expected))
     writeFileSync(join(process.env["GOLDEN_DIFF_DIR"], `${group}-${name}.json`), JSON.stringify({ actual, expected }));

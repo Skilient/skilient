@@ -45,7 +45,7 @@ export const SWEEP: SweepRoute[] = [
     "/settings/notifications", "/settings/privacy", "/settings/profile", "/settings/security", "/agreement", "/onboarding",
     "/onboarding/[step]", "/onboarding/done", "/societies", "/societies/new", "/societies/[slug]", "/societies/[slug]/manage",
     "/societies/[slug]/manage/payments", "/societies/[slug]/inductions/new", "/societies/[slug]/inductions/[id]",
-    "/societies/[slug]/events/new", "/events/[id]/ticket", "/events/[id]/manage", "/me/tickets", "/me/record",
+    "/societies/[slug]/events/new", "/events/new", "/events/[id]/ticket", "/events/[id]/manage", "/me/tickets", "/me/record",
   ]),
   ...["venture-roles", "inductions", "events", "ideas", "this-week"].map(
     (category): SweepRoute => ({ route: "/openings/[category]", role: "student", params: { category: `=${category}` } }),

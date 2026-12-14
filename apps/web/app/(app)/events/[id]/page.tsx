@@ -3,6 +3,8 @@ import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FeedbackForm } from "@/components/events/feedback-form";
+import { ActionButton } from "@/components/societies/action-button";
+import { answerCohost } from "@/lib/actions/events";
 import { RegisterSheet } from "@/components/events/register-sheet";
 import { ReportButton } from "@/components/reports/report-button";
 import { EventCard as UniEventCard } from "@/components/uni/event-card";
@@ -67,13 +69,8 @@ export default async function EventPage({ params }: PageProps<"/events/[id]">) {
           </ImageLightbox>
         ) : null}
         <div className="flex flex-col gap-4 p-5">
-          {e.society ? (
-            <Link href={`/societies/${e.society.slug}` as Route} className="flex items-center gap-2 text-body-sm font-semibold underline-offset-4 hover:underline">
-              <Avatar name={e.society.name} src={e.society.logoUrl} size="xs" />
-              {e.society.name}
-              {e.cohosts.length ? <span className="font-normal text-text-secondary">with {e.cohosts.map((c) => c.name).join(", ")}</span> : null}
-            </Link>
-          ) : null}
+          <HostLine e={e} />
+          <CohostInvites e={e} />
           <div className="flex flex-col gap-1">
             <p className="text-caption font-semibold text-text-secondary">
               {eventTypeLabel(e.type)} · {e.university}
@@ -87,7 +84,7 @@ export default async function EventPage({ params }: PageProps<"/events/[id]">) {
           {e.status === "cancelled" ? (
             <p className="text-body text-text-error" data-testid="cancelled-note">
               Cancelled{e.cancelReason ? `: ${e.cancelReason}` : "."}
-              {e.paid ? ` ${e.society?.name ?? "The society"} will refund paid tickets.` : ""}
+              {e.paid ? ` ${e.society?.name ?? "The host"} will refund paid tickets.` : ""}
             </p>
           ) : null}
           <div className="grid gap-4 md:grid-cols-2">
@@ -132,9 +129,11 @@ export default async function EventPage({ params }: PageProps<"/events/[id]">) {
               ))}
             </ul>
             <p className="text-body-sm text-text-secondary">
-              {e.eligibility.scope === "all"
+              {e.eligibility.scope === "all" || e.eligibility.scope === "public"
                 ? "Open to students at any university on Skilient."
-                : e.eligibility.scope === "groups"
+                : e.eligibility.scope === "universities"
+                  ? "Open to students at the universities the host chose."
+                  : e.eligibility.scope === "groups"
                   ? `For ${[...(e.eligibility.departments ?? []), ...(e.eligibility.batches ?? []).map(String)].join(", ")} at ${e.university}.`
                   : `For students at ${e.university}.`}
               {e.approvalMode === "manual" ? " An officer approves each registration." : ""}
@@ -142,10 +141,14 @@ export default async function EventPage({ params }: PageProps<"/events/[id]">) {
               {e.registrationClosesLabel ? ` Registration closes ${e.registrationClosesLabel}.` : ""}
             </p>
             {e.paid ? <p className="text-body-sm text-text-secondary">{refundLine(e)} Paid tickets are paid to the society directly; Skilient doesn&apos;t handle the money.</p> : null}
-            <p className="text-body-sm text-text-secondary">
-              On your Record after the event: {e.recordKinds.map((k) => RECORD_KINDS.find((x) => x.value === k)?.label ?? k).join(", ")}
-              {e.volunteerHours ? ", volunteer hours" : ""}. Attendance never adds rank.
-            </p>
+            {e.society ? (
+              <p className="text-body-sm text-text-secondary">
+                On your Record after the event: {e.recordKinds.map((k) => RECORD_KINDS.find((x) => x.value === k)?.label ?? k).join(", ")}
+                {e.volunteerHours ? ", volunteer hours" : ""}. Attendance never adds rank.
+              </p>
+            ) : (
+              <p className="text-body-sm text-text-secondary">Events hosted by students don&apos;t issue certificates. Verified societies and organisations do.</p>
+            )}
           </section>
 
           <div className="flex flex-wrap items-start gap-3 border-t border-border-muted pt-4">
@@ -169,7 +172,7 @@ export default async function EventPage({ params }: PageProps<"/events/[id]">) {
             ) : (
               <RegisterSheet
                 eventId={e.id}
-                society={e.society?.name ?? "The society"}
+                society={e.society?.name ?? e.hostUser?.name ?? "The host"}
                 ticketTypes={e.ticketTypes.map((t) => ({ id: t.id, name: t.name, pricePkr: t.pricePkr, left: t.left }))}
                 questions={e.questions}
                 team={e.team}
@@ -194,5 +197,57 @@ export default async function EventPage({ params }: PageProps<"/events/[id]">) {
       </article>
       {e.feedbackOpen ? <FeedbackForm eventId={e.id} /> : null}
     </main>
+  );
+}
+
+/** Who hosts the event: a society (with its co-hosts), or a student as themself (with theirs). */
+function HostLine({ e }: { e: EventPageData }) {
+  const cohosts = [...e.cohosts.map((c) => c.name), ...e.cohostUsers.map((c) => c.name)].filter(Boolean);
+  const withLine = cohosts.length ? <span className="font-normal text-text-secondary">with {cohosts.join(", ")}</span> : null;
+  if (e.society) {
+    return (
+      <Link href={`/societies/${e.society.slug}` as Route} className="flex items-center gap-2 text-body-sm font-semibold underline-offset-4 hover:underline">
+        <Avatar name={e.society.name} src={e.society.logoUrl} size="xs" />
+        {e.society.name}
+        {withLine}
+      </Link>
+    );
+  }
+  if (!e.hostUser) return null;
+  return (
+    <p className="flex flex-wrap items-center gap-2 text-body-sm" data-testid="event-host">
+      <span className="text-text-secondary">Hosted by</span>
+      <Link href={`/profile/${e.hostUser.username}` as Route} className="flex items-center gap-2 font-semibold underline-offset-4 hover:underline">
+        <Avatar name={e.hostUser.name} src={e.hostUser.avatarUrl} size="xs" />
+        {e.hostUser.name}
+      </Link>
+      {withLine}
+    </p>
+  );
+}
+
+/** Invitations to co-host this event: to the viewer as themself, or to societies they're an officer of. */
+function CohostInvites({ e }: { e: EventPageData }) {
+  const asks = [...(e.myCohostInvite ? [{ societyId: null, label: "You were asked to co-host this event." }] : []),
+    ...e.cohostInvites.map((c) => ({ societyId: c.societyId, label: `${c.name} was asked to co-host this event.` }))];
+  if (!asks.length) return null;
+  return (
+    <ul className="flex flex-col gap-2" data-testid="cohost-invites">
+      {asks.map((a) => (
+        <li key={a.societyId ?? "me"} className="neu-well flex flex-wrap items-center gap-3 p-3">
+          <p className="text-body-sm">
+            {a.label} Co-hosts manage registrations and check-in; only the host edits the event.
+          </p>
+          <span className="ml-auto flex gap-2">
+            <ActionButton action={answerCohost} args={{ eventId: e.id, societyId: a.societyId, accept: true }} variant="primary" done="You're a co-host." testId="cohost-accept">
+              Accept
+            </ActionButton>
+            <ActionButton action={answerCohost} args={{ eventId: e.id, societyId: a.societyId, accept: false }} done="Declined." testId="cohost-decline">
+              Decline
+            </ActionButton>
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }

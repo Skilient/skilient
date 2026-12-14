@@ -108,7 +108,8 @@ export function captures(type: string, p: Record<string, unknown>): Capture[] {
     }
     case "event.updated": {
       const u = s(p["actor_id"]);
-      return u && p["change"] === "published" && p["society_id"] ? [{ user: u, event: "event_published", props: {} }] : [];
+      // A society's event, or (December 2026 rework, part 3) a student's own.
+      return u && p["change"] === "published" && (p["society_id"] || p["host_user_id"]) ? [{ user: u, event: "event_published", props: {} }] : [];
     }
     case "event.registered": {
       const u = s(p["user_id"]);

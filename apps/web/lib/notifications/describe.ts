@@ -542,7 +542,11 @@ export function describeNotification(n: NotificationInput): NotificationText {
     case "event_message":
       return { text: `${str(n.data.event) ?? "An event"}: ${str(n.data.body) ?? ""}`, href: `/events/${n.entityId}`, subject: `Message about ${str(n.data.event) ?? "your event"}` };
     case "event_cohost":
-      return { text: `${str(n.data.society) ?? "A society"} asked your society to co-host ${str(n.data.event) ?? "an event"}.`, href: `/events/${n.entityId}`, subject: "Co-host an event?" };
+      return {
+        text: `${str(n.data.society) ?? (n.data.society === null ? who : "A society")} asked ${n.data.you ? "you" : "your society"} to co-host ${str(n.data.event) ?? "an event"}.`,
+        href: `/events/${n.entityId}`,
+        subject: "Co-host an event?",
+      };
     case "event_staff_added":
       return { text: `You're on the check-in team for ${str(n.data.event) ?? "an event"}.`, href: `/events/${n.entityId}/check-in`, subject: "You're helping at an event" };
     case "payment_review":

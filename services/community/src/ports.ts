@@ -42,8 +42,14 @@ export interface Ports {
   resolveEmail(email: string, call: unknown): Promise<ResolvedEmail>;
   /** Published tiers (ranking's TiersOf), for member and attendee lists. */
   tiers(userIds: readonly string[], call: unknown): Promise<Record<string, string>>;
-  /** The event's post, made by content as the officer (content's CreatePost); idempotent per event. */
-  eventPost(e: { eventId: string; societyId: string; body: string; startsAt: Date; place: string | null; url: string | null }, call: unknown): Promise<string>;
+  /**
+   * The event's post (content's CreatePost, as the host; idempotent per event). A society event posts as the society to its university; a student host's
+   * event posts as them, to their university or, for an event open beyond it, to the Global feed.
+   */
+  eventPost(
+    e: { eventId: string; societyId: string | null; audience: "university" | "global"; body: string; startsAt: Date; place: string | null; url: string | null },
+    call: unknown,
+  ): Promise<string>;
 }
 
 const ROLE: Partial<Record<StaffRole, Role>> = {
@@ -108,9 +114,9 @@ export function ports(clients: ClientFactory): Ports {
       const r = await clients.client(ContentService).createPost(
         {
           type: "event",
-          audience: "university",
+          audience: e.audience,
           body: e.body,
-          societyId: e.societyId,
+          societyId: e.societyId ?? "",
           event: { startsAt: e.startsAt.toISOString(), place: e.place ?? "", url: e.url ?? "" },
           media: [],
           ventureId: "",

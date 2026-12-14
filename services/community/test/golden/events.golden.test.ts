@@ -103,7 +103,7 @@ const NEW_EVENT = (t: Record<string, string>, extra: Json = {}): Json => ({
   refund_policy: "none",
   ...extra,
 });
-const save = (me: string, soc: string, p: Json) => (sp: Tx) => E.saveEvent(sp, me, soc, eventInput(p), files, tickets.seal);
+const save = (me: string, soc: string, p: Json) => (sp: Tx) => E.saveEvent(sp, me, { type: "society", id: soc }, eventInput(p), files, tickets.seal);
 const publish = (me: string, event: string) => async (sp: Tx) => {
   await E.publishChecks(sp, me, event);
   const [p] = await sp<{ id: string }[]>`select gen_random_uuid()::text as id`;
@@ -127,8 +127,8 @@ describe("events.json", () => {
       out["save_bad_cover"] = await call(tx, save(OSMAN, F.SOC, NEW_EVENT(t, { cover_path: `${F.PENDING}/97d00000-0000-4000-8000-000000000003.webp` })));
       out["save_pending_society"] = await call(tx, save(NIDA, F.PENDING, NEW_EVENT(t)));
       const id = okStep((out["created"] = await step(tx, save(OSMAN, F.SOC, NEW_EVENT(t, { cover_path: F.COVER, cohosts: [F.COHOST_SLUG, F.PENDING_SLUG, F.SOC_SLUG] })))));
-      out["edit_payload"] = await call(tx, (sp) => E.editPayload(sp, PRIYA, id));
-      out["edit_payload_student"] = await call(tx, (sp) => E.editPayload(sp, MEHR, id));
+      out["edit_payload"] = await call(tx, (sp) => E.editPayload(sp, PRIYA, id, fill));
+      out["edit_payload_student"] = await call(tx, (sp) => E.editPayload(sp, MEHR, id, fill));
       out["page_draft_student"] = await call(tx, (sp) => E.eventPage(sp, MEHR, id, fill));
       out["cohost_stranger"] = await call(tx, (sp) => E.answerCohost(sp, MEHR, id, F.COHOST, true));
       out["cohost_accept"] = await step(tx, (sp) => E.answerCohost(sp, SAMI, id, F.COHOST, true));

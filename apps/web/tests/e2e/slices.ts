@@ -40,6 +40,7 @@ export const SPEC_SLICES: Record<string, { slice: Slice; ported: boolean }> = {
   "leaderboard.spec.ts": { slice: "c", ported: true },
   "ranking-ops.spec.ts": { slice: "c", ported: true },
   "societies.spec.ts": { slice: "c", ported: true },
+  "student-events.spec.ts": { slice: "c", ported: true },
   "record.spec.ts": { slice: "c", ported: true },
   "cv.spec.ts": { slice: "c", ported: true },
   "cv-keys.spec.ts": { slice: "c", ported: true },

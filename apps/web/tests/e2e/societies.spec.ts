@@ -180,9 +180,13 @@ test.describe("Societies and events @slice-c", () => {
     await page.goto(`/societies/${s.slug}`);
     await page.getByTestId("create-event").click();
     await expect(page.getByTestId("event-stepper")).toBeVisible();
-    await expect(page.getByTestId("stepper-left")).toHaveText("6 steps left: When and where, Tickets, Who can come, Form, Record, Review");
+    // The short form opens first; this event needs a form question, so it opens the full steps.
+    await expect(page.getByTestId("simple-event-form")).toBeVisible();
     await axeBothThemes(page, "/societies/[slug]/events/new");
-    await expect(page.getByTestId("event-stepper")).toBeVisible();
+    await page.getByRole("switch", { name: "More options" }).click();
+    await expect(page.getByTestId("stepper-left")).toHaveText("6 steps left: When and where, Tickets, Who can come, Form, Record, Review");
+    await axeBothThemes(page, "/societies/[slug]/events/new (steps)");
+    await page.getByRole("switch", { name: "More options" }).click();
     await page.getByLabel("Title", { exact: true }).fill(`Soldering basics ${tag}`);
     await page.getByRole("button", { name: "Continue" }).click();
     await page.getByLabel("Place", { exact: true }).fill("Lab 2, Block C");
@@ -266,7 +270,8 @@ test.describe("Societies and events @slice-c", () => {
     await axeBothThemes(page, "/events/[id]/manage (close-out)");
     await page.getByTestId("issue-entries").click();
     await page.getByTestId("confirm-dialog-confirm").click();
-    await expect(page.getByText(/Issued /)).toBeVisible();
+    // The dialog's own description starts with "Issued entries", so wait for the panel's status line instead.
+    await expect(page.getByText("Entries appear on attendees' Records", { exact: false })).toBeVisible();
     const [issued] = await community()<{ n: number }[]>`select count(*)::int as n from community.event_issuances where event_id = ${eventId}`;
     expect(issued.n).toBe(1);
     await page.goto(`/events/${eventId}/manage`);

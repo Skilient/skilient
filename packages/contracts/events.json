@@ -147,9 +147,10 @@
         "ranking",
         "notify",
         "market",
-        "billing"
+        "billing",
+        "community"
       ],
-      "payload": "key, version, value (W10); content keeps feed.* and survey.*; ranking keeps ranking.formula, feed.score and teacher.limits (W6); notify sends the formula notice to every scored student when ranking.formula gains a version (W9; ranking's ScoredStudents); billing keeps the billing.* keys (W12)"
+      "payload": "key, version, value (W10); content keeps feed.* and survey.*; ranking keeps ranking.formula, feed.score and teacher.limits (W6); notify sends the formula notice to every scored student when ranking.formula gains a version (W9; ranking's ScoredStudents); billing keeps the billing.* keys (W12); community keeps societies.limits, events.ticket_limits and events.limits (December 2026 rework, part 3)"
     },
     "config.portals_changed": {
       "producers": [
@@ -282,7 +283,7 @@
       "consumers": [
         "notify"
       ],
-      "payload": "event_id, society_id, host_society_id, status (pending | accepted | declined), actor_id (W7): event_cohost to the co-host officers (W9)"
+      "payload": "event_id, society_id (the co-host society, or null), user_id (the co-host student, or null; December 2026 rework part 3), host_society_id, host_user_id (the event's host: a society or a student), status (pending | accepted | declined), actor_id (W7): event_cohost to the co-host officers, or to the student invited as themself (W9)"
     },
     "event.message_sent": {
       "producers": [
@@ -330,7 +331,7 @@
         "trust",
         "market"
       ],
-      "payload": "event_id, society_id, university_id, status (draft | published | live | ended | cancelled), previous_status, change (published | details | cancelled | status), starts_at, paid, actor_id (W7): event_published, event_changed and event_cancelled notices (W9), analytics (W10), Openings (W11)"
+      "payload": "event_id, society_id (null when a student hosts), host_user_id (the student host, or null; December 2026 rework part 3), university_id, status (draft | published | live | ended | cancelled), previous_status, change (published | details | cancelled | status), starts_at, paid, actor_id (W7): event_published, event_changed and event_cancelled notices (W9), analytics (W10), Openings (W11)"
     },
     "fact.value_changed": {
       "producers": [

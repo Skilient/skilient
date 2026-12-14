@@ -18,8 +18,9 @@ const TABS = [
 ] as const;
 
 /**
- * /events (PRD 5.31, screen spec 3.14): society events at your university first, then ones open to
- * every university; filter by type. University-run events (the phase 9 portal) follow when there are any.
+ * /events (PRD 5.31, screen spec 3.14; December rework part 3): events at your university first, then ones open
+ * to yours; filter by type. Societies and students host them ("Host an event"). University-run events (the
+ * phase 9 portal) follow when there are any.
  */
 export default async function EventsPage({ searchParams }: PageProps<"/events">) {
   const sp = await searchParams;
@@ -37,10 +38,15 @@ export default async function EventsPage({ searchParams }: PageProps<"/events">)
     <main className="mx-auto flex w-full max-w-page flex-col gap-5 px-[var(--page-gutter)] py-6" data-testid="events-page">
       <section className="glass-panel flex flex-col gap-4 p-4 sm:p-5">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <PageTitle title="Events">Talks, workshops, hackathons and socials run by societies. Register, show your ticket at the door, and it goes on your Record.</PageTitle>
-          <Link href={"/me/tickets" as Route} className={buttonClass("secondary", "md")}>
-            Your tickets
-          </Link>
+          <PageTitle title="Events">Talks, workshops, hackathons and socials run by societies and students. Register and show your ticket at the door.</PageTitle>
+          <div className="flex flex-wrap gap-2">
+            <Link href={"/me/tickets" as Route} className={buttonClass("secondary", "md")}>
+              Your tickets
+            </Link>
+            <Link href={"/events/new" as Route} className={buttonClass("primary", "md")} data-testid="host-event">
+              Host an event
+            </Link>
+          </div>
         </div>
         <nav aria-label="Events">
           <div className="neu-track">
@@ -71,7 +77,7 @@ export default async function EventsPage({ searchParams }: PageProps<"/events">)
         <EmptyState
           object="ticket"
           title={when === "mine" ? "You haven't registered for anything" : when === "past" ? "No past events" : "No upcoming events"}
-          description="Follow societies to hear when they post one."
+          description="Follow societies to hear when they post one, or host one yourself."
           action={
             <Link href={"/societies" as Route} className={buttonClass("secondary", "md")}>
               Browse societies

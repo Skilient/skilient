@@ -2,7 +2,7 @@ import { rateLimit, uuidv7 } from "@skilient/platform";
 import { ticketCode } from "../domain/names";
 import { PAYLOAD, SHORT_CODE } from "../domain/ticket";
 import { refused } from "../refusals";
-import { event as eventRow, requireEventStaff, requireUser, type Db, type Event, type Filler, type Row, type Tx } from "./db";
+import { event as eventRow, inAudience, requireEventStaff, requireUser, type Db, type Event, type Filler, type Row, type Tx } from "./db";
 import { blockReason } from "./events";
 import { checkedIn, headcount, publish, registered } from "./publish";
 import { seatsTaken } from "./registrations";
@@ -138,7 +138,7 @@ export async function byEmail(tx: Tx, me: string | null, eventId: string, sessio
   const email = emailIn.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+$/.test(email) || email.length > 254) throw refused("valid_email");
   const found = await resolve(email);
-  if (!found.university_ids.includes(e.university_id) && e.eligibility.scope !== "all") throw refused("host_email");
+  if (!found.university_ids.some((u) => inAudience(e, u)) && !inAudience(e, null)) throw refused("host_email");
   if (found.user_id) {
     const [m] = await tx<{ x: boolean }[]>`select exists (select 1 from community.members where user_id = ${found.user_id} and role = 'student') as x`;
     if (m!.x) return fill(await personAt(tx, me, e, session, found.user_id));

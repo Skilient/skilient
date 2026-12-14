@@ -41,7 +41,7 @@ async function nextWaitlistPosition(db: Db, ticketId: string): Promise<number> {
   return r!.n;
 }
 
-const regEvent = (r: { id: string; event_id: string; user_id: string; status: string; waitlist_position: number | null }, societyId: string, previous: string | null, reason: RegistrationReason, paid: boolean, actor: string | null) =>
+const regEvent = (r: { id: string; event_id: string; user_id: string; status: string; waitlist_position: number | null }, societyId: string | null, previous: string | null, reason: RegistrationReason, paid: boolean, actor: string | null) =>
   registered({ ...r, society_id: societyId }, previous, reason, paid, actor);
 
 /** `promote_waitlist(ticket)`: called with the ticket type locked; hands free seats to the waitlist in order. */

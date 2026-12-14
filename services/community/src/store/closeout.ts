@@ -88,6 +88,9 @@ async function requireCloseout(db: Db, me: string | null, eventId: string): Prom
   return e;
 }
 
+/** Certificates come only from verified hosts (December 2026 rework, Ahmed Q2): a student's event issues none. */
+const issues = (e: Event) => e.society_id !== null;
+
 async function confirmedReg(db: Db, eventId: string, user: string | null): Promise<boolean> {
   if (!user) return false;
   const [r] = await db<{ x: boolean }[]>`select exists (select 1 from community.event_registrations where event_id = ${eventId} and user_id = ${user} and status = 'confirmed') as x`;
@@ -162,7 +165,7 @@ const sha = (s: string) => createHash("sha256").update(s, "utf8").digest("hex");
  * claim); labels and addresses are read back from community when W8 is built.
  */
 async function closedPayload(tx: Tx, e: Event, preview: Awaited<ReturnType<typeof issuePreview>>, issuedBy: string | null, auto: boolean) {
-  const s = await society(tx, e.society_id);
+  const s = await society(tx, e.society_id!);
   const [facts] = await tx<{ sessions: number; hours: string | null; ends_on: string }[]>`
     select (select count(*)::int from community.event_sessions where event_id = ${e.id}) as sessions,
            (select round(sum(extract(epoch from x.ends_at - x.starts_at)) / 3600.0, 2)::text from community.event_sessions x where x.event_id = ${e.id}) as hours,
@@ -240,6 +243,7 @@ async function storeIssuance(tx: Tx, e: Event, preview: Awaited<ReturnType<typeo
 /** `issue_event_entries(event)`: stores the close-out and hands it to credentials. */
 export async function issueEntries(tx: Tx, me: string | null, eventId: string): Promise<Row> {
   const e = await requireCloseout(tx, me, eventId);
+  if (!issues(e)) throw refused("verified_hosts_issue");
   const [x] = await tx<{ x: boolean }[]>`select exists (select 1 from community.event_issuances where event_id = ${eventId}) as x`;
   if (x!.x) throw refused("already_issued");
   const preview = await issuePreview(tx, eventId);
@@ -361,13 +365,14 @@ export async function messageRegistrants(tx: Tx, me: string | null, eventId: str
 // ---------------------------------------------------------------------------
 /** event-tick (every minute): live and ended, reminders 24 hours and 1 hour before, expired holds. */
 export async function eventTick(tx: Tx): Promise<number> {
-  const live = await tx<{ id: string; society_id: string; university_id: string; status: string; starts_at: Date }[]>`
+  type Moved = { id: string; society_id: string | null; host_user_id: string | null; university_id: string | null; status: string; starts_at: Date };
+  const live = await tx<Moved[]>`
     update community.events set status = 'live', updated_at = now() where status = 'published' and starts_at <= now()
-    returning id::text, society_id::text, university_id::text, status, starts_at`;
-  const ended = await tx<{ id: string; society_id: string; university_id: string; status: string; starts_at: Date; was: string }[]>`
+    returning id::text, society_id::text, host_user_id::text, university_id::text, status, starts_at`;
+  const ended = await tx<(Moved & { was: string })[]>`
     with x as (select id, status as was from community.events where status in ('published', 'live') and ends_at <= now() for update)
     update community.events e set status = 'ended', updated_at = now() from x where e.id = x.id
-    returning e.id::text, e.society_id::text, e.university_id::text, e.status, e.starts_at, x.was`;
+    returning e.id::text, e.society_id::text, e.host_user_id::text, e.university_id::text, e.status, e.starts_at, x.was`;
   const due = await tx<{ event_id: string; user_id: string; starts_at: Date; which: "24h" | "1h" }[]>`
     select x.event_id::text, x.user_id::text, e.starts_at, case when e.starts_at <= now() + interval '1 hour' then '1h' else '24h' end as which
       from community.event_registrations x join community.events e on e.id = x.event_id
@@ -400,7 +405,7 @@ export async function closeoutTick(tx: Tx): Promise<number> {
   const L = await eventLimits(tx);
   const due = await tx<{ id: string }[]>`
     select x.id::text from community.events x
-     where x.status = 'ended' and x.ends_at + make_interval(hours => ${L.closeout_hours}) <= now()
+     where x.status = 'ended' and x.ends_at + make_interval(hours => ${L.closeout_hours}) <= now() and x.society_id is not null
        and not exists (select 1 from community.event_issuances i where i.event_id = x.id)
      limit 200`;
   for (const { id } of due) {

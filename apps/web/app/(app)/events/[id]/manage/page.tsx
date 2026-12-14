@@ -13,6 +13,7 @@ import { Badge, buttonClass, StatTile } from "@/components/ui";
 import { addEventStaff, decideRegistration, publishEvent, removeEventStaff } from "@/lib/actions/events";
 import { getCloseout, getEventManage, getPaymentsReview, type ManageData } from "@/lib/data/events";
 import { isRefusal } from "@/lib/data/service-errors";
+import { viewerId } from "@/lib/services/server";
 import { cn } from "@/lib/cn";
 import { EVENT_STATUS, REGISTRATION_STATUS } from "@/lib/societies/constants";
 
@@ -64,7 +65,10 @@ export default async function ManageEventPage({ params, searchParams }: PageProp
     tab === "closeout" ? getCloseout(id) : Promise.resolve(null),
   ]);
   const status = EVENT_STATUS[m.status];
-  const slug = m.society?.slug ?? "";
+  // A society's event is edited from the society's pages; a student's from /events/new, by the student alone.
+  const me = await viewerId();
+  const form = m.society ? `/societies/${m.society.slug}/events/new` : "/events/new";
+  const mayEdit = m.society !== null || m.hostUser?.id === me;
   const active = m.status !== "cancelled" && m.status !== "ended";
   const regs = tab === "waitlist" ? m.registrations.filter((r) => r.status === "waitlisted") : m.registrations.filter((r) => r.status !== "waitlisted");
 
@@ -76,7 +80,7 @@ export default async function ManageEventPage({ params, searchParams }: PageProp
       </Link>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <p className="text-caption font-semibold text-text-secondary">{m.society?.name}</p>
+          <p className="text-caption font-semibold text-text-secondary">{m.society?.name ?? (m.hostUser ? `Hosted by ${m.hostUser.name}` : "")}</p>
           <h1 className="font-display text-h1">{m.title}</h1>
           <p className="flex flex-wrap items-center gap-2 text-body-sm text-text-secondary">
             {status ? <Badge tone={status.tone}>{status.label}</Badge> : null}
@@ -89,16 +93,18 @@ export default async function ManageEventPage({ params, searchParams }: PageProp
               Publish
             </ActionButton>
           ) : null}
-          {active ? (
-            <Link href={`/societies/${slug}/events/new?edit=${m.id}` as Route} className={buttonClass("secondary", "md")}>
+          {active && mayEdit ? (
+            <Link href={`${form}?edit=${m.id}` as Route} className={buttonClass("secondary", "md")}>
               <PencilSimple aria-hidden weight="bold" className="size-4" />
               Edit
             </Link>
           ) : null}
-          <Link href={`/societies/${slug}/events/new?from=${m.id}` as Route} className={buttonClass("secondary", "md")}>
-            <Copy aria-hidden weight="bold" className="size-4" />
-            Duplicate
-          </Link>
+          {mayEdit ? (
+            <Link href={`${form}?from=${m.id}` as Route} className={buttonClass("secondary", "md")}>
+              <Copy aria-hidden weight="bold" className="size-4" />
+              Duplicate
+            </Link>
+          ) : null}
           {m.status !== "draft" && m.status !== "cancelled" ? (
             <Link href={`/events/${m.id}/check-in` as Route} className={buttonClass("primary", "md")} data-testid="open-check-in">
               <QrCode aria-hidden weight="bold" className="size-4" />

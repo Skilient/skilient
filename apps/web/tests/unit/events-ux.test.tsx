@@ -58,6 +58,7 @@ function baseEventCard(overrides: Partial<EventCardData> = {}): EventCardData {
     location: "Auditorium",
     link: null,
     coverUrl: null,
+    hostUser: null,
     society: { id: "s1", name: "CS Society", slug: "cs-society", logoUrl: null },
     university: "NUTECH",
     ownUniversity: true,
@@ -186,15 +187,19 @@ describe("Events UX fixes (UX-065, UX-066, UX-068, UX-096, UX-097, UX-136, UX-13
     saveSocietyEvent.mockResolvedValue({ ok: true, data: "00000000-0000-4000-8000-000000000055" });
     render(
       <EventStepper
-        societyId="00000000-0000-4000-8000-000000000001"
-        slug="cs-soc"
+        host={{ kind: "society", societyId: "00000000-0000-4000-8000-000000000001", slug: "cs-soc", name: "CS Society" }}
         payload={null}
         duplicate={false}
         coverUrl={null}
         hasPaymentDetails
         departmentOptions={["Computer Science", "Software Engineering"]}
+        universities={[]}
       />,
     );
+
+    // The short form opens first; More options opens the steps.
+    expect(screen.getByTestId("simple-event-form")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("switch", { name: "More options" }));
 
     // Step 0: Basics
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Systems Bootcamp" } });
@@ -338,5 +343,73 @@ describe("Events UX fixes (UX-065, UX-066, UX-068, UX-096, UX-097, UX-136, UX-13
     const region = screen.getByTestId("check-in-status-region");
     expect(region.className).toContain("sr-only");
     expect(region.className).not.toContain("min-h-16");
+  });
+});
+
+describe("Student-hosted events (December rework part 3.1)", () => {
+  afterEach(() => cleanup());
+  const universities = [
+    { id: "00000000-0000-4000-8000-0000000000a1", name: "FAST NUCES" },
+    { id: "00000000-0000-4000-8000-0000000000a2", name: "NUST" },
+  ];
+
+  it("the short form saves a free event as me, opened to the universities I pick", async () => {
+    saveSocietyEvent.mockResolvedValue({ ok: true, data: "00000000-0000-4000-8000-000000000077" });
+    render(<EventStepper host={{ kind: "me" }} payload={null} duplicate={false} coverUrl={null} hasPaymentDetails={false} universities={universities} />);
+
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Chai and code" } });
+    fireEvent.change(screen.getByLabelText("Starts"), { target: { value: "2026-12-20T16:00" } });
+    fireEvent.change(screen.getByLabelText("Ends"), { target: { value: "2026-12-20T18:00" } });
+    fireEvent.change(screen.getByLabelText("Place"), { target: { value: "Cafeteria terrace" } });
+    fireEvent.click(screen.getByLabelText("Students at universities you choose"));
+    fireEvent.change(screen.getByLabelText("Universities"), { target: { value: "nus" } });
+    fireEvent.click(screen.getByRole("button", { name: "NUST" }));
+    expect(screen.getByRole("list", { name: "Chosen universities" })).toHaveTextContent("NUST");
+    fireEvent.change(screen.getByLabelText("Seats"), { target: { value: "30" } });
+    expect(screen.getByText(/don't issue certificates/)).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: /Paid/i })).toBeNull();
+
+    fireEvent.click(screen.getByTestId("save-event"));
+    await waitFor(() => {
+      expect(saveSocietyEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          societyId: null,
+          title: "Chai and code",
+          ticketTypes: [expect.objectContaining({ capacity: 30, pricePkr: null })],
+          eligibility: expect.objectContaining({ scope: "universities", universities: ["00000000-0000-4000-8000-0000000000a2"] }),
+          recordKinds: [],
+          cohostUsernames: [],
+        }),
+      );
+    });
+  });
+
+  it("choosing universities without picking one is caught before saving", async () => {
+    saveSocietyEvent.mockClear();
+    render(<EventStepper host={{ kind: "me" }} payload={null} duplicate={false} coverUrl={null} hasPaymentDetails={false} universities={universities} />);
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Chai and code" } });
+    fireEvent.change(screen.getByLabelText("Starts"), { target: { value: "2026-12-20T16:00" } });
+    fireEvent.change(screen.getByLabelText("Ends"), { target: { value: "2026-12-20T18:00" } });
+    fireEvent.change(screen.getByLabelText("Place"), { target: { value: "Cafeteria terrace" } });
+    fireEvent.click(screen.getByLabelText("Students at universities you choose"));
+    fireEvent.click(screen.getByTestId("save-event"));
+    expect(await screen.findByText("Pick at least one university.")).toBeInTheDocument();
+    expect(saveSocietyEvent).not.toHaveBeenCalled();
+  });
+
+  it("an event with co-hosts opens in the full steps, with a Co-hosts step instead of Record", () => {
+    render(
+      <EventStepper
+        host={{ kind: "me" }}
+        payload={{ id: "00000000-0000-4000-8000-000000000078", status: "draft", type: "social", title: "Chai", ticket_types: [{ name: "Spot", capacity: 20, price_pkr: null }], sessions: [], cohost_users: [{ username: "sana" }] }}
+        duplicate={false}
+        coverUrl={null}
+        hasPaymentDetails={false}
+        universities={universities}
+      />,
+    );
+    expect(screen.queryByTestId("simple-event-form")).toBeNull();
+    expect(screen.getByText("Co-hosts")).toBeInTheDocument();
+    expect(screen.queryByText("Record")).toBeNull();
   });
 });

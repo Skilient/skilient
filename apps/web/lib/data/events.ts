@@ -3,11 +3,12 @@ import "server-only";
 import { dayLabel, eventTime, futureTime, shortTime } from "@/lib/format/time";
 import { isRefusal } from "@/lib/data/service-errors";
 import { community } from "@/lib/services/community";
+import { people } from "@/lib/services/people";
 import { publicImageUrl } from "@/lib/storage";
 
 /**
- * Society events (PRD 5.31). One SQL function per read (supabase/migrations/20261111000002_society_events.sql
- * and ..03_paid_tickets.sql) decides who sees what; this shapes the jsonb and formats dates on the server.
+ * Events (PRD 5.31; December rework part 3: a society or a student hosts). Community decides who sees what; this
+ * shapes its documents and formats dates on the server.
  */
 
 type Raw = Record<string, unknown>;
@@ -27,6 +28,8 @@ export interface EventCardData {
   link: string | null;
   coverUrl: string | null;
   society: { id: string; name: string; slug: string; logoUrl: string | null } | null;
+  /** The student who hosts the event as themself; null for a society's event. */
+  hostUser: { id: string; name: string; username: string; avatarUrl: string | null } | null;
   university: string;
   ownUniversity: boolean;
   seatsLeft: number;
@@ -41,6 +44,7 @@ export interface EventCardData {
 
 export function mapEventCard(r: Raw): EventCardData {
   const s = r.society as Raw | null;
+  const host = r.host as Raw | null;
   return {
     id: String(r.id),
     title: String(r.title),
@@ -53,6 +57,10 @@ export function mapEventCard(r: Raw): EventCardData {
     link: str(r.link),
     coverUrl: publicImageUrl("society-media", str(r.cover_path)),
     society: s ? { id: String(s.id), name: String(s.name), slug: String(s.slug), logoUrl: publicImageUrl("society-media", str(s.logo_path)) } : null,
+    hostUser:
+      host?.type === "user"
+        ? { id: String(host.id), name: String(host.name ?? "A student"), username: String(host.username ?? ""), avatarUrl: publicImageUrl("avatars", str(host.avatar)) }
+        : null,
     university: String(r.university ?? ""),
     ownUniversity: Boolean(r.own_university),
     seatsLeft: num(r.seats_left),
@@ -101,6 +109,11 @@ export interface EventPageData extends EventCardData {
   staff: boolean;
   blockReason: string | null;
   cohosts: { name: string; slug: string }[];
+  cohostUsers: { name: string; username: string }[];
+  /** The viewer was asked to co-host as themself. */
+  myCohostInvite: boolean;
+  /** Societies the viewer is an officer of that were asked to co-host. */
+  cohostInvites: { societyId: string; name: string }[];
   sessions: Session[];
   ticketTypes: { id: string; name: string; capacity: number; pricePkr: number | null; left: number }[];
   questions: { position: number; label: string; kind: string; options: string[]; required: boolean }[];
@@ -137,6 +150,9 @@ export async function getEventPage(id: string): Promise<EventPageData> {
     staff: Boolean(r.staff),
     blockReason: str(r.block_reason),
     cohosts: (r.cohosts ?? []) as { name: string; slug: string }[],
+    cohostUsers: ((r.cohost_users ?? []) as Raw[]).map((c) => ({ name: String(c.name ?? ""), username: String(c.username ?? "") })),
+    myCohostInvite: Boolean(r.my_cohost_invite),
+    cohostInvites: ((r.cohost_invites ?? []) as Raw[]).map((c) => ({ societyId: String(c.society_id), name: String(c.name ?? "") })),
     sessions: mapSessions(r.sessions),
     ticketTypes: ((r.ticket_types ?? []) as Raw[]).map((t) => ({
       id: String(t.id),
@@ -439,6 +455,15 @@ export async function getHeadcount(eventId: string, sessionId: string | null): P
 }
 
 /** The stepper's saved values for editing (officers) or duplicating an event. */
+/** The universities an event can be opened to: those live on Skilient, by name. */
+export async function getEventUniversities(): Promise<{ id: string; name: string }[]> {
+  const r = await (await people()).listUniversities({ domain: "" });
+  return r.universities
+    .filter((u) => u.live)
+    .map((u) => ({ id: u.id, name: u.name }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export async function getEventEditPayload(id: string): Promise<Raw> {
   return json<Raw>((await (await community()).eventEditPayload({ eventId: id })).json);
 }

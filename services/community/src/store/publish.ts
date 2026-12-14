@@ -80,20 +80,31 @@ export const applicationChanged = (a: { id: string; round_id: string; society_id
 });
 
 export const eventUpdated = (
-  e: { id: string; society_id: string; university_id: string; status: string; starts_at: Date },
+  e: { id: string; society_id: string | null; host_user_id: string | null; university_id: string | null; status: string; starts_at: Date },
   previous: string | null,
   change: "published" | "details" | "cancelled" | "status",
   paid: boolean,
   actor: string | null,
 ): NewEvent => ({
   type: "event.updated",
-  subjects: [e.id, e.society_id],
-  payload: { event_id: e.id, society_id: e.society_id, university_id: e.university_id, status: e.status, previous_status: previous, change, starts_at: new Date(e.starts_at).toISOString(), paid, actor_id: actor },
+  subjects: [e.id, (e.society_id ?? e.host_user_id ?? e.id)!],
+  payload: {
+    event_id: e.id,
+    society_id: e.society_id,
+    host_user_id: e.host_user_id,
+    university_id: e.university_id,
+    status: e.status,
+    previous_status: previous,
+    change,
+    starts_at: new Date(e.starts_at).toISOString(),
+    paid,
+    actor_id: actor,
+  },
 });
 
 export type RegistrationReason = "registered" | "promoted" | "decided" | "cancelled" | "hold_expired" | "walk_in";
 export const registered = (
-  r: { id: string; event_id: string; society_id: string; user_id: string; status: string; waitlist_position: number | null },
+  r: { id: string; event_id: string; society_id: string | null; user_id: string; status: string; waitlist_position: number | null },
   previous: string | null,
   reason: RegistrationReason,
   paid: boolean,
@@ -133,10 +144,24 @@ export const eventClosed = (eventId: string, payload: Record<string, unknown>, u
   payload: { event_id: eventId, ...payload },
 });
 
-export const cohostChanged = (eventId: string, societyId: string, hostId: string, status: string, actor: string | null): NewEvent => ({
+/** Who hosts or co-hosts: a society, or (December 2026 rework, part 3) a student as themself. */
+export interface HostRef {
+  society_id: string | null;
+  user_id: string | null;
+}
+
+export const cohostChanged = (eventId: string, co: HostRef, host: HostRef, status: string, actor: string | null): NewEvent => ({
   type: "event.cohost_changed",
-  subjects: [eventId, societyId],
-  payload: { event_id: eventId, society_id: societyId, host_society_id: hostId, status, actor_id: actor },
+  subjects: [eventId, (co.society_id ?? co.user_id)!],
+  payload: {
+    event_id: eventId,
+    society_id: co.society_id,
+    user_id: co.user_id,
+    host_society_id: host.society_id,
+    host_user_id: host.user_id,
+    status,
+    actor_id: actor,
+  },
 });
 
 export const staffChanged = (eventId: string, userId: string, staff: boolean, actor: string | null): NewEvent => ({

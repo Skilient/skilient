@@ -13,15 +13,20 @@ import { fileReleased, memberChanged, termChanged } from "./publish";
  * | profile.updated    | people   | a members row: role, university, status, department hash, batch, onboarding     |
  * | friendship.changed | people   | "friends going" on event cards                                                  |
  * | user.deleted       | identity | the user's rows, as the stack's cascades did; user.deletion_confirmed           |
+ * | config.changed     | trust    | societies.limits, events.ticket_limits and events.limits (staff edit them in /ops) |
  */
 export const COPIES_CONSUMER = "community.copies";
-export const COPY_EVENTS = ["profile.updated", "friendship.changed", "user.deleted"] as const;
+export const COPY_EVENTS = ["profile.updated", "friendship.changed", "user.deleted", "config.changed"] as const;
 
 const OWNER: Record<(typeof COPY_EVENTS)[number], readonly string[]> = {
   "profile.updated": ["svc_people"],
   "friendship.changed": ["svc_people"],
   "user.deleted": ["svc_identity"],
+  "config.changed": ["svc_trust"],
 };
+
+/** The settings community keeps a copy of (trust owns them; services/trust/src/domain/config.ts isCopiedKey). */
+const CONFIG_KEYS = ["societies.limits", "events.ticket_limits", "events.limits"];
 
 const id = z.uuid();
 const S = {
@@ -35,6 +40,7 @@ const S = {
     onboarding_complete: z.boolean(),
   }),
   friendship: z.object({ user_a: id, user_b: id, friends: z.boolean() }),
+  config: z.object({ key: z.string(), version: z.number().int().min(1), value: z.record(z.string(), z.unknown()) }),
 };
 
 export type CopyOutcome = "applied" | "ignored" | "wrong_producer" | "invalid_payload" | "unknown_type";
@@ -69,6 +75,16 @@ export async function applyCopyEvent(tx: Tx, event: Pick<LoggedEvent, "type" | "
       const user = event.subjects[0] ?? (typeof event.payload["user_id"] === "string" ? event.payload["user_id"] : null);
       if (!user || !id.safeParse(user).success) return "invalid_payload";
       await deleteUser(tx, user);
+      return "applied";
+    }
+    case "config.changed": {
+      const r = S.config.safeParse(event.payload);
+      if (!r.success) return "invalid_payload";
+      if (!CONFIG_KEYS.includes(r.data.key)) return "applied";
+      await tx`
+        insert into community.config (key, version, value) values (${r.data.key}, ${r.data.version}, ${JSON.stringify(r.data.value)}::text::jsonb)
+        on conflict (key) do update set version = excluded.version, value = excluded.value, updated_at = now()
+         where community.config.version < excluded.version`;
       return "applied";
     }
   }

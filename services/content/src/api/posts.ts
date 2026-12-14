@@ -64,6 +64,7 @@ export function postsApi(deps: ApiDeps): Partial<ServiceImpl<typeof ContentServi
             restricted: restrictedOf(ctx),
             isStaff: async () => callOf(ctx).user?.aal === "aal2" && (await deps.identity.isStaff(me!, onward(ctx))),
             missing: (paths) => deps.media.missing(paths, onward(ctx)),
+            caller: callOf(ctx).caller,
           },
         );
         return create(CreatePostResponseSchema, { postId });

@@ -27,7 +27,7 @@ function cardAvailability(e: EventCardData): {
   return { badge: null, showSeats: true };
 }
 
-/** One society event in a list (screen spec 3.14 "Events", UX-065): the host, when, where, eligibility/status and your status. */
+/** One event in a list (screen spec 3.14 "Events", UX-065): the host, when, where, eligibility/status and your status. */
 export function EventCard({ e, href }: { e: EventCardData; href?: string }) {
   const reg = e.status === "cancelled" ? null : e.myStatus ? REGISTRATION_STATUS[e.myStatus] : null;
   const status = e.status !== "published" && e.status !== "live" ? EVENT_STATUS[e.status] : null;
@@ -37,7 +37,7 @@ export function EventCard({ e, href }: { e: EventCardData; href?: string }) {
       <div className="flex items-start justify-between gap-3">
         <p className="text-caption font-semibold text-text-secondary">
           {eventTypeLabel(e.type)}
-          {e.society ? ` · ${e.society.name}` : ""}
+          {e.society ? ` · ${e.society.name}` : e.hostUser ? ` · ${e.hostUser.name}` : ""}
           {!e.ownUniversity ? ` · ${e.university}` : ""}
         </p>
         <ArrowUpRight

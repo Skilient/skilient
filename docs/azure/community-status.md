@@ -20,6 +20,7 @@ Status values: **ticked** (evidence exists), **partial** (part ticked, the rest 
 | 10 | Contract tests on both transports | `test/contract/community.test.ts` (7 × 2): callers, a signed-out reader, a repeated write, staff refusals and audit before and after, the hand-offs to content, people and ranking, a confirmed term and an auto close-out for credentials, a dispute for trust and a released receipt for media, `user.deleted` | 2026-11-27 | ticked |
 | 11 | Journey hand-off | no `it.todo` named W7 in other services' journeys; community's web parts are W13 and receipts' privacy W9; `docs/azure/journey-handoff.md` regenerated | 2026-11-27 | ticked |
 | 12 | Typecheck, lint, unit, refusal, golden, contract, journeys | "Results" below | 2026-11-27 | see "Results" |
+| 13 | December rework 3.1: students host events | `migrations/0005_event_hosts.sql` (host columns, `joined_at`, `events.limits`); `test/journeys/student-hosts.journey.test.ts` (5 × 2: the 14-day rule, the post as the student, paid tickets refused, the 3-upcoming limit, the five audiences, student and society co-hosts and their invitations, no certificates); goldens 19 of 19 under replay rule 7 (`ADDED_AFTER_RECORDING`) | 2026-12-14 | ticked |
 
 ## Questions
 

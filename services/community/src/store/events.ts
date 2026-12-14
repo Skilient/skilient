@@ -1,10 +1,14 @@
 import { uuidv7 } from "@skilient/platform";
-import { computeEventBlockReason, type BlockViewer, type EventBlock } from "../domain/events";
+import { computeEventBlockReason, narrowsAudience, postAudience, SCOPES, type BlockViewer, type EventBlock } from "../domain/events";
 import { refused, refusedWith } from "../refusals";
 import {
+  AUDIENCE,
   canSeeSociety,
+  inAudience,
   event as eventRow,
   eventLimits,
+  hostLimits,
+  isEventHost,
   isEventOfficer,
   isEventStaff,
   isOfficer,
@@ -49,6 +53,9 @@ export function cardSql(alias: string): string {
       'id', ${alias}.id, 'title', ${alias}.title, 'type', ${alias}.type, 'status', ${alias}.status, 'starts_at', ${alias}.starts_at, 'ends_at', ${alias}.ends_at,
       'location', ${alias}.location, 'link', ${alias}.link, 'cover_path', ${alias}.cover_path,
       'society', (select jsonb_build_object('id', so.id, 'name', so.name, 'slug', so.slug, 'logo_path', so.logo_path) from community.societies so where so.id = ${alias}.society_id),
+      'host', case when ${alias}.host_user_id is not null then jsonb_build_object('type', 'user', 'id', ${alias}.host_user_id,
+                 'name', '$name:' || ${alias}.host_user_id, 'username', '$username:' || ${alias}.host_user_id, 'avatar', '$avatar:' || ${alias}.host_user_id)
+               else jsonb_build_object('type', ${alias}.host_type) end,
       'university', '$university:' || ${alias}.university_id, 'own_university', ${alias}.university_id = $2::uuid,
       'seats_left', (select coalesce(sum(greatest(t.capacity - (select count(*) from community.event_registrations r
                                                                    where r.ticket_type_id = t.id and r.status in ('confirmed', 'held')), 0)), 0)
@@ -129,7 +136,7 @@ export interface EventInput {
   link: string;
   sessions: { title: string; starts_at: string; ends_at: string }[];
   ticket_types: { name: string; capacity: number; price_pkr: number | null }[];
-  eligibility: { scope: string; departments: string[]; batches: number[] };
+  eligibility: { scope: string; departments: string[]; batches: number[]; universities?: string[] };
   team: { min: number; max: number } | null;
   approval_mode: string;
   registration_opens_at: string | null;
@@ -141,14 +148,36 @@ export interface EventInput {
   refund_policy: string;
   refund_days: number | null;
   cohosts: string[];
+  /** Students asked to co-host, by id (the API resolves their usernames). */
+  cohost_users?: string[];
 }
 
 const nul = (s: string | null | undefined) => (s ?? "").trim() || null;
 
-/** `save_society_event(society, p)`. */
-export async function saveEvent(tx: Tx, me: string | null, societyId: string, p: EventInput, files: Files, seal: SealNewSecret): Promise<string> {
-  const s = await requireOfficer(tx, societyId, me);
-  if (s.status !== "verified") throw refused("events_once_verified");
+/**
+ * Who an event is saved for: a verified society (by one of its officers), or the caller, a student hosting as
+ * themself (December 2026 rework, part 3). Organisations join in part 3.4.
+ */
+export type HostInput = { type: "society"; id: string } | { type: "user" };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** `save_society_event(society, p)`, and a student's own event. */
+export async function saveEvent(tx: Tx, me: string | null, host: HostInput, p: EventInput, files: Files, seal: SealNewSecret): Promise<string> {
+  let universityId: string;
+  let societyId: string | null = null;
+  let hostUser: string | null = null;
+  if (host.type === "society") {
+    const s = await requireOfficer(tx, host.id, me);
+    if (s.status !== "verified") throw refused("events_once_verified");
+    universityId = s.university_id;
+    societyId = s.id;
+  } else {
+    const m = await requireUser(tx, me);
+    if (m.role !== "student" || !m.university_id) throw refused("students_host");
+    universityId = m.university_id;
+    hostUser = m.id;
+  }
   const L = await eventLimits(tx);
   if (p.sessions.length < 1 || p.sessions.length > L.max_sessions) throw refusedWith("event_sessions", L.max_sessions);
   if (p.ticket_types.length < 1 || p.ticket_types.length > L.max_ticket_types) throw refusedWith("event_ticket_types", L.max_ticket_types);
@@ -159,10 +188,16 @@ export async function saveEvent(tx: Tx, me: string | null, societyId: string, p:
   const end = new Date(Math.max(...times.map(([, b]) => b.getTime())));
   if (end <= start) throw refused("session_times");
   for (const t of p.ticket_types) if (t.price_pkr !== null && (t.price_pkr < L.min_pkr || t.price_pkr > L.max_pkr)) throw refusedWith("ticket_prices", L.min_pkr, L.max_pkr);
+  // Paid tickets stay with verified societies until Skilient takes the payment (part 3b).
+  if (hostUser && p.ticket_types.some((t) => t.price_pkr !== null)) throw refused("paid_for_societies");
   const scope = p.eligibility.scope || "university";
-  if (!["university", "all", "groups"].includes(scope)) throw refused("unknown_eligibility");
+  if (!(SCOPES as readonly string[]).includes(scope)) throw refused("unknown_eligibility");
+  const universities = scope === "universities" ? [...new Set(p.eligibility.universities ?? [])] : [];
+  if (scope === "universities" && (universities.length < 1 || universities.length > 20 || universities.some((u) => !UUID.test(u)))) throw refused("pick_universities");
+  // Covers sit in society-media (media's `group` folders, checked here): a society's folder, or the student host's own.
+  const folder = societyId ?? hostUser!;
   const cover = nul(p.cover_path);
-  if (cover && (cover.split("/")[0] !== societyId || !(await files.exists("society-media", cover)))) throw refused("upload_cover_again");
+  if (cover && (cover.split("/")[0] !== folder || !(await files.exists("society-media", cover)))) throw refused("upload_cover_again");
 
   let id = p.id;
   let registered_ = false;
@@ -170,39 +205,43 @@ export async function saveEvent(tx: Tx, me: string | null, societyId: string, p:
   let old: Event | undefined;
   if (id) {
     old = await eventRow(tx, id, true);
-    if (!old || old.society_id !== societyId) throw refused("event_not_found");
+    // Only the event's own host edits it: the same society, or the same student.
+    if (!old || old.society_id !== societyId || old.host_user_id !== hostUser || old.host_type === "org") throw refused("event_not_found");
     if (old.status === "ended" || old.status === "cancelled") throw refused("event_frozen");
     const [r] = await tx<{ x: boolean }[]>`select exists (select 1 from community.event_registrations where event_id = ${id} and status <> 'cancelled') as x`;
     registered_ = r!.x;
   }
-  const eligibility = { scope, departments: p.eligibility.departments, batches: p.eligibility.batches };
-  const recordKinds = p.record_kinds?.length ? p.record_kinds : ["attended"];
+  const eligibility = { scope, departments: p.eligibility.departments, batches: p.eligibility.batches, ...(scope === "universities" ? { universities } : {}) };
+  // Certificates come only from verified hosts (Ahmed, Q2): a student's event records attendance and issues nothing.
+  const recordKinds = hostUser ? ["attended"] : p.record_kinds?.length ? p.record_kinds : ["attended"];
+  const completedMin = hostUser ? null : p.completed_min;
+  const volunteerHours = hostUser ? false : p.volunteer_hours;
+  const feed = postAudience(scope);
   const location = nul(p.location);
   const link = nul(p.link);
   if (!id) {
     id = uuidv7();
     await tx`
-      insert into community.events (id, university_id, society_id, created_by, type, scope, title, description, starts_at, ends_at, location, link,
+      insert into community.events (id, university_id, society_id, host_user_id, created_by, type, scope, title, description, starts_at, ends_at, location, link,
                                     status, record_kinds, completed_min, volunteer_hours, team_min, team_max, approval_mode,
                                     registration_opens_at, registration_closes_at, eligibility, cover_path, refund_policy, refund_days)
-      values (${id}, ${s.university_id}, ${societyId}, ${me}, ${p.type}, ${scope === "all" ? "global" : "university"}, ${p.title.trim()}, ${nul(p.description)},
-              ${start}, ${end}, ${location}, ${link}, 'draft', ${recordKinds}::text[], ${p.completed_min}, ${p.volunteer_hours},
+      values (${id}, ${universityId}, ${societyId}, ${hostUser}, ${me}, ${p.type}, ${feed}, ${p.title.trim()}, ${nul(p.description)},
+              ${start}, ${end}, ${location}, ${link}, 'draft', ${recordKinds}::text[], ${completedMin}, ${volunteerHours},
               ${p.team?.min ?? null}, ${p.team?.max ?? null}, ${p.approval_mode || "automatic"},
               ${p.registration_opens_at}, ${p.registration_closes_at}, ${JSON.stringify(eligibility)}::text::jsonb,
               ${cover}, ${p.refund_policy || "none"}, ${p.refund_days})`;
     await tx`insert into community.event_secrets (event_id, sealed) values (${id}, ${seal(id)})`;
   } else {
-    const was = old!.eligibility.scope;
-    // After the first registration eligibility can't narrow; capacity never drops below given-out seats.
-    if (registered_ && ((was === "all" && scope !== "all") || (was === "university" && scope === "groups"))) throw refused("eligibility_narrow");
+    // After the first registration the audience can't narrow; capacity never drops below given-out seats.
+    if (registered_ && narrowsAudience(old!.eligibility, { scope, universities }, old!.university_id)) throw refused("eligibility_narrow");
     changed =
       ["published", "live"].includes(old!.status) &&
       (old!.starts_at.getTime() !== start.getTime() || old!.ends_at.getTime() !== end.getTime() || old!.location !== location || old!.link !== link);
     await tx`
       update community.events
-         set type = ${p.type}, scope = ${scope === "all" ? "global" : "university"}, title = ${p.title.trim()}, description = ${nul(p.description)},
+         set type = ${p.type}, scope = ${feed}, title = ${p.title.trim()}, description = ${nul(p.description)},
              starts_at = ${start}, ends_at = ${end}, location = ${location}, link = ${link},
-             record_kinds = ${recordKinds}::text[], completed_min = ${p.completed_min}, volunteer_hours = ${p.volunteer_hours},
+             record_kinds = ${recordKinds}::text[], completed_min = ${completedMin}, volunteer_hours = ${volunteerHours},
              team_min = case when ${registered_}::boolean then team_min else ${p.team?.min ?? null}::smallint end,
              team_max = case when ${registered_}::boolean then team_max else ${p.team?.max ?? null}::smallint end,
              approval_mode = ${p.approval_mode || "automatic"},
@@ -258,16 +297,27 @@ export async function saveEvent(tx: Tx, me: string | null, societyId: string, p:
       values (${id}, ${i}, ${q.label.trim()}, ${q.kind || "short"}, ${q.options.map((o) => o.trim()).filter((o) => o !== "")}::text[], ${q.required})`;
   }
 
-  // Co-hosts: verified societies, invited by slug; they accept.
+  // Co-hosts: verified societies invited by slug, and students by id (their usernames, resolved by people); they accept.
   const events = [];
+  const by = { society_id: societyId, user_id: hostUser };
   for (const slug of p.cohosts) {
     const [co] = await tx<{ id: string }[]>`
       select so.id::text from community.societies so
-       where so.slug = ${slug} and so.status = 'verified' and so.id <> ${societyId}
+       where so.slug = ${slug} and so.status = 'verified' and so.id is distinct from ${societyId}::uuid
          and not exists (select 1 from community.event_cohosts c where c.event_id = ${id} and c.society_id = so.id)`;
     if (co) {
       await tx`insert into community.event_cohosts (event_id, society_id) values (${id}, ${co.id})`;
-      events.push(cohostChanged(id, co.id, societyId, "pending", me));
+      events.push(cohostChanged(id, { society_id: co.id, user_id: null }, by, "pending", me));
+    }
+  }
+  for (const user of new Set(p.cohost_users ?? [])) {
+    const [co] = await tx<{ id: string }[]>`
+      select m.user_id::text as id from community.members m
+       where m.user_id = ${user} and m.role = 'student' and m.onboarding_complete and m.user_id is distinct from ${hostUser}::uuid
+         and not exists (select 1 from community.event_cohosts c where c.event_id = ${id} and c.user_id = m.user_id)`;
+    if (co) {
+      await tx`insert into community.event_cohosts (event_id, user_id) values (${id}, ${co.id})`;
+      events.push(cohostChanged(id, { society_id: null, user_id: co.id }, by, "pending", me));
     }
   }
   if (changed) {
@@ -284,26 +334,50 @@ export async function isPaid(db: Db, eventId: string): Promise<boolean> {
   return r!.x;
 }
 
-/** `publish_event(event)`'s checks, before the event post is made (content). Returns what the post needs. */
-export async function publishChecks(db: Db, me: string | null, eventId: string): Promise<{ event: Event; body: string }> {
+/**
+ * `publish_event(event)`'s checks, before the event post is made (content). Returns what the post needs. A student
+ * host also needs an account old enough and room under their limit of upcoming events (`events.limits`, Ahmed Q14).
+ */
+export async function publishChecks(db: Db, me: string | null, eventId: string): Promise<{ event: Event; body: string; audience: "university" | "global" }> {
   const e = await requireEventOfficer(db, eventId, me);
-  if (!(await isOfficer(db, e.society_id, me))) throw refused("host_publishes");
+  if (!(await isEventHost(db, e, me))) throw refused("host_publishes");
   if (e.status !== "draft") throw refused("event_published");
   const [n] = await db<{ past: boolean }[]>`select ${e.starts_at}::timestamptz <= now() as past`;
   if (n!.past) throw refused("first_session_future");
+  await checkHostLimits(db, e);
   if (await isPaid(db, eventId)) {
+    if (!e.society_id) throw refused("paid_for_societies");
     const s = (await society(db, e.society_id))!;
     if (s.paid_paused) throw refused("paid_paused");
     const [d] = await db<{ x: boolean }[]>`select exists (select 1 from community.society_payment_methods where society_id = ${s.id} and status = 'active') as x`;
     if (!d!.x) throw refused("payment_details_first");
   }
-  return { event: e, body: `${e.title}${e.description !== null ? `\n\n${e.description}` : ""}`.slice(0, 2000) };
+  return { event: e, body: `${e.title}${e.description !== null ? `\n\n${e.description}` : ""}`.slice(0, 2000), audience: postAudience(e.eligibility.scope ?? "university") };
 }
 
-/** `publish_event(event)`: the draft is published with its post (made by content as the officer). */
+/**
+ * A student host's limits: an account at least `student_account_days` old (from when community first saw it) and
+ * fewer than `student_upcoming` upcoming published events. Under `lock` the host's member row is locked first, so two
+ * publishes at once can't both take the last place.
+ */
+async function checkHostLimits(db: Db, e: Event, lock = false): Promise<void> {
+  if (e.host_type !== "user") return;
+  const H = await hostLimits(db);
+  const [m] = lock
+    ? await db<{ young: boolean }[]>`select joined_at > now() - make_interval(days => ${H.student_account_days}) as young from community.members where user_id = ${e.host_user_id} for update`
+    : await db<{ young: boolean }[]>`select joined_at > now() - make_interval(days => ${H.student_account_days}) as young from community.members where user_id = ${e.host_user_id}`;
+  if (!m || m.young) throw refusedWith("host_account_too_new", H.student_account_days);
+  const [n] = await db<{ upcoming: number }[]>`
+    select count(*)::int as upcoming from community.events
+     where host_user_id = ${e.host_user_id} and id <> ${e.id} and status in ('published', 'live') and ends_at > now()`;
+  if (n!.upcoming >= H.student_upcoming) throw refusedWith("host_upcoming_limit", H.student_upcoming);
+}
+
+/** `publish_event(event)`: the draft is published with its post (made by content as the host). */
 export async function markPublished(tx: Tx, me: string | null, eventId: string, postId: string | null): Promise<void> {
   const e = await requireEventOfficer(tx, eventId, me, true);
   if (e.status !== "draft") throw refused("event_published");
+  await checkHostLimits(tx, e, true);
   await tx`update community.events set status = 'published', published_at = now(), post_id = ${postId}, updated_at = now() where id = ${eventId}`;
   await publish(tx, [eventUpdated({ ...e, status: "published" }, "draft", "published", await isPaid(tx, eventId), me)]);
 }
@@ -318,11 +392,12 @@ export async function cancelEvent(tx: Tx, me: string | null, eventId: string, re
 }
 
 /** `event_edit_payload(event)`: the full form, to edit or to duplicate. */
-export async function editPayload(db: Db, me: string | null, eventId: string): Promise<Row> {
+export async function editPayload(db: Db, me: string | null, eventId: string, fill: Filler): Promise<Row> {
   await requireEventOfficer(db, eventId, me);
   const [r] = await db<{ v: Row }[]>`
     select jsonb_build_object(
-      'id', e.id, 'society_id', e.society_id, 'status', e.status, 'type', e.type, 'title', e.title, 'description', e.description,
+      'id', e.id, 'society_id', e.society_id, 'host_type', e.host_type, 'host_user_id', e.host_user_id,
+      'status', e.status, 'type', e.type, 'title', e.title, 'description', e.description,
       'cover_path', e.cover_path, 'location', e.location, 'link', e.link,
       'sessions', coalesce((select jsonb_agg(jsonb_build_object('title', x.title, 'starts_at', x.starts_at, 'ends_at', x.ends_at) order by x.position)
                               from community.event_sessions x where x.event_id = e.id), '[]'::jsonb),
@@ -334,34 +409,43 @@ export async function editPayload(db: Db, me: string | null, eventId: string): P
                                from community.event_questions q where q.event_id = e.id), '[]'::jsonb),
       'record_kinds', e.record_kinds, 'completed_min', e.completed_min, 'volunteer_hours', e.volunteer_hours,
       'refund_policy', e.refund_policy, 'refund_days', e.refund_days,
-      'cohosts', coalesce((select jsonb_agg(s.slug) from community.event_cohosts c join community.societies s on s.id = c.society_id where c.event_id = e.id), '[]'::jsonb)) as v
+      'cohosts', coalesce((select jsonb_agg(s.slug) from community.event_cohosts c join community.societies s on s.id = c.society_id where c.event_id = e.id), '[]'::jsonb),
+      'cohost_users', coalesce((select jsonb_agg(jsonb_build_object('username', '$username:' || c.user_id, 'name', '$name:' || c.user_id, 'status', c.status))
+                                  from community.event_cohosts c where c.event_id = e.id and c.user_id is not null), '[]'::jsonb)) as v
       from community.events e where e.id = ${eventId}`;
-  return r!.v;
+  return fill(r!.v);
 }
 
-/** `answer_cohost(event, society, accept)`. */
-export async function answerCohost(tx: Tx, me: string | null, eventId: string, societyId: string, accept: boolean): Promise<void> {
-  if (!(await isOfficer(tx, societyId, me))) throw refused("invitation_not_found");
+/** `answer_cohost(event, society, accept)`: for a society (its officers answer), or with no society for the caller themself. */
+export async function answerCohost(tx: Tx, me: string | null, eventId: string, societyId: string | null, accept: boolean): Promise<void> {
+  if (!me || (societyId && !(await isOfficer(tx, societyId, me)))) throw refused("invitation_not_found");
   const status = accept ? "accepted" : "declined";
-  const [c] = await tx<{ host: string }[]>`
-    update community.event_cohosts c set status = ${status} from community.events e
-     where e.id = c.event_id and c.event_id = ${eventId} and c.society_id = ${societyId} and c.status = 'pending' returning e.society_id::text as host`;
+  const [c] = societyId
+    ? await tx<{ host_society: string | null; host_user: string | null }[]>`
+        update community.event_cohosts c set status = ${status} from community.events e
+         where e.id = c.event_id and c.event_id = ${eventId} and c.society_id = ${societyId} and c.status = 'pending'
+        returning e.society_id::text as host_society, e.host_user_id::text as host_user`
+    : await tx<{ host_society: string | null; host_user: string | null }[]>`
+        update community.event_cohosts c set status = ${status} from community.events e
+         where e.id = c.event_id and c.event_id = ${eventId} and c.user_id = ${me} and c.status = 'pending'
+        returning e.society_id::text as host_society, e.host_user_id::text as host_user`;
   if (!c) throw refused("invitation_not_found");
-  await publish(tx, [cohostChanged(eventId, societyId, c.host, status, me)]);
+  const co = societyId ? { society_id: societyId, user_id: null } : { society_id: null, user_id: me };
+  await publish(tx, [cohostChanged(eventId, co, { society_id: c.host_society, user_id: c.host_user }, status, me)]);
 }
 
 // ---------------------------------------------------------------------------
 // Lists and the page
 // ---------------------------------------------------------------------------
-/** `society_events(when, type)`: upcoming | past | mine, own university first. */
+/** `society_events(when, type)`: upcoming | past | mine, own university first; every host's events in the reader's audience. */
 export async function societyEvents(db: Db, me: string | null, when: string, type: string | null): Promise<Row[]> {
   const m = await requireUser(db, me);
   if (!["upcoming", "past", "mine"].includes(when)) throw refused("unknown_list");
   const ids = await db<{ id: string }[]>`
     select x.id::text from (
       select e.id, e.starts_at, e.university_id = ${m.university_id} as own
-        from community.events e join community.societies s on s.id = e.society_id and s.status = 'verified'
-       where e.status <> 'draft' and (e.university_id = ${m.university_id} or e.eligibility ->> 'scope' = 'all')
+        from community.events e left join community.societies s on s.id = e.society_id
+       where e.status <> 'draft' and (e.society_id is null or s.status = 'verified') and ${AUDIENCE(db, m.university_id)}
          and (${type ?? ""} = '' or e.type = ${type ?? ""})
          and case ${when}
                when 'upcoming' then e.ends_at >= now() and e.status <> 'cancelled'
@@ -394,7 +478,15 @@ export async function eventPage(db: Db, me: string | null, eventId: string, fill
   const officer = await isEventOfficer(db, eventId, m.id);
   const staff = officer || (await isEventStaff(db, eventId, m.id));
   const [reg] = await db<{ x: boolean }[]>`select exists (select 1 from community.event_registrations where event_id = ${eventId} and user_id = ${m.id}) as x`;
-  if ((e.status === "draft" && !officer) || !(e.university_id === m.university_id || e.eligibility.scope === "all" || staff || reg!.x)) throw refused("event_not_found");
+  // Pending co-host invitations to the viewer, or to a society they're an officer of: they may open the page to answer.
+  const invites = await db<{ society_id: string | null; name: string | null }[]>`
+    select c.society_id, s.name from community.event_cohosts c left join community.societies s on s.id = c.society_id
+     where c.event_id = ${eventId} and c.status = 'pending'
+       and (c.user_id = ${m.id}
+            or exists (select 1 from community.society_members x where x.society_id = c.society_id and x.user_id = ${m.id} and x.role in ('president', 'officer')))
+     order by s.name nulls first`;
+  const invited = invites.length > 0;
+  if ((e.status === "draft" && !officer && !invited) || !(inAudience(e, m.university_id) || staff || reg!.x || invited)) throw refused("event_not_found");
   const block = await blockReason(db, e, m.id);
   const L = await eventLimits(db);
   const [r] = await db<{ v: Row }[]>`
@@ -407,6 +499,10 @@ export async function eventPage(db: Db, me: string | null, eventId: string, fill
       'officer', ${officer}::boolean, 'staff', ${staff}::boolean, 'block_reason', ${block?.text ?? null}::text,
       'cohosts', coalesce((select jsonb_agg(jsonb_build_object('name', s.name, 'slug', s.slug)) from community.event_cohosts c
                              join community.societies s on s.id = c.society_id where c.event_id = e.id and c.status = 'accepted'), '[]'::jsonb),
+      'cohost_users', coalesce((select jsonb_agg(jsonb_build_object('name', '$name:' || c.user_id, 'username', '$username:' || c.user_id))
+                                  from community.event_cohosts c where c.event_id = e.id and c.status = 'accepted' and c.user_id is not null), '[]'::jsonb),
+      'my_cohost_invite', exists (select 1 from community.event_cohosts c where c.event_id = e.id and c.user_id = ${m.id} and c.status = 'pending'),
+      'cohost_invites', ${db.json(invites.filter((i) => i.society_id !== null).map((i) => ({ society_id: i.society_id, name: i.name })))}::jsonb,
       'sessions', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'title', x.title, 'starts_at', x.starts_at, 'ends_at', x.ends_at) order by x.position)
                               from community.event_sessions x where x.event_id = e.id), '[]'::jsonb),
       'ticket_types', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'capacity', t.capacity, 'price_pkr', t.price_pkr,

@@ -32,6 +32,11 @@ export interface CreateChecks {
   isStaff: () => Promise<boolean>;
   /** Image paths media has no file for (W9). */
   missing: (paths: string[]) => Promise<string[]>;
+  /**
+   * The calling service. Event posts come from community, which has already checked the host: a society's officer,
+   * or (December 2026 rework, part 3) a student hosting as themself. Anyone else needs a society.
+   */
+  caller?: string;
 }
 
 const TYPES = ["general", "invite", "announcement", "event", "poll", "shipped"] as const;
@@ -79,7 +84,8 @@ export async function createPost(tx: Tx, me: string | null, p: NewPost, checks: 
     universityId = s.university_id;
     societyId = p.society_id;
   }
-  if (type === "event" && !societyId) throw refused("events_by_societies");
+  // A student host's event post (no society) only through community, which checked the host and its limits.
+  if (type === "event" && !societyId && checks.caller !== "community") throw refused("events_by_societies");
 
   let pinDays = 0;
   if (type === "announcement") {

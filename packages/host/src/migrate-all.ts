@@ -143,17 +143,17 @@ export async function applySchema(admin: postgres.Sql, migrationsRoot: string, g
 }
 
 // --- Preview databases (docs/azure/preview-envs.md) ------------------------------------------------------
-// Each pull request gets its own database `pr_<n>` on the preview server, and staging is `main`. GitHub's
-// runners cannot reach the private server, so the migrate job creates the database (DB_CREATE=1) and the
-// preview-db-drop job removes it. Both refuse unless SKILIENT_ENV=preview and the name is a preview name,
-// so neither can touch production's `skilient`.
+// Each pull request gets its own database `pr_<n>` on the preview server, staging is `main`, and the load
+// harness uses `load`. GitHub's runners cannot reach the private server, so the migrate job creates the
+// database (DB_CREATE=1) and the preview-db-drop job removes it. Both refuse unless SKILIENT_ENV=preview
+// and the name is a preview name, so neither can touch production's `skilient`.
 
-const PREVIEW_DB = /^(pr_[0-9]{1,6}|main)$/;
+const PREVIEW_DB = /^(pr_[0-9]{1,6}|main|load)$/;
 
 export function assertPreviewDatabase(env: NodeJS.ProcessEnv): string {
   if (env["SKILIENT_ENV"] !== "preview") throw new Error("preview databases: SKILIENT_ENV must be preview");
   const name = env["DB_NAME"] ?? "";
-  if (!PREVIEW_DB.test(name)) throw new Error(`preview databases: ${JSON.stringify(name)} is not pr_<n> or main`);
+  if (!PREVIEW_DB.test(name)) throw new Error(`preview databases: ${JSON.stringify(name)} is not pr_<n>, main, or load`);
   return name;
 }
 

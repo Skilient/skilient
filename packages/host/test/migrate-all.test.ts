@@ -27,13 +27,17 @@ describe("parseGrants", () => {
 });
 
 describe("preview guards", () => {
-  it("only names pr_<n> or main, and only with SKILIENT_ENV=preview", () => {
+  it("only names pr_<n>, main, or load, and only with SKILIENT_ENV=preview", () => {
     expect(assertPreviewDatabase({ SKILIENT_ENV: "preview", DB_NAME: "pr_12" })).toBe("pr_12");
     expect(assertPreviewDatabase({ SKILIENT_ENV: "preview", DB_NAME: "main" })).toBe("main");
+    expect(assertPreviewDatabase({ SKILIENT_ENV: "preview", DB_NAME: "load" })).toBe("load");
     expect(() => assertPreviewDatabase({ SKILIENT_ENV: "production", DB_NAME: "pr_12" })).toThrow(/SKILIENT_ENV/);
+    expect(() => assertPreviewDatabase({ SKILIENT_ENV: "production", DB_NAME: "load" })).toThrow(/SKILIENT_ENV/);
+    expect(() => assertPreviewDatabase({ SKILIENT_ENV: "staging", DB_NAME: "load" })).toThrow(/SKILIENT_ENV/);
     expect(() => assertPreviewDatabase({ DB_NAME: "pr_12" })).toThrow(/SKILIENT_ENV/);
-    for (const name of ["skilient", "postgres", "pr_", "pr_1; drop", "PR_1", "main2"]) {
-      expect(() => assertPreviewDatabase({ SKILIENT_ENV: "preview", DB_NAME: name })).toThrow(/not pr_<n> or main/);
+    expect(() => assertPreviewDatabase({ DB_NAME: "load" })).toThrow(/SKILIENT_ENV/);
+    for (const name of ["skilient", "postgres", "pr_", "pr_1; drop", "PR_1", "main2", "load2", "load_1", "LOAD"]) {
+      expect(() => assertPreviewDatabase({ SKILIENT_ENV: "preview", DB_NAME: name })).toThrow(/not pr_<n>, main, or load/);
     }
   });
 

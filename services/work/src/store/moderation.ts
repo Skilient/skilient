@@ -40,8 +40,16 @@ export async function applyTrustEvent(tx: Tx, event: Pick<LoggedEvent, "type" | 
   }
   const r = target.safeParse(event.payload);
   if (!r.success) return "invalid_payload";
-  if (r.data.target_type !== "venture") return "ignored";
   const id = r.data.target_id;
+  if (r.data.target_type === "idea") {
+    if (event.type === "moderation.removed") {
+      const n = await tx`update work.ideas set removed_at = now(), updated_at = now() where id = ${id} and removed_at is null`;
+      return n.count === 0 ? "ignored" : "applied";
+    }
+    const n = await tx`update work.ideas set removed_at = null, updated_at = now() where id = ${id} and removed_at is not null`;
+    return n.count === 0 ? "ignored" : "applied";
+  }
+  if (r.data.target_type !== "venture") return "ignored";
   if (event.type === "moderation.removed") {
     const n = await tx`
       update work.ventures set unlisted_from = visibility, visibility = 'unlisted', updated_at = now() where id = ${id} and visibility <> 'unlisted'`;

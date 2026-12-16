@@ -412,7 +412,7 @@
       },
       "recruiter_closed": {
         "ok": true,
-        "value": "Recruiter accounts aren't open yet. Talk to us at skilient.com/recruiters."
+        "value": null
       },
       "student_not_live": {
         "ok": true,

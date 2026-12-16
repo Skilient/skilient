@@ -674,7 +674,7 @@
       "changes": {},
       "result": {
         "code": "54000",
-        "message": "wait a few seconds before sending another request",
+        "message": "you're sending friend requests too quickly. Try again in 5 seconds",
         "ok": false
       }
     },
@@ -727,7 +727,7 @@
       "changes": {},
       "result": {
         "code": "54000",
-        "message": "wait a few seconds before sending another request",
+        "message": "you're sending friend requests too quickly. Try again in 5 seconds",
         "ok": false
       }
     },

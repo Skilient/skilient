@@ -91,4 +91,11 @@ export const callers: CallerPolicy<typeof WorkService> = {
   appealSubjects: ["trust"],
   cvFacts: ["credentials", "market"],
   openingItems: ["market"],
+  createIdea: WEB,
+  updateIdeaStatus: WEB,
+  listIdeas: WEB,
+  getIdea: WEB,
+  voteIdea: WEB,
+  addIdeaComment: WEB,
+  deleteIdeaComment: WEB,
 };

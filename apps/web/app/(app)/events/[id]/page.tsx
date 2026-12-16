@@ -1,4 +1,4 @@
-import { CalendarBlank, GearSix, MapPin, QrCode, Ticket as TicketIcon } from "@phosphor-icons/react/dist/ssr";
+import { CalendarBlank, ChatCircleText, GearSix, MapPin, QrCode, Ticket as TicketIcon } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -9,6 +9,7 @@ import { RegisterSheet } from "@/components/events/register-sheet";
 import { ReportButton } from "@/components/reports/report-button";
 import { EventCard as UniEventCard } from "@/components/uni/event-card";
 import { Avatar, Badge, buttonClass } from "@/components/ui";
+import { getEventChatId } from "@/lib/data/chat";
 import { getEventPage, type EventPageData } from "@/lib/data/events";
 import { isRefusal } from "@/lib/data/service-errors";
 import { getEvent, type EventCard as UniCard } from "@/lib/data/uni";
@@ -89,6 +90,7 @@ export default async function EventPage({ params }: PageProps<"/events/[id]">) {
   const reg = e.registration && !["cancelled", "declined"].includes(e.registration.status) ? e.registration : null;
   const regStatus = reg ? REGISTRATION_STATUS[reg.status] : null;
   const status = e.status !== "published" ? EVENT_STATUS[e.status] : null;
+  const eventChatId = reg || e.officer || e.staff ? await getEventChatId(e.id).catch(() => null) : null;
 
   return (
     <main className="mx-auto flex w-full max-w-page flex-col gap-6 px-[var(--page-gutter)] py-6" data-testid="event-page">
@@ -213,6 +215,12 @@ export default async function EventPage({ params }: PageProps<"/events/[id]">) {
                 refundLine={refundLine(e)}
               />
             )}
+            {eventChatId ? (
+              <Link href={`/chat/${eventChatId}` as Route} className={buttonClass("secondary", "lg")} data-testid="open-event-chat">
+                <ChatCircleText aria-hidden weight="bold" className="size-5" />
+                Event chat
+              </Link>
+            ) : null}
             {e.officer ? (
               <Link href={`/events/${e.id}/manage` as Route} className={buttonClass("secondary", "lg")} data-testid="manage-event">
                 <GearSix aria-hidden weight="bold" className="size-5" />

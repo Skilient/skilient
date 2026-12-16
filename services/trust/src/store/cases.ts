@@ -187,7 +187,7 @@ export async function resolveCase(tx: Tx, me: string, caseId: string, action: st
   if (action === "dismiss") {
     r.status = "dismissed";
   } else if (action === "remove") {
-    if (!["post", "comment", "message"].includes(c.target_type)) throw refused("remove_profile_venture");
+    if (!["post", "comment", "message", "idea"].includes(c.target_type)) throw refused("remove_profile_venture");
     r.status = "removed";
     r.notice = "removed";
     r.removal = { targetType: c.target_type, targetId: c.target_id };

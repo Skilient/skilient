@@ -369,8 +369,6 @@ export function describeNotification(n: NotificationInput): NotificationText {
       return { text: `${str(n.data.university) ?? "Your university"} hid your ${n.data.kind === "comment" ? "comment" : "post"} in the University Feed: ${str(n.data.reason) ?? ""}. Skilient will review it.`, href: str(n.data.post_id) ? `/post/${str(n.data.post_id)}` : "/feed", subject: "Your university hid your post" };
     case "content_restored":
       return { text: `Skilient reviewed your ${n.data.kind === "comment" ? "comment" : "post"} and restored it.`, href: "/feed", subject: "Your post is back" };
-    case "hackathon_judge":
-      return { text: `${who} asked you to judge ${str(n.data.title) ?? "a hackathon"}.`, href: `/competitions/${n.entityId}`, subject: "You're judging a hackathon" };
     case "fair_invite":
       return { text: "Your company was invited to a university job fair.", href: "/recruit", subject: "Job fair invite" };
     case "fair_called":

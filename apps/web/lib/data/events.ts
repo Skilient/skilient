@@ -478,3 +478,18 @@ export async function getEventEditPayload(id: string): Promise<Raw> {
 export async function getAttendeeRows(id: string): Promise<Raw[]> {
   return json<Raw[]>((await (await community()).eventAttendeesRows({ eventId: id })).json);
 }
+
+export interface OrgEventsList {
+  drafts: EventCardData[];
+  upcoming: EventCardData[];
+  past: EventCardData[];
+}
+
+export async function getOrgEvents(orgId: string): Promise<OrgEventsList> {
+  const r = json<{ drafts: Raw[]; upcoming: Raw[]; past: Raw[] }>((await (await community()).orgEvents({ orgId })).json);
+  return {
+    drafts: (r.drafts ?? []).map(mapEventCard),
+    upcoming: (r.upcoming ?? []).map(mapEventCard),
+    past: (r.past ?? []).map(mapEventCard),
+  };
+}

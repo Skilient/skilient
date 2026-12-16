@@ -30,6 +30,7 @@ export const callers: CallerPolicy<typeof PeopleService> = {
   updateProfile: WEB,
   setProfileImage: WEB,
   setReadReceipts: WEB,
+  setChatPrefs: WEB,
   setLeaderboardOptOut: WEB,
   getOnboarding: WEB,
   departmentOptions: WEB,

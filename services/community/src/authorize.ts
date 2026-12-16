@@ -46,6 +46,7 @@ export const callers: CallerPolicy<typeof CommunityService> = {
   eventEditPayload: WEB,
   answerCohost: WEB,
   societyEvents: WEB,
+  orgEvents: WEB,
   eventPage: WEB,
   societyEventList: WEB,
   registerEvent: WEB,
@@ -93,4 +94,5 @@ export const callers: CallerPolicy<typeof CommunityService> = {
   guestTicket: WEB,
   updateGuestRegistration: WEB,
   guestContacts: ["notify"],
+  startPaidTicketCheckout: WEB,
 };

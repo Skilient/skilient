@@ -15,9 +15,16 @@ export interface RealtimeMessage {
 }
 
 type Handler = (message: RealtimeMessage) => void;
+export interface PresenceEntry {
+  online: boolean;
+  last_active_at: string | null;
+}
+type PresenceHandler = (users: Record<string, PresenceEntry>) => void;
 
 const HIDDEN_CLOSE_MS = 60_000;
 const handlers = new Map<string, Set<Handler>>();
+const presenceHandlers = new Set<PresenceHandler>();
+let presenceOptOut = false;
 let ws: WebSocket | null = null;
 let ready = false;
 let retries = 0;
@@ -65,7 +72,7 @@ async function connect() {
   ready = false;
   socket.onopen = () => socket.send(JSON.stringify({ type: "auth", token: t }));
   socket.onmessage = (e) => {
-    let frame: { type?: string } & Partial<RealtimeMessage>;
+    let frame: { type?: string; users?: Record<string, PresenceEntry> } & Partial<RealtimeMessage>;
     try {
       frame = JSON.parse(String(e.data));
     } catch {
@@ -74,7 +81,10 @@ async function connect() {
     if (frame.type === "ready") {
       ready = true;
       retries = 0;
+      if (presenceOptOut) send({ type: "presence_opt_out", hidden: true });
       for (const topic of handlers.keys()) send({ type: "subscribe", topic });
+    } else if (frame.type === "presence" && frame.users) {
+      for (const h of presenceHandlers) h(frame.users);
     } else if (frame.type === "message" && frame.topic) {
       for (const h of handlers.get(frame.topic) ?? []) h(frame as RealtimeMessage);
     } else if (frame.type === "subscribed" && frame.topic) {
@@ -107,6 +117,25 @@ function onVisibility() {
 /** A page-to-page ping on a thread this tab listens to (the typing indicator); the hub drops it otherwise and limits it to once a second. */
 export function signal(topic: string, event: "typing"): void {
   if (ready) send({ type: "signal", topic, event });
+}
+
+/** Requests live online / last-active presence for up to 50 user ids (part 5). */
+export function requestPresence(userIds: string[]): void {
+  if (ready && userIds.length) send({ type: "presence", user_ids: userIds.slice(0, 50) });
+}
+
+/** Tells realtime whether this user hides their online / last-active presence (part 5). */
+export function setPresenceOptOut(hidden: boolean): void {
+  presenceOptOut = hidden;
+  if (ready) send({ type: "presence_opt_out", hidden });
+}
+
+/** Subscribes to presence lookup responses from the realtime hub. */
+export function subscribePresence(handler: PresenceHandler): () => void {
+  presenceHandlers.add(handler);
+  return () => {
+    presenceHandlers.delete(handler);
+  };
 }
 
 /** Listens to one topic; returns the function that stops listening. */

@@ -300,7 +300,8 @@
       ],
       "consumers": [
         "notify",
-        "trust"
+        "trust",
+        "messaging"
       ],
       "payload": "registration_id, event_id, society_id, user_id (null for a guest), guest (no account; part 3.2), status (confirmed | held | pending | waitlisted | cancelled | declined), previous_status, waitlist_position, reason (registered | promoted | decided | cancelled | hold_expired | walk_in), paid, actor_id (W7): event_registration, event_promoted, event_decided and hold_expired notices (W9), guests' status emails through GuestContacts (part 3.2), analytics (W10)"
     },
@@ -329,7 +330,8 @@
       "consumers": [
         "notify",
         "trust",
-        "market"
+        "market",
+        "messaging"
       ],
       "payload": "event_id, society_id (null when a student hosts), host_user_id (the student host, or null; December 2026 rework part 3), university_id, status (draft | published | live | ended | cancelled), previous_status, change (published | details | cancelled | status), starts_at, paid, actor_id (W7): event_published, event_changed and event_cancelled notices (W9), analytics (W10), Openings (W11)"
     },
@@ -556,9 +558,21 @@
         "market"
       ],
       "consumers": [
-        "identity"
+        "identity",
+        "community"
       ],
-      "payload": "user_id, org_domain or null (W11)"
+      "payload": "user_id, org_domain or null, org_id, active (W11; part 3.4 adds org_id and active for community's org_members copy)"
+    },
+    "org.status_changed": {
+      "producers": [
+        "market"
+      ],
+      "consumers": [
+        "community",
+        "credentials",
+        "ranking"
+      ],
+      "payload": "org_id, title, slug, logo_path, status, verified_at (December 2026 rework, part 3.4): outside organisation event hosts and verified certificate issuers"
     },
     "payment.changed": {
       "producers": [
@@ -695,6 +709,15 @@
       ],
       "payload": "claim_id, event_id, attendee_id (W8): one claim email per walk-in per event (W9; the address is read from community's RecordFacts)"
     },
+    "record.email_claimed": {
+      "producers": [
+        "credentials"
+      ],
+      "consumers": [
+        "community"
+      ],
+      "payload": "user_id, email_hash (December 2026 rework, part 3.3): student verified another email to claim held certificates; community links guest registrations under that hash"
+    },
     "record.mistake_declined": {
       "producers": [
         "credentials"
@@ -731,7 +754,7 @@
         "ranking",
         "notify"
       ],
-      "payload": "entry_id, user_id, kind, issuer_type, issuer_id, occurred_on, signed_at, evidence {role, place, entrants, minutes}, corrected (W8): ranking Record component (W6), notify a new-entry notice (W9)"
+      "payload": "entry_id, user_id, kind, issuer_type, issuer_id, source_id, occurred_on, signed_at, evidence {role, place, entrants, minutes}, corrected (W8; part 3.3 adds source_id): ranking Record component (W6), notify a new-entry notice (W9)"
     },
     "sanction.changed": {
       "producers": [
@@ -977,6 +1000,24 @@
         "notify"
       ],
       "payload": "delete_after; notify's deletion_requested notice (W10)"
+    },
+    "ticket.paid": {
+      "producers": [
+        "billing"
+      ],
+      "consumers": [
+        "community"
+      ],
+      "payload": "checkout_id, registration_id, event_id, host_type, host_id, amount_pkr, fee_pkr, net_host_pkr, live (December 2026 rework, part 3b): community confirms the held seat and issues the signed ticket"
+    },
+    "ticket.refunded": {
+      "producers": [
+        "billing"
+      ],
+      "consumers": [
+        "community"
+      ],
+      "payload": "checkout_id, registration_id, event_id, refunded_pkr, cancelled_by (December 2026 rework, part 3b): community marks the registration refunded/cancelled"
     },
     "user.email_domain_changed": {
       "producers": [

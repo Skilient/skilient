@@ -1,13 +1,12 @@
 import { refused } from "../refusals";
-import { comp, placeAndAward, rubricOk, rubricTotal } from "./competitions";
 import { limit, limitOf, publish, uniAudit, type Db, type Row, type Tx, periodOf } from "./db";
 import { notice } from "./notices";
 import type { Seat } from "./uni";
 
 /**
- * Job fairs (invites, booths, the queue under the per-booth lock, interview slots, the report) and hackathons
- * (university-hosted competitions judged by faculty). Ported from 20261020000000_uni_fairs.sql. The DM a booth
- * opens is messaging's (OpenContactThread, labelled with the organisation).
+ * Job fairs (invites, booths, the queue under the per-booth lock, interview slots, the report). Ported from
+ * 20261020000000_uni_fairs.sql. The DM a booth opens is messaging's (OpenContactThread, labelled with the
+ * organisation). University hackathons and judging retired in December 2026 (part 3.5).
  */
 
 const len = (s: string) => Array.from(s).length;
@@ -23,7 +22,7 @@ export function suppressGroups(groups: { label: string; count: number }[]): { la
 }
 
 /** The start of the university's licence year for a counted feature (billing's published period; a year back without one). */
-async function licenceStart(db: Db, universityId: string, key: "uni.job_fairs" | "uni.hackathons"): Promise<Date> {
+async function licenceStart(db: Db, universityId: string, key: "uni.job_fairs"): Promise<Date> {
   const [r] = await db<{ at: Date }[]>`select now() - interval '1 year' as at`;
   return periodOf(db, universityId, key, r!.at);
 }
@@ -319,140 +318,4 @@ export async function uniFairs(db: Db, seat: Seat): Promise<Row> {
                                                           'booths', (select count(*) from market.job_fair_booths b where b.fair_id = f.id)) order by f.starts_at desc)
                        from market.job_fairs f where f.university_id = ${seat.university_id}), '[]'::jsonb) as v`;
   return { limit: await limitOf(db, seat.university_id, "uni.job_fairs"), used: r!.used, items: r!.v };
-}
-
-// ---------------------------------------------------------------------------
-// Hackathons (university-hosted competitions; judges are faculty at the university)
-// ---------------------------------------------------------------------------
-export interface HackathonInput {
-  title?: string;
-  brief?: string;
-  prize?: string;
-  starts_at?: string;
-  ends_at?: string;
-  rubric?: unknown;
-  skills?: unknown;
-  team_size?: number | string;
-  judges?: unknown;
-  open_to_all?: boolean;
-}
-
-/** `save_hackathon(id, p)`. `knownSkills` are the catalogue ids among the skills (market's copy). */
-export async function saveHackathon(tx: Tx, seat: Seat, id: string | null, p: HackathonInput): Promise<string> {
-  const s = p.starts_at ? Date.parse(p.starts_at) : NaN;
-  const e = p.ends_at ? Date.parse(p.ends_at) : NaN;
-  const judges = Array.isArray(p.judges) ? [...new Set((p.judges as unknown[]).map(String))] : [];
-  if ((p.starts_at && Number.isNaN(s)) || (p.ends_at && Number.isNaN(e)) || judges.some((j) => !/^[0-9a-f-]{36}$/.test(j))) throw refused("check_the_dates_and_judges");
-  if (Number.isNaN(s) || Number.isNaN(e) || e < s + 86_400_000 || e > s + 22 * 86_400_000) throw refused("a_hackathon_runs_1_to_22_days");
-  const [n0] = await tx<{ past: boolean }[]>`select ${new Date(s)}::timestamptz < now() as past`;
-  if (n0!.past) throw refused("start_in_the_future");
-  const title = (p.title ?? "").trim();
-  const prize = (p.prize ?? "").trim();
-  if (len(title) < 3 || len(title) > 100 || len(p.brief ?? "") < 100 || len(p.brief ?? "") > 6000 || len(prize) < 3 || len(prize) > 300) throw refused("give_a_title_a_brief_of_at_least_100");
-  if (!rubricOk(p.rubric)) throw refused("the_rubric_has_2_to_6_criteria_whose");
-  const skills = Array.isArray(p.skills) ? (p.skills as { skill?: unknown }[]) : null;
-  const ids = (skills ?? []).map((x) => String(x?.skill ?? ""));
-  const [known] = await tx<{ n: number }[]>`select count(*)::int as n from market.skills where id = any(${ids}::text[])`;
-  if (!skills || skills.length < 1 || skills.length > 5 || known!.n !== new Set(ids).size) throw refused("pick_1_to_5_skills");
-  const size = Number(p.team_size ?? 0);
-  if (!Number.isInteger(size) || size < 1 || size > 3) throw refused("teams_have_1_to_3_people");
-  const [okJudges] = await tx<{ n: number }[]>`
-    select count(*)::int as n from market.members where user_id = any(${judges}::uuid[]) and role = 'faculty' and university_id = ${seat.university_id}`;
-  if (judges.length < 1 || judges.length > 5 || okJudges!.n !== judges.length) throw refused("pick_1_to_5_of_your_approved_teachers_to");
-  const unis = p.open_to_all === true ? [] : [seat.university_id];
-  let out: string;
-  if (!id) {
-    await tx`select pg_advisory_xact_lock(hashtextextended(${`uni-hackathons:${seat.university_id}`}, 0))`;
-    const since = await licenceStart(tx, seat.university_id, "uni.hackathons");
-    const [n] = await tx<{ n: number }[]>`select count(*)::int as n from market.competitions where university_id = ${seat.university_id} and status <> 'rejected' and created_at >= ${since}`;
-    if (n!.n >= ((await limitOf(tx, seat.university_id, "uni.hackathons")) ?? 0)) throw refused("your_university_s_plan_has_no_hackathons");
-    const [c] = await tx<{ id: string }[]>`
-      insert into market.competitions (host_type, university_id, created_by, title, role, skills, brief, starts_at, ends_at, team_size, eligible_universities, prize, rubric, status)
-      values ('university', ${seat.university_id}, ${seat.user_id}, ${title}, 'Hackathon', ${JSON.stringify(skills)}::text::jsonb, ${p.brief!}, ${new Date(s)}, ${new Date(e)}, ${size},
-              ${unis}::uuid[], ${prize}, ${JSON.stringify(p.rubric)}::text::jsonb, 'approved') returning id::text`;
-    out = c!.id;
-  } else {
-    const [c] = await tx<{ id: string }[]>`
-      update market.competitions set title = ${title}, skills = ${JSON.stringify(skills)}::text::jsonb, brief = ${p.brief!}, starts_at = ${new Date(s)}, ends_at = ${new Date(e)},
-             team_size = ${size}, prize = ${prize}, rubric = ${JSON.stringify(p.rubric)}::text::jsonb, eligible_universities = ${unis}::uuid[]
-       where id = ${id} and university_id = ${seat.university_id} and status = 'approved' returning id::text`;
-    if (!c) throw refused("a_hackathon_can_change_only_before_it");
-    out = c.id;
-    await tx`delete from market.competition_judges where competition_id = ${out} and not (teacher_id = any(${judges}::uuid[]))`;
-  }
-  const added = await tx<{ teacher_id: string }[]>`
-    insert into market.competition_judges (competition_id, teacher_id) select ${out}, j from unnest(${judges}::uuid[]) j on conflict do nothing returning teacher_id::text`;
-  await publish(tx, added.map((j) => notice({ user: j.teacher_id, actor: seat.user_id, type: "hackathon_judge", entityType: "competition", entityId: out })));
-  await uniAudit(tx, { universityId: seat.university_id, actorId: seat.user_id, action: "hackathon.save", targetType: "competition", targetId: out, detail: { title } });
-  return out;
-}
-
-export async function uniHackathons(db: Db, seat: Seat): Promise<Row> {
-  const since = await licenceStart(db, seat.university_id, "uni.hackathons");
-  const [r] = await db<{ used: number; v: Row[] }[]>`
-    select (select count(*)::int from market.competitions c where c.university_id = ${seat.university_id} and c.status <> 'rejected' and c.created_at >= ${since}) as used,
-           coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'title', c.title, 'status', c.status, 'starts_at', c.starts_at, 'ends_at', c.ends_at,
-                       'teams', (select count(*) from market.competition_teams t where t.competition_id = c.id),
-                       'judges', (select jsonb_agg('$name:' || j.teacher_id) from market.competition_judges j where j.competition_id = c.id)) order by c.created_at desc)
-                       from market.competitions c where c.university_id = ${seat.university_id}), '[]'::jsonb) as v`;
-  // Teachers to pick as judges: faculty at the university (people's copy); names filled by people.
-  const teachers = await db<{ id: string }[]>`select user_id::text as id from market.members where university_id = ${seat.university_id} and role = 'faculty' order by user_id`;
-  return {
-    limit: await limitOf(db, seat.university_id, "uni.hackathons"),
-    used: r!.used,
-    teachers: teachers.map((t) => ({ id: t.id, name: `$name:${t.id}`, department: `$department:${t.id}` })),
-    items: r!.v,
-  };
-}
-
-export async function finishHackathon(tx: Tx, seat: Seat, id: string): Promise<void> {
-  const c = await comp(tx, id, true);
-  if (!c || c.university_id !== seat.university_id) throw refused("hackathon_not_found");
-  if (c.status !== "frozen") throw refused("finish_a_hackathon_after_its_deadline");
-  const [open] = await tx`select 1 from market.competition_teams t where t.competition_id = ${id} and t.repo_url is not null and t.total is null`;
-  if (open) throw refused("every_submitted_entry_needs_a_judge_s");
-  const winner = await placeAndAward(tx, c);
-  await tx`update market.competitions set status = 'judged', winner_team_id = ${winner} where id = ${id}`;
-  await uniAudit(tx, { universityId: seat.university_id, actorId: seat.user_id, action: "hackathon.finish", targetType: "competition", targetId: id });
-}
-
-/** `judge_score_team(team, scores, feedback)`: a judge's own score; the team's total is the judges' average. */
-export async function judgeScore(tx: Tx, me: string, teamId: string, scores: Record<string, unknown>, feedback: string): Promise<void> {
-  const [t] = await tx<{ competition_id: string; repo_url: string | null }[]>`select competition_id::text, repo_url from market.competition_teams where id = ${teamId}`;
-  const [j] = t ? await tx`select 1 from market.competition_judges where competition_id = ${t.competition_id} and teacher_id = ${me}` : [];
-  const c = t && j ? await comp(tx, t.competition_id) : undefined;
-  if (!t || !c) throw refused("entry_not_found");
-  if (c.status !== "frozen") throw refused("entries_can_be_scored_after_the_deadline");
-  if (!t.repo_url) throw refused("this_team_didn_t_submit_a_repository");
-  const total = rubricTotal(c.rubric, scores);
-  const fb = Array.from(feedback.trim()).slice(0, 2000).join("") || null;
-  await tx`
-    insert into market.competition_judge_scores (team_id, judge_id, scores, total, feedback) values (${teamId}, ${me}, ${JSON.stringify(scores)}::text::jsonb, ${total}, ${fb})
-    on conflict (team_id, judge_id) do update set scores = excluded.scores, total = excluded.total, feedback = excluded.feedback`;
-  await tx`
-    update market.competition_teams
-       set total = (select round(avg(s.total), 2) from market.competition_judge_scores s where s.team_id = ${teamId}),
-           scores = (select jsonb_object_agg(s.judge_id, s.scores) from market.competition_judge_scores s where s.team_id = ${teamId}),
-           feedback = (select string_agg(s.feedback, E'\n\n') from market.competition_judge_scores s where s.team_id = ${teamId} and s.feedback is not null)
-     where id = ${teamId}`;
-}
-
-export async function myJudging(db: Db, me: string): Promise<Row[]> {
-  const [r] = await db<{ v: Row[] }[]>`
-    select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'title', c.title, 'status', c.status, 'ends_at', c.ends_at) order by c.ends_at desc), '[]'::jsonb) as v
-      from market.competitions c join market.competition_judges j on j.competition_id = c.id and j.teacher_id = ${me}`;
-  return r!.v;
-}
-
-export async function judgeHackathon(db: Db, me: string, id: string): Promise<Row> {
-  const [r] = await db<{ v: Row }[]>`
-    select jsonb_build_object(
-      'competition', jsonb_build_object('id', c.id, 'title', c.title, 'status', c.status, 'ends_at', c.ends_at, 'rubric', c.rubric),
-      'teams', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'repo_url', t.repo_url, 'frozen_sha', t.frozen_sha,
-                                                             'my_scores', s.scores, 'my_total', s.total, 'my_feedback', s.feedback) order by t.created_at)
-                           from market.competition_teams t left join market.competition_judge_scores s on s.team_id = t.id and s.judge_id = ${me}
-                          where t.competition_id = c.id and t.repo_url is not null and c.status in ('frozen', 'judged')), '[]'::jsonb)) as v
-      from market.competitions c join market.competition_judges j on j.competition_id = c.id and j.teacher_id = ${me} where c.id = ${id}`;
-  if (!r) throw refused("hackathon_not_found");
-  return r.v;
 }

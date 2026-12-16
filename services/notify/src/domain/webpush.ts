@@ -141,7 +141,7 @@ export async function pushRequest(
   target: PushTarget,
   keys: VapidKeys,
   message: { title: string; body: string; url: string; tag?: string },
-  opts: { ttl?: number; urgency?: "very-low" | "low" | "normal" | "high"; now?: Date } = {},
+  opts: { ttl?: number; urgency?: "very-low" | "low" | "normal" | "high"; topic?: string; now?: Date } = {},
 ): Promise<{ url: string; init: RequestInit }> {
   const body = await encryptPayload(target, enc.encode(JSON.stringify(message)));
   const headers: Record<string, string> = {
@@ -152,6 +152,7 @@ export async function pushRequest(
     Urgency: opts.urgency ?? "normal",
   };
   // Topic replaces an undelivered push with the same topic (one per chat or event).
-  if (message.tag && /^[A-Za-z0-9_-]{1,32}$/.test(message.tag)) headers.Topic = message.tag;
+  const topic = opts.topic ?? message.tag;
+  if (topic && /^[A-Za-z0-9_-]{1,32}$/.test(topic)) headers.Topic = topic;
   return { url: target.endpoint, init: { method: "POST", headers, body } };
 }

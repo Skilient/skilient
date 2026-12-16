@@ -169,7 +169,7 @@
             ]
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "114.00",
@@ -486,7 +486,7 @@
             "ventures": []
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": true,
         "held_total": "514.00",
         "momentum": "0.00",
@@ -689,7 +689,7 @@
             ]
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "114.00",
@@ -854,7 +854,7 @@
             "ventures": []
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "0.00",
@@ -955,7 +955,7 @@
             "ventures": []
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "0.00",
@@ -1280,7 +1280,7 @@
             "ventures": []
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "0.00",
@@ -1381,7 +1381,7 @@
             "ventures": []
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "0.00",
@@ -1564,7 +1564,7 @@
             "ventures": []
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "0.00",
@@ -1665,7 +1665,7 @@
             "ventures": []
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "0.00",

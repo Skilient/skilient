@@ -107,11 +107,27 @@ export async function loadFacts(db: Db, userIds: readonly string[], asOf: Date):
     select user_id::text, id::text, created_at, recognised, expires_on::text from ranking.credentials where user_id = any(${ids}::uuid[]) and status = 'approved'`)
     get(c.user_id).credentials.push({ id: c.id, created_at: c.created_at, recognised: c.recognised, expires_on: c.expires_on });
 
-  for (const r of await db<{ user_id: string; id: string; kind: string; issuer_id: string; occurred_on: string; evidence: Record<string, unknown>; verified_at: Date | null; signed_at: Date }[]>`
-    select e.user_id::text, e.id::text, e.kind, e.issuer_id::text, e.occurred_on::text, e.evidence, s.verified_at, e.signed_at
-      from ranking.record_entries e join ranking.societies s on s.society_id = e.issuer_id
-     where e.user_id = any(${ids}::uuid[]) and e.status = 'sealed' and e.issuer_type = 'society' and e.kind in ('office_bearer', 'result', 'volunteer')`)
-    get(r.user_id).record.push({ id: r.id, kind: r.kind, issuer_id: r.issuer_id, occurred_on: r.occurred_on, evidence: r.evidence, verified_at: r.verified_at, signed_at: r.signed_at });
+  for (const r of await db<
+    { user_id: string; id: string; kind: string; issuer_id: string; source_id: string | null; occurred_on: string; evidence: Record<string, unknown>; verified_at: Date | null; signed_at: Date }[]
+  >`
+    select e.user_id::text, e.id::text, e.kind, e.issuer_id::text, e.source_id::text, e.occurred_on::text, e.evidence,
+           coalesce(s.verified_at, o.verified_at) as verified_at, e.signed_at
+      from ranking.record_entries e
+      left join ranking.societies s on e.issuer_type = 'society' and s.society_id = e.issuer_id
+      left join ranking.organizations o on e.issuer_type = 'org' and o.org_id = e.issuer_id
+     where e.user_id = any(${ids}::uuid[]) and e.status = 'sealed'
+       and ((e.issuer_type = 'society' and s.society_id is not null) or (e.issuer_type = 'org' and o.org_id is not null))
+       and e.kind in ('office_bearer', 'result', 'volunteer', 'attended', 'completed')`)
+    get(r.user_id).record.push({
+      id: r.id,
+      kind: r.kind,
+      issuer_id: r.issuer_id,
+      source_id: r.source_id,
+      occurred_on: r.occurred_on,
+      evidence: r.evidence,
+      verified_at: r.verified_at,
+      signed_at: r.signed_at,
+    });
 
   // Posts: the quality index over every answer as the counts stand (post_quality), and the answers up to the
   // moment, with those from people who aren't the author's friends (score_momentum).

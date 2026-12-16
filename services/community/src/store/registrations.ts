@@ -274,3 +274,92 @@ export async function eventTicketMeta(
   }
   return { event_status: e?.status ?? "published", cancel_reason: e?.cancel_reason ?? null, team };
 }
+
+export interface TicketCheckoutFacts {
+  registrationId: string;
+  eventId: string;
+  hostType: "user" | "society" | "org";
+  hostId: string;
+  hostVerified: boolean;
+  buyerUserId: string;
+  buyerEmailHash: string;
+  pricePkr: number;
+  feeBearer: string;
+  eventEndsAt: string;
+}
+
+/** Validates a held paid registration, sets a 15-minute gateway hold, and returns server-computed checkout facts (part 3b). */
+export async function prepareTicketCheckout(tx: Tx, me: string | null, registrationId: string): Promise<TicketCheckoutFacts> {
+  const [row] = await tx<{
+    id: string;
+    event_id: string;
+    user_id: string | null;
+    email_hash: string | null;
+    status: string;
+    price_pkr: number | null;
+    host_type: "user" | "society" | "org";
+    society_id: string | null;
+    host_user_id: string | null;
+    host_org_id: string | null;
+    host_verified: boolean;
+    fee_bearer: string;
+    ends_at: Date;
+  }[]>`
+    select r.id::text, r.event_id::text, r.user_id::text, ea.email_hash, r.status, t.price_pkr,
+           e.host_type, e.society_id::text, e.host_user_id::text, e.host_org_id::text,
+           case when e.host_type = 'society' then exists (select 1 from community.societies s where s.id = e.society_id and s.status = 'verified')
+                when e.host_type = 'org' then exists (select 1 from community.organizations o where o.org_id = e.host_org_id and o.status = 'verified')
+                else false end as host_verified,
+           e.fee_bearer, e.ends_at
+      from community.event_registrations r
+      join community.events e on e.id = r.event_id
+      join community.event_ticket_types t on t.id = r.ticket_type_id
+      left join community.event_email_attendees ea on ea.id = r.email_attendee_id
+     where r.id = ${registrationId}
+     for update of r`;
+  if (!row) throw refused("ticket_not_found");
+  if (row.user_id && row.user_id !== me) throw refused("ticket_not_found");
+  if (!row.user_id && !row.email_hash) throw refused("ticket_not_found");
+  if (row.status !== "held" || !row.price_pkr || row.price_pkr <= 0) throw refused("ticket_checkout_unavailable");
+  // Hold the seat for 15 minutes during online gateway checkout (scope 5b.2).
+  await tx`update community.event_registrations set hold_expires_at = now() + interval '15 minutes' where id = ${row.id}`;
+  const hostId = row.host_type === "society" ? row.society_id! : row.host_type === "org" ? row.host_org_id! : row.host_user_id!;
+  return {
+    registrationId: row.id,
+    eventId: row.event_id,
+    hostType: row.host_type,
+    hostId,
+    hostVerified: row.host_verified,
+    buyerUserId: row.user_id ?? "",
+    buyerEmailHash: row.email_hash ?? "",
+    pricePkr: row.price_pkr,
+    feeBearer: row.fee_bearer || "buyer",
+    eventEndsAt: row.ends_at.toISOString(),
+  };
+}
+
+/** Saves billing's checkout id onto the registration row. */
+export async function saveGatewayCheckoutId(db: Db, registrationId: string, checkoutId: string): Promise<void> {
+  await db`update community.event_registrations set gateway_checkout_id = ${checkoutId} where id = ${registrationId}`;
+}
+
+/** All gateway-paid registration ids for an event (used on host cancellation for a single batch refund call). */
+export async function gatewayPaidRegistrationsForEvent(db: Db, eventId: string): Promise<string[]> {
+  const rows = await db<{ id: string }[]>`
+    select id::text from community.event_registrations
+     where event_id = ${eventId} and gateway_checkout_id is not null and status = 'confirmed'`;
+  return rows.map((r) => r.id);
+}
+
+/** Returns the caller's gateway-paid registration id if eligible for automatic buyer-cancel refund under the event's refund policy. */
+export async function gatewayBuyerRefundTarget(db: Db, me: string | null, eventId: string): Promise<string | null> {
+  if (!me) return null;
+  const [row] = await db<{ id: string }[]>`
+    select r.id::text
+      from community.event_registrations r
+      join community.events e on e.id = r.event_id
+     where r.event_id = ${eventId} and r.user_id = ${me} and r.gateway_checkout_id is not null and r.status = 'confirmed'
+       and e.refund_policy = 'until' and e.refund_days is not null
+       and now() <= e.starts_at - make_interval(days => e.refund_days)`;
+  return row?.id ?? null;
+}

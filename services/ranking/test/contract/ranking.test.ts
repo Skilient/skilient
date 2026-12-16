@@ -153,7 +153,7 @@ describeTransports(
       await publishAs(w, "trust", "config.changed", [], { key: "ranking.formula", version: 9, value: { note: "not in force yet" }, effective_at: "2099-01-01T00:00:00.000Z" });
       expect(await nightly(w)).toBe("done");
       expect([(await score())[0]!.components.record.points, (await score())[0]!.components.adjustments.points]).toEqual([0, 0]);
-      expect(await w.ranking`select version from ranking.formulas order by version`).toEqual([{ version: 1 }, { version: 2 }, { version: 9 }]);
+      expect(await w.ranking`select version from ranking.formulas order by version`).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }, { version: 9 }]);
     });
 
     it("user.deleted: the user's rows go and ranking confirms", async () => {

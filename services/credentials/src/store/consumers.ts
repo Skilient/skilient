@@ -27,7 +27,7 @@ import { deleteRecord, matchClaims } from "./record";
  */
 export const COPIES_CONSUMER = "credentials.copies";
 export const ISSUING_CONSUMER = "credentials.issuing";
-export const COPY_EVENTS = ["group.member_changed", "entitlement.changed", "user.banned", "user.deleted", "venture.updated"] as const;
+export const COPY_EVENTS = ["group.member_changed", "entitlement.changed", "user.banned", "user.deleted", "venture.updated", "org.status_changed"] as const;
 export const ISSUING_EVENTS = ["event.closed", "society.term_changed", "venture.completed", "user.created"] as const;
 
 const OWNER: Record<(typeof COPY_EVENTS)[number] | (typeof ISSUING_EVENTS)[number], string> = {
@@ -36,6 +36,7 @@ const OWNER: Record<(typeof COPY_EVENTS)[number] | (typeof ISSUING_EVENTS)[numbe
   "user.banned": "svc_identity",
   "user.deleted": "svc_identity",
   "venture.updated": "svc_work",
+  "org.status_changed": "svc_market",
   "event.closed": "svc_community",
   "society.term_changed": "svc_community",
   "venture.completed": "svc_work",
@@ -48,6 +49,7 @@ const C = {
   entitlement: z.object({ subject_id: id, key: z.string().regex(/^[a-z_]+\.[a-z_]+$/), value: z.unknown() }),
   user: z.object({ user_id: id }),
   ventureUpdated: z.object({ venture_id: id, status: z.string().max(40) }),
+  orgStatus: z.object({ org_id: id, title: z.string().max(120), slug: z.string().max(80), status: z.string().max(40) }),
 };
 
 export type Outcome = "applied" | "ignored" | "wrong_producer" | "invalid_payload" | "unknown_type";
@@ -104,6 +106,16 @@ export async function applyCopyEvent(tx: Tx, event: Event): Promise<Outcome> {
       if (!r.success) return "invalid_payload";
       if (r.data.status !== "abandoned") return "ignored";
       await queueRefreshForVenture(tx, r.data.venture_id);
+      return "applied";
+    }
+    case "org.status_changed": {
+      const r = C.orgStatus.safeParse(event.payload);
+      if (!r.success) return "invalid_payload";
+      const p = r.data;
+      await tx`
+        insert into credentials.organizations (org_id, name, slug, status)
+        values (${p.org_id}, ${p.title}, ${p.slug}, ${p.status})
+        on conflict (org_id) do update set name = excluded.name, slug = excluded.slug, status = excluded.status, updated_at = now()`;
       return "applied";
     }
     default:

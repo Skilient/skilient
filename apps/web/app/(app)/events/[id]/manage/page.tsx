@@ -6,12 +6,15 @@ import { CancelEventPanel } from "@/components/events/cancel-event-panel";
 import { CloseoutPanel } from "@/components/events/closeout-panel";
 import { EventMessageForm } from "@/components/events/event-message-form";
 import { PaymentsReview } from "@/components/events/payments-review";
+import { PayoutAccountForm } from "@/components/events/payout-account-form";
+import { PayoutStatement } from "@/components/events/payout-statement";
 import { ActionButton } from "@/components/societies/action-button";
 import { DataTable } from "@/components/uni/page-parts";
 import { RpcForm } from "@/components/uni/rpc-form";
 import { Badge, buttonClass, StatTile } from "@/components/ui";
 import { addEventStaff, decideRegistration, publishEvent, removeEventStaff } from "@/lib/actions/events";
 import { getCloseout, getEventManage, getPaymentsReview, type ManageData } from "@/lib/data/events";
+import { getEventPayoutStatement, getHostPayoutAccount } from "@/lib/data/ticket-payments";
 import { isRefusal } from "@/lib/data/service-errors";
 import { viewerId } from "@/lib/services/server";
 import { cn } from "@/lib/cn";
@@ -65,13 +68,17 @@ export default async function ManageEventPage({ params, searchParams }: PageProp
     if (isRefusal(err, "not_found", "forbidden")) notFound();
     throw err;
   }
-  const [payments, closeout] = await Promise.all([
+  const me = await viewerId();
+  const hostType: "user" | "society" | "org" = m.society ? "society" : "user";
+  const hostId = m.society?.id ?? m.hostUser?.id ?? me ?? "";
+  const [payments, closeout, payoutAccount, payoutStatement] = await Promise.all([
     tab === "payments" ? getPaymentsReview(id) : Promise.resolve([]),
     tab === "closeout" ? getCloseout(id) : Promise.resolve(null),
+    tab === "payments" && hostId ? getHostPayoutAccount(hostType, hostId).catch(() => ({ account: null, ready: false })) : Promise.resolve({ account: null, ready: false }),
+    tab === "payments" && hostId ? getEventPayoutStatement(id, hostType, hostId).catch(() => null) : Promise.resolve(null),
   ]);
   const status = EVENT_STATUS[m.status];
   // A society's event is edited from the society's pages; a student's from /events/new, by the student alone.
-  const me = await viewerId();
   const form = m.society ? `/societies/${m.society.slug}/events/new` : "/events/new";
   const mayEdit = m.society !== null || m.hostUser?.id === me;
   const active = m.status !== "cancelled" && m.status !== "ended";
@@ -182,7 +189,13 @@ export default async function ManageEventPage({ params, searchParams }: PageProp
         </section>
       ) : null}
 
-      {tab === "payments" ? <PaymentsReview rows={payments} /> : null}
+      {tab === "payments" ? (
+        <div className="flex flex-col gap-6">
+          {hostId && me ? <PayoutAccountForm hostType={hostType} hostId={hostId} account={payoutAccount.account} viewerId={me} /> : null}
+          {payoutStatement ? <PayoutStatement statement={payoutStatement} eventTitle={m.title} /> : null}
+          <PaymentsReview rows={payments} />
+        </div>
+      ) : null}
 
       {tab === "staff" ? (
         <section className="flex flex-col gap-4">

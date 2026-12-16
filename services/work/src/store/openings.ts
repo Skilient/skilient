@@ -44,5 +44,28 @@ export async function openingItems(db: Db, user: string, categories: readonly st
        order by created_at desc limit 10`;
     for (const r of rows) out.push({ category: "new_ventures", id: r.id, kind: "venture", title: r.title, host: "", detail: "", href: `/ventures/${r.id}`, deadline: "", created_at: iso(r.created_at), matched: false });
   }
+  if (categories.includes("ideas")) {
+    // Openings never orders by votes (scope §6 & §11): newest open non-removed ideas across all universities.
+    const rows = await db<{ id: string; title: string; author_id: string; team_size: number; skills: string | null; created_at: Date; matched: boolean }[]>`
+      select i.id::text, i.title, i.author_id::text, i.team_size,
+             (select string_agg(k.name, ', ' order by k.name) from work.skills k where k.id = any(i.skill_ids)) as skills,
+             i.created_at, i.skill_ids && ${l2}::text[] as matched
+        from work.ideas i
+       where i.status = 'open' and i.removed_at is null and not ${blockedWith(db, user, "i.author_id")}
+       order by i.created_at desc limit 300`;
+    for (const r of rows)
+      out.push({
+        category: "ideas",
+        id: r.id,
+        kind: "idea",
+        title: r.title,
+        host: `$name:${r.author_id}`,
+        detail: `Team of ${r.team_size}${r.skills ? ` · ${r.skills}` : ""}`,
+        href: `/ideas/${r.id}`,
+        deadline: "",
+        created_at: iso(r.created_at),
+        matched: r.matched,
+      });
+  }
   return out;
 }

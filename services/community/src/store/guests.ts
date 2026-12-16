@@ -26,6 +26,10 @@ const sha = (s: string) => createHash("sha256").update(s, "utf8").digest("hex");
 /** Who hosts, for a page without placeholders the visitor can't open: the society, or the student's name. */
 const HOST = `case when e.society_id is not null then jsonb_build_object('type', 'society', 'name', s.name, 'logo_path', s.logo_path)
                  when e.host_user_id is not null then jsonb_build_object('type', 'user', 'name', '$name:' || e.host_user_id, 'avatar', '$avatar:' || e.host_user_id)
+                 when e.host_org_id is not null then coalesce(
+                   (select jsonb_build_object('type', 'org', 'name', o.name, 'slug', o.slug, 'logo_path', o.logo_path, 'verified', o.status = 'verified')
+                      from community.organizations o where o.org_id = e.host_org_id),
+                   jsonb_build_object('type', 'org'))
                  else jsonb_build_object('type', e.host_type) end`;
 
 /**
@@ -276,6 +280,25 @@ export async function linkGuests(tx: Tx, userId: string, email: string): Promise
     update community.event_registrations r set user_id = ${userId}
       from community.event_email_attendees a
      where a.id = r.email_attendee_id and a.email = ${address} and r.user_id is null
+       and not exists (select 1 from community.event_registrations x where x.event_id = r.event_id and x.user_id = ${userId})`;
+  return linked.count;
+}
+
+/**
+ * Links guest registrations when a student claims certificates using another verified email (December 2026 rework,
+ * part 3.3; `record.email_claimed` carries only the SHA-256 hash of the trimmed lower-case address, never raw PII).
+ */
+export async function linkGuestsByHash(tx: Tx, userId: string, hash: string): Promise<number> {
+  await tx`
+    update community.event_email_attendees
+       set claimed_by = ${userId}
+     where email is not null and claimed_by is null
+       and encode(sha256(convert_to(email, 'utf8')), 'hex') = ${hash}`;
+  const linked = await tx`
+    update community.event_registrations r set user_id = ${userId}
+      from community.event_email_attendees a
+     where a.id = r.email_attendee_id and a.email is not null and r.user_id is null
+       and encode(sha256(convert_to(a.email, 'utf8')), 'hex') = ${hash}
        and not exists (select 1 from community.event_registrations x where x.event_id = r.event_id and x.user_id = ${userId})`;
   return linked.count;
 }

@@ -52,13 +52,53 @@ describe("config", () => {
     expect(matches("feed.diversity", schema, { seen: 0.3, extra: 1 })).toBe(false);
     expect(matches("alerts.recipients", { type: "array", items: { type: "string", format: "email" }, maxItems: 5 }, ["ops@skilient.test"])).toBe(true);
     expect(matches("alerts.recipients", { type: "array", items: { type: "string", format: "email" }, maxItems: 5 }, ["not an address"])).toBe(false);
+    const recordSchema = {
+      type: "object",
+      required: ["president", "officer", "places", "finalist", "min_entrants", "volunteer_hour", "volunteer_year_cap", "society_cap", "hold_days", "attended"],
+      properties: {
+        places: { type: "object", additionalProperties: { type: "number", minimum: 0 } },
+        officer: { type: "number", minimum: 0 },
+        attended: { type: "number", minimum: 0 },
+        finalist: { type: "number", minimum: 0 },
+        hold_days: { type: "integer", minimum: 0 },
+        president: { type: "number", minimum: 0 },
+        society_cap: { type: "number", minimum: 0 },
+        min_entrants: { type: "integer", minimum: 1 },
+        volunteer_hour: { type: "number", minimum: 0 },
+        volunteer_year_cap: { type: "number", minimum: 0 },
+      },
+      additionalProperties: false,
+    };
+    const v3Record = { places: { "1": 30, "2": 20, "3": 15 }, officer: 25, attended: 5, finalist: 10, hold_days: 30, president: 35, society_cap: 50, min_entrants: 5, volunteer_hour: 2, volunteer_year_cap: 20 };
+    expect(matches("ranking.formula#record", recordSchema, v3Record)).toBe(true);
+    expect(matches("ranking.formula#record", recordSchema, { ...v3Record, attended: -1 })).toBe(false);
+    const { attended: _missing, ...v2Record } = v3Record;
+    expect(matches("ranking.formula#record", recordSchema, v2Record)).toBe(false);
+    const ticketFeeSchema = {
+      type: "object",
+      required: ["rate_pct", "gateway_fee_pct", "pass_gateway_fee", "monthly_payout_cap_pkr", "payout_hold_days", "verified_early_pct", "gateway_enabled"],
+      properties: {
+        rate_pct: { type: "number", minimum: 0, maximum: 30 },
+        gateway_fee_pct: { type: "number", minimum: 0, maximum: 15 },
+        pass_gateway_fee: { type: "boolean" },
+        monthly_payout_cap_pkr: { type: "integer", minimum: 0 },
+        payout_hold_days: { type: "integer", minimum: 0, maximum: 30 },
+        verified_early_pct: { type: "integer", minimum: 0, maximum: 100 },
+        gateway_enabled: { type: "boolean" },
+      },
+      additionalProperties: false,
+    };
+    const defaultTicketFee = { rate_pct: 0, gateway_fee_pct: 2.5, pass_gateway_fee: false, monthly_payout_cap_pkr: 500000, payout_hold_days: 3, verified_early_pct: 80, gateway_enabled: false };
+    expect(matches("events.ticket_fee", ticketFeeSchema, defaultTicketFee)).toBe(true);
+    expect(matches("events.ticket_fee", ticketFeeSchema, { ...defaultTicketFee, rate_pct: 31 })).toBe(false);
+    expect(matches("events.ticket_fee", ticketFeeSchema, { ...defaultTicketFee, payout_hold_days: 1.5 })).toBe(false);
   });
   it("compares values as jsonb does (key order never matters)", () => {
     expect(sameJson({ a: 1, b: [1, { c: 2, d: 3 }] }, { b: [1, { d: 3, c: 2 }], a: 1 })).toBe(true);
     expect(sameJson([1, 2], [2, 1])).toBe(false);
   });
   it("publishes only keys other services copy (never alerts.recipients' addresses), and the portals flag for identity", () => {
-    for (const k of ["feed.score", "survey.weights", "ranking.formula", "teacher.limits", "societies.limits", "events.ticket_limits", "graduates.rule", "billing.live_mode", "billing.add_ons", "billing.lifecycle", "billing.hire_fees", "billing.company", "billing.simulated_testers"]) expect(isCopiedKey(k), k).toBe(true);
+    for (const k of ["feed.score", "survey.weights", "ranking.formula", "teacher.limits", "societies.limits", "events.ticket_limits", "events.ticket_fee", "graduates.rule", "billing.live_mode", "billing.add_ons", "billing.lifecycle", "billing.hire_fees", "billing.company", "billing.simulated_testers"]) expect(isCopiedKey(k), k).toBe(true);
     for (const k of ["alerts.recipients", "alerts.limits", "analytics.muted_events", "portals.enabled"]) expect(isCopiedKey(k), k).toBe(false);
     expect(portalsPayload({ recruiter: false, university: true })).toEqual({ recruiter: false, university: true });
     // The removed faculty switch is never passed on (December 2026 rework, part 1).

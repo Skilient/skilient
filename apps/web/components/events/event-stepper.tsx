@@ -17,8 +17,11 @@ import { EVENT_TYPES, eventTypeLabel, pkr, QUESTION_KINDS, RECORD_KINDS } from "
 const SOCIETY_STEPS = ["Basics", "When and where", "Tickets", "Who can come", "Form", "Record", "Review"];
 const STUDENT_STEPS = ["Basics", "When and where", "Tickets", "Who can come", "Form", "Co-hosts", "Review"];
 
-/** Who hosts: a society (its officers fill this in) or the signed-in student as themself. */
-export type EventHost = { kind: "society"; societyId: string; slug: string; name: string } | { kind: "me" };
+/** Who hosts: a society (its officers), the signed-in student as themself, or an outside organisation (part 3.4). */
+export type EventHost =
+  | { kind: "society"; societyId: string; slug: string; name: string }
+  | { kind: "me" }
+  | { kind: "org"; orgId: string; slug: string; name: string; verified: boolean };
 export interface UniversityOption {
   id: string;
   name: string;
@@ -222,10 +225,18 @@ export function EventStepper(props: FormProps) {
 function StepperForm({ host, payload, duplicate, coverUrl, hasPaymentDetails, departmentOptions, universities }: FormProps) {
   const id = useId();
   const router = useRouter();
-  const [d, setD] = useState<EventDraft>(() => buildEventDraft(payload, duplicate, coverUrl));
+  const [d, setD] = useState<EventDraft>(() => {
+    const base = buildEventDraft(payload, duplicate, coverUrl);
+    if (host.kind === "org" && !payload && (base.scope === "university" || base.scope === "groups")) {
+      return { ...base, scope: "all" };
+    }
+    return base;
+  });
   const [full, setFull] = useState(() => needsAllSteps(buildEventDraft(payload, duplicate, coverUrl), host));
   const [step, setStep] = useState(0);
   const student = host.kind === "me";
+  const orgHost = host.kind === "org";
+  const paidAllowed = host.kind === "society";
   const STEPS = student ? STUDENT_STEPS : SOCIETY_STEPS;
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
@@ -241,6 +252,7 @@ function StepperForm({ host, payload, duplicate, coverUrl, hasPaymentDetails, de
   function input() {
     return {
       societyId: host.kind === "society" ? host.societyId : null,
+      orgId: host.kind === "org" ? host.orgId : null,
       id: d.id,
       type: d.type,
       title: d.title,
@@ -249,11 +261,11 @@ function StepperForm({ host, payload, duplicate, coverUrl, hasPaymentDetails, de
       location: d.location,
       link: d.link,
       sessions: d.sessions.map((s) => ({ title: s.title, startsAt: toIso(s.startsAt) ?? "", endsAt: toIso(s.endsAt) ?? "" })),
-      ticketTypes: d.tickets.map((t) => ({ name: t.name, capacity: t.capacity, pricePkr: t.paid && !student ? t.price : null })),
+      ticketTypes: d.tickets.map((t) => ({ name: t.name, capacity: t.capacity, pricePkr: t.paid && paidAllowed ? t.price : null })),
       eligibility: {
-        scope: d.scope,
-        departments: d.scope === "groups" ? d.departments : [],
-        batches: d.scope === "groups" ? list(d.batches).map(Number).filter((n) => Number.isInteger(n)) : [],
+        scope: orgHost && (d.scope === "university" || d.scope === "groups") ? "all" : d.scope,
+        departments: d.scope === "groups" && !orgHost ? d.departments : [],
+        batches: d.scope === "groups" && !orgHost ? list(d.batches).map(Number).filter((n) => Number.isInteger(n)) : [],
         universities: d.scope === "universities" ? d.universities : [],
       },
       team: d.teams ? { min: d.teamMin, max: d.teamMax } : null,
@@ -264,8 +276,8 @@ function StepperForm({ host, payload, duplicate, coverUrl, hasPaymentDetails, de
       recordKinds: student ? [] : d.recordKinds,
       completedMin: student ? null : effectiveCompletedMin,
       volunteerHours: student ? false : d.volunteerHours,
-      refundPolicy: anyPaid && !student ? d.refundPolicy : "none",
-      refundDays: anyPaid && !student && d.refundPolicy === "until" ? d.refundDays : null,
+      refundPolicy: anyPaid && paidAllowed ? d.refundPolicy : "none",
+      refundDays: anyPaid && paidAllowed && d.refundPolicy === "until" ? d.refundDays : null,
       cohosts: list(d.cohosts),
       cohostUsernames: student ? list(d.cohostUsernames).map((u) => u.replace(/^@/, "")) : [],
     };
@@ -323,6 +335,7 @@ function StepperForm({ host, payload, duplicate, coverUrl, hasPaymentDetails, de
     setUploading(true);
     const form = new FormData();
     if (host.kind === "society") form.set("societyId", host.societyId);
+    else if (host.kind === "org") form.set("orgId", host.orgId);
     form.set("cover", file);
     const r = await uploadEventCover(form);
     setUploading(false);

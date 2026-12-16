@@ -62,8 +62,38 @@ export const emailDomain = (email: string | null) => {
 };
 const md5 = (s: string) => createHash("md5").update(s).digest("hex");
 
-/** org.member_changed for identity's recruiter gate: the account's organisation domain, or null when it leaves. */
-export const memberChanged = (userId: string, domain: string | null): NewEvent => ({ type: "org.member_changed", subjects: [userId], payload: { user_id: userId, org_domain: domain } });
+/** org.member_changed for identity's recruiter gate and community's org_members copy. */
+export const memberChanged = (userId: string, domain: string | null, orgId?: string | null, active?: boolean): NewEvent => ({
+  type: "org.member_changed",
+  subjects: [userId],
+  payload: {
+    user_id: userId,
+    org_domain: domain,
+    org_id: orgId ?? null,
+    active: active ?? domain !== null,
+  },
+});
+
+/** org.status_changed for community, credentials, and ranking copies of outside organisations (scope 4.6). */
+export const orgStatusChanged = (o: {
+  id: string;
+  name: string;
+  slug: string;
+  logo_path?: string | null;
+  status: string;
+  verified_at?: Date | string | null;
+}): NewEvent => ({
+  type: "org.status_changed",
+  subjects: [o.id],
+  payload: {
+    org_id: o.id,
+    title: o.name,
+    slug: o.slug,
+    logo_path: o.logo_path ?? null,
+    status: o.status,
+    verified_at: o.verified_at ? new Date(o.verified_at).toISOString() : null,
+  },
+});
 
 /** `private.org_seat_count(org)`: active non-billing seats and open non-billing invites. */
 export async function seatCount(db: Db, orgId: string): Promise<number> {
@@ -131,7 +161,10 @@ export async function createOrganization(
             ${opt(p.input.linkedin_url)}, ${opt(p.input.registration_number)}, ${t(p.input.signer_role)}, ${p.me})
     returning id::text`;
   await tx`insert into market.org_members (org_id, user_id, role) values (${o!.id}, ${p.me}, 'admin')`;
-  await publish(tx, [memberChanged(p.me, domain)]);
+  await publish(tx, [
+    memberChanged(p.me, domain, o!.id, true),
+    orgStatusChanged({ id: o!.id, name, slug, logo_path: null, status: "pending", verified_at: null }),
+  ]);
   return o!.id;
 }
 
@@ -200,7 +233,7 @@ export async function acceptInvite(tx: Tx, p: { me: string; aal: string | null; 
   if (seat) throw refused("you_already_belong_to_an_organisation");
   await tx`update market.org_invites set used_at = now() where id = ${i.id}`;
   await tx`insert into market.org_members (org_id, user_id, role, invited_by) values (${i.org_id}, ${p.me}, ${i.role}, ${i.invited_by})`;
-  const events: NewEvent[] = [memberChanged(p.me, o.domain)];
+  const events: NewEvent[] = [memberChanged(p.me, o.domain, i.org_id, true)];
   if (i.invited_by) events.push(notice({ user: i.invited_by, actor: null, type: "org_member_joined", entityType: "organization", entityId: i.org_id }));
   await publish(tx, events);
   return i.org_id;
@@ -252,7 +285,7 @@ export async function removeMember(tx: Tx, orgId: string, userId: string): Promi
   await needsAnotherAdmin(tx, orgId, userId);
   const r = await tx`update market.org_members set status = 'inactive' where org_id = ${orgId} and user_id = ${userId} and status = 'active'`;
   if (r.count === 0) throw refused("member_not_found");
-  await publish(tx, [memberChanged(userId, null)]);
+  await publish(tx, [memberChanged(userId, null, orgId, false)]);
 }
 
 export async function revokeInvite(tx: Tx, orgId: string, inviteId: string): Promise<void> {
@@ -287,12 +320,13 @@ export async function decideOrg(tx: Tx, p: { me: string; orgId: string; action: 
   if (o.status !== step.from) throw refusedWith("this_organisation_is_and_can_t_do_that", o.status);
   const reason = (p.reason ?? "").trim();
   if ((p.action === "reject" || p.action === "suspend") && Array.from(reason).length < 3) throw refused("give_a_reason_the_organisation_can_read");
-  await tx`
+  const [updated] = await tx<{ id: string; name: string; slug: string; status: string; verified_at: Date | null }[]>`
     update market.organizations
        set status = ${step.to}, status_reason = ${reason || null}, updated_at = now(),
            verified_by = case when ${step.to} = 'verified' then ${p.me}::uuid else verified_by end,
            verified_at = case when ${step.to} = 'verified' then now() else verified_at end
-     where id = ${p.orgId}`;
+     where id = ${p.orgId}
+    returning id::text, name, slug, status::text as status, verified_at`;
   await audit(tx, {
     staffId: p.me,
     action: `org.${p.action}`,
@@ -303,10 +337,10 @@ export async function decideOrg(tx: Tx, p: { me: string; orgId: string; action: 
     after: { status: step.to },
   });
   const members = await tx<{ user_id: string }[]>`select user_id::text from market.org_members where org_id = ${p.orgId} and status = 'active'`;
-  await publish(
-    tx,
-    members.map((m) => notice({ user: m.user_id, actor: null, type: "org_decided", entityType: "organization", entityId: p.orgId, data: { status: step.to } })),
-  );
+  await publish(tx, [
+    orgStatusChanged(updated!),
+    ...members.map((m) => notice({ user: m.user_id, actor: null, type: "org_decided", entityType: "organization", entityId: p.orgId, data: { status: step.to } })),
+  ]);
 }
 
 /** `ops_orgs(status)`: the queue, the first admin as a placeholder. */

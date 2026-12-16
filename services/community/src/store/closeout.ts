@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { rateLimit, uuidv7 } from "@skilient/platform";
 import { refused, refusedWith } from "../refusals";
-import { event as eventRow, eventLimits, requireEventOfficer, requireUser, society, type Db, type Event, type Filler, type Row, type Tx } from "./db";
+import { event as eventRow, eventLimits, orgHost, requireEventOfficer, requireUser, society, type Db, type Event, type Filler, type Row, type Tx } from "./db";
 import { cards } from "./events";
 import { closeoutPayments, expireHolds } from "./payments";
 import { eraseGuests } from "./guests";
@@ -89,8 +89,8 @@ async function requireCloseout(db: Db, me: string | null, eventId: string): Prom
   return e;
 }
 
-/** Certificates come only from verified hosts (December 2026 rework, Ahmed Q2): a student's event issues none. */
-const issues = (e: Event) => e.society_id !== null;
+/** Certificates come only from verified hosts (December 2026 rework, Ahmed Q9): societies and verified organisations. */
+const issues = (e: Event) => e.society_id !== null || e.host_org_id !== null;
 
 async function confirmedReg(db: Db, eventId: string, user: string | null): Promise<boolean> {
   if (!user) return false;
@@ -166,7 +166,8 @@ const sha = (s: string) => createHash("sha256").update(s, "utf8").digest("hex");
  * claim); labels and addresses are read back from community when W8 is built.
  */
 async function closedPayload(tx: Tx, e: Event, preview: Awaited<ReturnType<typeof issuePreview>>, issuedBy: string | null, auto: boolean) {
-  const s = await society(tx, e.society_id!);
+  const s = e.society_id ? await society(tx, e.society_id) : undefined;
+  const o = e.host_org_id ? await orgHost(tx, e.host_org_id) : undefined;
   const [facts] = await tx<{ sessions: number; hours: string | null; ends_on: string }[]>`
     select (select count(*)::int from community.event_sessions where event_id = ${e.id}) as sessions,
            (select round(sum(extract(epoch from x.ends_at - x.starts_at)) / 3600.0, 2)::text from community.event_sessions x where x.event_id = ${e.id}) as hours,
@@ -214,8 +215,10 @@ async function closedPayload(tx: Tx, e: Event, preview: Awaited<ReturnType<typeo
   const pick = (ids: string[], f: (a: (typeof attendance)[number]) => Row) => ids.filter((u) => att.has(u)).map((u) => f(att.get(u)!));
   return {
     society_id: e.society_id,
+    org_id: e.host_org_id,
     university_id: e.university_id,
     society_verified: s?.status === "verified",
+    org_verified: o?.status === "verified",
     auto,
     issued_by: issuedBy,
     ends_on: facts!.ends_on,

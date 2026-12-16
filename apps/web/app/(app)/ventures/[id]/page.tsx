@@ -1,6 +1,9 @@
 import { ArrowSquareOut } from "@phosphor-icons/react/dist/ssr";
+import type { Route } from "next";
+import Link from "next/link";
 import { formatRoleAvailability } from "@/components/ventures/role-availability";
 import { Badge, SkillChip } from "@/components/ui";
+import { getIdea } from "@/lib/data/ideas";
 import { getVenture } from "@/lib/data/ventures";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -18,6 +21,7 @@ export default async function VentureAboutPage({ params }: PageProps<"/ventures/
   const v = await getVenture(id);
   if (!v || v.viewer.byLinkOnly) return null;
   const open = v.status === "recruiting" || v.status === "in_progress";
+  const sourceIdea = v.ideaId ? await getIdea(v.ideaId).catch(() => null) : null;
 
   return (
     <div className="flex flex-col gap-5">
@@ -25,6 +29,14 @@ export default async function VentureAboutPage({ params }: PageProps<"/ventures/
         <h2 id="venture-overview" className="text-h4">
           Overview
         </h2>
+        {sourceIdea ? (
+          <p className="text-body-sm text-text-secondary" data-testid="venture-idea-credit">
+            Idea by{" "}
+            <Link href={`/ideas/${sourceIdea.id}` as Route} className="font-semibold text-text-primary underline underline-offset-4">
+              {sourceIdea.authorName}
+            </Link>
+          </p>
+        ) : null}
         <p className="text-body whitespace-pre-line break-words">{v.description}</p>
 
         {v.type === "startup" && (v.pitchUrl || v.affiliation) ? (

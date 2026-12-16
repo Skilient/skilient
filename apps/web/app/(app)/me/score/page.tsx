@@ -160,8 +160,8 @@ export default async function ScorePage() {
         </h2>
         <p className="text-body-sm text-text-secondary">
           {formulaPendingUpgrade
-            ? `Your published score uses formula v${publishedFormula} while under review. Once cleared, formula v${activeFormula} applies. Society offices, competition results (5+ entrants) and volunteer hours add up to 100 points (max 50 per society). Attendance and paid tickets never add rank. No score went down.`
-            : "Society offices, competition results (5+ entrants) and volunteer hours add up to 100 points (max 50 per society). Attendance and paid tickets never add rank. No score went down."}
+            ? `Your published score uses formula v${publishedFormula} while under review. Once cleared, formula v${activeFormula} applies. Society offices, competition results (5+ entrants), volunteer hours and verified-host event certificates (5 points each) add up to 100 points (max 50 per host). Paid tickets never buy extra rank.`
+            : "Society offices, competition results (5+ entrants), volunteer hours and verified-host event certificates (5 points each) add up to 100 points (max 50 per host). Paid tickets never buy extra rank."}
         </p>
         <p className="text-caption text-text-secondary">
           The same rules apply to every student;{" "}

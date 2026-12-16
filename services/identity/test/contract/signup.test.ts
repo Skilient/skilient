@@ -174,7 +174,10 @@ describeTransports(
     it("refuses each signup gate with a short reason, and tells a registered address to sign in", async () => {
       await expect(signUp(`x-${t()}@contract-mail.test`)).rejects.toSatisfy((e) => reason(e) === "personal_email");
       await expect(signUp(`x-${t()}@nowhere.test`)).rejects.toSatisfy((e) => reason(e) === "university_not_on_skilient");
-      await expect(signUp(`hr-${t()}@company.test`, { role: AccountRole.RECRUITER })).rejects.toSatisfy((e) => reason(e) === "recruiter_portal_closed");
+      // Outside organisation hosts reuse role = recruiter (scope 4.3): personal/uni domains still refused; university_admin stays gated.
+      await expect(signUp(`hr-${t()}@contract-mail.test`, { role: AccountRole.RECRUITER })).rejects.toSatisfy((e) => reason(e) === "personal_email");
+      await expect(signUp(`hr-${t()}@contract-uni.test`, { role: AccountRole.RECRUITER })).rejects.toSatisfy((e) => reason(e) === "university_email");
+      await expect(signUp(`off-${t()}@contract-uni.test`, { role: AccountRole.UNIVERSITY_ADMIN })).rejects.toSatisfy((e) => reason(e) === "university_portal_closed");
       // The faculty portal was removed (December 2026 rework, part 1): faculty signups are always refused.
       await expect(signUp(`prof-${t()}@contract-uni.test`, { role: AccountRole.FACULTY })).rejects.toSatisfy((e) => reason(e) === "faculty_portal_closed");
       await expect(signUp(`x-${t()}@contract-uni.test`, { universityId: "9a000000-0000-4000-8000-0000000000ff" })).rejects.toSatisfy((e) => reason(e) === "wrong_university");

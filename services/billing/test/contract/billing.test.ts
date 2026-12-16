@@ -37,9 +37,10 @@ const STAFF_WRITES: Record<string, string> = {
   opsSimulate: "billing.simulate",
   opsCloseTask: "billing.close_task",
   opsSetPlanPrice: "plan.price",
+  opsDecideTicketPayout: "billing.ticket_payout_pause_host",
 };
-const STAFF_READS = ["opsBillingSearch", "opsBillingSubject", "opsBillingTasks", "opsRevenue", "opsGatewayActivity", "opsPlans", "opsPlanHistory"];
-const SERVICE_CALLS = ["consumeQuota", "releaseQuota", "noticeFacts", "opsInboxQueues"];
+const STAFF_READS = ["opsBillingSearch", "opsBillingSubject", "opsBillingTasks", "opsRevenue", "opsGatewayActivity", "opsPlans", "opsPlanHistory", "opsTicketPayouts"];
+const SERVICE_CALLS = ["consumeQuota", "releaseQuota", "noticeFacts", "opsInboxQueues", "createTicketCheckout", "refundTicketsBatch"];
 const WEBHOOK = ["recordGatewayEvent"];
 const all = BillingService.methods.map((x) => x.localName);
 const OPEN = all.filter((x) => !(x in STAFF_WRITES) && !STAFF_READS.includes(x) && !SERVICE_CALLS.includes(x) && !WEBHOOK.includes(x));
@@ -67,10 +68,14 @@ describe("every method is classified", () => {
         "cancelSubscription",
         "checkoutSession",
         "completeSimulatedCheckout",
+        "completeSimulatedTicketCheckout",
+        "confirmHostPayoutAccount",
         "createAddOnCheckout",
         "createCheckout",
         "createInvoiceCheckout",
         "disputeHireFee",
+        "eventPayoutStatement",
+        "hostPayoutAccount",
         "invoiceDocument",
         "mayUseSimulated",
         "myEntitlements",
@@ -80,8 +85,10 @@ describe("every method is classified", () => {
         "requestLicence",
         "requireEntitlement",
         "saveBillingDetails",
+        "saveHostPayoutAccount",
         "schedulePlanChange",
         "startTrial",
+        "ticketCheckoutSession",
         "uniSponsorship",
       ].sort(),
     );
@@ -161,6 +168,7 @@ describeTransports(
         const sub = h.json<{ subscriptions: { id: string }[] }>(await b().opsBillingSubject({ subjectType: "user", subjectId: s.id }, h.read(boss.token)));
         await b().opsSimulate({ subscriptionId: sub.subscriptions[0]!.id, action: "fail_next", reason: "Testing renewals" }, as());
         await b().opsSetPlanPrice({ planId: "student_pro_monthly", pricePkr: 449, reason: "New price" }, as());
+        await b().opsDecideTicketPayout({ action: "pause_host", batchId: "", hostType: "org", hostId: orgId, reason: "Audit check" }, as());
         await h.settle();
 
         const rows = await billingAudit(w);

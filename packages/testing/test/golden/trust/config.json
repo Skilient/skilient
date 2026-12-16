@@ -1518,6 +1518,10 @@
             "record": {
               "additionalProperties": false,
               "properties": {
+                "attended": {
+                  "minimum": 0,
+                  "type": "number"
+                },
                 "finalist": {
                   "minimum": 0,
                   "type": "number"
@@ -1567,7 +1571,8 @@
                 "volunteer_hour",
                 "volunteer_year_cap",
                 "society_cap",
-                "hold_days"
+                "hold_days",
+                "attended"
               ],
               "type": "object"
             },

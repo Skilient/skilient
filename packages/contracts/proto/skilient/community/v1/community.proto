@@ -73,6 +73,10 @@ service CommunityService {
   rpc AnswerCohost(AnswerCohostRequest) returns (AnswerCohostResponse);
   // SocietyEvents: upcoming | past | mine, the reader's university first.
   rpc SocietyEvents(SocietyEventsRequest) returns (SocietyEventsResponse);
+  // OrgEvents: drafts, upcoming and past events hosted by an outside organisation (December 2026 rework, part 3.4).
+  rpc OrgEvents(OrgEventsRequest) returns (OrgEventsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   rpc EventPage(EventPageRequest) returns (EventPageResponse);
   rpc SocietyEventList(SocietyEventListRequest) returns (SocietyEventListResponse);
 
@@ -183,6 +187,9 @@ service CommunityService {
 
   // ReportTargets: whether the viewer may report each target, its owner and its snapshot (trust's SubmitReport).
   rpc ReportTargets(ReportTargetsRequest) returns (ReportTargetsResponse);
+
+  // StartPaidTicketCheckout: holds a paid ticket for 15 minutes and opens a billing checkout session (part 3b).
+  rpc StartPaidTicketCheckout(StartPaidTicketCheckoutRequest) returns (StartPaidTicketCheckoutResponse);
 }
 
 message SocietyNameCheckRequest {
@@ -476,6 +483,10 @@ message SaveSocietyEventRequest {
   bool as_me = 24;
   // Co-hosts by username: students, who accept.
   repeated string cohost_usernames = 25;
+  // The host organisation (December 2026 rework, part 3.4); mutually exclusive with society_id and as_me.
+  string org_id = 26;
+  // Who bears Skilient's ticket fee on paid events: buyer | host (December 2026 rework, part 3b).
+  string fee_bearer = 27;
 }
 message SaveSocietyEventResponse {
   string event_id = 1;
@@ -529,6 +540,13 @@ message SocietyEventListRequest {
   string society_id = 1;
 }
 message SocietyEventListResponse {
+  string json = 1;
+}
+
+message OrgEventsRequest {
+  string org_id = 1;
+}
+message OrgEventsResponse {
   string json = 1;
 }
 
@@ -1051,4 +1069,17 @@ message ReportTargetsResponse {
     string author_id = 6;
   }
   repeated Fact facts = 1;
+}
+
+message StartPaidTicketCheckoutRequest {
+  string registration_id = 1;
+  string origin = 2;
+}
+message StartPaidTicketCheckoutResponse {
+  string checkout_id = 1;
+  string redirect_url = 2;
+  int32 total_pkr = 3;
+  int32 skilient_fee_pkr = 4;
+  int32 gateway_fee_pkr = 5;
+  string expires_at = 6;
 }

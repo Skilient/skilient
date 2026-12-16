@@ -28,6 +28,7 @@ const https = z
 const eventSchema = z
   .object({
     societyId: uuid.nullable(),
+    orgId: uuid.nullable().optional().default(null),
     id: uuid.optional(),
     type: z.enum(EVENT_TYPES.map((t) => t.value) as [string, ...string[]]),
     title: z.string().trim().min(3, "Give the event a title.").max(120, "Keep the title under 120 characters."),
@@ -81,7 +82,7 @@ const eventSchema = z
     cohosts: z.array(z.string().trim().min(1).max(80)).max(3).default([]),
     cohostUsernames: z.array(z.string().trim().min(1).max(40)).max(3, "Up to 3 co-hosts.").default([]),
   })
-  .refine((v) => v.societyId === null || v.recordKinds.length > 0, { message: "Pick at least one Record entry.", path: ["recordKinds"] })
+  .refine((v) => (v.societyId === null && !v.orgId) || v.recordKinds.length > 0, { message: "Pick at least one Record entry.", path: ["recordKinds"] })
   .refine((v) => v.eligibility.scope !== "universities" || v.eligibility.universities.length > 0, {
     message: "Pick at least one university.",
     path: ["eligibility"],
@@ -106,7 +107,8 @@ export async function saveSocietyEvent(input: unknown) {
       (
         await (await community()).saveSocietyEvent({
           societyId: v.societyId ?? "",
-          asMe: v.societyId === null,
+          orgId: v.orgId ?? "",
+          asMe: v.societyId === null && !v.orgId,
           eventId: v.id ?? "",
           type: v.type,
           title: v.title,
@@ -146,9 +148,9 @@ export async function saveSocietyEvent(input: unknown) {
  */
 export async function uploadEventCover(form: FormData): Promise<ActionResult<{ path: string }>> {
   const ctx = await actionContext("events.cover");
-  const raw = form.get("societyId");
-  const societyId = raw ? uuid.safeParse(raw) : null;
-  const folder = societyId ? (societyId.success ? societyId.data : null) : await viewerId();
+  const raw = form.get("societyId") ?? form.get("orgId");
+  const hostFolder = raw ? uuid.safeParse(raw) : null;
+  const folder = hostFolder ? (hostFolder.success ? hostFolder.data : null) : await viewerId();
   const file = form.get("cover");
   if (!folder || !(file instanceof File) || file.size === 0 || file.size > 5 * 1024 * 1024) {
     ctx.done("refused", { error_code: "invalid_input" });

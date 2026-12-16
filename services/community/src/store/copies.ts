@@ -2,8 +2,9 @@ import { appendEvents, createConsumer, type Consumer, type LoggedEvent, type Log
 import type postgres from "postgres";
 import { z } from "zod";
 import type { Tx } from "./db";
-import { linkGuests } from "./guests";
-import { fileReleased, memberChanged, termChanged } from "./publish";
+import { linkGuests, linkGuestsByHash } from "./guests";
+import { fileReleased, memberChanged, publish, registered, termChanged } from "./publish";
+import { lockTicket, promoteWaitlist, seatsTaken } from "./registrations";
 
 /**
  * Community's event-fed copies (one consumer, `community.copies`). Each event type has one owning producer role;
@@ -18,17 +19,22 @@ import { fileReleased, memberChanged, termChanged } from "./publish";
  * | config.changed     | trust    | societies.limits, events.ticket_limits, events.limits and events.guests (staff edit in /ops) |
  */
 export const COPIES_CONSUMER = "community.copies";
-export const COPY_EVENTS = ["profile.updated", "friendship.changed", "user.deleted", "config.changed"] as const;
+export const COPY_EVENTS = ["profile.updated", "friendship.changed", "user.deleted", "config.changed", "record.email_claimed", "org.status_changed", "org.member_changed", "ticket.paid", "ticket.refunded"] as const;
 
 const OWNER: Record<(typeof COPY_EVENTS)[number], readonly string[]> = {
   "profile.updated": ["svc_people"],
   "friendship.changed": ["svc_people"],
   "user.deleted": ["svc_identity"],
   "config.changed": ["svc_trust"],
+  "record.email_claimed": ["svc_credentials"],
+  "org.status_changed": ["svc_market"],
+  "org.member_changed": ["svc_market"],
+  "ticket.paid": ["svc_billing"],
+  "ticket.refunded": ["svc_billing"],
 };
 
 /** The settings community keeps a copy of (trust owns them; services/trust/src/domain/config.ts isCopiedKey). */
-const CONFIG_KEYS = ["societies.limits", "events.ticket_limits", "events.limits", "events.guests"];
+const CONFIG_KEYS = ["societies.limits", "events.ticket_limits", "events.limits", "events.guests", "events.ticket_fee"];
 
 const id = z.uuid();
 const S = {
@@ -43,6 +49,31 @@ const S = {
   }),
   friendship: z.object({ user_a: id, user_b: id, friends: z.boolean() }),
   config: z.object({ key: z.string(), version: z.number().int().min(1), value: z.record(z.string(), z.unknown()) }),
+  emailClaimed: z.object({ user_id: id, email_hash: z.string().regex(/^[0-9a-f]{64}$/) }),
+  orgStatus: z.object({
+    org_id: id,
+    title: z.string().max(120),
+    slug: z.string().max(80),
+    logo_path: z.string().max(300).nullable().optional(),
+    status: z.string().max(40),
+    verified_at: z.string().nullable().optional(),
+  }),
+  orgMember: z.object({
+    user_id: id,
+    org_domain: z.string().nullable().optional(),
+    org_id: id.nullable().optional(),
+    active: z.boolean().optional(),
+  }),
+  ticketPaid: z.object({
+    checkout_id: id,
+    registration_id: id,
+    event_id: id,
+  }),
+  ticketRefunded: z.object({
+    checkout_id: id,
+    registration_id: id,
+    event_id: id,
+  }),
 };
 
 export type CopyOutcome = "applied" | "ignored" | "wrong_producer" | "invalid_payload" | "unknown_type";
@@ -116,6 +147,91 @@ export async function applyCopyEvent(
         insert into community.config (key, version, value) values (${r.data.key}, ${r.data.version}, ${JSON.stringify(r.data.value)}::text::jsonb)
         on conflict (key) do update set version = excluded.version, value = excluded.value, updated_at = now()
          where community.config.version < excluded.version`;
+      return "applied";
+    }
+    case "record.email_claimed": {
+      const r = S.emailClaimed.safeParse(event.payload);
+      if (!r.success) return "invalid_payload";
+      await linkGuestsByHash(tx, r.data.user_id, r.data.email_hash);
+      return "applied";
+    }
+    case "org.status_changed": {
+      const r = S.orgStatus.safeParse(event.payload);
+      if (!r.success) return "invalid_payload";
+      const p = r.data;
+      await tx`
+        insert into community.organizations (org_id, name, slug, logo_path, status, verified_at)
+        values (${p.org_id}, ${p.title}, ${p.slug}, ${p.logo_path ?? null}, ${p.status}, ${p.verified_at ? new Date(p.verified_at) : null})
+        on conflict (org_id) do update
+          set name = excluded.name, slug = excluded.slug, logo_path = excluded.logo_path,
+              status = excluded.status, verified_at = excluded.verified_at, updated_at = now()`;
+      return "applied";
+    }
+    case "org.member_changed": {
+      const r = S.orgMember.safeParse(event.payload);
+      if (!r.success) return "invalid_payload";
+      const p = r.data;
+      const active = p.active ?? (p.org_domain !== null && p.org_domain !== undefined);
+      if (active && p.org_id) {
+        await tx`
+          insert into community.org_members (org_id, user_id)
+          values (${p.org_id}, ${p.user_id})
+          on conflict (org_id, user_id) do update set updated_at = now()`;
+      } else if (p.org_id) {
+        await tx`delete from community.org_members where org_id = ${p.org_id} and user_id = ${p.user_id}`;
+      } else {
+        await tx`delete from community.org_members where user_id = ${p.user_id}`;
+      }
+      return "applied";
+    }
+    case "ticket.paid": {
+      const r = S.ticketPaid.safeParse(event.payload);
+      if (!r.success) return "invalid_payload";
+      const p = r.data;
+      const [reg] = await tx<{ id: string; event_id: string; society_id: string | null; user_id: string | null; ticket_type_id: string | null; status: string }[]>`
+        select r.id::text, r.event_id::text, e.society_id::text, r.user_id::text, r.ticket_type_id::text, r.status
+          from community.event_registrations r
+          join community.events e on e.id = r.event_id
+         where r.id = ${p.registration_id} and r.event_id = ${p.event_id}
+         for update of r`;
+      if (!reg) return "ignored";
+      if (reg.status === "confirmed") return "applied";
+      // Check capacity if the hold had already expired; confirm if seat is still held or free.
+      let canConfirm = reg.status === "held";
+      if (!canConfirm && reg.ticket_type_id) {
+        const t = await lockTicket(tx, reg.ticket_type_id);
+        if (t && (await seatsTaken(tx, t.id)) < t.capacity) canConfirm = true;
+      }
+      if (!canConfirm) return "applied";
+      await tx`
+        update community.event_registrations
+           set status = 'confirmed', hold_expires_at = null, decided_at = coalesce(decided_at, now()), gateway_checkout_id = ${p.checkout_id}
+         where id = ${reg.id}`;
+      await publish(tx, [
+        registered({ id: reg.id, event_id: reg.event_id, society_id: reg.society_id, user_id: reg.user_id, status: "confirmed", waitlist_position: null }, reg.status, "paid", true, null),
+      ]);
+      return "applied";
+    }
+    case "ticket.refunded": {
+      const r = S.ticketRefunded.safeParse(event.payload);
+      if (!r.success) return "invalid_payload";
+      const p = r.data;
+      const [reg] = await tx<{ id: string; event_id: string; society_id: string | null; user_id: string | null; ticket_type_id: string | null; status: string }[]>`
+        select r.id::text, r.event_id::text, e.society_id::text, r.user_id::text, r.ticket_type_id::text, r.status
+          from community.event_registrations r
+          join community.events e on e.id = r.event_id
+         where r.id = ${p.registration_id} and r.event_id = ${p.event_id}
+         for update of r`;
+      if (!reg || reg.status === "cancelled") return "applied";
+      const t = reg.ticket_type_id ? await lockTicket(tx, reg.ticket_type_id) : undefined;
+      await tx`
+        update community.event_registrations
+           set status = 'cancelled', cancelled_at = now(), waitlist_position = null, hold_expires_at = null
+         where id = ${reg.id}`;
+      await publish(tx, [
+        registered({ id: reg.id, event_id: reg.event_id, society_id: reg.society_id, user_id: reg.user_id, status: "cancelled", waitlist_position: null }, reg.status, "cancelled", true, null),
+      ]);
+      if (t) await promoteWaitlist(tx, t.id);
       return "applied";
     }
   }

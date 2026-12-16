@@ -44,7 +44,7 @@ export default async function MySkillsPage() {
           <strong className="font-mono text-text-primary">L1</strong> in your repos ·{" "}
           <strong className="font-mono text-text-primary">L2</strong> authored code ·{" "}
           <strong className="font-mono text-text-primary">L3</strong> corroborated (teammate-confirmed or merged PR) ·{" "}
-          <strong className="font-mono text-text-primary">L4</strong> vouched for or code-checked
+          <strong className="font-mono text-text-primary">L4</strong> vouched for by a teammate
         </p>
       </div>
 

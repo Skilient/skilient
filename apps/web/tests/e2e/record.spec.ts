@@ -174,7 +174,7 @@ test.describe("The Record @slice-c", () => {
 
     // The formula v2 note on the score page.
     await page.goto("/me/score");
-    await expect(page.getByTestId("formula-v2")).toContainText("Attendance and paid tickets never add rank");
+    await expect(page.getByTestId("formula-v2")).toContainText("verified-host event certificates (5 points each)");
     expect(problems).toEqual([]);
   });
 

@@ -35,16 +35,13 @@ export const DEFAULT_PORTALS: Portals = { recruiter: false, university: false };
  */
 const PORTAL_TALK: { prefix: string; portal: keyof Portals; to: string }[] = [
   { prefix: "/signup/recruiter", portal: "recruiter", to: "/recruiters#talk" },
-  { prefix: "/org/join", portal: "recruiter", to: "/recruiters#talk" },
   { prefix: "/uni/claim", portal: "university", to: "/universities#talk" },
   { prefix: "/uni/join", portal: "university", to: "/universities#talk" },
 ];
 
-/** The rest of each portal's routes answer 404 while it is closed. Job fairs need both portals. */
+/** The rest of each portal's routes answer 404 while it is closed. Organisation workspace (/org, /companies) is open for event hosts (part 3.4). */
 const PORTAL_ROUTES: { prefix: string; needs: (keyof Portals)[] }[] = [
   { prefix: "/recruit", needs: ["recruiter"] },
-  { prefix: "/org", needs: ["recruiter"] },
-  { prefix: "/companies", needs: ["recruiter"] },
   { prefix: "/uni", needs: ["university"] },
   { prefix: "/fairs", needs: ["university", "recruiter"] },
   // The student side of the recruiter portal (Openings categories and their detail pages).
@@ -68,9 +65,8 @@ export function closedPortalDecision(pathname: string, portals: Portals): GateDe
   return null;
 }
 
-/** The portal a role works in, if it has one of its own. */
+/** The portal a role works in, if its entire workspace is closed. Organiser/recruiter accounts host events even when recruiting is off (part 3.4). */
 function portalOfRole(role: string | null): keyof Portals | null {
-  if (role === "recruiter") return "recruiter";
   if (role === "university_admin") return "university";
   return null;
 }
@@ -96,9 +92,8 @@ export function homeFor(state: GateState): string {
   if (state.status === "deleting") return DELETE_PATH;
   if (!state.agreement_accepted) return "/agreement";
   if (!state.onboarding_complete) return onboardingPath(state.onboarding_step);
-  // Recruiters' home is the recruiter portal (PRD 5.20), where /recruit sends them on to /org/join
-  // until they belong to an organisation.
-  if (state.role === "recruiter") return "/recruit";
+  // Organiser/recruiter accounts land on /recruit when recruiting is open, or /org/events for hosting (part 3.4).
+  if (state.role === "recruiter") return state.portals?.recruiter ? "/recruit" : "/org/events";
   // University officials' home is their portal; without a seat it sends them on to /uni/claim.
   if (state.role === "university_admin") return "/uni";
   return "/feed";
@@ -134,6 +129,7 @@ function matches(pathname: string, prefix: string): boolean {
 
 /** The public marketing site (PRD 5.1). */
 export const MARKETING_PATHS = [
+  "/host",
   "/recruiters",
   "/universities",
   "/about",
@@ -194,8 +190,8 @@ export function requiresTwoFactor(pathname: string): boolean {
   return ["/uni", "/recruit", "/org"].some((p) => matches(pathname, p));
 }
 
-/** The only areas a recruiter account uses (PRD 5.20): everything else is for students. */
-const RECRUITER_PREFIXES = ["/recruit", "/org", "/companies", "/chat", "/notifications", "/settings", "/feedback", "/fairs", "/billing", "/appeals"];
+/** The only areas an organiser/recruiter account uses (PRD 5.20 + part 3.4): never feed, profiles or Explore. */
+const RECRUITER_PREFIXES = ["/recruit", "/org", "/companies", "/events", "/chat", "/notifications", "/settings", "/feedback", "/fairs", "/billing", "/appeals"];
 
 /** The areas a university-official account uses (PRD 5.23): its portal, ecospheres and events. */
 const UNI_ADMIN_PREFIXES = ["/uni", "/u", "/events", "/notifications", "/settings", "/feedback", "/competitions", "/billing"];
@@ -287,8 +283,8 @@ export function decideRoute({ pathname, path, signedIn, aal, hasVerifiedFactor, 
   }
   if (matches(pathname, "/onboarding") && pathname !== "/onboarding/done") return redirect(homeFor(state));
 
-  // Recruiter accounts stay in their own area; nobody else opens it.
-  if (state.role === "recruiter" && !RECRUITER_PREFIXES.some((p) => matches(pathname, p))) return redirect("/recruit");
+  // Organiser/recruiter accounts stay in their own area; nobody else opens it.
+  if (state.role === "recruiter" && !RECRUITER_PREFIXES.some((p) => matches(pathname, p))) return redirect(homeFor(state));
   if (isRecruiterArea(pathname) && state.role !== "recruiter") return redirect(homeFor(state));
   if (state.role === "university_admin" && !UNI_ADMIN_PREFIXES.some((p) => matches(pathname, p))) return redirect("/uni");
   // Students and recruiters never hold a portal seat.

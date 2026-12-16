@@ -2,6 +2,8 @@ import { create } from "@bufbuild/protobuf";
 import type { ServiceImpl } from "@connectrpc/connect";
 import {
   PeopleService,
+  SetChatPrefsRequestSchema,
+  SetChatPrefsResponseSchema,
   SetLeaderboardOptOutRequestSchema,
   SetLeaderboardOptOutResponseSchema,
   SetProfileImageRequestSchema,
@@ -26,6 +28,7 @@ import {
   relations,
   filterByName,
   resolveUsernames,
+  setChatPrefs,
   setLeaderboardOptOut,
   setProfileImage,
   setReadReceipts,
@@ -62,6 +65,8 @@ export function myProfileMessage(p: ProfileRow) {
     lookingFor: p.looking_for,
     onboardingComplete: p.onboarding_complete,
     readReceipts: p.chat_read_receipts,
+    dmPolicy: p.dm_policy,
+    showActive: p.show_active,
     leaderboardOptOut: p.leaderboard_opt_out,
     status: p.status,
     deleteAfter: iso(p.delete_after),
@@ -227,6 +232,21 @@ export function profilesApi(deps: ApiDeps): Partial<ServiceImpl<typeof PeopleSer
       return write(deps, ctx, SetReadReceiptsRequestSchema, SetReadReceiptsResponseSchema, req, async (tx) => {
         await setReadReceipts(tx, meOf(ctx), req.on);
         return create(SetReadReceiptsResponseSchema);
+      });
+    },
+
+    async setChatPrefs(req, ctx) {
+      const r = parse(
+        z.object({
+          dmPolicy: z.enum(["", "everyone", "university", "friends"]),
+          showActive: z.boolean().optional(),
+          readReceipts: z.boolean().optional(),
+        }),
+        req,
+      );
+      return write(deps, ctx, SetChatPrefsRequestSchema, SetChatPrefsResponseSchema, req, async (tx) => {
+        await setChatPrefs(tx, meOf(ctx), r);
+        return create(SetChatPrefsResponseSchema);
       });
     },
 

@@ -220,7 +220,7 @@ export function skillsApi(deps: ApiDeps): Partial<ServiceImpl<typeof W.WorkServi
     /** OpeningItems (market only, W11). */
     async openingItems(req) {
       const user = parse(Uuid, req.userId);
-      const cats = parse(z.array(z.enum(["venture_roles", "new_ventures"])).max(2), req.categories);
+      const cats = parse(z.array(z.enum(["venture_roles", "new_ventures", "ideas"])).max(3), req.categories);
       const items = await openingItems(sql, user, cats);
       return create(W.OpeningItemsResponseSchema, { items: items.map((i) => ({ ...i, createdAt: i.created_at })) });
     },

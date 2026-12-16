@@ -4,6 +4,7 @@ import { Suspense, useEffect, useRef, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { AppHeader } from "@/components/app/app-header";
 import { useCurrentUser } from "@/components/providers/current-user-provider";
+import { ChatToastListener } from "@/components/chat/chat-toast-listener";
 import { BottomTabs } from "@/components/shell/bottom-tabs";
 import { NavBadgesSync } from "@/components/shell/nav-badges";
 import { Sidebar } from "@/components/shell/sidebar";
@@ -51,19 +52,25 @@ export function AppShell({ children, tour, nextAction = null }: { children: Reac
       </>
     );
   }
+  const mobileFullscreenChat = pathname.startsWith("/chat/");
   return (
     <>
       <SkipLink />
       <NavBadgesSync userId={user.id} />
+      <ChatToastListener userId={user.id} />
       <Sidebar />
       {/* Padding stays anchored to the pinned rail state so hover-expand floats over the adjacent column without layout shift. */}
       <div className={cn("min-w-0 max-w-full transition-[padding] duration-[140ms] ease-out", sidebarPinned ? "md:pl-[176px] lg:pl-[376px]" : "md:pl-[88px] lg:pl-[288px]")}>
-        <TopBar />
-        <div ref={contentRef} className="min-w-0 max-w-full pb-28 md:pb-0">
+        <div className={mobileFullscreenChat ? "hidden md:block" : undefined}>
+          <TopBar />
+        </div>
+        <div ref={contentRef} className={cn("min-w-0 max-w-full md:pb-0", mobileFullscreenChat ? "pb-0" : "pb-28")}>
           {children}
         </div>
       </div>
-      <BottomTabs />
+      <div className={mobileFullscreenChat ? "hidden md:block" : undefined}>
+        <BottomTabs />
+      </div>
       <Suspense fallback={null}>
         <TourHost tourId="student" initial={tour} nextAction={nextAction} />
       </Suspense>

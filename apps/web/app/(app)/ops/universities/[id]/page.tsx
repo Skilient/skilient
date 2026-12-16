@@ -160,7 +160,7 @@ export default async function OpsUniversityPage({ params, searchParams }: PagePr
                     options: [
                       { value: "both", label: "Students and staff" },
                       { value: "student", label: "Students" },
-                      { value: "faculty", label: "Faculty and staff" },
+                      { value: "faculty", label: "University staff" },
                     ],
                   },
                   { name: "reason", label: "Reason", type: "text", required: true },

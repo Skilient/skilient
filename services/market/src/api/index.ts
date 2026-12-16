@@ -16,21 +16,21 @@ const U: (keyof Portals)[] = ["university"];
 const BOTH: (keyof Portals)[] = ["university", "recruiter"];
 
 /**
- * Which portal each method belongs to (web's PORTAL_ROUTES: /recruit, /org, /companies, the student side's
+ * Which portal each method belongs to (web's PORTAL_ROUTES: /recruit, the student side's
  * /openings/{jobs,applications,contact-requests} and Settings' recruiter parts, /uni, /fairs). With the
  * portal off the method refuses as not found, so web returns 404 there too. Staff methods, Openings, sales leads,
- * events, the /u pages and other services' batch reads are not gated.
+ * events, the /u pages, other services' batch reads, and outside-organisation workspace methods (scope 4.3:
+ * createOrganization, myOrg, org members/invites, documents, companyPage/updateCompanyPage) are not gated.
  */
 export const PORTAL: Partial<Record<Method, (keyof Portals)[]>> = {
-  createOrganization: R, myOrg: R, inviteOrgMember: R, acceptOrgInvite: R, myOrgInvites: R, orgInvitePreview: R, orgMembersList: R,
-  removeOrgMember: R, revokeOrgInvite: R, setOrgMemberRole: R, orgActivity: R, submitOrgDocument: R, myOrgDocument: R,
+  orgActivity: R,
   talentExplore: R, searchTalent: R, talentFacets: R, recruitCandidate: R, candidateForCode: R, sendContactRequest: R, orgContactRequests: R,
   addNote: R, deleteNote: R, notesFor: R, createShortlist: R, deleteShortlist: R, renameShortlist: R, reorderShortlist: R, addToShortlist: R,
   removeFromShortlist: R, shortlistGet: R, shortlistsList: R, saveSearch: R, deleteSavedSearch: R, savedSearchesList: R,
   myContactRequests: R, respondContactRequest: R, closeContactChat: R, myRecruiterPrefs: R, saveRecruiterPrefs: R, blockCompany: R,
   unblockCompany: R, myBlockedCompanies: R, myProfileViewers: R,
   saveJob: R, publishJob: R, closeJob: R, reopenPausedJob: R, chooseSeats: R, jobsForOrg: R, jobGet: R, jobPublic: R, applyToJob: R, withdrawJobApplication: R, jobApplicants: R,
-  moveApplication: R, bulkMoveApplications: R, applicationGet: R, hiresList: R, answerHireOutcome: R, inviteToApply: R, companyPage: R, updateCompanyPage: R,
+  moveApplication: R, bulkMoveApplications: R, applicationGet: R, hiresList: R, answerHireOutcome: R, inviteToApply: R,
   saveCompetition: R, submitCompetition: R, competitionManage: R, competitionsForOrg: R, scoreTeam: R, finishCompetition: R,
   apiSettings: R, createApiToken: R, revokeApiToken: R, createWebhook: R, deleteWebhook: R, orgAnalytics: R,
   apiCandidate: R, apiJobApplications: R, apiShortlists: R, apiShortlistCandidates: R,
@@ -46,8 +46,8 @@ export const PORTAL: Partial<Record<Method, (keyof Portals)[]>> = {
   saveJobFair: U, setJobFairStatus: U, inviteFairCompany: U, uniFair: U, uniFairs: U,
   acceptFairInvite: BOTH, fairInvitePreview: BOTH, saveBooth: BOTH, addBoothSlots: BOTH, leaveFairBooth: BOTH, myFairBooths: BOTH, joinFairQueue: BOTH,
   boothQueue: BOTH, fairCallNext: BOTH, answerFairCall: BOTH, fairMark: BOTH, bookFairSlot: BOTH, fairView: BOTH,
-  // Hackathon judges were faculty, whose portal was removed (December 2026 rework, part 1): judging stays with the
-  // (closed) university portal until it is decided who judges.
+  // Retired (December 2026 rework, part 3.5): hackathons are now community events with no judging in Skilient;
+  // these handlers also refuse with portal_closed unconditionally.
   judgeScoreTeam: U, myJudging: U, judgeHackathon: U,
 };
 

@@ -156,6 +156,10 @@ export async function deleteUser(tx: Tx, userId: string): Promise<void> {
   await tx`delete from work.contribution_confirmations where confirmer_id = ${userId}`;
   await tx`delete from work.contributions where user_id = ${userId}`;
   await tx`delete from work.venture_completion_members where user_id = ${userId}`;
+  // Project ideas: user's votes, comments, and authored ideas (cascades votes/comments on them; ventures keep null idea_id).
+  await tx`delete from work.idea_votes where user_id = ${userId}`;
+  await tx`delete from work.idea_comments where author_id = ${userId}`;
+  await tx`delete from work.ideas where author_id = ${userId}`;
   // GitHub: the grant is revoked at GitHub (the harvest job's `revoke` stage), the evidence goes.
   await dropTokens(tx, userId);
   await tx`delete from work.github_user_repos where user_id = ${userId}`;

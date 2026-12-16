@@ -329,7 +329,7 @@ export async function getMyScore(): Promise<ScoreView> {
     skills: "Connect GitHub and log contributions: skills at L2 and above count here.",
     endorsements: "Teammates on an in-progress or completed venture can endorse your skills.",
     credentials: "Add a certificate in Credentials; it counts once Skilient approves it.",
-    record: "Hold an office, place in a competition or volunteer with a verified society. Attendance never adds rank.",
+    record: "Attend verified-host events (5 points each), hold an office, place in a competition or volunteer.",
     momentum: "Post, log contributions and confirm your teammates' entries.",
   };
   const components: ComponentView[] = COMPONENT_KEYS.map((key) => ({

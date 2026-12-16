@@ -41,7 +41,7 @@ import { inbox } from "../../src/store/inbox";
 import * as S from "../../src/store/sanctions";
 
 /** Config keys added after the stack was recorded (billing's beta switch, W12 2026-12-02): not in the recordings. */
-const ADDED_AFTER_RECORDING = ["billing.beta", "events.limits", "events.guests"];
+const ADDED_AFTER_RECORDING = ["billing.beta", "events.limits", "events.guests", "events.ticket_fee"];
 const MIGRATIONS = join(import.meta.dirname, "../../migrations");
 const DIR = join(import.meta.dirname, "../../../../packages/testing/test/golden/trust");
 const load = (file: string) => JSON.parse(readFileSync(join(DIR, file), "utf8")) as Record<string, unknown>;

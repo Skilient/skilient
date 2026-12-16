@@ -6,6 +6,7 @@ import { EventCard } from "@/components/events/event-card";
 import { ResubmitForm } from "@/components/societies/resubmit-form";
 import { SocietyHeaderActions } from "@/components/societies/society-header-actions";
 import { Avatar, Badge, buttonClass, EmptyState } from "@/components/ui";
+import { getSocietyChatId } from "@/lib/data/chat";
 import { getSocietyEventList } from "@/lib/data/events";
 import { isRefusal } from "@/lib/data/service-errors";
 import { getSocietyPage, type SocietyPage } from "@/lib/data/societies";
@@ -46,7 +47,10 @@ export default async function SocietyPageRoute({ params, searchParams }: PagePro
   }
   const tab = TABS.some((t) => t.key === sp.tab) ? (sp.tab as (typeof TABS)[number]["key"]) : "about";
   const verified = s.status === "verified";
-  const events = verified && tab === "events" ? await getSocietyEventList(s.id) : [];
+  const [events, societyChatId] = await Promise.all([
+    verified && tab === "events" ? getSocietyEventList(s.id) : Promise.resolve([]),
+    verified && s.myRole ? getSocietyChatId(s.id).catch(() => null) : Promise.resolve(null),
+  ]);
   const status = SOCIETY_STATUS[s.status];
   const mode = MEMBERSHIP_MODES.find((m) => m.value === s.membershipMode);
 
@@ -85,6 +89,7 @@ export default async function SocietyPageRoute({ params, searchParams }: PagePro
               officer={s.officer}
               joinRequested={s.joinRequested}
               membershipMode={s.membershipMode}
+              chatThreadId={societyChatId}
             />
           ) : null}
         </div>

@@ -8,7 +8,7 @@ import { refused } from "../refusals";
 import * as A from "../store/applications";
 import * as R from "../store/reads";
 import * as V from "../store/ventures";
-import { canViewVenture } from "../store/db";
+import { blockedWith, canViewVenture } from "../store/db";
 import { callOf } from "@skilient/platform";
 import { iso, meOf, onward, OptionalUuid, parse, restrictedOf, Uuid, write } from "./util";
 
@@ -45,6 +45,7 @@ export function venturesApi(deps: ApiDeps): Partial<ServiceImpl<typeof W.WorkSer
           teamSize: z.number().int().min(0).max(6),
           roles: z.array(z.object({ title: Text(200), skillIds: Skills(5), slots: z.number().int().min(0).max(5) })).max(24),
           questions: z.array(Text(400)).max(12),
+          ideaId: OptionalUuid,
         }),
         req,
       );
@@ -62,6 +63,7 @@ export function venturesApi(deps: ApiDeps): Partial<ServiceImpl<typeof W.WorkSer
           team_size: p.teamSize || 4,
           roles: p.roles.map((r) => ({ title: r.title, skill_ids: r.skillIds, slots: r.slots || 1 })),
           questions: p.questions,
+          idea_id: opt(p.ideaId),
         });
         return create(W.CreateVentureResponseSchema, { ventureId: id });
       });
@@ -127,6 +129,7 @@ export function venturesApi(deps: ApiDeps): Partial<ServiceImpl<typeof W.WorkSer
           universityId: v.university_id,
           repoFullName: linkOnly ? "" : (v.repo_full_name ?? ""),
           repoId: linkOnly || !v.repo_id ? 0n : BigInt(v.repo_id),
+          ideaId: linkOnly ? "" : (v.idea_id ?? ""),
           createdAt: iso(v.created_at),
           completedAt: linkOnly ? "" : iso(v.completed_at),
           abandonedAt: linkOnly ? "" : iso(v.abandoned_at),
@@ -429,15 +432,27 @@ export function venturesApi(deps: ApiDeps): Partial<ServiceImpl<typeof W.WorkSer
         credentials: r!.credentials.map((c) => ({ id: s(c["id"]), title: s(c["title"]), reviewReason: s(c["review_reason"]) })),
       });
     },
-    // trust's SubmitReport (W10): can_report and report_snapshot for ventures. Names are trust's to fill.
+    // trust's SubmitReport (W10): can_report and report_snapshot for ventures and project ideas. Names are trust's to fill.
     async reportTargets(req) {
-      const q = parse(z.object({ viewerId: Uuid, targets: z.array(z.object({ type: z.enum(["venture"]), id: Uuid })).max(50) }), req);
-      const v = q.targets.map((t) => t.id);
-      const rows = await sql<{ type: string; id: string; reportable: boolean; owner_id: string; snapshot: R0 }[]>`
-        select 'venture' as type, v.id::text, ${canViewVenture(sql, q.viewerId)} as reportable, v.owner_id::text,
-               jsonb_build_object('title', v.title, 'body', v.description, 'venture_type', v.type, 'author', '$name:' || v.owner_id,
-                                  'author_username', '$username:' || v.owner_id, 'created_at', v.created_at) as snapshot
-          from work.ventures v where v.id = any(${v}::uuid[])`;
+      const q = parse(z.object({ viewerId: Uuid, targets: z.array(z.object({ type: z.enum(["venture", "idea"]), id: Uuid })).max(50) }), req);
+      const v = q.targets.filter((t) => t.type === "venture").map((t) => t.id);
+      const i = q.targets.filter((t) => t.type === "idea").map((t) => t.id);
+      const [ventures, ideas] = await Promise.all([
+        v.length
+          ? sql<{ type: string; id: string; reportable: boolean; owner_id: string; snapshot: R0 }[]>`
+              select 'venture' as type, v.id::text, ${canViewVenture(sql, q.viewerId)} as reportable, v.owner_id::text,
+                     jsonb_build_object('title', v.title, 'body', v.description, 'venture_type', v.type, 'author', '$name:' || v.owner_id,
+                                        'author_username', '$username:' || v.owner_id, 'created_at', v.created_at) as snapshot
+                from work.ventures v where v.id = any(${v}::uuid[])`
+          : Promise.resolve([]),
+        i.length
+          ? sql<{ type: string; id: string; reportable: boolean; owner_id: string; snapshot: R0 }[]>`
+              select 'idea' as type, i.id::text, (i.removed_at is null and not ${blockedWith(sql, q.viewerId, "i.author_id")}) as reportable, i.author_id::text as owner_id,
+                     jsonb_build_object('title', i.title, 'problem', i.problem, 'author', '$name:' || i.author_id, 'created_at', i.created_at) as snapshot
+                from work.ideas i where i.id = any(${i}::uuid[])`
+          : Promise.resolve([]),
+      ]);
+      const rows = [...ventures, ...ideas];
       return create(W.ReportTargetsResponseSchema, {
         facts: rows.map((r) => ({ type: r.type, id: r.id, reportable: r.reportable, ownerId: r.owner_id, authorId: r.owner_id, snapshotJson: JSON.stringify(r.snapshot) })),
       });

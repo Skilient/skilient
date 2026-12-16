@@ -240,11 +240,10 @@ export function signupApi(deps: ApiDeps): Partial<ServiceImpl<typeof IdentitySer
       return reply;
     },
 
-    // An address with no account behind it (December 2026 rework, part 3.2): community's guests. Community has
-    // already checked the bot check and its own limits; this one is per address, whoever asks.
+    // An address with no account behind it (December 2026 rework, parts 3.2 & 3.3): community's guests and credentials' claim-another-email.
     async sendAddressCode(req, ctx) {
       const email = parse(EmailAddress, req.email);
-      const purpose = parse(z.enum(["event_guest"]), req.purpose);
+      const purpose = parse(z.enum(["event_guest", "claim_address"]), req.purpose);
       const about = parse(z.string().trim().min(1).max(300), req.about);
       const outbox: Email[] = [];
       const reply = await withWrite(
@@ -259,7 +258,10 @@ export function signupApi(deps: ApiDeps): Partial<ServiceImpl<typeof IdentitySer
             to: email,
             kind: "address_code",
             subject: `Your Skilient code: ${c.code}`,
-            text: `Your code is ${c.code}. Enter it to register for ${about}. It works for 15 minutes.\nIf you didn't ask for it, ignore this email.`,
+            text:
+              purpose === "claim_address"
+                ? `Your code is ${c.code}. Enter it to claim your certificates for ${about}. It works for 15 minutes.\nIf you didn't ask for it, ignore this email.`
+                : `Your code is ${c.code}. Enter it to register for ${about}. It works for 15 minutes.\nIf you didn't ask for it, ignore this email.`,
           });
           return create(SendAddressCodeResponseSchema, { challengeId: c.id });
         },
@@ -271,7 +273,7 @@ export function signupApi(deps: ApiDeps): Partial<ServiceImpl<typeof IdentitySer
     },
 
     async checkAddressCode(req, ctx) {
-      const input = parse(z.object({ challengeId: z.uuid(), email: EmailAddress, purpose: z.enum(["event_guest"]), code: z.string().trim().max(12) }), req);
+      const input = parse(z.object({ challengeId: z.uuid(), email: EmailAddress, purpose: z.enum(["event_guest", "claim_address"]), code: z.string().trim().max(12) }), req);
       return withWrite(
         ctx,
         sql,

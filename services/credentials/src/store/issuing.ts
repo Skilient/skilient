@@ -36,7 +36,7 @@ export interface Issue {
   userId: string | null;
   emailHash?: string | null;
   draft: R.Draft;
-  issuerType: "society" | "skilient";
+  issuerType: "society" | "org" | "skilient";
   issuerId: string | null;
   issuerName: string;
   source: "event" | "session" | "term" | "venture";
@@ -100,8 +100,10 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const S = {
   closed: z.object({
     event_id: id,
-    society_id: id,
-    society_verified: z.boolean(),
+    society_id: nid,
+    org_id: nid,
+    society_verified: z.boolean().optional().default(false),
+    org_verified: z.boolean().optional().default(false),
     issued_by: nid,
     ends_on: date,
     sessions: z.number().int(),
@@ -133,14 +135,30 @@ export const S = {
   }),
 };
 
-/** `issue_event_record` from event.closed: attended, completed, results, volunteer hours and walk-ins. */
+/** `issue_event_record` from event.closed: attended, completed, results, volunteer hours and walk-ins (verified societies and verified organisations). */
 export async function eventClosed(tx: Tx, p: z.infer<typeof S.closed>, f: IssuingFacts): Promise<number> {
-  const society = f.societies.get(p.society_id);
-  if (!p.society_verified || !society) return 0;
+  let issuerType: "society" | "org";
+  let issuerId: string;
+  let issuerName: string;
+  if (p.society_id) {
+    const society = f.societies.get(p.society_id);
+    if (!p.society_verified || !society) return 0;
+    issuerType = "society";
+    issuerId = p.society_id;
+    issuerName = society.name;
+  } else if (p.org_id && p.org_verified) {
+    const [org] = await tx<{ name: string; status: string }[]>`select name, status from credentials.organizations where org_id = ${p.org_id}`;
+    if (!org || org.status !== "verified") return 0;
+    issuerType = "org";
+    issuerId = p.org_id;
+    issuerName = org.name;
+  } else {
+    return 0;
+  }
   const title = f.events.get(p.event_id)?.title;
   if (!title) return 0;
   const by = p.issued_by ?? null;
-  const base = { issuerType: "society" as const, issuerId: p.society_id, issuerName: society.name, source: "event" as const, sourceId: p.event_id, issuedBy: by };
+  const base = { issuerType, issuerId, issuerName, source: "event" as const, sourceId: p.event_id, issuedBy: by };
   let n = 0;
   const count = (x: string | null) => (n += x ? 1 : 0);
   for (const a of p.attended) count(await issueEntry(tx, { ...base, userId: a.user_id, draft: R.attended(title, a.first_at, p.ends_on), self: a.user_id === by || a.self_added }));
@@ -212,7 +230,7 @@ export function wantedFacts(events: readonly Pick<LoggedEvent, "type" | "payload
       const r = S.closed.safeParse(p);
       if (!r.success) continue;
       w.eventIds.add(r.data.event_id);
-      w.societyIds.add(r.data.society_id);
+      if (r.data.society_id) w.societyIds.add(r.data.society_id);
       for (const x of r.data.walk_ins) w.attendeeIds.add(x.attendee_id);
     } else if (e.type === "society.term_changed") {
       const r = S.term.safeParse(p);

@@ -56,6 +56,7 @@ const createInput = ventureFields.extend({
     .array(z.object({ title: z.string().trim().min(2).max(60), skillIds: skillIds.max(5), slots: z.number().int().min(1).max(5) }))
     .max(6),
   questions: z.array(z.string().trim().min(3, "Each question needs at least 3 characters.").max(200)).max(3),
+  ideaId: uuid.optional(),
 });
 export type CreateVentureInput = z.input<typeof createInput>;
 
@@ -84,6 +85,7 @@ export async function createVenture(input: CreateVentureInput): Promise<ActionRe
           teamSize: v.teamSize,
           roles: v.roles.map((r) => ({ title: r.title, skillIds: r.skillIds, slots: r.slots })),
           questions: v.questions,
+          ideaId: v.ideaId ?? "",
         })
       ).ventureId,
     }),

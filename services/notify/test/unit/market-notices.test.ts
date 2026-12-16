@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { describeNotification } from "../../src/domain/describe";
 import { build, emptyWants, want, type Facts } from "../../src/domain/notices";
 import { emptyCommunity, emptyCredentials, emptyWork } from "../../src/ports";
 
@@ -43,5 +44,16 @@ describe("market's notices (W11): ids in the event, what they quote from market'
       [A, "Kestrel University"],
       [B, "Kestrel University"],
     ]);
+  });
+
+  it("retired hackathon_judge requests no market facts and uses fallback wording", () => {
+    const w = emptyWants();
+    want(ev("hackathon_judge", "competition"), w);
+    expect([...w.market.keys()]).toEqual([]);
+    expect(describeNotification({ type: "hackathon_judge", actorName: "Amina", entityType: "competition", entityId: X, data: { title: "Hack 26" } })).toEqual({
+      text: "You have a new notification.",
+      href: "/notifications",
+      subject: "New activity on Skilient",
+    });
   });
 });

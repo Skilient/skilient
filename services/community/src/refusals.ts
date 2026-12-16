@@ -101,6 +101,8 @@ export const REFUSALS = {
   host_upcoming_limit: { kind: "precondition", text: "you can host up to % upcoming events at once", sqlstate: "55000" },
   paid_for_societies: { kind: "precondition", text: "paid tickets are for verified societies for now", sqlstate: "55000" },
   pick_universities: { kind: "invalid_input", text: "choose 1 to 20 universities", sqlstate: "22023" },
+  org_not_member: { kind: "not_allowed", text: "you aren't a member of that organisation", sqlstate: "42501" },
+  org_unverified: { kind: "precondition", text: "your organisation must be verified by Skilient before publishing events", sqlstate: "55000" },
 
   // Registration: event_block_reason's wording, raised as is
   block_cancelled: { kind: "precondition", text: "This event was cancelled.", sqlstate: "55000" },
@@ -178,6 +180,8 @@ export const REFUSALS = {
   nothing_to_raise: { kind: "not_found", text: "nothing to raise", sqlstate: "P0002" },
   no_refund_waiting: { kind: "precondition", text: "no refund is waiting", sqlstate: "55000" },
   no_refund_to_confirm: { kind: "not_found", text: "no refund to confirm", sqlstate: "P0002" },
+  payout_details_first: { kind: "precondition", text: "complete and verify your payout details before publishing a paid event", sqlstate: "55000" },
+  ticket_checkout_unavailable: { kind: "unavailable", text: "online ticket checkout isn't available for this registration", sqlstate: "55000" },
 } as const satisfies Record<string, { kind: RefusalKind; text: string; sqlstate: string }>;
 
 export type RefusalReason = keyof typeof REFUSALS;

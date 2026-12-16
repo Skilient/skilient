@@ -15,11 +15,23 @@ import { publicImageUrl } from "@/lib/storage";
 
 export interface ThreadRow {
   id: string;
-  type: "dm" | "group";
+  type: "dm" | "group" | "event" | "society";
   title: string;
   username: string | null;
   avatarUrl: string | null;
   ventureId: string | null;
+  eventId: string | null;
+  societyId: string | null;
+  readOnlyAfter: string | null;
+  readOnly: boolean;
+  canModerate: boolean;
+  requestState: "" | "pending" | "accepted" | "declined";
+  requestIncoming: boolean;
+  pinnedAt: string | null;
+  archivedAt: string | null;
+  otherDeliveredAt: string | null;
+  otherReadAt: string | null;
+  otherId: string | null;
   lastMessage: string | null;
   lastSenderIsMe: boolean;
   timeLabel: string;
@@ -28,14 +40,37 @@ export interface ThreadRow {
 }
 
 function toThread(t: Thread): ThreadRow {
+  const type: ThreadRow["type"] =
+    t.type === "group" || t.type === "event" || t.type === "society" ? t.type : "dm";
+  const fallbackTitle =
+    type === "group"
+      ? "Venture chat"
+      : type === "event"
+        ? "Event chat"
+        : type === "society"
+          ? "Society chat"
+          : "Deleted account";
   return {
     id: t.id,
-    type: t.type === "group" ? "group" : "dm",
+    type,
     // The other member of a DM may have deleted their account: messaging never sends an empty title.
-    title: t.title || (t.type === "group" ? "Venture chat" : "Deleted account"),
+    title: t.title || fallbackTitle,
     username: t.username || null,
     avatarUrl: publicImageUrl("avatars", t.avatarPath || null),
     ventureId: t.ventureId || null,
+    eventId: t.eventId || null,
+    societyId: t.societyId || null,
+    readOnlyAfter: t.readOnlyAfter || null,
+    readOnly: type === "event" && Boolean(t.readOnlyAfter) && new Date(t.readOnlyAfter).getTime() <= Date.now(),
+    canModerate: t.canModerate,
+    requestState:
+      t.requestState === "pending" || t.requestState === "accepted" || t.requestState === "declined" ? t.requestState : "",
+    requestIncoming: t.requestIncoming,
+    pinnedAt: t.pinnedAt || null,
+    archivedAt: t.archivedAt || null,
+    otherDeliveredAt: t.otherDeliveredAt || null,
+    otherReadAt: t.otherReadAt || null,
+    otherId: t.otherId || null,
     lastMessage: t.lastMessage || null,
     lastSenderIsMe: t.lastSenderIsMe,
     timeLabel: t.lastMessageAt ? shortTime(t.lastMessageAt) : "",
@@ -146,7 +181,7 @@ export async function getThread(id: string, before: string | null = null): Promi
     m.threadMessages({ threadId: id, before: before ?? "", limit: PAGE }),
     m.dmReceipt({ threadId: id }),
     (await people()).getMyProfile({}),
-    row.type === "group" ? getPins(id) : Promise.resolve([]),
+    row.type !== "dm" ? getPins(id) : Promise.resolve([]),
   ]);
   if (!crew.people.length) return null;
   const rows = msgs.messages;
@@ -198,10 +233,24 @@ export async function getVentureChatId(ventureId: string): Promise<string | null
   return r.threadId || null;
 }
 
+export async function getEventChatId(eventId: string): Promise<string | null> {
+  const r = await (await messaging()).eventChat({ eventId });
+  return r.threadId || null;
+}
+
+export async function getSocietyChatId(societyId: string): Promise<string | null> {
+  const r = await (await messaging()).societyChat({ societyId });
+  return r.threadId || null;
+}
+
 export async function getUnreadChatCount(): Promise<number> {
   return (await (await messaging()).unreadChatCount({})).count;
 }
 
-export async function getChatSettings(): Promise<{ readReceipts: boolean }> {
-  return { readReceipts: (await (await people()).getMyProfile({})).readReceipts };
+export type DmPolicy = "everyone" | "university" | "friends";
+
+export async function getChatSettings(): Promise<{ readReceipts: boolean; dmPolicy: DmPolicy; showActive: boolean }> {
+  const p = await (await people()).getMyProfile({});
+  const dmPolicy: DmPolicy = p.dmPolicy === "everyone" || p.dmPolicy === "friends" ? p.dmPolicy : "university";
+  return { readReceipts: p.readReceipts, dmPolicy, showActive: p.showActive };
 }

@@ -43,15 +43,29 @@ describe("events into notices (the stack's triggers)", () => {
     expect(ops).toEqual([{ op: "notify", user: B, actor: A, type: "application_received", entityType: "application", entityId: X, data: { venture_id: X, venture_title: null } }]);
   });
 
-  it("chat: individual chat messages stay on the Chat badge and create no bell notification (UX-081)", () => {
+  it("chat: individual chat messages stay off the bell (UX-081) and enqueue grouped direct pushes", () => {
     const w = emptyWants();
     want({ type: "message.sent", payload: { message_id: X, thread_id: X, sender_id: A, recipient_ids: [A, B] } }, w);
-    expect([...w.messages]).toEqual([]);
+    expect([...w.messages]).toEqual([X]);
+    expect([...w.cards]).toEqual([A]);
     const ops = build(
       { type: "message.sent", payload: { message_id: X, thread_id: X, sender_id: A, recipient_ids: [A, B] } },
-      facts({ messages: new Map([[X, { threadId: X, excerpt: "hi", ventureId: null }]]) }),
+      facts({ messages: new Map([[X, { threadId: X, excerpt: "hi", ventureId: null }]]), names: new Map([[A, { name: "Ali", username: "ali" }]]) }),
     );
-    expect(ops).toEqual([]);
+    expect(ops).toEqual([
+      {
+        op: "push",
+        user: B,
+        actor: A,
+        category: "messages",
+        type: "chat_message",
+        threadId: X,
+        title: "Ali",
+        body: "hi",
+        url: `/chat/${X}`,
+        tag: `thread:${X}`,
+      },
+    ]);
   });
 
   it("induction decisions notify the applicant on accept, decline, shortlist and expiry (UX-082)", () => {

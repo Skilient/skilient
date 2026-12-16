@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { AddFriendButton } from "@/components/explore/add-friend-button";
 import { ExploreControls } from "@/components/explore/explore-controls";
 import { PeopleYouMayKnow } from "@/components/friends/people-you-may-know";
+import { IdeaCard } from "@/components/ideas/idea-card";
 import { VentureCard } from "@/components/ventures/venture-card";
 import { Avatar, EmptyState, Skeleton, SkillChip, TierBadge } from "@/components/ui";
 import { cn } from "@/lib/cn";
@@ -12,7 +13,7 @@ import { EXPLORE_PAGE, listUniversities, searchPeople, searchVentures, type Expl
 import { getPeopleYouMayKnow } from "@/lib/data/friends";
 import { listTaxonomy } from "@/lib/data/skills";
 import { getIdeas } from "@/lib/data/ideas";
-import { DIFFICULTY_LABELS } from "@/lib/ideas/constants";
+import { viewerId } from "@/lib/services/server";
 import { exploreHref, type ExploreState } from "@/lib/explore/href";
 
 export const metadata: Metadata = { title: "Explore" };
@@ -85,39 +86,41 @@ async function Suggestions() {
   return <PeopleYouMayKnow initial={await getPeopleYouMayKnow(4)} />;
 }
 
-/** Project ideas (any student posts one from part 4, scope section 6), newest first. */
+/** Project ideas (any student posts one from part 4, scope section 6), global across every university. */
 async function IdeasResults({ state }: { state: ExploreState }) {
-  const q = state.q.trim().toLowerCase();
-  const all = await getIdeas({ skill: state.skill || undefined });
-  const ideas = q ? all.filter((i) => `${i.title} ${i.brief}`.toLowerCase().includes(q)) : all;
+  const [ideas, me] = await Promise.all([
+    getIdeas({ sort: "top_week", skill: state.skill || undefined, q: state.q.trim() || undefined }),
+    viewerId(),
+  ]);
   if (!ideas.length) {
     return (
-      <EmptyState
-        icon={<MagnifyingGlass aria-hidden className="size-8" />}
-        title="No project ideas"
-        description="Project ideas from students at every university will show here. Start a venture from one you like."
-      />
+      <div className="flex flex-col items-center gap-3">
+        <EmptyState
+          icon={<MagnifyingGlass aria-hidden className="size-8" />}
+          title="No project ideas"
+          description="Project ideas from students at every university show here. Start a venture from one you like, or post your own."
+        />
+        <Link href="/ideas" className="text-body-sm font-semibold underline underline-offset-4">
+          Open Project ideas
+        </Link>
+      </div>
     );
   }
   return (
-    <ul className="flex flex-col gap-3" data-testid="idea-results">
-      {ideas.map((i) => (
-        <li key={i.id}>
-          <Link href={`/ideas/${i.id}` as Route} className="flex flex-col gap-2 rounded-lg border border-border-default bg-bg-surface p-4 hover:bg-bg-subtle">
-            <span className="text-h4">{i.title}</span>
-            <span className="text-body-sm text-text-secondary">
-              {i.authorName} · {i.authorLine} · {DIFFICULTY_LABELS[i.difficulty]} · teams of {i.teamSize} · {i.durationWeeks} weeks
-              {i.deadlineLabel ? ` · until ${i.deadlineLabel}` : ""}
-            </span>
-            <span className="flex flex-wrap gap-1">
-              {i.skills.map((s) => (
-                <SkillChip key={s.id} name={s.name} />
-              ))}
-            </span>
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <div className="flex flex-col gap-3">
+      <div className="flex justify-end">
+        <Link href="/ideas" className="text-body-sm font-semibold underline underline-offset-4">
+          Browse all &amp; post an idea
+        </Link>
+      </div>
+      <ul className="flex flex-col gap-3" data-testid="idea-results">
+        {ideas.map((i) => (
+          <li key={i.id}>
+            <IdeaCard idea={i} viewerId={me} />
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

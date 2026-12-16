@@ -68,13 +68,14 @@ describeTransports(
       await expect(id().refresh({ refreshToken: s.refreshToken }, env().call())).rejects.toSatisfy(refusedWith("refresh_token_invalid"));
     });
 
-    // portals.spec.ts:34
-    it("the signup hook refuses recruiter and official accounts", async () => {
+    // portals.spec.ts:34 (updated for December 2026 rework, scope 4.3: outside org hosts reuse recruiter role)
+    it("the signup hook refuses official accounts while allowing work-email organiser (recruiter) accounts", async () => {
       const tag = `${env().transport}-${Date.now().toString(36)}`;
       await publish(w(), "trust", "config.portals_changed", { recruiter: false, university: false });
-      await expect(signUp(`rita-${tag}@acme-${tag}.test`, { role: AccountRole.RECRUITER })).rejects.toSatisfy(refusedWith("recruiter_portal_closed")); // "Recruiter accounts aren't open yet."
+      const host = await signUp(`host-${tag}@acme-${tag}.test`, { role: AccountRole.RECRUITER });
+      expect(host.verificationSent).toBe(true);
       await expect(signUp(`off-${tag}@${NUTECH.domain}`, { role: AccountRole.UNIVERSITY_ADMIN })).rejects.toSatisfy(refusedWith("university_portal_closed")); // "University accounts aren't open yet."
-      expect(await w().sql`select 1 from identity.users where email in (${`rita-${tag}@acme-${tag}.test`}, ${`off-${tag}@${NUTECH.domain}`})`).toEqual([]);
+      expect(await w().sql`select 1 from identity.users where email = ${`off-${tag}@${NUTECH.domain}`}`).toEqual([]);
       // A signed-in student's gate shows both portals closed.
       const student = await createStudent(w());
       expect((await id().getGateState({}, as(student.session.accessToken))).portals).toMatchObject({ recruiter: false, university: false });
@@ -101,9 +102,9 @@ describeTransports(
 
     it("a portals flag from anyone but trust changes nothing", async () => {
       const tag = `${env().transport}-${Date.now().toString(36)}`;
-      // people is not the flag's owner: the consumer skips its event, so recruiters stay closed.
+      // people is not the flag's owner: the consumer skips its event, so officials stay closed.
       await publish(w(), "people", "config.portals_changed", { recruiter: true, university: true });
-      await expect(signUp(`rita-${tag}@acme-${tag}.test`, { role: AccountRole.RECRUITER })).rejects.toSatisfy(refusedWith("recruiter_portal_closed"));
+      await expect(signUp(`off-${tag}@${NUTECH.domain}`, { role: AccountRole.UNIVERSITY_ADMIN })).rejects.toSatisfy(refusedWith("university_portal_closed"));
     });
   },
   worlds.options,

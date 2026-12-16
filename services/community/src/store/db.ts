@@ -93,6 +93,30 @@ export async function guestLimits(db: Db): Promise<GuestLimits> {
   return r!.value;
 }
 
+/** Paid ticket gateway config (`events.ticket_fee`, December 2026 rework part 3b). */
+export interface TicketFeeSettings {
+  rate_pct: number;
+  gateway_fee_pct: number;
+  pass_gateway_fee: boolean;
+  monthly_payout_cap_pkr: number;
+  payout_hold_days: number;
+  verified_early_pct: number;
+  gateway_enabled: boolean;
+}
+export async function ticketFeeSettings(db: Db): Promise<TicketFeeSettings> {
+  const [r] = await db<{ value: Partial<TicketFeeSettings> }[]>`select value from community.config where key = 'events.ticket_fee'`;
+  const v = r?.value ?? {};
+  return {
+    rate_pct: Number(v.rate_pct ?? 0),
+    gateway_fee_pct: Number(v.gateway_fee_pct ?? 2.5),
+    pass_gateway_fee: Boolean(v.pass_gateway_fee ?? false),
+    monthly_payout_cap_pkr: Number(v.monthly_payout_cap_pkr ?? 500000),
+    payout_hold_days: Number(v.payout_hold_days ?? 3),
+    verified_early_pct: Number(v.verified_early_pct ?? 80),
+    gateway_enabled: Boolean(v.gateway_enabled ?? false),
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Societies
 // ---------------------------------------------------------------------------
@@ -206,6 +230,7 @@ export interface Event {
   cover_path: string | null;
   refund_policy: string;
   refund_days: number | null;
+  fee_bearer: string;
   post_id: string | null;
   published_at: Date | null;
   cancel_reason: string | null;
@@ -213,7 +238,7 @@ export interface Event {
 }
 const EVENT = (db: Db) => db`id::text, university_id::text, society_id::text, host_type, host_user_id::text, host_org_id::text, created_by::text, type, scope, title, description, starts_at, ends_at,
   location, link, cancelled_at, status, record_kinds, completed_min, volunteer_hours, team_min, team_max, approval_mode, registration_opens_at,
-  registration_closes_at, eligibility, cover_path, refund_policy, refund_days, post_id::text, published_at, cancel_reason, created_at`;
+  registration_closes_at, eligibility, cover_path, refund_policy, refund_days, fee_bearer, post_id::text, published_at, cancel_reason, created_at`;
 
 export async function event(db: Db, id: string, lock = false): Promise<Event | undefined> {
   const [e] = lock
@@ -227,12 +252,37 @@ export async function event(db: Db, id: string, lock = false): Promise<Event | u
  * accepted co-hosts (a co-host student; a co-host society's officers). Organisation hosts join in part 3.4. One SQL
  * rule over `e` and `$user`, shared by the checks below and realtime's event: topic.
  */
+export interface OrgHost {
+  org_id: string;
+  name: string;
+  slug: string;
+  logo_path: string | null;
+  status: string;
+  verified_at: Date | null;
+}
+
+export async function orgHost(db: Db, orgId: string): Promise<OrgHost | undefined> {
+  const [o] = await db<OrgHost[]>`
+    select org_id::text, name, slug, logo_path, status, verified_at from community.organizations where org_id = ${orgId}`;
+  return o;
+}
+
+export async function isOrgMember(db: Db, orgId: string, user: string | null): Promise<boolean> {
+  if (!user) return false;
+  const [r] = await db<{ x: boolean }[]>`
+    select exists (select 1 from community.org_members where org_id = ${orgId} and user_id = ${user}) as x`;
+  return r!.x;
+}
+
 const MANAGES = (db: Db, user: string) => db`(
   e.host_user_id = ${user}
   or exists (select 1 from community.society_members m where m.society_id = e.society_id and m.user_id = ${user} and m.role in ('president', 'officer'))
+  or exists (select 1 from community.org_members m where m.org_id = e.host_org_id and m.user_id = ${user})
   or exists (select 1 from community.event_cohosts c where c.event_id = e.id and c.status = 'accepted' and c.user_id = ${user})
   or exists (select 1 from community.event_cohosts c join community.society_members m on m.society_id = c.society_id
-              where c.event_id = e.id and c.status = 'accepted' and m.user_id = ${user} and m.role in ('president', 'officer')))`;
+              where c.event_id = e.id and c.status = 'accepted' and m.user_id = ${user} and m.role in ('president', 'officer'))
+  or exists (select 1 from community.event_cohosts c join community.org_members m on m.org_id = c.org_id
+              where c.event_id = e.id and c.status = 'accepted' and m.user_id = ${user}))`;
 
 /** `is_event_officer(event, user)`: manages the event (MANAGES). */
 export async function isEventOfficer(db: Db, eventId: string, user: string | null): Promise<boolean> {
@@ -241,11 +291,12 @@ export async function isEventOfficer(db: Db, eventId: string, user: string | nul
   return r!.x;
 }
 
-/** Whether `user` is the event's own host (not a co-host): the student host, or an officer of the host society. */
+/** Whether `user` is the event's own host (not a co-host): the student host, an officer of the host society, or a member of the host org. */
 export async function isEventHost(db: Db, e: Event, user: string | null): Promise<boolean> {
   if (!user) return false;
   if (e.host_type === "user") return e.host_user_id === user;
   if (e.host_type === "society") return isOfficer(db, e.society_id!, user);
+  if (e.host_type === "org") return isOrgMember(db, e.host_org_id!, user);
   return false;
 }
 

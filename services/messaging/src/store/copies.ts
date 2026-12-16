@@ -26,6 +26,8 @@ export const COPY_EVENTS = [
   "conversation.allowed",
   "venture.updated",
   "group.member_changed",
+  "event.updated",
+  "event.registered",
   "moderation.removed",
   "user.deleted",
 ] as const;
@@ -37,6 +39,8 @@ const OWNER: Record<(typeof COPY_EVENTS)[number], readonly string[]> = {
   "conversation.allowed": ["svc_work"],
   "venture.updated": ["svc_work"],
   "group.member_changed": ["svc_work", "svc_community"],
+  "event.updated": ["svc_community"],
+  "event.registered": ["svc_community"],
   "moderation.removed": ["svc_trust"],
   "user.deleted": ["svc_identity"],
 };
@@ -49,12 +53,27 @@ const S = {
     visibility: z.enum(["friends", "university", "global"]),
     status: z.string(),
     read_receipts: z.boolean(),
+    dm_policy: z.enum(["everyone", "university", "friends"]).optional(),
+    show_active: z.boolean().optional(),
   }),
   friendship: z.object({ user_a: id, user_b: id, friends: z.boolean() }),
   block: z.object({ blocker_id: id, blocked_id: id, blocked: z.boolean() }),
   allowed: z.object({ user_a: id, user_b: id, reason: z.enum(["application"]), allowed: z.boolean() }),
   venture: z.object({ venture_id: id, owner_id: id }),
-  group: z.object({ kind: z.enum(["venture", "society"]), group_id: id, user_id: id, member: z.boolean() }),
+  group: z.object({ kind: z.enum(["venture", "society"]), group_id: id, user_id: id, member: z.boolean(), role: z.string().max(40).optional() }),
+  eventUpdated: z.object({
+    event_id: id,
+    host_user_id: id.nullable().optional(),
+    actor_id: id.nullable().optional(),
+    title: z.string().max(200).nullable().optional(),
+    status: z.string().max(40),
+    ends_at: z.string().nullable().optional(),
+  }),
+  eventRegistered: z.object({
+    event_id: id,
+    user_id: id.nullable(),
+    status: z.string().max(40),
+  }),
   removal: z.object({ target_type: z.string(), target_id: id, staff_id: id.nullable().optional() }),
 };
 
@@ -76,9 +95,13 @@ export async function applyCopyEvent(tx: Tx, event: Pick<LoggedEvent, "type" | "
       const p = parse(S.profile);
       if (!p) return "invalid_payload";
       await tx`
-        insert into messaging.profiles (user_id, university_id, visibility, read_receipts, status) values (${p.user_id}, ${p.university_id}, ${p.visibility}, ${p.read_receipts}, ${p.status})
+        insert into messaging.profiles (user_id, university_id, visibility, read_receipts, status, dm_policy, show_active)
+        values (${p.user_id}, ${p.university_id}, ${p.visibility}, ${p.read_receipts}, ${p.status}, ${p.dm_policy ?? "university"}, ${p.show_active ?? true})
         on conflict (user_id) do update set university_id = excluded.university_id, visibility = excluded.visibility,
-          read_receipts = excluded.read_receipts, status = excluded.status, updated_at = now()`;
+          read_receipts = excluded.read_receipts, status = excluded.status,
+          dm_policy = coalesce(${p.dm_policy ?? null}, messaging.profiles.dm_policy),
+          show_active = coalesce(${p.show_active ?? null}, messaging.profiles.show_active),
+          updated_at = now()`;
       return "applied";
     }
     case "friendship.changed": {
@@ -116,18 +139,73 @@ export async function applyCopyEvent(tx: Tx, event: Pick<LoggedEvent, "type" | "
     case "group.member_changed": {
       const p = parse(S.group);
       if (!p) return "invalid_payload";
-      if (p.kind !== "venture") return "ignored";
-      if (event.producer !== "svc_work") return "wrong_producer";
-      await tx`insert into messaging.threads (id, type, venture_id) values (${uuidv7()}, 'group', ${p.group_id}) on conflict (venture_id) do nothing`;
-      if (p.member)
+      if (p.kind === "venture") {
+        if (event.producer !== "svc_work") return "wrong_producer";
+        await tx`insert into messaging.threads (id, type, venture_id) values (${uuidv7()}, 'group', ${p.group_id}) on conflict (venture_id) do nothing`;
+        if (p.member)
+          await tx`
+            insert into messaging.members (thread_id, user_id)
+            select t.id, ${p.user_id} from messaging.threads t where t.type = 'group' and t.venture_id = ${p.group_id}
+            on conflict do nothing`;
+        else
+          await tx`
+            delete from messaging.members m using messaging.threads t
+             where t.id = m.thread_id and t.type = 'group' and t.venture_id = ${p.group_id} and m.user_id = ${p.user_id}`;
+        return "applied";
+      }
+      if (p.kind === "society") {
+        if (event.producer !== "svc_community") return "wrong_producer";
+        await tx`insert into messaging.threads (id, type, society_id) values (${uuidv7()}, 'society', ${p.group_id}) on conflict (society_id) do nothing`;
+        const chatRole = p.role === "president" || p.role === "officer" ? "moderator" : "member";
+        if (p.member)
+          await tx`
+            insert into messaging.members (thread_id, user_id, role)
+            select t.id, ${p.user_id}, ${chatRole} from messaging.threads t where t.type = 'society' and t.society_id = ${p.group_id}
+            on conflict (thread_id, user_id) do update set role = excluded.role`;
+        else
+          await tx`
+            delete from messaging.members m using messaging.threads t
+             where t.id = m.thread_id and t.type = 'society' and t.society_id = ${p.group_id} and m.user_id = ${p.user_id}`;
+        return "applied";
+      }
+      return "ignored";
+    }
+    case "event.updated": {
+      const p = parse(S.eventUpdated);
+      if (!p) return "invalid_payload";
+      if (p.status === "draft") return "ignored";
+      const readOnlyAfter = p.ends_at ? new Date(new Date(p.ends_at).getTime() + 7 * 86_400_000) : null;
+      await tx`
+        insert into messaging.threads (id, type, event_id, title, read_only_after)
+        values (${uuidv7()}, 'event', ${p.event_id}, ${p.title ?? null}, ${readOnlyAfter})
+        on conflict (event_id) do update
+          set title = coalesce(excluded.title, messaging.threads.title),
+              read_only_after = coalesce(excluded.read_only_after, messaging.threads.read_only_after)`;
+      const mod = p.host_user_id ?? p.actor_id ?? null;
+      if (mod) {
         await tx`
-          insert into messaging.members (thread_id, user_id)
-          select t.id, ${p.user_id} from messaging.threads t where t.type = 'group' and t.venture_id = ${p.group_id}
-          on conflict do nothing`;
-      else
+          insert into messaging.members (thread_id, user_id, role)
+          select t.id, ${mod}, 'moderator' from messaging.threads t where t.type = 'event' and t.event_id = ${p.event_id}
+          on conflict (thread_id, user_id) do update set role = 'moderator'`;
+      }
+      return "applied";
+    }
+    case "event.registered": {
+      const p = parse(S.eventRegistered);
+      if (!p) return "invalid_payload";
+      if (!p.user_id) return "ignored";
+      if (p.status === "confirmed") {
+        await tx`insert into messaging.threads (id, type, event_id) values (${uuidv7()}, 'event', ${p.event_id}) on conflict (event_id) do nothing`;
+        await tx`
+          insert into messaging.members (thread_id, user_id, role)
+          select t.id, ${p.user_id}, 'member' from messaging.threads t where t.type = 'event' and t.event_id = ${p.event_id}
+          on conflict (thread_id, user_id) do nothing`;
+      } else if (p.status === "cancelled" || p.status === "declined") {
         await tx`
           delete from messaging.members m using messaging.threads t
-           where t.id = m.thread_id and t.type = 'group' and t.venture_id = ${p.group_id} and m.user_id = ${p.user_id}`;
+           where t.id = m.thread_id and t.type = 'event' and t.event_id = ${p.event_id}
+             and m.user_id = ${p.user_id} and m.role <> 'moderator'`;
+      }
       return "applied";
     }
     case "moderation.removed": {

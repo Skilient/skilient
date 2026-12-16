@@ -30,9 +30,9 @@ const r = (role: SweepRole, routes: string[]): SweepRoute[] => routes.map((route
 
 export const SWEEP: SweepRoute[] = [
   ...r("visitor", [
-    "/", "/about", "/features", "/privacy", "/recruiters", "/terms", "/universities", "/verify", "/verify/[code]",
+    "/", "/about", "/features", "/host", "/privacy", "/recruiters", "/terms", "/universities", "/verify", "/verify/[code]",
     "/request-university", "/request-university/confirm", "/request-university/unsubscribe", "/signin", "/signin/code",
-    "/signin/mfa", "/signup", "/signup/recruiter", "/signup/verify", "/forgot-password", "/reset-password", "/auth/confirmed",
+    "/signin/mfa", "/signup", "/signup/organiser", "/signup/recruiter", "/signup/verify", "/forgot-password", "/reset-password", "/auth/confirmed",
     "/auth/link", "/auth/not-me", "/ui", "/cv/[username]", "/record/[username]", "/verify/transcript/[id]",
   ]),
   ...r("student", [
@@ -40,7 +40,8 @@ export const SWEEP: SweepRoute[] = [
     "/me/cv", "/me/score", "/me/skills", "/me/work", "/openings", "/openings/applications/[id]",
     "/openings/contact-requests/[id]", "/openings/jobs/[id]", "/ventures", "/ventures/new", "/requests", "/feedback",
     "/appeals", "/events", "/events/[id]", "/events/[id]/attend", "/events/[id]/check-in", "/fairs/invite", "/fairs/[id]",
-    "/competitions/[id]", "/ideas/[id]", "/moderation/[id]", "/billing/checkout/[session]", "/billing/return/[session]",
+    "/competitions/[id]", "/ideas", "/ideas/[id]", "/moderation/[id]", "/billing/checkout/[session]", "/billing/return/[session]",
+    "/billing/ticket-checkout/[id]", "/billing/ticket-return/[id]",
     "/settings", "/settings/account/delete", "/settings/billing", "/settings/chat", "/settings/github",
     "/settings/notifications", "/settings/privacy", "/settings/profile", "/settings/security", "/agreement", "/onboarding",
     "/onboarding/[step]", "/onboarding/done", "/societies", "/societies/new", "/societies/[slug]", "/societies/[slug]/manage",
@@ -69,7 +70,7 @@ export const SWEEP: SweepRoute[] = [
     "/recruit", "/recruit/analytics", "/recruit/candidates/[id]", "/recruit/competitions", "/recruit/competitions/new",
     "/recruit/competitions/[id]", "/recruit/contacts", "/recruit/jobs", "/recruit/jobs/new", "/recruit/jobs/[id]",
     "/recruit/jobs/[id]/applicants", "/recruit/search", "/recruit/shortlists", "/recruit/shortlists/[id]", "/org/billing",
-    "/org/join", "/org/members", "/org/plan", "/org/settings", "/org/settings/api",
+    "/org/join", "/org/members", "/org/plan", "/org/settings", "/org/settings/api", "/org/events", "/org/events/new",
   ]),
   { route: "/companies/[slug]", role: "recruiter", params: { slug: "orgSlug" } },
   ...r("official", [

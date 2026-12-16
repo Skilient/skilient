@@ -1,6 +1,6 @@
 import { rateLimit, uuidv7 } from "@skilient/platform";
 import { refused, type RefusalReason } from "../refusals";
-import { blockedBetween, requireUser, validSkillIds, type Me, type Tx } from "./db";
+import { blockedBetween, blockedWith, requireUser, validSkillIds, type Me, type Tx } from "./db";
 import { completionOf, memberChanged, publish, ventureCompleted, ventureRow, ventureUpdated, type VentureRow } from "./publish";
 import { refreshVentureShell, teamOf } from "./shell";
 import { syncVentureCommits } from "./contributions";
@@ -104,6 +104,7 @@ export interface NewVenture {
   team_size: number;
   roles: { title: string; skill_ids: string[]; slots: number }[];
   questions: string[];
+  idea_id?: string | null;
 }
 
 /** `create_venture(p)`. The creator is the owner and lead. */
@@ -112,11 +113,18 @@ export async function createVenture(tx: Tx, meId: string | null, p: NewVenture):
   if (!(await rateLimit(tx, `venture_create:${me.id}`, 5, 86_400))) throw refused("venture_create_rate_limited");
   if (!me.university_id) throw refused("finish_onboarding");
   if (p.roles.length > 6 || p.questions.length > 3) throw refused("too_many_roles_or_questions");
+  const ideaId = p.idea_id ?? null;
+  if (ideaId) {
+    const [idea] = await tx`
+      select 1 from work.ideas i
+       where i.id = ${ideaId} and i.status = 'open' and i.removed_at is null and not ${blockedWith(tx, me.id, "i.author_id")}`;
+    if (!idea) throw refused("idea_not_found");
+  }
   const id = uuidv7();
   await tx`
-    insert into work.ventures (id, type, owner_id, university_id, title, description, visibility, stage, pitch_url, affiliation, skill_ids, team_size)
+    insert into work.ventures (id, type, owner_id, university_id, title, description, visibility, stage, pitch_url, affiliation, skill_ids, team_size, idea_id)
     values (${id}, ${p.type}, ${me.id}, ${me.university_id}, ${p.title.trim()}, ${p.description}, ${p.visibility}, ${p.stage}, ${p.pitch_url},
-            ${p.affiliation}, ${await validSkillIds(tx, p.skill_ids)}, ${p.team_size})`;
+            ${p.affiliation}, ${await validSkillIds(tx, p.skill_ids)}, ${p.team_size}, ${ideaId})`;
   await tx`insert into work.venture_members (venture_id, user_id, team_role) values (${id}, ${me.id}, 'lead')`;
   for (const r of p.roles)
     await tx`insert into work.venture_roles (id, venture_id, title, skill_ids, slots) values (${uuidv7()}, ${id}, ${r.title.trim()}, ${await validSkillIds(tx, r.skill_ids)}, ${r.slots})`;

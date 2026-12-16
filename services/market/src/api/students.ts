@@ -8,7 +8,7 @@ import * as OP from "../store/openings";
 import { doc, json, me, onward, opt, parse, staff, write, type ApiDeps } from "./util";
 
 type Impl = Partial<ServiceImpl<typeof M.MarketService>>;
-const WORK = ["venture_roles"];
+const WORK = ["venture_roles", "ideas"];
 const iso = (s: string | null | undefined) => (s ? new Date(s).toISOString().replace("Z", "+00:00") : null);
 
 /** Every category's items for the student (one batch read per owner, in parallel). */

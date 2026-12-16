@@ -80,29 +80,32 @@ export const applicationChanged = (a: { id: string; round_id: string; society_id
 });
 
 export const eventUpdated = (
-  e: { id: string; society_id: string | null; host_user_id: string | null; university_id: string | null; status: string; starts_at: Date },
+  e: { id: string; society_id: string | null; host_user_id: string | null; host_org_id?: string | null; university_id: string | null; status: string; title?: string; starts_at: Date; ends_at?: Date },
   previous: string | null,
   change: "published" | "details" | "cancelled" | "status",
   paid: boolean,
   actor: string | null,
 ): NewEvent => ({
   type: "event.updated",
-  subjects: [e.id, (e.society_id ?? e.host_user_id ?? e.id)!],
+  subjects: [e.id, (e.society_id ?? e.host_user_id ?? e.host_org_id ?? e.id)!],
   payload: {
     event_id: e.id,
     society_id: e.society_id,
     host_user_id: e.host_user_id,
+    host_org_id: e.host_org_id ?? null,
     university_id: e.university_id,
+    title: e.title ?? null,
     status: e.status,
     previous_status: previous,
     change,
     starts_at: new Date(e.starts_at).toISOString(),
+    ends_at: e.ends_at ? new Date(e.ends_at).toISOString() : null,
     paid,
     actor_id: actor,
   },
 });
 
-export type RegistrationReason = "registered" | "promoted" | "decided" | "cancelled" | "hold_expired" | "walk_in";
+export type RegistrationReason = "registered" | "promoted" | "decided" | "cancelled" | "hold_expired" | "walk_in" | "paid";
 /** A guest's registration has no user id (December 2026 rework, part 3.2): `guest` is true and notify emails them through GuestContacts. */
 export const registered = (
   r: { id: string; event_id: string; society_id: string | null; user_id: string | null; status: string; waitlist_position: number | null },

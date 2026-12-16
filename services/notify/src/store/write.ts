@@ -70,6 +70,32 @@ export async function apply(tx: Tx, ops: readonly Op[]): Promise<{ made: number 
         }
         break;
       }
+      case "push": {
+        if (op.actor && op.user === op.actor) break;
+        const [on] = await tx<{ on: boolean }[]>`
+          select ${tx.unsafe(PUSHED)}
+                 and exists (select 1 from notify.push_subscriptions s where s.user_id = ${op.user})
+                 and ${op.actor ? tx`not ${blockedBetween(tx, op.user, op.actor)}` : tx`true`} as on
+            from notify.types t join notify.categories c on c.category = t.category
+            left join notify.push_prefs pp on pp.user_id = ${op.user} and pp.category = t.category
+           where t.type = ${op.type}`;
+        if (on?.on) {
+          const payload = {
+            user_id: op.user,
+            actor_id: op.actor,
+            category: op.category,
+            type: op.type,
+            thread_id: op.threadId,
+            title: op.title,
+            body: op.body,
+            url: op.url,
+            tag: op.tag,
+          };
+          await tx`insert into notify.push_queue (payload) values (${JSON.stringify(payload)}::text::jsonb)`;
+          push = true;
+        }
+        break;
+      }
       case "retract": {
         const gone = await tx<{ user_id: string }[]>`
           delete from notify.notifications n

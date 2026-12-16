@@ -34,6 +34,19 @@ export interface Chat {
   threadId: string;
   data: Record<string, unknown>;
 }
+/** A direct Web Push without a bell notification row (chat messages; UX-081 / part 5). */
+export interface Push {
+  op: "push";
+  user: string;
+  actor: string | null;
+  category: string;
+  type: string;
+  threadId: string;
+  title: string;
+  body: string;
+  url: string;
+  tag: string;
+}
 /** Takes back unread notices (a cancelled friend request, a revoked invite, an undone share). */
 export interface Retract {
   op: "retract";
@@ -62,7 +75,7 @@ export interface Later {
   payload: Record<string, unknown>;
   dedupe: string;
 }
-export type Op = Notice | Chat | Retract | ReadThread | Email | Later;
+export type Op = Notice | Chat | Push | Retract | ReadThread | Email | Later;
 
 export interface Wants {
   comments: Set<string>;
@@ -211,7 +224,6 @@ export function marketWants(p: Record<string, unknown>): [string, unknown][] {
       return [["jobs", id]];
     case "competition_result":
     case "competition_decided":
-    case "hackathon_judge":
       return [["competitions", id]];
     case "team_invite":
       return [["competitions", id], ["teams", d["team_id"]]];
@@ -318,7 +330,9 @@ export function want(e: Event, w: Wants): void {
       add(w.comments, p["comment_id"]);
       return;
     case "message.sent":
-      // UX-081: individual chat messages stay on the Chat badge rather than creating bell notifications.
+      // UX-081 + part 5: no bell row, but fetch excerpt + sender name for grouped Web Push.
+      add(w.messages, p["message_id"]);
+      add(w.cards, p["sender_id"]);
       return;
     case "application.changed":
     case "venture.invite_changed":
@@ -482,9 +496,49 @@ export function build(e: Event, f: Facts): Op[] {
     }
 
     // ---- messaging ----
-    case "message.sent":
-      // UX-081: leave individual chat message counts to the Chat badge instead of flooding /notifications.
-      return [];
+    case "message.sent": {
+      // UX-081 + part 5: keep /notifications clean (no bell row), enqueue grouped Web Push per thread.
+      const threadId = str(p["thread_id"]);
+      const senderId = str(p["sender_id"]);
+      if (!threadId || !senderId) return [];
+      const recipients = [...new Set(ids(p["recipient_ids"]).filter((u) => u !== senderId))];
+      if (recipients.length === 0) return [];
+      const msg = f.messages.get(String(p["message_id"] ?? ""));
+      const rawExcerpt = (msg?.excerpt ?? "").trim();
+      const excerpt = rawExcerpt.length > 120 ? `${rawExcerpt.slice(0, 119).trimEnd()}…` : rawExcerpt;
+      const sender = f.names.get(senderId)?.name?.trim() || "Someone";
+      const ventureTitle = msg?.ventureId ? (f.work.ventures.get(msg.ventureId)?.title?.trim() || null) : null;
+      const threadType = str(p["thread_type"]);
+      const threadTitle = str(p["thread_title"])?.trim() || null;
+      const isRequest = p["request"] === true;
+      const isGroup = threadType === "event" || threadType === "society" || threadType === "venture" || Boolean(ventureTitle);
+      let title: string;
+      let body: string;
+      if (isRequest) {
+        title = `Message request from ${sender}`;
+        body = excerpt || "Wants to send you a message";
+      } else if (isGroup) {
+        title = threadTitle ?? ventureTitle ?? (threadType === "event" ? "Event chat" : threadType === "society" ? "Society chat" : "Group chat");
+        body = excerpt ? `${sender}: ${excerpt}` : `${sender} sent a message`;
+      } else {
+        title = sender;
+        body = excerpt || "Sent you a message";
+      }
+      const url = `/chat/${threadId}`;
+      const tag = `thread:${threadId}`;
+      return recipients.map((user) => ({
+        op: "push",
+        user,
+        actor: senderId,
+        category: "messages",
+        type: "chat_message",
+        threadId,
+        title,
+        body,
+        url,
+        tag,
+      }));
+    }
     case "thread.read":
       return str(p["user_id"]) && str(p["thread_id"]) ? [{ op: "read_thread", user: String(p["user_id"]), threadId: String(p["thread_id"]) }] : [];
     case "message.deleted":

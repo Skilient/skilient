@@ -16,3 +16,13 @@ export function excerpt(m: { deleted: boolean; body: string; shared: boolean }, 
   if (m.body === "") return "Image";
   return m.body.slice(0, chars);
 }
+
+const GRAPHEME = new Intl.Segmenter("en", { granularity: "grapheme" });
+
+/** Any single emoji grapheme (Ahmed Q32: replaces fixed 6-emoji list). */
+export function isSingleEmoji(raw: string): boolean {
+  if (!raw || raw.length > 16 || /\s/.test(raw)) return false;
+  const segments = [...GRAPHEME.segment(raw)];
+  if (segments.length !== 1) return false;
+  return /\p{Extended_Pictographic}|\p{Regional_Indicator}{2}/u.test(raw);
+}

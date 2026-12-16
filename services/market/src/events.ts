@@ -7,6 +7,7 @@ import { COPY_EVENTS } from "./store/consumers";
 export const events = {
   publishes: [
     "org.member_changed",
+    "org.status_changed",
     "badge.count_changed",
     "university_seat.changed",
     "university_hide.changed",

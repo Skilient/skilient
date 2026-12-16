@@ -1,4 +1,5 @@
 import type { CallOptions } from "@connectrpc/connect";
+import { BillingService } from "@skilient/contracts/billing/v1/billing_pb";
 import { ContentService } from "@skilient/contracts/content/v1/content_pb";
 import { IdentityService, StaffRole } from "@skilient/contracts/identity/v1/identity_pb";
 import { MediaService } from "@skilient/contracts/media/v1/media_pb";
@@ -56,6 +57,30 @@ export interface Ports {
     e: { eventId: string; societyId: string | null; audience: "university" | "global"; body: string; startsAt: Date; place: string | null; url: string | null },
     call: unknown,
   ): Promise<string>;
+  /** Paid tickets via billing (December 2026 rework, part 3b): optional so existing fakes keep working without changes. */
+  billing?: {
+    hostPayoutReady(hostType: "user" | "society" | "org", hostId: string, call: unknown): Promise<boolean>;
+    createTicketCheckout(
+      req: {
+        registrationId: string;
+        eventId: string;
+        hostType: "user" | "society" | "org";
+        hostId: string;
+        hostVerified: boolean;
+        buyerUserId: string;
+        buyerEmailHash: string;
+        pricePkr: number;
+        feeBearer: string;
+        eventEndsAt: string;
+        origin: string;
+      },
+      call: unknown,
+    ): Promise<{ checkoutId: string; redirectUrl: string; totalPkr: number; skilientFeePkr: number; gatewayFeePkr: number; netHostPkr: number; expiresAt: string }>;
+    refundTicketsBatch(
+      req: { eventId: string; registrationIds: string[]; cancelledBy: "host" | "buyer"; reason: string },
+      call: unknown,
+    ): Promise<{ refundedCount: number; totalRefundedPkr: number }>;
+  };
 }
 
 const ROLE: Partial<Record<StaffRole, Role>> = {
@@ -144,6 +169,30 @@ export function ports(clients: ClientFactory): Ports {
         options,
       );
       return r.postId;
+    },
+    billing: {
+      async hostPayoutReady(hostType, hostId, call) {
+        const r = await clients.client(BillingService).hostPayoutAccount({ hostType, hostId }, call as CallOptions);
+        return r.ready;
+      },
+      async createTicketCheckout(req, call) {
+        const options = { ...(call as CallOptions), headers: { [headers.idempotencyKey]: `ticket-checkout-${req.registrationId}` } };
+        const r = await clients.client(BillingService).createTicketCheckout(req, options);
+        return {
+          checkoutId: r.checkoutId,
+          redirectUrl: r.redirectUrl,
+          totalPkr: r.totalPkr,
+          skilientFeePkr: r.skilientFeePkr,
+          gatewayFeePkr: r.gatewayFeePkr,
+          netHostPkr: r.netHostPkr,
+          expiresAt: r.expiresAt,
+        };
+      },
+      async refundTicketsBatch(req, call) {
+        const options = { ...(call as CallOptions), headers: { [headers.idempotencyKey]: `ticket-refund-${req.eventId}-${req.registrationIds.length}` } };
+        const r = await clients.client(BillingService).refundTicketsBatch(req, options);
+        return { refundedCount: r.refundedCount, totalRefundedPkr: r.totalRefundedPkr };
+      },
     },
   };
 }

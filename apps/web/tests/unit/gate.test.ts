@@ -166,20 +166,27 @@ describe("faculty accounts (removed December 2026)", () => {
   });
 });
 
-describe("recruiters (PRD 5.20)", () => {
-  const recruiter: GateState = { ...done, role: "recruiter", username: null };
-  it("sends recruiters to the recruiter portal", () => {
+describe("recruiters & organisers (PRD 5.20 + December 2026 rework part 3.4)", () => {
+  const recruiter: GateState = { ...done, role: "recruiter", username: null, portals: { recruiter: true, university: false } };
+  const organiser: GateState = { ...done, role: "recruiter", username: null, portals: DEFAULT_PORTALS };
+  it("sends recruiters to /recruit when recruiting is open and organisers to /org/events when closed", () => {
     expect(homeFor(recruiter)).toBe("/recruit");
     expect(decideRoute(at("/signin", { state: recruiter }))).toEqual({ type: "redirect", to: "/recruit" });
+    expect(homeFor(organiser)).toBe("/org/events");
+    expect(decideRoute(at("/signin", { state: organiser }))).toEqual({ type: "redirect", to: "/org/events" });
   });
-  it("keeps recruiters out of the student areas", () => {
+  it("keeps recruiters and organisers out of the student areas", () => {
     expect(decideRoute(at("/feed", { state: recruiter }))).toEqual({ type: "redirect", to: "/recruit" });
     expect(decideRoute(at("/leaderboard", { state: recruiter }))).toEqual({ type: "redirect", to: "/recruit" });
     expect(decideRoute(at("/explore", { state: recruiter }))).toEqual({ type: "redirect", to: "/recruit" });
+    expect(decideRoute(at("/feed", { state: organiser }))).toEqual({ type: "redirect", to: "/org/events" });
   });
-  it("lets recruiters use the portal, chat, notifications and settings", () => {
-    for (const path of ["/recruit/search", "/org/join", "/companies/acme", "/chat", "/notifications", "/settings/security"]) {
+  it("lets recruiters and organisers use their workspace, events, chat, notifications and settings", () => {
+    for (const path of ["/recruit/search", "/org/join", "/org/events", "/companies/acme", "/events/123", "/chat", "/notifications", "/settings/security"]) {
       expect(decideRoute(at(path, { state: recruiter, aal: "aal2" }))).toEqual({ type: "next" });
+    }
+    for (const path of ["/org/join", "/org/events", "/org/settings", "/companies/acme", "/events/123", "/chat", "/notifications", "/settings/security"]) {
+      expect(decideRoute(at(path, { state: organiser, aal: "aal2" }))).toEqual({ type: "next" });
     }
   });
   it("requires two-factor for the recruiter portal", () => {
@@ -206,28 +213,26 @@ describe("closed portals (phase 14, decisions 2026-11-02)", () => {
   const student: GateState = { ...done, portals: DEFAULT_PORTALS };
   const open = { recruiter: true, university: true };
 
-  it("404s every recruiter and university route while their portals are off", () => {
-    for (const p of ["/recruit", "/recruit/search", "/org/settings", "/companies/acme", "/uni", "/uni/people", "/fairs/f1", "/fairs/invite", "/openings/jobs", "/openings/jobs/j1", "/openings/applications/a1", "/openings/contact-requests/c1", "/openings/job-fairs"]) {
+  it("404s every recruiter and university route while their portals are off (organiser /org and /companies stay open)", () => {
+    for (const p of ["/recruit", "/recruit/search", "/uni", "/uni/people", "/fairs/f1", "/fairs/invite", "/openings/jobs", "/openings/jobs/j1", "/openings/applications/a1", "/openings/contact-requests/c1", "/openings/job-fairs"]) {
       expect(decideRoute(at(p, { state: student, aal: "aal2" }))).toEqual({ type: "not-found" });
     }
+    expect(isPublicPath("/host")).toBe(true);
   });
   it("404s them for signed-out visitors too, from the flag the proxy reads", () => {
     expect(decideRoute(at("/recruit", { signedIn: false, state: null, portals: DEFAULT_PORTALS }))).toEqual({ type: "not-found" });
     expect(decideRoute(at("/uni", { signedIn: false, state: null, portals: DEFAULT_PORTALS }))).toEqual({ type: "not-found" });
   });
-  it("sends organisation sign-up and claim routes to Talk to us", () => {
+  it("sends closed-portal sign-up and claim routes to Talk to us", () => {
     expect(decideRoute(at("/signup/recruiter", { signedIn: false, state: null, portals: DEFAULT_PORTALS }))).toEqual({ type: "redirect", to: "/recruiters#talk" });
-    expect(decideRoute(at("/org/join?token=x", { state: student }))).toEqual({ type: "redirect", to: "/recruiters#talk" });
     expect(decideRoute(at("/uni/claim", { state: student }))).toEqual({ type: "redirect", to: "/universities#talk" });
     expect(decideRoute(at("/uni/join", { signedIn: false, state: null, portals: DEFAULT_PORTALS }))).toEqual({ type: "redirect", to: "/universities#talk" });
   });
-  it("signs out an account whose own portal is closed", () => {
-    for (const role of ["recruiter", "university_admin"]) {
-      expect(decideRoute(at("/chat", { state: { ...done, role, portals: DEFAULT_PORTALS }, aal: "aal2" }))).toEqual({
-        type: "sign-out",
-        to: "/signin?error=portal_closed",
-      });
-    }
+  it("signs out an account whose own portal is closed (university_admin; organiser/recruiter stays open for hosting)", () => {
+    expect(decideRoute(at("/chat", { state: { ...done, role: "university_admin", portals: DEFAULT_PORTALS }, aal: "aal2" }))).toEqual({
+      type: "sign-out",
+      to: "/signin?error=portal_closed",
+    });
   });
   it("leaves student routes alone", () => {
     for (const p of ["/feed", "/events", "/u/nutech", "/competitions/c1", "/openings", "/openings/venture-roles", "/universities-x"]) {

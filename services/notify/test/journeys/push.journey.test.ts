@@ -46,16 +46,17 @@ describeTransports(
         const push = fakePushService(w.vapid, [phone]);
         await runNotifyJobs(w, env().host, { fetch: push.impl }, ["push-drain"]);
         expect(push.delivered).toHaveLength(1);
-        expect(push.delivered[0]!.message).toMatchObject({ url: `/chat/${threadId}`, body: expect.stringContaining("Babar Push") as unknown });
-        expect(push.delivered[0]!.message.tag).toBe(`c${threadId.replace(/-/g, "").slice(0, 24)}`);
+        expect(push.delivered[0]!.message).toMatchObject({ url: `/chat/${threadId}`, title: "Babar Push", body: "Plover count moved to 6am" });
+        expect(push.delivered[0]!.message.tag).toBe(`thread:${threadId}`);
 
-        // A second message collapses into the same notice and still pushes.
+        // A second message pushes with the same thread tag and creates zero bell notifications (UX-081).
         await env().client(MessagingService).sendMessage({ threadId, body: "and bring tea", replyToId: "" }, as(b.token));
         await settle();
         await runNotifyJobs(w, env().host, { fetch: push.impl }, ["push-drain"]);
         expect(push.delivered).toHaveLength(2);
+        expect(push.delivered[1]!.message.tag).toBe(`thread:${threadId}`);
         const [chat] = await w.notify<{ n: number }[]>`select count(*)::int as n from notify.notifications where user_id = ${a.id} and type = 'chat_message'`;
-        expect(chat!.n).toBe(1);
+        expect(chat!.n).toBe(0);
 
         // Off for messages: nothing is queued.
         await env().client(NotifyService).markAllRead({}, as(a.token));

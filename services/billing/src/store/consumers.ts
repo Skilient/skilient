@@ -29,7 +29,7 @@ const OWNER: Record<(typeof COPY_EVENTS)[number], string> = {
   "hire.recorded": "svc_market",
   "user.deleted": "svc_identity",
 };
-export const COPIED_KEYS = ["billing.add_ons", "billing.beta", "billing.lifecycle", "billing.hire_fees", "billing.company", "billing.live_mode", "billing.simulated_testers"];
+export const COPIED_KEYS = ["billing.add_ons", "billing.beta", "billing.lifecycle", "billing.hire_fees", "billing.company", "billing.live_mode", "billing.simulated_testers", "events.ticket_fee"];
 
 const id = z.uuid();
 const S = {
@@ -114,6 +114,7 @@ export async function deleteUser(tx: Tx, user: string): Promise<void> {
            saved_method_ref = null, gateway_customer_ref = null, gateway_subscription_ref = null, charge_pending = false, pending_charge = null, updated_at = now()
      where subject_type = 'user' and subject_id = ${user}`;
   await tx`update billing.checkout_sessions set created_by = null where created_by = ${user}`;
+  await tx`update billing.ticket_checkouts set buyer_user_id = null where buyer_user_id = ${user}`;
   await tx`update billing.invoices set subject_id = null where subject_type = 'user' and subject_id = ${user}`;
   await tx`update billing.payments set subject_id = null where subject_type = 'user' and subject_id = ${user}`;
   await syncPublished(tx, []);

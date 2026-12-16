@@ -204,9 +204,9 @@ async function overturn(tx: Tx, a: AppealRow, me: string, reason: string): Promi
       select id::text, status, target_type, target_id::text from trust.report_cases where id = ${a.decision_id}`;
     let outcome: Doc = {};
     const events = [];
-    if (c && c.status === "removed" && (c.target_type === "post" || c.target_type === "venture")) {
+    if (c && c.status === "removed" && (c.target_type === "post" || c.target_type === "venture" || c.target_type === "idea")) {
       events.push({ type: "moderation.restored", subjects: [c.target_id], payload: { target_type: c.target_type, target_id: c.target_id, case_id: c.id } });
-      outcome = c.target_type === "post" ? { post_restored: true } : { venture_restored: true };
+      outcome = c.target_type === "post" ? { post_restored: true } : c.target_type === "venture" ? { venture_restored: true } : { idea_restored: true };
     } else if (c && c.status === "removed") {
       // Removed comments and messages are blanked and cleared profile photos deleted: nothing to restore.
       outcome = { content_restored: false };

@@ -133,6 +133,7 @@ export const TARGET_OWNER: Record<string, string> = {
   message: "messaging",
   profile: "people",
   venture: "work",
+  idea: "work",
   society: "community",
   event: "community",
   event_registration: "community",

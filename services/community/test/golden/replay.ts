@@ -320,7 +320,7 @@ export async function startWorld(): Promise<{ pg: TestDatabase; sql: postgres.Sq
 }
 
 /** Rule 7: keys the stack never had. */
-const ADDED_AFTER_RECORDING = new Set(["host", "host_type", "host_user_id", "cohost_users", "my_cohost_invite", "cohost_invites"]);
+const ADDED_AFTER_RECORDING = new Set(["host", "host_type", "host_user_id", "host_org_id", "cohost_users", "my_cohost_invite", "cohost_invites", "fee_bearer"]);
 function dropAdded(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(dropAdded);
   if (value && typeof value === "object") return Object.fromEntries(Object.entries(value as Row).filter(([k]) => !ADDED_AFTER_RECORDING.has(k)).map(([k, v]) => [k, dropAdded(v)]));

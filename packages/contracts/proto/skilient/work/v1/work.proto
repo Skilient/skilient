@@ -188,8 +188,29 @@ service WorkService {
 
   // ---- Market (W11) ----
 
-  // OpeningItems: a student's Openings items work owns (venture_roles, new_ventures). Market only.
+  // OpeningItems: a student's Openings items work owns (venture_roles, new_ventures, ideas). Market only.
   rpc OpeningItems(OpeningItemsRequest) returns (OpeningItemsResponse);
+
+  // ---- Project ideas (December 2026 rework, part 4; scope section 6) ----
+
+  // CreateIdea: any onboarded student posts a global project idea (up to 3/week).
+  rpc CreateIdea(CreateIdeaRequest) returns (CreateIdeaResponse);
+  // UpdateIdeaStatus: the author switches an idea between open and closed.
+  rpc UpdateIdeaStatus(UpdateIdeaStatusRequest) returns (UpdateIdeaStatusResponse);
+  // ListIdeas: global list of project ideas across every university (top_week | top_all | new).
+  rpc ListIdeas(ListIdeasRequest) returns (ListIdeasResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // GetIdea: one idea with its comments (one level of replies) and ventures started from it.
+  rpc GetIdea(GetIdeaRequest) returns (GetIdeaResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // VoteIdea: Reddit-style up (+1), down (-1), or clear (0) vote; never on own idea; never feeds rank or feed.
+  rpc VoteIdea(VoteIdeaRequest) returns (VoteIdeaResponse);
+  // AddIdeaComment: post a question or 1-level reply on an idea.
+  rpc AddIdeaComment(AddIdeaCommentRequest) returns (AddIdeaCommentResponse);
+  // DeleteIdeaComment: comment author or idea author deletes a comment.
+  rpc DeleteIdeaComment(DeleteIdeaCommentRequest) returns (DeleteIdeaCommentResponse);
 }
 
 // ---- Ventures ----
@@ -216,6 +237,8 @@ message CreateVentureRequest {
   repeated RoleInput roles = 10;
   // At most 3.
   repeated string questions = 11;
+  // Optional project idea this venture was started from (December 2026 rework, part 4).
+  string idea_id = 12;
 }
 
 message CreateVentureResponse {
@@ -269,6 +292,8 @@ message Venture {
   string completed_at = 16;
   string abandoned_at = 17;
   int64 repo_id = 18;
+  // Optional project idea id this venture was started from (part 4).
+  string idea_id = 19;
 }
 
 message TeamMember {
@@ -1346,3 +1371,103 @@ message OpsGithubResyncRequest {
 message OpsGithubResyncResponse {
   int64 queued = 1;
 }
+
+// ---- Project ideas (part 4) ----
+
+message CreateIdeaRequest {
+  string title = 1;
+  string problem = 2;
+  repeated string skill_ids = 3;
+  int32 team_size = 4;
+  string link = 5;
+  string image_path = 6;
+}
+message CreateIdeaResponse {
+  string idea_id = 1;
+}
+
+message UpdateIdeaStatusRequest {
+  string idea_id = 1;
+  // open | closed.
+  string status = 2;
+}
+message UpdateIdeaStatusResponse {}
+
+message IdeaSummary {
+  string id = 1;
+  string author_id = 2;
+  string university_id = 3;
+  string title = 4;
+  string problem = 5;
+  repeated string skill_ids = 6;
+  int32 team_size = 7;
+  string link = 8;
+  string image_path = 9;
+  string status = 10;
+  int32 score = 11;
+  // -1, 0, or 1 for the viewer.
+  int32 my_vote = 12;
+  int32 teams_count = 13;
+  int32 comments_count = 14;
+  string created_at = 15;
+}
+
+message ListIdeasRequest {
+  // top_week (default) | top_all | new.
+  string sort = 1;
+  string skill_id = 2;
+  string q = 3;
+  int32 limit = 4;
+  int32 offset = 5;
+}
+message ListIdeasResponse {
+  repeated IdeaSummary ideas = 1;
+}
+
+message IdeaComment {
+  string id = 1;
+  string idea_id = 2;
+  string author_id = 3;
+  string parent_id = 4;
+  string body = 5;
+  string created_at = 6;
+}
+
+message IdeaTeam {
+  string venture_id = 1;
+  string title = 2;
+  string status = 3;
+}
+
+message GetIdeaRequest {
+  string idea_id = 1;
+}
+message GetIdeaResponse {
+  IdeaSummary idea = 1;
+  repeated IdeaComment comments = 2;
+  repeated IdeaTeam teams = 3;
+}
+
+message VoteIdeaRequest {
+  string idea_id = 1;
+  // -1 (down), 0 (clear), or 1 (up).
+  int32 value = 2;
+}
+message VoteIdeaResponse {
+  int32 score = 1;
+  int32 my_vote = 2;
+}
+
+message AddIdeaCommentRequest {
+  string idea_id = 1;
+  string parent_id = 2;
+  string body = 3;
+}
+message AddIdeaCommentResponse {
+  string comment_id = 1;
+}
+
+message DeleteIdeaCommentRequest {
+  string comment_id = 1;
+}
+message DeleteIdeaCommentResponse {}

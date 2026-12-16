@@ -22,9 +22,9 @@ export const callers: CallerPolicy<typeof IdentityService> = {
   checkEmailDomains: ["people", "market"],
   resolveEmails: ["web", "community", "credentials", "trust", "market"],
   emailsOf: ["credentials", "notify", "trust", "market", "billing", "community"],
-  // Codes for an address with no account (December 2026 rework, part 3.2): community's guests.
-  sendAddressCode: ["community"],
-  checkAddressCode: ["community"],
+  // Codes for an address with no account (December 2026 rework, parts 3.2 & 3.3): community's guests and credentials' claim-another-email.
+  sendAddressCode: ["community", "credentials"],
+  checkAddressCode: ["community", "credentials"],
   listSecurityEvents: WEB,
   listAuthenticators: WEB,
   listSessions: WEB,

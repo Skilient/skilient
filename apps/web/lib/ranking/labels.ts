@@ -8,7 +8,7 @@ export const COMPONENT_INFO = {
   skills: { label: "Verified skills", layer: "Proof", max: 500, hint: "Skills at L2 and above, with a bonus for spanning 3 or more categories." },
   endorsements: { label: "Endorsements", layer: "Proof", max: 375, hint: "Teammates vouching for your skills, weighted by their tier." },
   credentials: { label: "Credentials", layer: "Proof", max: 125, hint: "Certificates approved by Skilient, more for recognised issuers." },
-  record: { label: "Record", layer: "Proof", max: 100, hint: "Office-bearer terms, competition results and volunteer hours from verified societies. Attendance never counts." },
+  record: { label: "Record", layer: "Proof", max: 100, hint: "Office-bearer terms, competition results, volunteer hours and event certificates (5 pts each) from verified hosts." },
   momentum: { label: "Momentum", layer: "Momentum", max: 375, hint: "Post quality, active weeks and helping your teams. It fades when you're inactive." },
 } as const;
 
@@ -28,7 +28,6 @@ export const REQUIREMENT_LABELS: Record<string, (have: number, need: number) => 
   completed_ventures: () => "A completed venture",
   max_level: (_have, need) => `A skill at L${need} or above`,
   top_share: (have, need) => `Be in the top ${need}% of ranked students (you're in the top ${have}%)`,
-  teacher_or_hire: () => "A teacher's endorsement or a completed hire (from teachers and recruiters, coming later)",
 };
 
 export const SCOPE_LABELS = { university: "My university", global: "Global" } as const;

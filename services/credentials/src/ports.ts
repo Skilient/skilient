@@ -74,6 +74,10 @@ export interface Ports {
   blocked(userId: string, others: readonly string[], call: unknown): Promise<Set<string>>;
   /** User ids for usernames (people's ResolveUsernames). */
   resolveUsernames(usernames: readonly string[], call: unknown): Promise<Map<string, string>>;
+  /** Sends a 6-digit code to an address with no account behind it (identity's SendAddressCode, part 3.3). */
+  sendAddressCode(email: string, purpose: "claim_address", about: string, call: unknown): Promise<string>;
+  /** Checks a 6-digit address code (identity's CheckAddressCode, part 3.3). */
+  checkAddressCode(challengeId: string, email: string, purpose: "claim_address", code: string, call: unknown): Promise<"ok" | "wrong" | "expired">;
 }
 
 /** Files are media's (W9): a PDF's size if it is stored, putting one, and letting one go. */
@@ -230,6 +234,14 @@ export function ports(clients: ClientFactory): Ports {
       if (usernames.length === 0) return new Map();
       const r = await people().resolveUsernames({ usernames: [...usernames] }, opt(call));
       return new Map(r.users.map((u) => [u.username, u.userId]));
+    },
+    async sendAddressCode(email, purpose, about, call) {
+      const r = await clients.client(IdentityService).sendAddressCode({ email, purpose, about }, opt(call));
+      return r.challengeId;
+    },
+    async checkAddressCode(challengeId, email, purpose, code, call) {
+      const r = await clients.client(IdentityService).checkAddressCode({ challengeId, email, purpose, code }, opt(call));
+      return r.result === "ok" || r.result === "wrong" ? r.result : "expired";
     },
   };
 }

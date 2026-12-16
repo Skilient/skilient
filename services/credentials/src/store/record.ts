@@ -175,6 +175,22 @@ export async function highlights(db: Db, userId: string): Promise<Row[]> {
 }
 
 /**
+ * Signed event certificates shown automatically in a profile's Credentials section (December 2026 rework, part 3.3;
+ * scope section 5.2): sealed, non-hidden event entries from verified hosts, newest first. One DB trip.
+ */
+export async function profileCertificates(db: Db, userId: string): Promise<Row[]> {
+  const [r] = await db<{ v: Row[] }[]>`
+    select coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'kind', e.kind, 'title', e.title, 'issuer_type', e.issuer_type,
+                                                 'issuer_name', e.issuer_name, 'line', e.evidence ->> 'line',
+                                                 'occurred_on', e.occurred_on, 'code', e.code, 'signed_at', e.signed_at,
+                                                 'pinned', e.pinned_at is not null)
+                              order by e.occurred_on desc, e.signed_at desc), '[]'::jsonb) as v
+      from credentials.record_entries e
+     where e.user_id = ${userId} and e.source = 'event' and e.status = 'sealed' and not e.hidden`;
+  return r!.v;
+}
+
+/**
  * `claim_record_entries()`: held entries for this account's confirmed address move onto its Record (an entry it
  * already has for the same event wins) and are queued for signing. `emailHash` null: the address isn't confirmed.
  */
@@ -198,6 +214,17 @@ export async function claim(tx: Tx, userId: string, emailHash: string | null): P
     n += moved.length;
   }
   return n;
+}
+
+/**
+ * "Claim with another email" (December 2026 rework, part 3.3): after identity verifies the 6-digit code for an
+ * address (e.g., Gmail used as an event guest), moves all held Record entries for that hash onto the student's
+ * account and publishes `record.email_claimed` (hash only, no raw email) so community links guest registrations.
+ */
+export async function claimByVerifiedEmailHash(tx: Tx, userId: string, hash: string): Promise<number> {
+  const claimed = await claim(tx, userId, hash);
+  await publish(tx, [{ type: "record.email_claimed", subjects: [userId], payload: { user_id: userId, email_hash: hash } }]);
+  return claimed;
 }
 
 /** record-claims-expire (01:41 PKT): unclaimed entries go after the claim days, with their claims. */
@@ -534,6 +561,7 @@ export async function sealEntry(tx: Tx, entryId: string, key: ActiveKey, holder:
         kind: e.kind,
         issuer_type: e.issuer_type,
         issuer_id: e.issuer_id,
+        source_id: e.source_id,
         occurred_on: e.occurred_on,
         signed_at: sealed!.signed_at.toISOString(),
         evidence: rankingEvidence(e.evidence),

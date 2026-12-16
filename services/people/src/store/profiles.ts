@@ -1,6 +1,6 @@
 import { rateLimit } from "@skilient/platform";
 import type postgres from "postgres";
-import { canViewProfile, normaliseUsername, validUsername, type Visibility } from "../domain/profile";
+import { canViewProfile, normaliseUsername, parseChatPrefs, validUsername, type ChatPrefsInput, type DmPolicy, type Visibility } from "../domain/profile";
 import { refused } from "../refusals";
 import { profileFlags, publishProfile, type Db, type Tx } from "./publish";
 
@@ -31,6 +31,8 @@ export interface ProfileRow {
   looking_for: string[];
   onboarding_complete: boolean;
   chat_read_receipts: boolean;
+  dm_policy: DmPolicy;
+  show_active: boolean;
   leaderboard_opt_out: boolean;
   status: "active" | "graduate" | "deleting";
   delete_after: Date | null;
@@ -40,7 +42,7 @@ export async function loadProfile(db: Db, userId: string): Promise<ProfileRow | 
   const [row] = await db<ProfileRow[]>`
     select p.user_id::text, p.role, p.university_id::text, u.name as university_name, p.email_domain, p.full_name, p.username,
            p.department, p.department_id::text, p.programme, p.graduation_year, p.campus, p.bio, p.avatar_path, p.cover_path,
-           p.visibility, p.recruiter_visible, p.looking_for, p.onboarding_complete, p.chat_read_receipts, p.leaderboard_opt_out,
+           p.visibility, p.recruiter_visible, p.looking_for, p.onboarding_complete, p.chat_read_receipts, p.dm_policy, p.show_active, p.leaderboard_opt_out,
            p.status, p.delete_after
       from people.profiles p left join people.universities u on u.id = p.university_id
      where p.user_id = ${userId}`;
@@ -56,7 +58,7 @@ export async function requireOnboarded(db: Db, userId: string | null, plain = tr
 }
 
 export type ProfileLookup =
-  | { kind: "full"; profile: Omit<ProfileRow, "email_domain" | "department_id" | "role" | "recruiter_visible" | "onboarding_complete" | "chat_read_receipts" | "leaderboard_opt_out" | "status" | "delete_after" | "university_id"> & { is_owner: boolean } }
+  | { kind: "full"; profile: Omit<ProfileRow, "email_domain" | "department_id" | "role" | "recruiter_visible" | "onboarding_complete" | "chat_read_receipts" | "dm_policy" | "show_active" | "leaderboard_opt_out" | "status" | "delete_after" | "university_id"> & { is_owner: boolean } }
   | { kind: "card"; card: { user_id: string; username: string; full_name: string; department: string | null; graduation_year: number | null; visibility: Visibility } }
   | { kind: "not_found" };
 
@@ -236,6 +238,19 @@ export async function setReadReceipts(tx: Tx, userId: string | null, on: boolean
   if (!userId) throw refused("not_signed_in");
   const before = await profileFlags(tx, userId);
   const done = await tx`update people.profiles set chat_read_receipts = ${on ?? true} where user_id = ${userId}`;
+  if (done.count !== 1) throw refused("not_signed_in");
+  await publishProfile(tx, userId, before);
+}
+
+/** Updates chat preferences (dm_policy, show_active, chat_read_receipts) and publishes profile.updated. */
+export async function setChatPrefs(tx: Tx, userId: string | null, input: ChatPrefsInput): Promise<void> {
+  if (!userId) throw refused("not_signed_in");
+  const patch = parseChatPrefs(input);
+  if (!patch) throw refused("invalid_input");
+  const before = await profileFlags(tx, userId);
+  if (!before) throw refused("not_signed_in");
+  if (Object.keys(patch).length === 0) return;
+  const done = await tx`update people.profiles set ${tx(patch as Record<string, postgres.ParameterOrJSON<never>>)} where user_id = ${userId}`;
   if (done.count !== 1) throw refused("not_signed_in");
   await publishProfile(tx, userId, before);
 }

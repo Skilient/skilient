@@ -258,7 +258,6 @@ export async function deleteUser(tx: Tx, userId: string): Promise<void> {
   await tx`delete from market.competition_team_members where student_id = ${userId}`;
   await tx`delete from market.competition_awards where student_id = ${userId}`;
   await tx`update market.competitions set created_by = null where created_by = ${userId}`;
-  await tx`delete from market.competition_judges where teacher_id = ${userId}`;
   await tx`delete from market.openings_seen where user_id = ${userId}`;
   await tx`update market.sales_leads set claimed_by = null where claimed_by = ${userId}`;
   await tx`update market.audit_log set staff_id = null where staff_id = ${userId}`;

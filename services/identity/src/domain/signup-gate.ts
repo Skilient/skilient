@@ -56,11 +56,12 @@ const live = (d: AllowedDomain, now: Date) => d.universityLiveAt != null && d.un
 export function validateSignup(data: GateData, email: string | null, role: AccountRole, universityId: string | null = null): string | null {
   const domain = emailDomain(email);
   if (domain == null) return "Enter a valid email address.";
-  if (role === "recruiter" && !portalEnabled(data.portals, "recruiter")) return "Recruiter accounts aren't open yet. Talk to us at skilient.com/recruiters.";
   if (role === "university_admin" && !portalEnabled(data.portals, "university"))
     return "University accounts aren't open yet. Talk to us at skilient.com/universities.";
   // Faculty accounts were removed with the faculty portal (December 2026 rework, part 1): never open.
   if (role === "faculty") return "Faculty accounts aren't open yet.";
+  // Outside organisation hosts reuse role = "recruiter" (December 2026 rework, scope 4.3 & 4.3.1):
+  // allow work-email signup even while portals.recruiter is false.
   if (role === "recruiter") {
     if (data.personalDomains.has(domain)) return "Use your work email.";
     if (data.domains.some((d) => d.domain === domain)) return "Use your company email, not a university one.";

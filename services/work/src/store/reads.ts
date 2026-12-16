@@ -25,6 +25,7 @@ export interface VentureRecord {
   university_id: string;
   repo_id: string | null;
   repo_full_name: string | null;
+  idea_id: string | null;
   created_at: Date;
   completed_at: Date | null;
   abandoned_at: Date | null;
@@ -34,7 +35,7 @@ export interface VentureRecord {
 export async function ventureForPage(db: Db, me: string, ventureId: string) {
   const [v] = await db<VentureRecord[]>`
     select v.id::text, v.type, v.title, v.description, v.status, v.visibility, v.stage, v.pitch_url, v.affiliation, v.skill_ids, v.team_size,
-           v.owner_id::text, v.university_id::text, v.repo_id::text, v.repo_full_name, v.created_at, v.completed_at, v.abandoned_at,
+           v.owner_id::text, v.university_id::text, v.repo_id::text, v.repo_full_name, v.idea_id::text, v.created_at, v.completed_at, v.abandoned_at,
            ${canViewVenture(db, me)} as visible
       from work.ventures v
      where v.id = ${ventureId} and (${canViewVenture(db, me)} or (v.visibility = 'unlisted' and not ${blockedWith(db, me, "v.owner_id")}))`;

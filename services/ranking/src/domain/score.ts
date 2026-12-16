@@ -30,6 +30,7 @@ export type Formula = Record<string, unknown> & {
     volunteer_year_cap: number;
     society_cap: number;
     hold_days: number;
+    attended?: number;
   };
 };
 
@@ -75,7 +76,7 @@ export interface Facts {
   /** Approved credentials. */
   credentials: { id: string; created_at: Date; recognised: boolean; expires_on: string | null }[];
   /** Sealed society entries of a merit kind, with their society's verification date. */
-  record: { id: string; kind: string; issuer_id: string; occurred_on: string; evidence: Record<string, unknown>; verified_at: Date | null; signed_at: Date }[];
+  record: { id: string; kind: string; issuer_id: string; source_id?: string | null; occurred_on: string; evidence: Record<string, unknown>; verified_at: Date | null; signed_at: Date }[];
   /** The author's posts that aren't removed: quality index inputs and answer counts up to the moment. */
   posts: { id: string; created_at: Date; quality: number; answers: number; non_friend_answers: number }[];
   /** Original entries (corrects nothing) and every entry, for consistency and the decay clock. */
@@ -200,12 +201,12 @@ export const academicYear = (date: string) => {
   return m >= 9 ? y : y - 1;
 };
 
-/** `score_record` (formula v2): terms, results and volunteer hours from verified societies, capped. */
+/** `score_record` (formula v2/v3): terms, results, volunteer hours, and (v3+) verified-host event certificates, capped. */
 export function scoreRecord(x: Facts, f: Formula, asOf: Date): Json {
   const r = f.record;
   if (!r) return { points: 0, items: [], societies: [] };
   const base = x.record
-    .filter((e) => ["office_bearer", "result", "volunteer"].includes(e.kind) && e.verified_at !== null)
+    .filter((e) => ["office_bearer", "result", "volunteer", "attended", "completed"].includes(e.kind) && e.verified_at !== null)
     .filter((e) => e.verified_at!.getTime() + r.hold_days * 86_400_000 <= asOf.getTime() && e.signed_at.getTime() <= asOf.getTime())
     .map((e) => ({ ...e, year: academicYear(e.occurred_on) }));
   type Item = { id: string; kind: string; issuer_id: string; year: number; points: number };
@@ -234,6 +235,21 @@ export function scoreRecord(x: Facts, f: Formula, asOf: Date): Json {
     const before = filled.get(v.year) ?? 0;
     filled.set(v.year, before + raw);
     items.push({ id: v.id, kind: v.kind, issuer_id: v.issuer_id, year: v.year, points: Math.max(0, Math.min(raw, r.volunteer_year_cap - before)) });
+  }
+  const attendedPts = r.attended ?? 0;
+  if (attendedPts > 0) {
+    const isCompleted = (e: (typeof base)[number]) => e.kind === "completed";
+    const events = new Map<string, (typeof base)[number]>();
+    for (const e of base.filter((b) => b.kind === "attended" || b.kind === "completed")) {
+      const key = e.source_id ?? e.id;
+      const best = events.get(key);
+      const better =
+        !best ||
+        (isCompleted(e) && !isCompleted(best)) ||
+        (isCompleted(e) === isCompleted(best) && (e.occurred_on > best.occurred_on || (e.occurred_on === best.occurred_on && e.id < best.id)));
+      if (better) events.set(key, e);
+    }
+    for (const e of events.values()) items.push({ id: e.id, kind: e.kind, issuer_id: e.issuer_id, year: e.year, points: attendedPts });
   }
   items.sort((a, b) => cmp(a.issuer_id, b.issuer_id) || a.year - b.year || cmp(a.kind, b.kind) || cmp(a.id, b.id));
   const per = new Map<string, number>();

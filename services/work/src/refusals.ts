@@ -153,6 +153,17 @@ export const REFUSALS = {
   confirm_own: { kind: "not_allowed", text: "you can't confirm your own entry", sqlstate: "42501" },
   tag_max: { kind: "invalid_input", text: "tag up to 3 skills", sqlstate: "23514" },
   tag_venture_skills: { kind: "invalid_input", text: "tag only the venture's own skills", sqlstate: "22023" },
+
+  // Project ideas
+  idea_not_found: { kind: "not_found", text: "idea not found", sqlstate: "P0002" },
+  idea_author_only: { kind: "not_allowed", text: "only the idea's author can do this", sqlstate: "42501" },
+  idea_weekly_limit: { kind: "too_many", text: "you can post up to 3 project ideas a week", sqlstate: "54000" },
+  students_only_ideas: { kind: "not_allowed", text: "only verified students can post project ideas", sqlstate: "42501" },
+  vote_own_idea: { kind: "not_allowed", text: "you can't vote on your own idea", sqlstate: "42501" },
+  reply_depth: { kind: "invalid_input", text: "replies can only be one level deep", sqlstate: "22023" },
+  comment_rate_limited: { kind: "too_many", text: "wait a few seconds before posting another comment", sqlstate: "54000" },
+  comment_delete_refused: { kind: "not_allowed", text: "only the comment author or idea author can delete this comment", sqlstate: "42501" },
+  comment_not_found: { kind: "not_found", text: "comment not found", sqlstate: "P0002" },
 } as const satisfies Record<string, { kind: RefusalKind; text: string; sqlstate: string }>;
 
 export type RefusalReason = keyof typeof REFUSALS;

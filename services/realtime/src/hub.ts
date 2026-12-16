@@ -45,6 +45,9 @@ const Frame = z.discriminatedUnion("type", [
   z.object({ type: z.literal("unsubscribe"), topic: z.string().max(80) }),
   // A page-to-page ping on a thread the socket is already subscribed to (the typing indicator); nothing is stored.
   z.object({ type: z.literal("signal"), topic: z.string().max(80), event: z.literal("typing") }),
+  // Live presence opt-out and batch query (Part 5: DM & Chat Overhaul).
+  z.object({ type: z.literal("presence_opt_out"), hidden: z.boolean() }),
+  z.object({ type: z.literal("presence"), user_ids: z.array(z.uuid()).max(50) }),
 ]);
 
 const Notice = z.object({ topic: z.string(), event: z.string(), payload: z.record(z.string(), z.unknown()), hidden_from: z.array(z.string()).optional(), id: z.string() });
@@ -70,6 +73,9 @@ export function createHub(options: HubOptions): Hub {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024 });
   const clients = new Set<Client>();
   const byTopic = new Map<string, Set<Client>>();
+  const onlineUsers = new Map<string, Set<Client>>();
+  const lastActiveAt = new Map<string, string>();
+  const hiddenPresence = new Set<string>();
   const allowed = new Map<string, { ok: boolean; at: number }>();
   let delivered = 0;
   let listening: { unlisten(): Promise<void> } | undefined;
@@ -99,6 +105,16 @@ export function createHub(options: HubOptions): Hub {
     if (set && set.size === 0) byTopic.delete(topic);
   }
 
+  function detachPresence(c: Client) {
+    if (!c.user) return;
+    const set = onlineUsers.get(c.user.id);
+    set?.delete(c);
+    if (set && set.size === 0) {
+      onlineUsers.delete(c.user.id);
+      lastActiveAt.set(c.user.id, new Date().toISOString());
+    }
+  }
+
   wss.on("connection", (ws) => {
     const c: Client = { ws, user: null, topics: new Set(), lastSignal: new Map() };
     clients.add(c);
@@ -116,12 +132,41 @@ export function createHub(options: HubOptions): Hub {
       if (frame.type === "auth") {
         const user = await options.users.verify(frame.token);
         if (!user) return void ws.close(4401, "bad_token");
+        detachPresence(c);
         c.user = user;
+        let sockets = onlineUsers.get(user.id);
+        if (!sockets) {
+          sockets = new Set();
+          onlineUsers.set(user.id, sockets);
+        }
+        sockets.add(c);
+        lastActiveAt.set(user.id, new Date().toISOString());
         clearTimeout(timer);
         return send(c, { type: "ready" });
       }
       if (!c.user) return void ws.close(4401, "auth_required");
       if (frame.type === "unsubscribe") return unsubscribe(c, frame.topic);
+      if (frame.type === "presence_opt_out") {
+        if (frame.hidden) hiddenPresence.add(c.user.id);
+        else hiddenPresence.delete(c.user.id);
+        return;
+      }
+      if (frame.type === "presence") {
+        lastActiveAt.set(c.user.id, new Date().toISOString());
+        const users: Record<string, { online: boolean; last_active_at: string | null }> = {};
+        for (const uid of frame.user_ids) {
+          if (hiddenPresence.has(uid)) {
+            users[uid] = { online: false, last_active_at: null };
+          } else {
+            const sockets = onlineUsers.get(uid);
+            users[uid] = {
+              online: Boolean(sockets && sockets.size > 0),
+              last_active_at: lastActiveAt.get(uid) ?? null,
+            };
+          }
+        }
+        return send(c, { type: "presence", users });
+      }
       if (frame.type === "signal") {
         // Only members who are listening may signal, on thread topics, at most once a second; the sender hears nothing back.
         if (!frame.topic.startsWith("thread:") || !c.topics.has(frame.topic)) return;
@@ -146,6 +191,7 @@ export function createHub(options: HubOptions): Hub {
     });
     ws.on("close", () => {
       clearTimeout(timer);
+      detachPresence(c);
       for (const t of [...c.topics]) unsubscribe(c, t);
       clients.delete(c);
     });
@@ -184,6 +230,9 @@ export function createHub(options: HubOptions): Hub {
       for (const c of clients) c.ws.terminate();
       clients.clear();
       byTopic.clear();
+      onlineUsers.clear();
+      lastActiveAt.clear();
+      hiddenPresence.clear();
       await new Promise<void>((resolve) => wss.close(() => resolve()));
     },
   };

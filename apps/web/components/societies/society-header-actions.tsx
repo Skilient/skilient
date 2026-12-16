@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarPlus, DotsThree, GearSix, SignOut } from "@phosphor-icons/react";
+import { CalendarPlus, ChatCircleText, DotsThree, GearSix, SignOut } from "@phosphor-icons/react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -20,6 +20,7 @@ export interface SocietyHeaderActionsProps {
   officer: boolean;
   joinRequested: boolean;
   membershipMode: string;
+  chatThreadId?: string | null;
 }
 
 /**
@@ -38,6 +39,7 @@ export function SocietyHeaderActions({
   officer,
   joinRequested,
   membershipMode,
+  chatThreadId,
 }: SocietyHeaderActionsProps) {
   const router = useRouter();
   const toast = useOptionalToast();
@@ -180,6 +182,13 @@ export function SocietyHeaderActions({
             {membershipMode === "open" ? "Join" : "Ask to join"}
           </Button>
         )}
+
+        {chatThreadId ? (
+          <Link href={`/chat/${chatThreadId}` as Route} className={buttonClass("secondary", "sm")} data-testid="open-society-chat">
+            <ChatCircleText aria-hidden weight="bold" className="size-4" />
+            Society chat
+          </Link>
+        ) : null}
 
         {officer ? (
           <>

@@ -113,6 +113,11 @@ export const REFUSALS = {
   pro_is_free_during_beta: { kind: "precondition", text: "Pro plans available for free during beta phase", sqlstate: "55000" }, // billing (beta, 2026-12-02)
   invalid_input: { kind: "invalid_input", text: "invalid input", sqlstate: "22023" }, // billing (W12)
   unknown_gateway: { kind: "not_found", text: "unknown gateway", sqlstate: "P0002" }, // billing (W12)
+  payout_account_not_found: { kind: "not_found", text: "payout account not found", sqlstate: "P0002" }, // paid tickets (3b)
+  payout_account_paused: { kind: "precondition", text: "payouts for this host are paused", sqlstate: "55000" }, // paid tickets (3b)
+  second_officer_required: { kind: "not_allowed", text: "a second society officer must confirm these payout details", sqlstate: "42501" }, // paid tickets (3b)
+  checkout_expired: { kind: "precondition", text: "this ticket checkout has expired", sqlstate: "55000" }, // paid tickets (3b)
+  payout_batch_not_found: { kind: "not_found", text: "payout batch not found", sqlstate: "P0002" }, // paid tickets (3b)
 } as const satisfies Record<string, { kind: RefusalKind; text: string; sqlstate: string }>;
 
 export type RefusalReason = keyof typeof REFUSALS;

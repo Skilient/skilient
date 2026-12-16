@@ -25,6 +25,7 @@ import type { Tx } from "./db";
  * | post.created, post.removed, survey.answered  | content     | posts and their micro-survey answers                |
  * | record.sealed, record.revoked                | credentials | Record entries (W8)                                 |
  * | society.status_changed                       | community   | societies' verification (W7)                        |
+ * | org.status_changed                           | market      | outside organisations' verification (part 3.4)      |
  * | case.resolved, case.overturned               | trust       | penalties by severity, removed on appeal (W10)      |
  * | config.changed                               | trust       | ranking.formula versions, feed.score, teacher.limits |
  */
@@ -50,6 +51,7 @@ const OWNER = {
   "record.sealed": "svc_credentials",
   "record.revoked": "svc_credentials",
   "society.status_changed": "svc_community",
+  "org.status_changed": "svc_market",
   "case.resolved": "svc_trust",
   "case.overturned": "svc_trust",
   "config.changed": "svc_trust",
@@ -132,12 +134,14 @@ const S = {
     kind: z.string().max(40),
     issuer_type: z.string().max(20),
     issuer_id: nid,
+    source_id: nid.optional(),
     occurred_on: date,
     signed_at: time,
     evidence: z.object({ role: z.string().max(40).optional(), place: z.number().int().optional(), entrants: z.number().int().optional(), minutes: z.number().optional() }).optional(),
   }),
   revoked: z.object({ entry_id: id, status: z.enum(["revoked", "superseded"]).optional() }),
   society: z.object({ society_id: id, status: z.string().max(40), verified_at: time.nullable().optional() }),
+  org: z.object({ org_id: id, status: z.string().max(40), verified_at: time.nullable().optional() }),
   resolved: z.object({ case_id: id, owner_id: nid, severity: z.enum(["low", "medium", "high"]).nullable(), staff_id: nid.optional(), resolved_at: time.optional() }),
   overturned: z.object({ case_id: id }),
   config: z.object({ key: z.string().max(80), version: z.number().int().min(1), value: z.record(z.string(), z.unknown()), effective_at: time.optional() }),
@@ -329,9 +333,9 @@ export async function applyCopyEvent(tx: Tx, event: Event): Promise<CopyOutcome>
       const p = parse(S.sealed);
       if (!p) return "invalid_payload";
       await tx`
-        insert into ranking.record_entries (id, user_id, kind, issuer_type, issuer_id, occurred_on, signed_at, status, evidence)
-        values (${p.entry_id}, ${p.user_id}, ${p.kind}, ${p.issuer_type}, ${p.issuer_id}, ${p.occurred_on}, ${p.signed_at}, 'sealed', ${JSON.stringify(p.evidence ?? {})}::text::jsonb)
-        on conflict (id) do nothing`;
+        insert into ranking.record_entries (id, user_id, kind, issuer_type, issuer_id, source_id, occurred_on, signed_at, status, evidence)
+        values (${p.entry_id}, ${p.user_id}, ${p.kind}, ${p.issuer_type}, ${p.issuer_id}, ${p.source_id ?? null}, ${p.occurred_on}, ${p.signed_at}, 'sealed', ${JSON.stringify(p.evidence ?? {})}::text::jsonb)
+        on conflict (id) do update set source_id = coalesce(excluded.source_id, ranking.record_entries.source_id)`;
       return "applied";
     }
     case "record.revoked": {
@@ -349,6 +353,17 @@ export async function applyCopyEvent(tx: Tx, event: Event): Promise<CopyOutcome>
         on conflict (society_id) do update set status = excluded.status,
           verified_at = case when ${p.verified_at !== undefined} then excluded.verified_at
                              else coalesce(ranking.societies.verified_at, excluded.verified_at) end`;
+      return "applied";
+    }
+    case "org.status_changed": {
+      const p = parse(S.org);
+      if (!p) return "invalid_payload";
+      const verified = p.verified_at !== undefined ? p.verified_at : p.status === "verified" ? at.toISOString() : null;
+      await tx`
+        insert into ranking.organizations (org_id, status, verified_at) values (${p.org_id}, ${p.status}, ${verified})
+        on conflict (org_id) do update set status = excluded.status,
+          verified_at = case when ${p.verified_at !== undefined} then excluded.verified_at
+                             else coalesce(ranking.organizations.verified_at, excluded.verified_at) end`;
       return "applied";
     }
     case "case.resolved": {

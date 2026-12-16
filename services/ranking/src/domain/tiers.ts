@@ -25,7 +25,7 @@ export function tierMet(ranked: boolean, total: number, percentile: number | nul
   if (total < t["flare"]! || (x.active_ventures ?? 0) < t["flare_ventures"]! || (x.counting_endorsements ?? 0) < t["flare_endorsements"]!) return "spark";
   if (total < t["shine"]! || (x.completed_ventures ?? 0) < t["shine_completed"]! || (x.max_level ?? 0) < t["shine_level"]!) return "flare";
   if (total < t["radiant"]! || pct < 1 - t["radiant_top"]!) return "shine";
-  if (total < t["luminary"]! || pct < 1 - t["luminary_top"]! || !(x.teacher_endorsement || x.hire)) return "radiant";
+  if (total < t["luminary"]! || pct < 1 - t["luminary_top"]!) return "radiant";
   return "luminary";
 }
 
@@ -83,9 +83,6 @@ export function nextTierRequirements(s: { ranked: boolean; tier: string | null; 
   }
   const share = (top: number) => ({ key: "top_share", have: round((1 - pct) * 100, 1), need: round(top * 100, 10) });
   if (next === "radiant" && pct < 1 - t["radiant_top"]!) needs.push(share(t["radiant_top"]!));
-  if (next === "luminary") {
-    if (pct < 1 - t["luminary_top"]!) needs.push(share(t["luminary_top"]!));
-    if (!(x.teacher_endorsement || x.hire)) needs.push({ key: "teacher_or_hire", have: 0, need: 1 });
-  }
+  if (next === "luminary" && pct < 1 - t["luminary_top"]!) needs.push(share(t["luminary_top"]!));
   return { current: s.tier as Tier, next, needs };
 }

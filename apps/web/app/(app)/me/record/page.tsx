@@ -1,5 +1,6 @@
 import type { Metadata, Route } from "next";
 import Link from "next/link";
+import { ClaimAnotherEmail } from "@/components/record/claim-another-email";
 import { ClaimCard } from "@/components/record/claim-card";
 import { EntryActions } from "@/components/record/entry-actions";
 import { RecordShare } from "@/components/record/record-share";
@@ -46,11 +47,12 @@ export default async function MyRecordPage({ searchParams }: PageProps<"/me/reco
           cryptographically signed and checkable at /verify.
         </p>
         <p className="max-w-prose text-caption text-text-secondary" data-testid="record-terms-note">
-          Sealed: cryptographically signed on your Record. Taught: verified skill-swap teaching hours.
+          Sealed: cryptographically signed on your Record.
         </p>
       </div>
 
       <ClaimCard waiting={r.waiting} />
+      <ClaimAnotherEmail />
       <SigningRefresher active={r.entries.some((e) => e.status === "pending")} />
 
       {r.entries.length === 0 ? (

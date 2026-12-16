@@ -18,12 +18,14 @@ export function ClaimCard({ waiting, onDone }: { waiting: number; onDone?: strin
   return (
     <section aria-labelledby="claim-h" className="neu-card flex flex-col gap-3 p-5" data-testid="claim-card">
       <h2 id="claim-h" className="font-serif text-h3">
-        {claimed !== null ? `${claimed} ${claimed === 1 ? "entry" : "entries"} added to your Record` : `${waiting} ${waiting === 1 ? "entry" : "entries"} waiting`}
+        {claimed !== null
+          ? `${claimed} ${claimed === 1 ? "certificate" : "certificates"} added to your Record`
+          : `You have ${waiting} ${waiting === 1 ? "certificate" : "certificates"} waiting`}
       </h2>
       <p className="text-body text-text-secondary">
         {claimed !== null
-          ? "They're being signed now and appear on your Record in a minute."
-          : "A society checked you in with this university email before you joined. Claim them onto your Record."}
+          ? "They're being signed now and will appear on your Record and profile Credentials in a minute."
+          : "A verified host issued certificates for this email before you joined. Claim them onto your Record and profile."}
       </p>
       {claimed === null ? (
         <div>

@@ -146,6 +146,7 @@ export interface VentureDetail {
   createdAt: string;
   completedAt: string | null;
   ownerId: string;
+  ideaId: string | null;
   team: TeamMember[];
   roles: VentureRole[];
   questions: { position: number; body: string }[];
@@ -235,6 +236,7 @@ export const getVenture = cache(async (id: string): Promise<VentureDetail | null
     createdAt: v.createdAt,
     completedAt: v.completedAt || null,
     ownerId: v.ownerId,
+    ideaId: v.ideaId || null,
     team,
     roles: r.roles.map((x) => ({ id: x.id, title: x.title, skills: toSkills(x.skillIds), slots: x.slots, filled: x.filled })),
     questions: r.questions.map((q) => ({ position: q.position, body: q.body })),

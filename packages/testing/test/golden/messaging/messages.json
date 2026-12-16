@@ -704,13 +704,13 @@
           "reactions": [
             {
               "count": 1,
-              "emoji": "👍",
-              "mine": true
+              "emoji": "❤️",
+              "mine": false
             },
             {
               "count": 1,
-              "emoji": "❤️",
-              "mine": false
+              "emoji": "👍",
+              "mine": true
             }
           ],
           "reply_excerpt": null,
@@ -836,13 +836,13 @@
           "reactions": [
             {
               "count": 1,
-              "emoji": "👍",
-              "mine": true
+              "emoji": "❤️",
+              "mine": false
             },
             {
               "count": 1,
-              "emoji": "❤️",
-              "mine": false
+              "emoji": "👍",
+              "mine": true
             }
           ],
           "reply_excerpt": null,
@@ -956,13 +956,13 @@
           "reactions": [
             {
               "count": 1,
-              "emoji": "👍",
-              "mine": false
+              "emoji": "❤️",
+              "mine": true
             },
             {
               "count": 1,
-              "emoji": "❤️",
-              "mine": true
+              "emoji": "👍",
+              "mine": false
             }
           ],
           "reply_excerpt": null,

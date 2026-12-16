@@ -153,6 +153,36 @@ service BillingService {
   rpc NoticeFacts(NoticeFactsRequest) returns (NoticeFactsResponse);
   // OpsInboxQueues: Open billing tasks for trust's /ops inbox (accounts staff, checked by trust).
   rpc OpsInboxQueues(OpsInboxQueuesRequest) returns (OpsInboxQueuesResponse);
+
+  // ---- Paid event tickets (December 2026 rework, part 3b; built on simulated gateway until provider cutover) ----
+
+  // SaveHostPayoutAccount: student, society officer, or organisation saves payout details (provider ref + last 4 digits; never raw CNIC).
+  // Societies require a second officer to confirm via ConfirmHostPayoutAccount.
+  rpc SaveHostPayoutAccount(SaveHostPayoutAccountRequest) returns (SaveHostPayoutAccountResponse);
+  // ConfirmHostPayoutAccount: second society officer confirms or rejects a proposed payout account.
+  rpc ConfirmHostPayoutAccount(ConfirmHostPayoutAccountRequest) returns (ConfirmHostPayoutAccountResponse);
+  // HostPayoutAccount: returns the host's payout account & readiness status (web or community).
+  rpc HostPayoutAccount(HostPayoutAccountRequest) returns (HostPayoutAccountResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // CreateTicketCheckout: community asks billing to start a paid ticket checkout (15-min hold, fee rules from config).
+  rpc CreateTicketCheckout(CreateTicketCheckoutRequest) returns (CreateTicketCheckoutResponse);
+  // TicketCheckoutSession: checkout and return page view for a paid ticket checkout.
+  rpc TicketCheckoutSession(TicketCheckoutSessionRequest) returns (TicketCheckoutSessionResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // CompleteSimulatedTicketCheckout: simulated gateway completion (paid | failed | cancelled), applies under row lock and publishes ticket.paid.
+  rpc CompleteSimulatedTicketCheckout(CompleteSimulatedTicketCheckoutRequest) returns (CompleteSimulatedTicketCheckoutResponse);
+  // RefundTicketsBatch: community refunds one or many paid tickets in a single call (host or buyer cancel; whoever cancels bears gateway fee).
+  rpc RefundTicketsBatch(RefundTicketsBatchRequest) returns (RefundTicketsBatchResponse);
+  // EventPayoutStatement: host statement for an event (sold, gross, fees, refunds, held, paid out, net, ledger rows).
+  rpc EventPayoutStatement(EventPayoutStatementRequest) returns (EventPayoutStatementResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // OpsTicketPayouts: accounts staff queue of held/pending/paused ticket payouts and first-payout reviews.
+  rpc OpsTicketPayouts(OpsTicketPayoutsRequest) returns (OpsTicketPayoutsResponse);
+  // OpsDecideTicketPayout: accounts staff approves/releases a payout batch or pauses/resumes a host's payouts (audited before/after).
+  rpc OpsDecideTicketPayout(OpsDecideTicketPayoutRequest) returns (OpsDecideTicketPayoutResponse);
 }
 
 message MyEntitlementsRequest {
@@ -453,3 +483,117 @@ message PublicPricingExtrasRequest {}
 message PublicPricingExtrasResponse {
   string json = 1;
 }
+
+message SaveHostPayoutAccountRequest {
+  // user | society | org.
+  string host_type = 1;
+  string host_id = 2;
+  // bank | jazzcash | easypaisa | raast.
+  string method = 3;
+  string bank_name = 4;
+  string account_title = 5;
+  // Last 4 digits only; provider_ref holds the tokenised account/CNIC verification reference.
+  string account_last4 = 6;
+  string provider_ref = 7;
+}
+message SaveHostPayoutAccountResponse {
+  string account_id = 1;
+  // proposed | verified.
+  string status = 2;
+}
+
+message ConfirmHostPayoutAccountRequest {
+  string account_id = 1;
+  bool accept = 2;
+}
+message ConfirmHostPayoutAccountResponse {}
+
+message HostPayoutAccountRequest {
+  string host_type = 1;
+  string host_id = 2;
+}
+message HostPayoutAccountResponse {
+  string json = 1;
+  bool ready = 2;
+}
+
+message CreateTicketCheckoutRequest {
+  string registration_id = 1;
+  string event_id = 2;
+  string host_type = 3;
+  string host_id = 4;
+  bool host_verified = 5;
+  string buyer_user_id = 6;
+  string buyer_email_hash = 7;
+  int32 price_pkr = 8;
+  // buyer | host.
+  string fee_bearer = 9;
+  string event_ends_at = 10;
+  string origin = 11;
+}
+message CreateTicketCheckoutResponse {
+  string checkout_id = 1;
+  string redirect_url = 2;
+  int32 total_pkr = 3;
+  int32 skilient_fee_pkr = 4;
+  int32 gateway_fee_pkr = 5;
+  int32 net_host_pkr = 6;
+  string expires_at = 7;
+}
+
+message TicketCheckoutSessionRequest {
+  string checkout_id = 1;
+}
+message TicketCheckoutSessionResponse {
+  string json = 1;
+}
+
+message CompleteSimulatedTicketCheckoutRequest {
+  string checkout_id = 1;
+  // paid | failed | cancelled.
+  string outcome = 2;
+  // jazzcash | easypaisa | card | raast.
+  string method = 3;
+}
+message CompleteSimulatedTicketCheckoutResponse {
+  string status = 1;
+}
+
+message RefundTicketsBatchRequest {
+  string event_id = 1;
+  repeated string registration_ids = 2;
+  // host | buyer.
+  string cancelled_by = 3;
+  string reason = 4;
+}
+message RefundTicketsBatchResponse {
+  int32 refunded_count = 1;
+  int32 total_refunded_pkr = 2;
+}
+
+message EventPayoutStatementRequest {
+  string event_id = 1;
+  string host_type = 2;
+  string host_id = 3;
+}
+message EventPayoutStatementResponse {
+  string json = 1;
+}
+
+message OpsTicketPayoutsRequest {
+  // all | pending_review | held | paused | paid.
+  string status = 1;
+}
+message OpsTicketPayoutsResponse {
+  string json = 1;
+}
+
+message OpsDecideTicketPayoutRequest {
+  // approve_batch | release_batch | pause_host | resume_host.
+  string action = 1;
+  string batch_id = 2;
+  string host_type = 3;
+  string host_id = 4;
+  string reason = 5;
+}
+message OpsDecideTicketPayoutResponse {}

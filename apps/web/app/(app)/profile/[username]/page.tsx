@@ -142,10 +142,10 @@ export default async function ProfileOverviewPage({ params }: PageProps<"/profil
             ) : null}
           </div>
           {credentials.length ? (
-            <ProfileCredentials items={credentials} />
+            <ProfileCredentials items={credentials} isOwner={p.isOwner} />
           ) : (
             <p className="text-body-sm text-text-secondary">
-              None approved yet. Certificates you add are checked by a Skilient reviewer before they show here.
+              None yet. Signed event certificates from verified hosts appear here automatically, alongside certificates you upload and Skilient approves.
             </p>
           )}
         </section>

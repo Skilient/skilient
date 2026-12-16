@@ -5,11 +5,13 @@
  */
 import { describe, expect, it } from "vitest";
 import { addDays, daysBetween, isoDow, pktDate, pktWeek, round, round2 } from "../../src/domain/numbers";
-import { academicYear, complexity, examDays, type Formula } from "../../src/domain/score";
+import { academicYear, complexity, examDays, scoreRecord, type Facts, type Formula } from "../../src/domain/score";
 import { nextTierRequirements, nextTierState, tierMet } from "../../src/domain/tiers";
-import FORMULA from "./formula-v2.json";
+import FORMULA_V2 from "./formula-v2.json";
+import FORMULA_V3 from "./formula-v3.json";
 
-const f = FORMULA as unknown as Formula;
+const f = FORMULA_V2 as unknown as Formula;
+const f3 = FORMULA_V3 as unknown as Formula;
 
 describe("numbers", () => {
   it("rounds half away from zero without binary noise", () => {
@@ -65,7 +67,9 @@ describe("tiers", () => {
     expect(tierMet(true, 600, 1, facts, f)).toBe("shine");
     expect(tierMet(true, 1200, 0.95, facts, f)).toBe("radiant");
     expect(tierMet(true, 1200, 0.85, facts, f)).toBe("shine");
-    expect(tierMet(true, 2500, 0.99, facts, f)).toBe("radiant");
+    expect(tierMet(true, 2500, 0.95, facts, f)).toBe("radiant");
+    expect(tierMet(true, 1999, 0.99, facts, f)).toBe("radiant");
+    expect(tierMet(true, 2500, 0.99, facts, f)).toBe("luminary");
     expect(tierMet(true, 2500, 0.99, { ...facts, teacher_endorsement: true }, f)).toBe("luminary");
   });
 
@@ -90,5 +94,228 @@ describe("tiers", () => {
         { key: "top_share", have: 28.6, need: 10 },
       ],
     });
+    expect(nextTierRequirements({ ranked: true, tier: "radiant", total: 1500, percentile: 0.95, facts }, f3)).toEqual({
+      current: "radiant",
+      next: "luminary",
+      needs: [
+        { key: "points", have: 1500, need: 2000 },
+        { key: "top_share", have: 5, need: 2 },
+      ],
+    });
+    expect(nextTierRequirements({ ranked: true, tier: "radiant", total: 2100, percentile: 0.99, facts }, f3)).toEqual({
+      current: "radiant",
+      next: "luminary",
+      needs: [],
+    });
+  });
+});
+
+describe("formula v3 record scoring", () => {
+  const AS_OF = new Date("2026-12-16T07:00:00.000Z");
+  const VERIFIED_OLD = new Date("2026-01-01T07:00:00.000Z");
+  const SIGNED = new Date("2026-11-15T07:00:00.000Z");
+  const HOST_A = "00000000-0000-4000-8000-0000000000a1";
+  const HOST_B = "00000000-0000-4000-8000-0000000000b1";
+  const HOST_C = "00000000-0000-4000-8000-0000000000c1";
+  const EVENT = (n: number) => `00000000-0000-4000-8000-00000000e0${String(n).padStart(2, "0")}`;
+  const ENTRY = (n: number) => `00000000-0000-4000-8000-00000000d0${String(n).padStart(2, "0")}`;
+
+  const factsWithRecord = (record: Facts["record"]): Facts => ({
+    userId: "00000000-0000-4000-8000-000000000001",
+    universityId: null,
+    completions: [],
+    prs: [],
+    skills: [],
+    endorsements: [],
+    credentials: [],
+    record,
+    posts: [],
+    originals: [],
+    entries: [],
+    confirmations: [],
+    answered: [],
+    adjustments: [],
+    examPeriods: [],
+    verifiedEntries: [],
+    teacherWeight: 1.5,
+  });
+
+  const rec = (
+    id: string,
+    kind: string,
+    overrides: Partial<Facts["record"][number]> = {},
+  ): Facts["record"][number] => ({
+    id,
+    kind,
+    issuer_id: HOST_A,
+    source_id: null,
+    occurred_on: "2026-11-15",
+    evidence: {},
+    verified_at: VERIFIED_OLD,
+    signed_at: SIGNED,
+    ...overrides,
+  });
+
+  it("awards 5 points each for attended and completed from verified hosts", () => {
+    const out = scoreRecord(
+      factsWithRecord([
+        rec(ENTRY(1), "attended", { source_id: EVENT(1) }),
+        rec(ENTRY(2), "completed", { source_id: EVENT(2) }),
+      ]),
+      f3,
+      AS_OF,
+    );
+    expect(out["points"]).toBe(10);
+    expect(out["items"]).toEqual([
+      { id: ENTRY(1), kind: "attended", society_id: HOST_A, year: 2026, points: 5 },
+      { id: ENTRY(2), kind: "completed", society_id: HOST_A, year: 2026, points: 5 },
+    ]);
+  });
+
+  it("deduplicates attended and completed sharing a source_id to 5 points total, preferring completed", () => {
+    const aFirst = scoreRecord(
+      factsWithRecord([
+        rec(ENTRY(1), "attended", { source_id: EVENT(1), occurred_on: "2026-11-15" }),
+        rec(ENTRY(2), "completed", { source_id: EVENT(1), occurred_on: "2026-11-14" }),
+      ]),
+      f3,
+      AS_OF,
+    );
+    const cFirst = scoreRecord(
+      factsWithRecord([
+        rec(ENTRY(2), "completed", { source_id: EVENT(1), occurred_on: "2026-11-14" }),
+        rec(ENTRY(1), "attended", { source_id: EVENT(1), occurred_on: "2026-11-15" }),
+      ]),
+      f3,
+      AS_OF,
+    );
+    expect(aFirst["points"]).toBe(5);
+    expect(aFirst["items"]).toEqual([{ id: ENTRY(2), kind: "completed", society_id: HOST_A, year: 2026, points: 5 }]);
+    expect(cFirst).toEqual(aFirst);
+
+    // Deterministic tie-break when two entries of the same kind share a source_id: later occurred_on, then smaller id.
+    const tiedDate = scoreRecord(
+      factsWithRecord([
+        rec(ENTRY(4), "attended", { source_id: EVENT(2), occurred_on: "2026-11-15" }),
+        rec(ENTRY(3), "attended", { source_id: EVENT(2), occurred_on: "2026-11-16" }),
+      ]),
+      f3,
+      AS_OF,
+    );
+    expect(tiedDate["items"]).toEqual([{ id: ENTRY(3), kind: "attended", society_id: HOST_A, year: 2026, points: 5 }]);
+
+    const tiedId = scoreRecord(
+      factsWithRecord([
+        rec(ENTRY(6), "attended", { source_id: EVENT(3), occurred_on: "2026-11-15" }),
+        rec(ENTRY(5), "attended", { source_id: EVENT(3), occurred_on: "2026-11-15" }),
+      ]),
+      f3,
+      AS_OF,
+    );
+    expect(tiedId["items"]).toEqual([{ id: ENTRY(5), kind: "attended", society_id: HOST_A, year: 2026, points: 5 }]);
+  });
+
+  it("respects the 30-day hold_days wait for newly verified hosts", () => {
+    const verified29DaysAgo = new Date(AS_OF.getTime() - 29 * 86_400_000);
+    const verified30DaysAgo = new Date(AS_OF.getTime() - 30 * 86_400_000);
+    const held = scoreRecord(
+      factsWithRecord([
+        rec(ENTRY(1), "attended", { source_id: EVENT(1), verified_at: verified29DaysAgo }),
+        rec(ENTRY(2), "completed", { source_id: EVENT(2), verified_at: null }),
+      ]),
+      f3,
+      AS_OF,
+    );
+    expect(held["points"]).toBe(0);
+    expect(held["items"]).toEqual([]);
+
+    const eligible = scoreRecord(
+      factsWithRecord([rec(ENTRY(3), "attended", { source_id: EVENT(3), verified_at: verified30DaysAgo })]),
+      f3,
+      AS_OF,
+    );
+    expect(eligible["points"]).toBe(5);
+  });
+
+  it("caps 11 events from a single host at society_cap (50)", () => {
+    const eleven = Array.from({ length: 11 }, (_, i) => rec(ENTRY(i + 1), "attended", { issuer_id: HOST_A, source_id: EVENT(i + 1) }));
+    const out = scoreRecord(factsWithRecord(eleven), f3, AS_OF);
+    expect(out["points"]).toBe(50);
+    expect(out["societies"]).toEqual([{ society_id: HOST_A, raw: 55, points: 50 }]);
+  });
+
+  it("caps total Record across hosts at caps.record (100)", () => {
+    const entries = [
+      ...Array.from({ length: 10 }, (_, i) => rec(ENTRY(i + 1), "attended", { issuer_id: HOST_A, source_id: EVENT(i + 1) })),
+      ...Array.from({ length: 10 }, (_, i) => rec(ENTRY(i + 11), "completed", { issuer_id: HOST_B, source_id: EVENT(i + 11) })),
+      ...Array.from({ length: 5 }, (_, i) => rec(ENTRY(i + 21), "attended", { issuer_id: HOST_C, source_id: EVENT(i + 21) })),
+    ];
+    const out = scoreRecord(factsWithRecord(entries), f3, AS_OF);
+    expect(out["points"]).toBe(100);
+    expect(out["societies"]).toEqual([
+      { society_id: HOST_A, raw: 50, points: 50 },
+      { society_id: HOST_B, raw: 50, points: 50 },
+      { society_id: HOST_C, raw: 25, points: 25 },
+    ]);
+  });
+
+  it("awards 0 for attended and completed under formula v2 (backward compatible)", () => {
+    const out = scoreRecord(
+      factsWithRecord([
+        rec(ENTRY(1), "attended", { source_id: EVENT(1) }),
+        rec(ENTRY(2), "completed", { source_id: EVENT(2) }),
+      ]),
+      f,
+      AS_OF,
+    );
+    expect(out["points"]).toBe(0);
+    expect(out["items"]).toEqual([]);
+    expect(out["societies"]).toEqual([]);
+  });
+
+  it("scores verified outside organisation event certificates at 5 pts within society_cap (50) and hold_days (30)", () => {
+    const ORG_VERIFIED = "00000000-0000-4000-8000-0000000000f1";
+    const ORG_NEW = "00000000-0000-4000-8000-0000000000f2";
+    const verified29DaysAgo = new Date(AS_OF.getTime() - 29 * 86_400_000);
+    const verified30DaysAgo = new Date(AS_OF.getTime() - 30 * 86_400_000);
+
+    // Newly verified (< 30 days) and unverified organisations score 0 under hold_days.
+    const held = scoreRecord(
+      factsWithRecord([
+        rec(ENTRY(1), "attended", { issuer_id: ORG_NEW, source_id: EVENT(1), verified_at: verified29DaysAgo }),
+        rec(ENTRY(2), "completed", { issuer_id: ORG_NEW, source_id: EVENT(2), verified_at: null }),
+      ]),
+      f3,
+      AS_OF,
+    );
+    expect(held["points"]).toBe(0);
+    expect(held["items"]).toEqual([]);
+
+    // Once verified for 30+ days, organisation event certificates score 5 pts each, capped at society_cap (50) per org.
+    const elevenFromOrg = Array.from({ length: 11 }, (_, i) =>
+      rec(ENTRY(i + 1), i % 2 === 0 ? "attended" : "completed", {
+        issuer_id: ORG_VERIFIED,
+        source_id: EVENT(i + 1),
+        verified_at: verified30DaysAgo,
+      }),
+    );
+    const singleOrg = scoreRecord(factsWithRecord(elevenFromOrg), f3, AS_OF);
+    expect(singleOrg["points"]).toBe(50);
+    expect(singleOrg["societies"]).toEqual([{ society_id: ORG_VERIFIED, raw: 55, points: 50 }]);
+
+    // Separate society and organisation issuers each have their own 50-pt cap up to caps.record (100).
+    const mixed = scoreRecord(
+      factsWithRecord([
+        ...elevenFromOrg,
+        ...Array.from({ length: 10 }, (_, i) => rec(ENTRY(i + 20), "attended", { issuer_id: HOST_A, source_id: EVENT(i + 20) })),
+      ]),
+      f3,
+      AS_OF,
+    );
+    expect(mixed["points"]).toBe(100);
+    expect(mixed["societies"]).toEqual([
+      { society_id: HOST_A, raw: 50, points: 50 },
+      { society_id: ORG_VERIFIED, raw: 55, points: 50 },
+    ]);
   });
 });

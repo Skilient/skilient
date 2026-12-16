@@ -43,6 +43,26 @@ service MessagingService {
   rpc VentureChat(VentureChatRequest) returns (VentureChatResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // EventChat is an event's group chat, if the viewer is in it (December 2026 rework, part 3.5).
+  rpc EventChat(EventChatRequest) returns (EventChatResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // SocietyChat is a society's member chat, if the viewer is in it (December 2026 rework, part 3.5).
+  rpc SocietyChat(SocietyChatRequest) returns (SocietyChatResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // LeaveThread lets a member leave an event chat (part 3.5, Ahmed Q38).
+  rpc LeaveThread(LeaveThreadRequest) returns (LeaveThreadResponse);
+  // ModerateThread lets an event host/co-host or society officer remove a message or mute a member in the chat (part 3.5).
+  rpc ModerateThread(ModerateThreadRequest) returns (ModerateThreadResponse);
+  // RespondDmRequest accepts or declines an incoming message request (part 5).
+  rpc RespondDmRequest(RespondDmRequestRequest) returns (RespondDmRequestResponse);
+  // MarkThreadDelivered marks messages in a thread delivered for the caller (part 5).
+  rpc MarkThreadDelivered(MarkThreadDeliveredRequest) returns (MarkThreadDeliveredResponse);
+  // PinThread pins (up to 3) or unpins a thread in the caller's inbox (part 5).
+  rpc PinThread(PinThreadRequest) returns (PinThreadResponse);
+  // ArchiveThread archives or unarchives a thread in the caller's inbox (part 5).
+  rpc ArchiveThread(ArchiveThreadRequest) returns (ArchiveThreadResponse);
   // ThreadPeople is who is in a thread (names from people; blocked members shown as such).
   rpc ThreadPeople(ThreadPeopleRequest) returns (ThreadPeopleResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -141,6 +161,24 @@ message Thread {
   bool last_sender_is_me = 9;
   int32 unread = 10;
   bool muted = 11;
+  string event_id = 12;
+  string society_id = 13;
+  string read_only_after = 14;
+  bool can_moderate = 15;
+  // DM request state: "" | "pending" | "accepted" | "declined" (part 5).
+  string request_state = 16;
+  // True when the viewer received this pending DM request and may accept or decline it.
+  bool request_incoming = 17;
+  // Non-empty when pinned in the viewer's inbox (up to 3).
+  string pinned_at = 18;
+  // Non-empty when archived in the viewer's inbox.
+  string archived_at = 19;
+  // When the other DM participant last received messages.
+  string other_delivered_at = 20;
+  // When the other DM participant last read messages (empty if receipts off or request pending).
+  string other_read_at = 21;
+  // The other DM participant's user id (for live presence).
+  string other_id = 22;
 }
 
 message MyThreadsResponse {
@@ -197,6 +235,35 @@ message VentureChatResponse {
   // Empty when the viewer is not in the venture's chat.
   string thread_id = 1;
 }
+
+message EventChatRequest {
+  string event_id = 1;
+}
+message EventChatResponse {
+  string thread_id = 1;
+}
+
+message SocietyChatRequest {
+  string society_id = 1;
+}
+message SocietyChatResponse {
+  string thread_id = 1;
+}
+
+message LeaveThreadRequest {
+  string thread_id = 1;
+}
+message LeaveThreadResponse {}
+
+message ModerateThreadRequest {
+  string thread_id = 1;
+  // remove_message | mute_member | unmute_member.
+  string action = 2;
+  string message_id = 3;
+  string user_id = 4;
+  int32 hours = 5;
+}
+message ModerateThreadResponse {}
 
 message ThreadPeopleRequest {
   string thread_id = 1;
@@ -470,3 +537,26 @@ message ReportTargetsResponse {
   // The reported message and the valid context messages (body as stored; never sent to the browser).
   repeated ContextMessage messages = 2;
 }
+
+message RespondDmRequestRequest {
+  string thread_id = 1;
+  bool accept = 2;
+}
+message RespondDmRequestResponse {}
+
+message MarkThreadDeliveredRequest {
+  string thread_id = 1;
+}
+message MarkThreadDeliveredResponse {}
+
+message PinThreadRequest {
+  string thread_id = 1;
+  bool pin = 2;
+}
+message PinThreadResponse {}
+
+message ArchiveThreadRequest {
+  string thread_id = 1;
+  bool archive = 2;
+}
+message ArchiveThreadResponse {}

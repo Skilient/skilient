@@ -1,0 +1,35 @@
+# The load-runner image: the root .dockerignore, plus apps/web/scripts/load and apps/web/tests/load.
+# BuildKit uses this file instead of the root one for tools/load/Dockerfile.
+**/node_modules
+**/dist
+**/.next
+**/coverage
+**/test-results
+**/playwright-report
+.git
+.github
+.claude
+.agents
+.codex
+.impeccable
+.ua
+.zap
+.vscode
+.env*
+docs
+brand
+design
+deploy
+perf
+apps/web/*
+!apps/web/package.json
+!apps/web/scripts
+apps/web/scripts/*
+!apps/web/scripts/load
+!apps/web/tests
+apps/web/tests/*
+!apps/web/tests/load
+**/test
+**/*.test.ts
+**/*.pem
+**/*.pfx

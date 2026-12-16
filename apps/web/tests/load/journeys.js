@@ -1,40 +1,140 @@
 /**
- * Busy-hour load test (PRD 10 "Load test before launch"; phase 13, docs/load-test.md).
+ * W15 Azure Load Testing k6 suite (docs/azure/prd.md, PRD 10 "Load test before launch").
  *
- * 300 concurrent students for 30 minutes, in the mix a results day or an event day brings:
- *   browse  155  feed first page and paging, survey answers, Openings and a category, My Record
- *   social   60  chat with a friend (Realtime delivery), a comment on their post (their badge), the chat page
- *   search   40  Explore, people, ventures and chat search
- *   events   45  an event page, registering (some events have 25 seats), the ticket, an officer's scan
- *   vitals    2  a throttled phone in a real browser through Vercel: LCP, INP, CLS on /feed, /openings,
- *                /me/record (and its transcript PDF), an event
+ * Modes (`LOAD_MODE`):
+ *   - `api` (default, in-VNet Container Apps job, `LOAD_VITALS_VUS=0`):
+ *       Exercises ConnectRPC services over HTTP/1.1 JSON (`CORE_URL`) and native WebSockets (`REALTIME_URL`)
+ *       with the 4-scenario traffic mix:
+ *         browse  51.7%  people.GetShell, content.FeedPage (first + next pages), RecordViews,
+ *                        SurveyForPosts + AnswerSurvey, market Openings, credentials.MyRecord,
+ *                        ranking.MyScore, profile/venture reads, notifications, 2% real identity.SignInPassword
+ *         social  20.0%  DM page + multiplexed WebSocket (thread:<id> + user:<id>) for SendMessage
+ *                        delivery (`chat_delivered`) and AddComment notification badge (`badge_update`)
+ *         search  13.3%  Explore + SearchPeople, SearchVentures, SearchChats, ListIdeas (`search_results`)
+ *         events  15.0%  25-seat race registration (`event_registered`), ticket read, officer CheckInScan
+ *                        (`event_checked_in`), 10% double-scan refusal (`double_checkin`)
+ *       `teardown()` audits every race event via `community.EventManage` to assert `oversold == 0`.
+ *   - `vitals` (external Chromium pass against `APP_URL`, optional Cloudflare Access service token):
+ *       Signs in via `${APP_URL}/signin` (obtaining the real HttpOnly identity session cookie),
+ *       measures LCP/INP/CLS on `/feed`, `/openings`, `/me/record`, `/events/<id>` under Lighthouse
+ *       mobile throttling, and fetches `POST /api/record/pdf` (`pdf_ready`).
+ *   - `all`: runs both API scenarios and browser `vitals`.
  *
- * The 298 API users replay each page's database work straight against Supabase (lib/api.js page()); on
- * Vercel Hobby the platform's DDoS mitigation challenges non-browser traffic from one address
- * (decisions 2026-11-05), so only the browsers go through Vercel.
+ * Load profiles (`LOAD_PROFILE`):
+ *   smoke (10 VUs) | beta (30 VUs) | launch (100 VUs) | busy (300 VUs) | stress-1k (1000 VUs)
+ *   Overridable with LOAD_PEAK_VUS, LOAD_SCALE, LOAD_RAMP, LOAD_HOLD, LOAD_RAMP_DOWN.
  *
- * Accounts and events come from scripts/load/seed.mjs (LOAD_FIXTURES). LOAD_SCALE shrinks every scenario
- * (0.01 is the local smoke run); LOAD_RAMP and LOAD_HOLD set the ramp and the steady stretch.
- *
- *   k6 run -e SUPABASE_URL=… -e SUPABASE_PUBLISHABLE_KEY=… -e APP_URL=… -e LOAD_PASSWORD=… tests/load/journeys.js
+ * Threshold profiles (`LOAD_THRESHOLDS`):
+ *   prd (default, PRD 10 launch gates) | strict (W15 Azure server p95 budgets) | none
  */
-import exec from "k6/execution";
 import { browser } from "k6/browser";
-import http from "k6/http";
-import { check, sleep } from "k6";
+import { SharedArray } from "k6/data";
+import exec from "k6/execution";
+import { check, fail, sleep } from "k6";
 import { Counter, Trend } from "k6/metrics";
-import { APP_URL, page, rpc, rpcAsync, rpcRequest, select, signIn } from "./lib/api.js";
-import { connect } from "./lib/realtime.js";
-import { THRESHOLDS } from "./lib/thresholds.js";
+import {
+  APP_URL,
+  AUTH_MODE,
+  PASSWORD,
+  exerciseSignIn,
+  jsonBody,
+  page,
+  resolveSession,
+  rpc,
+  wrappedJson,
+} from "./lib/api.js";
+import { runRealtimeSession } from "./lib/realtime.js";
+import { thresholdsFor } from "./lib/thresholds.js";
 import { partnerOf, userEmail, username } from "./lib/users.js";
 
-const FIXTURES = JSON.parse(open(__ENV.LOAD_FIXTURES || "./fixtures.json"));
+// ---------------------------------------------------------------------------
+// Fixtures (SharedArray keeps memory flat across up to 1,000 VUs)
+// ---------------------------------------------------------------------------
+
+const FIXTURES_PATH = __ENV.LOAD_FIXTURES || __ENV.FIXTURES_PATH || "/tmp/fixtures.json";
+
+let rawFixturesCache = null;
+function loadRawFixtures() {
+  if (!rawFixturesCache) {
+    rawFixturesCache = JSON.parse(open(FIXTURES_PATH));
+  }
+  return rawFixturesCache;
+}
+
+const META_BOX = new SharedArray("load_meta", () => {
+  const f = loadRawFixtures();
+  return [
+    {
+      domain: f.domain || "nutech.edu.pk",
+      universityId: f.universityId || "",
+      universityName: f.universityName || "",
+      users: Number(f.users || (f.students ? f.students.length : 0)),
+      authMode: f.authMode || "signin",
+      societies: f.societies || [],
+      searchTerms:
+        Array.isArray(f.searchTerms) && f.searchTerms.length
+          ? f.searchTerms
+          : ["load_000", "Timetable", "Campus", "Computer Science", "Study group", "shuttle"],
+    },
+  ];
+});
+const STUDENTS = new SharedArray("load_students", () => loadRawFixtures().students || []);
+const OFFICERS = new SharedArray("load_officers", () => loadRawFixtures().officers || []);
+const CHAT_PAIRS = new SharedArray("load_chat_pairs", () => loadRawFixtures().chatPairs || []);
+const RACE_EVENTS = new SharedArray("load_race_events", () => {
+  const f = loadRawFixtures();
+  return f.raceEvents && f.raceEvents.length ? f.raceEvents : f.events || [];
+});
+const EVENTS = new SharedArray("load_events", () => loadRawFixtures().events || []);
+const VENTURES = new SharedArray("load_ventures", () => loadRawFixtures().ventures || []);
+const IDEAS = new SharedArray("load_ideas", () => loadRawFixtures().ideas || []);
+rawFixturesCache = null;
+
+const META = META_BOX[0];
+const USERS = META.users || STUDENTS.length;
+
+// ---------------------------------------------------------------------------
+// Load profile, mode & scenario sizing
+// ---------------------------------------------------------------------------
+
+const LOAD_PROFILES = {
+  smoke: { peakVus: 10, ramp: "30s", hold: "2m", rampDown: "15s" },
+  beta: { peakVus: 30, ramp: "1m", hold: "10m", rampDown: "30s" },
+  launch: { peakVus: 100, ramp: "2m", hold: "15m", rampDown: "1m" },
+  busy: { peakVus: 300, ramp: "5m", hold: "30m", rampDown: "1m" },
+  "busy-hour": { peakVus: 300, ramp: "5m", hold: "30m", rampDown: "1m" },
+  "stress-1k": { peakVus: 1000, ramp: "5m", hold: "15m", rampDown: "1m" },
+};
+
+const LOAD_MODE = (__ENV.LOAD_MODE || "api").trim().toLowerCase();
+const PROFILE_NAME = (__ENV.LOAD_PROFILE || "busy").trim().toLowerCase();
+const PRESET = LOAD_PROFILES[PROFILE_NAME];
+if (!PRESET) {
+  throw new Error(`Unknown LOAD_PROFILE "${PROFILE_NAME}" (expected: smoke, beta, launch, busy, stress-1k)`);
+}
+
 const SCALE = Number(__ENV.LOAD_SCALE || "1");
-const RAMP = __ENV.LOAD_RAMP || "5m";
-const HOLD = __ENV.LOAD_HOLD || "30m";
-const MIX = { browse: 155, social: 60, search: 40, events: 45 };
-const TOTAL = Object.values(MIX).reduce((a, b) => a + Math.max(1, Math.round(b * SCALE)), 0);
-const USERS = FIXTURES.users;
+const BASE_PEAK_VUS = __ENV.LOAD_PEAK_VUS ? Number(__ENV.LOAD_PEAK_VUS) : PRESET.peakVus;
+const EFFECTIVE_PEAK_VUS = Math.max(4, Math.round(BASE_PEAK_VUS * SCALE));
+const RAMP = __ENV.LOAD_RAMP || PRESET.ramp;
+const HOLD = __ENV.LOAD_HOLD || PRESET.hold;
+const RAMP_DOWN = __ENV.LOAD_RAMP_DOWN || PRESET.rampDown;
+
+const DEFAULT_VITALS_VUS = LOAD_MODE === "api" ? "0" : "2";
+const VITALS_VUS = Math.max(0, Number(__ENV.LOAD_VITALS_VUS !== undefined ? __ENV.LOAD_VITALS_VUS : DEFAULT_VITALS_VUS));
+const THRESHOLDS_PROFILE = (__ENV.LOAD_THRESHOLDS || "prd").trim().toLowerCase();
+
+// Exact traffic mix weights: browse 51.7%, social 20%, search 13.3%, events 15%.
+const browseVus = Math.max(1, Math.round(EFFECTIVE_PEAK_VUS * 0.517));
+const socialVus = Math.max(1, Math.round(EFFECTIVE_PEAK_VUS * 0.2));
+const searchVus = Math.max(1, Math.round(EFFECTIVE_PEAK_VUS * 0.133));
+const eventsVus = Math.max(1, EFFECTIVE_PEAK_VUS - browseVus - socialVus - searchVus);
+const MIX = { browse: browseVus, social: socialVus, search: searchVus, events: eventsVus };
+const TOTAL_API_VUS = browseVus + socialVus + searchVus + eventsVus;
+
+// ---------------------------------------------------------------------------
+// Custom k6 metrics
+// ---------------------------------------------------------------------------
 
 const feedFirstPage = new Trend("feed_first_page", true);
 const feedNextPage = new Trend("feed_next_page", true);
@@ -57,246 +157,661 @@ const ramping = (name, vus) => ({
   stages: [
     { duration: RAMP, target: vus },
     { duration: HOLD, target: vus },
-    { duration: "1m", target: 0 },
+    { duration: RAMP_DOWN, target: 0 },
   ],
   gracefulRampDown: "30s",
 });
 
-export const options = {
-  // Grafana Cloud runs the script from Mumbai, next to Vercel bom1 and Supabase ap-south-1 (a local `k6 run` ignores this).
-  cloud: { name: "Skilient busy hour", distribution: { mumbai: { loadZone: "amazon:in:mumbai", percent: 100 } } },
-  setupTimeout: "5m",
-  teardownTimeout: "5m",
-  thresholds: THRESHOLDS,
-  summaryTrendStats: ["avg", "med", "p(75)", "p(95)", "p(99)", "max", "count"],
-  scenarios: {
-    ...Object.fromEntries(Object.entries(MIX).map(([name, vus]) => [name, ramping(name, Math.max(1, Math.round(vus * SCALE)))])),
-    vitals: {
-      executor: "constant-vus",
-      exec: "vitals",
-      vus: Number(__ENV.LOAD_VITALS_VUS || "2"),
-      duration: HOLD,
-      startTime: RAMP,
-      options: { browser: { type: "chromium" } },
-    },
-  },
-};
-
-// Sessions are made once per account per VU and reused (tokens last an hour; the run is shorter).
-const sessions = {};
-const as = (n) => (sessions[n] = sessions[n] || signIn(userEmail(n, FIXTURES.domain)));
-const think = (lo, hi) => sleep(lo + Math.random() * (hi - lo));
-const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const me = () => exec.vu.idInTest;
-
-export function setup() {
-  return { officers: FIXTURES.societies.map((s) => signIn(s.officerEmail)) };
+const scenarios = {};
+if (LOAD_MODE === "api" || LOAD_MODE === "all") {
+  for (const [name, vus] of Object.entries(MIX)) {
+    scenarios[name] = ramping(name, vus);
+  }
+}
+if (LOAD_MODE === "vitals" || (LOAD_MODE === "all" && VITALS_VUS > 0) || (LOAD_MODE === "api" && VITALS_VUS > 0)) {
+  const vus = Math.max(1, VITALS_VUS);
+  scenarios.vitals = {
+    executor: "constant-vus",
+    exec: "vitals",
+    vus,
+    duration: HOLD,
+    startTime: LOAD_MODE === "vitals" ? "0s" : RAMP,
+    options: { browser: { type: "chromium" } },
+  };
 }
 
-/** Feed, survey, Openings and My Record. */
-export function browse() {
-  const who = as(me());
-  // /feed: the first page of the ranked feed and the home widgets, then the cards for those posts.
-  const t0 = Date.now();
-  const [feed] = page(who, "feed", [
-    ["feed_page", { p_audience: "university", p_filter: "all", p_limit: 20 }],
-    ["next_best_action"],
-    ["todo_counts"],
-    ["followed_venture_updates", { p_limit: 10 }],
-    ["my_score"],
-    ["my_ecosphere"],
-    ["getting_started"],
-    ["my_uni_questions"],
-    ["my_officer_societies"],
-    ["is_staff"],
-    ["pinned_announcement"],
-    ["pinned_university_announcement"],
-    ["rest", "ui_state?select=key,value"],
-  ]);
-  let rows = (feed.status === 200 && feed.json()) || [];
-  const firstIds = rows.map((r) => r.post_id);
-  if (firstIds.length) {
-    const cards = http.batch([
-      rpcRequest(who, "post_cards", { p_ids: firstIds }),
-      rpcRequest(who, "survey_for_posts", { p_ids: firstIds.slice(0, 6) }),
-    ]);
-    for (const r of cards) check(r, { "feed cards ok": (x) => x.status === 200 });
+export const options = {
+  setupTimeout: "5m",
+  teardownTimeout: "5m",
+  thresholds: thresholdsFor({
+    profile: THRESHOLDS_PROFILE,
+    vitals: Boolean(scenarios.vitals),
+    mode: LOAD_MODE,
+  }),
+  summaryTrendStats: ["avg", "med", "p(75)", "p(95)", "p(99)", "max", "count"],
+  scenarios,
+};
+
+// ---------------------------------------------------------------------------
+// Per-VU session & fixture lookup helpers
+// ---------------------------------------------------------------------------
+
+const sessions = Object.create(null);
+
+function studentRecord(n) {
+  const idx = ((n - 1) % USERS + USERS) % USERS;
+  const fromFixture = STUDENTS[idx];
+  if (fromFixture) return fromFixture;
+  const oneBased = idx + 1;
+  return {
+    index: oneBased,
+    userId: "",
+    email: userEmail(oneBased, META.domain),
+    username: username(oneBased),
+    handle: username(oneBased),
+    samplePostId: null,
+    accessToken: "",
+  };
+}
+
+function asStudent(n) {
+  const key = `s:${n}`;
+  if (!sessions[key]) {
+    sessions[key] = resolveSession(studentRecord(n));
   }
-  feedFirstPage.add(Date.now() - t0);
-  for (let i = 0; i < 2 && rows.length && rows[0].next_cursor; i++) {
+  return sessions[key];
+}
+
+function think(lo, hi) {
+  sleep(lo + Math.random() * (hi - lo));
+}
+
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function me() {
+  return exec.vu.idInTest;
+}
+
+function findChatPair(idxA, idxB, userAId, userBId) {
+  if (!CHAT_PAIRS.length) return null;
+  const lo = Math.min(idxA, idxB);
+  const direct = CHAT_PAIRS[(lo - 1) % CHAT_PAIRS.length];
+  if (
+    direct &&
+    ((direct.userA === userAId && direct.userB === userBId) ||
+      (direct.userA === userBId && direct.userB === userAId) ||
+      (direct.indexA === idxA && direct.indexB === idxB) ||
+      (direct.indexA === idxB && direct.indexB === idxA))
+  ) {
+    return direct;
+  }
+  return null;
+}
+
+function officerForEvent(data, event) {
+  if (data && data.officersBySociety && event.societyId && data.officersBySociety[event.societyId]) {
+    return data.officersBySociety[event.societyId];
+  }
+  if (data && Array.isArray(data.officersByIndex) && event.societyIndex !== undefined && data.officersByIndex[event.societyIndex]) {
+    return data.officersByIndex[event.societyIndex];
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Setup: resolve society officer sessions (preminted or SignInPassword)
+// ---------------------------------------------------------------------------
+
+export function setup() {
+  if (LOAD_MODE === "vitals") {
+    return { officersBySociety: {}, officersByIndex: [] };
+  }
+
+  const officersBySociety = Object.create(null);
+  const officersByIndex = [];
+
+  for (let i = 0; i < OFFICERS.length; i++) {
+    const off = OFFICERS[i];
+    if (!off || !off.societyId) continue;
+    // Prefer the non-president officer if present; fall back to whichever officer we see first.
+    if (!officersBySociety[off.societyId] || off.role === "officer") {
+      officersBySociety[off.societyId] = resolveSession(off);
+    }
+  }
+
+  for (let s = 0; s < META.societies.length; s++) {
+    const soc = META.societies[s];
+    if (!officersBySociety[soc.id] && soc.officerEmail) {
+      officersBySociety[soc.id] = resolveSession({
+        userId: soc.officerId || "",
+        email: soc.officerEmail,
+        username: "",
+        accessToken: "",
+      });
+    }
+    officersByIndex[s] = officersBySociety[soc.id] || null;
+  }
+
+  return { officersBySociety, officersByIndex };
+}
+
+// ---------------------------------------------------------------------------
+// Scenario 1: browse (51.7%)
+// ---------------------------------------------------------------------------
+
+export function browse() {
+  const myIdx = me();
+  const who = asStudent(myIdx);
+  const iter = exec.scenario.iterationInTest;
+
+  // 2% live identity.SignInPassword slice even in preminted mode (continuously exercises Argon2id + session issuance).
+  if (AUTH_MODE !== "signin" && PASSWORD && iter % 50 === 0) {
+    exerciseSignIn(who);
+  }
+
+  // 1. /feed first page: <= 3 parallel calls (people.GetShell + content.FeedPage + people.TodoCounts).
+  const [feedRes] = page(who, "feed", [
+    ["content", "FeedPage", { audience: "university", filter: "all", cursor: "", limit: 20, withCards: true }, { idempotency: false }],
+    ["people", "TodoCounts", {}, { idempotency: false }],
+  ]);
+  if (feedRes && feedRes.status === 200) {
+    feedFirstPage.add(feedRes.timings.duration);
+  }
+
+  const firstBody = jsonBody(feedRes);
+  let nextCursor = firstBody.nextCursor || firstBody.next_cursor || "";
+  let currentItems = Array.isArray(firstBody.items) ? firstBody.items : [];
+
+  // 2. Feed paging (up to 2 pages), view tracking, and micro-survey saves.
+  for (let p = 0; p < 2 && nextCursor; p++) {
     think(2, 5);
-    const t0 = Date.now();
-    const next = rpc(who, "feed_page", { p_audience: "university", p_filter: "all", p_cursor: rows[0].next_cursor, p_limit: 20 });
-    rows = next.json() || [];
-    const ids = rows.map((r) => r.post_id);
-    if (ids.length) rpc(who, "post_cards", { p_ids: ids });
-    feedNextPage.add(Date.now() - t0);
-    if (ids.length) {
-      // The view tracker reports posts held on screen; only a viewed post can be answered.
+    const nextRes = rpc(
+      who,
+      "content",
+      "FeedPage",
+      { audience: "university", filter: "all", cursor: nextCursor, limit: 20, withCards: true },
+      { idempotency: false },
+    );
+    if (nextRes.status === 200) {
+      feedNextPage.add(nextRes.timings.duration);
+    }
+    const nextBody = jsonBody(nextRes);
+    nextCursor = nextBody.nextCursor || nextBody.next_cursor || "";
+    currentItems = Array.isArray(nextBody.items) ? nextBody.items : [];
+
+    const postIds = currentItems.map((it) => it.postId || it.post_id).filter(Boolean);
+    if (postIds.length > 0) {
       think(1, 2);
-      rpc(who, "record_views", { p_ids: ids.slice(0, 6) });
-      const strip = rpc(who, "survey_for_posts", { p_ids: ids.slice(0, 6) }).json() || [];
-      for (const s of strip.filter((x) => !x.answered_at).slice(0, 2)) {
-        const res = rpc(who, "answer_survey", { p_post: s.post_id, p_answer: Math.random() < 0.7, p_latency_ms: 900 + Math.floor(Math.random() * 2000) });
-        surveySaved.add(res.timings.duration);
+      const batchIds = postIds.slice(0, 6);
+      rpc(who, "content", "RecordViews", { postIds: batchIds });
+      const stripRes = rpc(who, "content", "SurveyForPosts", { postIds: batchIds });
+      const entries = jsonBody(stripRes).entries || [];
+      let answered = 0;
+      for (let j = 0; j < entries.length && answered < 2; j++) {
+        const entry = entries[j];
+        const qId = Number(entry.questionId || entry.question_id || 0);
+        const alreadyAnswered = Boolean(entry.answeredAt || entry.answered_at);
+        const postId = entry.postId || entry.post_id;
+        if (qId > 0 && !alreadyAnswered && postId) {
+          const ansRes = rpc(who, "content", "AnswerSurvey", {
+            postId,
+            answer: Math.random() < 0.7,
+            latencyMs: 900 + Math.floor(Math.random() * 2000),
+          });
+          if (ansRes.status === 200) {
+            surveySaved.add(ansRes.timings.duration);
+          }
+          answered += 1;
+        }
       }
     }
   }
+
+  // 3. Openings overview + category.
   think(3, 6);
-  page(who, "openings", [["openings_overview"], ["rest", "tips_seen?select=tip_id"]], openingsReady);
+  page(
+    who,
+    "openings",
+    [
+      ["market", "OpeningsOverview", {}, { idempotency: false }],
+      ["people", "LearnState", { tour: "student" }, { idempotency: false }],
+    ],
+    openingsReady,
+  );
+
   think(2, 4);
-  const category = ["events", "inductions", "venture_roles", "this_week"][exec.scenario.iterationInTest % 4];
+  const categories = ["events", "inductions", "venture_roles", "this_week"];
+  const category = categories[iter % categories.length];
   page(
     who,
     "openings_category",
     category === "this_week"
-      ? [["openings_this_week"]]
-      : [["openings", { p_category: category, p_sort: "newest", p_matched_only: false, p_q: null, p_after: 0 }]],
+      ? [["market", "OpeningsThisWeek", {}, { idempotency: false }]]
+      : [["market", "Openings", { category, sort: "newest", matchedOnly: false, query: "", after: 0 }, { idempotency: false }]],
   );
+
+  // 4. My Record + Score.
   think(3, 6);
-  page(who, "record", [["my_record"]], recordReady);
-  if (exec.scenario.iterationInTest % 3 === 0) {
+  page(
+    who,
+    "record",
+    [
+      ["credentials", "MyRecord", {}, { idempotency: false }],
+      ["ranking", "MyScore", {}, { idempotency: false }],
+    ],
+    recordReady,
+  );
+
+  // 5. Profile & Venture reads (every 2nd iteration; <= 3 parallel calls).
+  if (iter % 2 === 0) {
     think(2, 4);
-    page(who, "notifications", [["my_notifications", { p_limit: 50 }]]);
+    const partnerIdx = partnerOf(myIdx, USERS);
+    const partnerRec = studentRecord(partnerIdx);
+    const profileCalls = [["people", "GetProfile", { username: partnerRec.username || username(partnerIdx) }]];
+    if (VENTURES.length > 0) {
+      const venture = VENTURES[(myIdx + iter) % VENTURES.length];
+      if (venture && venture.id) {
+        profileCalls.push(["work", "GetVenture", { ventureId: venture.id }, { idempotency: false }]);
+      }
+    }
+    page(who, "profile_venture", profileCalls);
   }
+
+  // 6. Notifications bell + occasional Idea vote (every 3rd iteration).
+  if (iter % 3 === 0) {
+    think(2, 4);
+    page(who, "notifications", [["notify", "MyNotifications", { before: "", limit: 50 }, { idempotency: false }]]);
+    if (IDEAS.length > 0) {
+      const idea = IDEAS[(myIdx + iter) % IDEAS.length];
+      if (idea && idea.id && idea.authorId !== who.userId) {
+        rpc(who, "work", "VoteIdea", { ideaId: idea.id, value: iter % 6 === 0 ? 1 : 0 });
+      }
+    }
+  }
+
   think(4, 8);
 }
 
-/** Chat with a friend and comment on their post, timed until the friend's Realtime subscription sees it. */
-export async function social() {
-  const a = as(me());
-  const bn = partnerOf(me(), USERS);
-  const b = as(bn);
-  a.thread = a.thread || rpc(a, "get_or_create_dm", { p_username: username(bn) }).json();
-  a.partnerPost = a.partnerPost || (select(a, `posts?author_id=eq.${b.userId}&select=id&order=created_at.desc&limit=1`, "rest.partner_post").json()[0] || {}).id;
-  page(a, "chat_thread", [["my_threads"], ["thread_messages", { p_thread: a.thread, p_limit: 50 }]]);
+// ---------------------------------------------------------------------------
+// Scenario 2: social (20%) — DM delivery + notification badge over ONE socket
+// ---------------------------------------------------------------------------
 
-  const rt = connect();
-  if (!check(await rt.open(), { "realtime connected": (ok) => ok })) return;
-  const chat = await rt.subscribe(`chat:${a.thread}`, b.token, { event: "*", schema: "public", table: "chat_messages", filter: `thread_id=eq.${a.thread}` });
-  const notes = await rt.subscribe(`notifications:${b.userId}`, b.token, { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${b.userId}` });
-  check(chat && notes, { "realtime subscribed": (ok) => ok });
-  if (chat) {
-    for (let i = 0; i < 3; i++) {
-      const marker = `k6 ${me()}.${exec.scenario.iterationInTest}.${i} see you at the lab`;
-      const seen = rt.change(`chat:${a.thread}`, (r) => r.body === marker, 5000);
-      const t0 = Date.now();
-      const sent = await rpcAsync(a, "send_message", { p_thread: a.thread, p_body: marker });
-      check(sent, { "send_message ok": (r) => r.status === 200 });
-      const got = await seen;
-      if (check(got, { "chat delivered": (m) => m !== null })) chatDelivered.add(Date.now() - t0);
-      await delay(3000 + Math.random() * 4000);
+export function social() {
+  const idxA = me();
+  const idxB = partnerOf(idxA, USERS);
+  const a = asStudent(idxA);
+  const b = asStudent(idxB);
+  const iter = exec.scenario.iterationInTest;
+
+  // Resolve pre-seeded DM threadId (O(1) fixture lookup, fallback to GetOrCreateDm).
+  if (!a.threadId) {
+    const pair = findChatPair(idxA, idxB, a.userId, b.userId);
+    if (pair && pair.threadId) {
+      a.threadId = pair.threadId;
+    } else {
+      const dmRes = rpc(a, "messaging", "GetOrCreateDm", { username: b.username || username(idxB) });
+      const dmBody = jsonBody(dmRes);
+      a.threadId = dmBody.threadId || dmBody.thread_id || "";
     }
   }
-  if (notes && a.partnerPost) {
-    const told = rt.change(`notifications:${b.userId}`, () => true, 5000);
-    const t0 = Date.now();
-    const res = await rpcAsync(a, "add_comment", { p_post: a.partnerPost, p_parent: null, p_body: "Nice work, see you at the lab." });
-    check(res, { "add_comment ok": (r) => r.status === 200 });
-    const got = await told;
-    if (check(got, { "badge event": (m) => m !== null })) {
-      const badges = await rpcAsync(b, "nav_badges", {});
-      check(badges, { "nav_badges ok": (r) => r.status === 200 });
-      badgeUpdate.add(Date.now() - t0);
+
+  // Resolve partner B's post for comment -> notification badge test.
+  if (a.partnerPostId === undefined) {
+    const recB = studentRecord(idxB);
+    if (recB && recB.samplePostId) {
+      a.partnerPostId = recB.samplePostId;
+    } else if (b.userId) {
+      const listRes = rpc(
+        a,
+        "content",
+        "ListPosts",
+        { scope: "author", filter: "", before: "", beforeId: "", authorId: b.userId, limit: 1 },
+        { idempotency: false },
+      );
+      const posts = jsonBody(listRes).posts || [];
+      a.partnerPostId = posts.length > 0 ? posts[0].id : null;
+    } else {
+      a.partnerPostId = null;
     }
   }
-  rt.close();
-  await delay(10000 + Math.random() * 10000);
-}
 
-/** Explore and the three searches. */
-export function search() {
-  const who = as(me());
-  page(who, "explore", [
-    ["search_people", { p_q: "Load", p_offset: 0 }],
-    ["rest", "universities?select=slug,name&limit=200"],
-    ["rest", "skills?select=id,name&limit=200"],
+  if (!a.threadId || !b.userId) {
+    think(3, 6);
+    return;
+  }
+
+  // Open chat page (<= 3 parallel calls: people.GetShell + MyThreads + ThreadMessages).
+  page(a, "chat_thread", [
+    ["messaging", "MyThreads", {}, { idempotency: false }],
+    ["messaging", "ThreadMessages", { threadId: a.threadId, before: "", limit: 50 }, { idempotency: false }],
   ]);
-  const terms = ["Timetable", "Campus", "Lab", "Bus", "Study"];
-  for (let i = 0; i < 3; i++) {
-    think(2, 4);
-    const q = terms[(exec.scenario.iterationInTest + i) % terms.length];
-    const res =
-      i === 0
-        ? rpc(who, "search_people", { p_q: `Load Student ${1 + Math.floor(Math.random() * USERS)}` })
-        : i === 1
-          ? rpc(who, "search_ventures", { p_q: q, p_type: "project" })
-          : rpc(who, "search_chats", { p_q: "lab" });
-    searchResults.add(res.timings.duration);
+
+  const markers = [
+    `k6 ${idxA}.${iter}.0 see you at the lab`,
+    `k6 ${idxA}.${iter}.1 pushing the build now`,
+    `k6 ${idxA}.${iter}.2 ready for demo`,
+  ];
+
+  // Multiplex thread:<threadId> + user:<b.userId> on ONE WebSocket for B.
+  const rt = runRealtimeSession({
+    recipient: b,
+    threadId: a.threadId,
+    chatMarkers: markers,
+    messageSpacingMs: 2500,
+    connectTimeoutMs: 10000,
+    deliveryTimeoutMs: 5000,
+    overallTimeoutMs: 30000,
+    onSendMessage: (marker) => {
+      const sent = rpc(a, "messaging", "SendMessage", {
+        threadId: a.threadId,
+        body: marker,
+        replyToId: "",
+      });
+      const body = jsonBody(sent);
+      return {
+        ok: sent.status === 200,
+        messageId: body.messageId || body.message_id || "",
+      };
+    },
+    onTriggerBadge: a.partnerPostId
+      ? () => {
+          const res = rpc(a, "content", "AddComment", {
+            postId: a.partnerPostId,
+            parentId: "",
+            body: `Nice work (${idxA}.${iter}), see you at the lab.`,
+          });
+          return { ok: res.status === 200 };
+        }
+      : null,
+  });
+
+  check(rt, {
+    "realtime connected": (r) => r.connected,
+    "realtime ready": (r) => r.ready,
+    "realtime subscribed": (r) => r.subscribedAll,
+    "chat delivered": (r) => r.chatLatencies.length === markers.length && r.chatMisses === 0,
+    "badge event delivered": (r) => r.badgeLatency !== null && !r.badgeTimedOut,
+  });
+
+  for (let i = 0; i < rt.chatLatencies.length; i++) {
+    chatDelivered.add(rt.chatLatencies[i]);
   }
+  if (rt.badgeLatency !== null) {
+    badgeUpdate.add(rt.badgeLatency);
+  }
+
   think(5, 10);
 }
 
-/** Register for an event-day event, open the ticket, and an officer scans it (one in ten twice). */
+// ---------------------------------------------------------------------------
+// Scenario 3: search (13.3%) — Explore, People, Ventures, Chats, Ideas
+// ---------------------------------------------------------------------------
+
+export function search() {
+  const who = asStudent(me());
+  const iter = exec.scenario.iterationInTest;
+  const terms = META.searchTerms;
+
+  // Explore page (<= 3 parallel calls: people.GetShell + SearchPeople + ListIdeas).
+  page(who, "explore", [
+    ["people", "SearchPeople", { q: "load", department: "", skill: "", university: "", offset: 0, batch: 0 }],
+    ["work", "ListIdeas", { sort: "top_week", skillId: "", q: "", limit: 20, offset: 0 }, { idempotency: false }],
+  ]);
+
+  const queries = [
+    () =>
+      rpc(who, "people", "SearchPeople", {
+        q: `load_${String(1 + Math.floor(Math.random() * Math.min(USERS, 999))).padStart(5, "0").slice(0, 4)}`,
+        department: "",
+        skill: "",
+        university: "",
+        offset: 0,
+        batch: 0,
+      }),
+    () =>
+      rpc(
+        who,
+        "work",
+        "SearchVentures",
+        {
+          q: terms[(iter + 1) % terms.length],
+          type: "project",
+          skillId: "",
+          universityId: "",
+          offset: 0,
+        },
+        { idempotency: false },
+      ),
+    () =>
+      rpc(
+        who,
+        "messaging",
+        "SearchChats",
+        { q: "lab", threadId: "" },
+        { idempotency: false },
+      ),
+    () =>
+      rpc(
+        who,
+        "work",
+        "ListIdeas",
+        {
+          sort: ["top_week", "top_all", "new"][iter % 3],
+          skillId: "",
+          q: terms[(iter + 2) % terms.length],
+          limit: 20,
+          offset: 0,
+        },
+        { idempotency: false },
+      ),
+  ];
+
+  for (let i = 0; i < queries.length; i++) {
+    think(2, 4);
+    const res = queries[i]();
+    if (res.status === 200) {
+      searchResults.add(res.timings.duration);
+    }
+  }
+
+  think(5, 10);
+}
+
+// ---------------------------------------------------------------------------
+// Scenario 4: events (15%) — 25-seat race registration + officer check-in
+// ---------------------------------------------------------------------------
+
 export function events(data) {
-  const state = (sessions.events = sessions.events || { k: 0, done: {} });
-  const n = me() + state.k * TOTAL;
+  const pool = RACE_EVENTS.length > 0 ? RACE_EVENTS : EVENTS;
+  if (!pool.length) {
+    think(10, 15);
+    return;
+  }
+
+  const state = (sessions.eventsState = sessions.eventsState || { k: 0, done: Object.create(null) });
+  const n = me() + state.k * TOTAL_API_VUS;
   if (n > USERS) {
     think(20, 30);
     return;
   }
-  const who = as(n);
-  const todo = FIXTURES.events.filter((e) => !state.done[`${n}:${e.id}`]);
-  if (!todo.length) {
-    state.k++;
+
+  const who = asStudent(n);
+  const remaining = [];
+  for (let i = 0; i < pool.length; i++) {
+    const ev = pool[i];
+    if (!state.done[`${n}:${ev.id}`]) remaining.push(ev);
+  }
+  if (!remaining.length) {
+    state.k += 1;
     return;
   }
-  const event = todo[Math.floor(Math.random() * todo.length)];
+
+  const event = remaining[Math.floor(Math.random() * remaining.length)];
   state.done[`${n}:${event.id}`] = true;
-  page(who, "event", [["event_page", { p_event: event.id }]]);
-  think(3, 8);
-  const reg = rpc(who, "register_event", { p_event: event.id, p: { ticket_type_id: event.ticket } });
-  eventRegistered.add(reg.timings.duration);
-  const status = reg.status === 200 ? reg.json().status : null;
+
+  // 1. Event page load (<= 3 parallel calls: people.GetShell + community.EventPage).
+  page(who, "event", [["community", "EventPage", { eventId: event.id }, { idempotency: false }]]);
+  think(2, 5);
+
+  // 2. Register under the ticket type's row lock.
+  const regRes = rpc(who, "community", "RegisterEvent", {
+    eventId: event.id,
+    ticketTypeId: event.ticketTypeId || event.ticket || "",
+    answersJson: "[]",
+    teamCreate: "",
+    teamCode: "",
+  });
+  if (regRes.status === 200) {
+    eventRegistered.add(regRes.timings.duration);
+  }
+  const regBody = jsonBody(regRes);
+  const status = regRes.status === 200 ? regBody.status : null;
   check(status, { "registered or waitlisted": (s) => ["confirmed", "waitlisted", "pending"].includes(s) });
+
+  // 3. Confirmed seat: open signed ticket + officer CheckInScan (+ 10% double-scan refusal check).
   if (status === "confirmed") {
-    think(2, 5);
-    const [ticketRes] = page(who, "ticket", [["event_ticket", { p_event: event.id }]]);
-    const ticket = ticketRes.status === 200 ? ticketRes.json() : {};
-    const officer = data.officers[event.society];
-    const scan = rpc(officer, "check_in_scan", { p_event: event.id, p_session: null, p_payload: ticket.payload });
-    eventCheckedIn.add(scan.timings.duration);
-    check(scan.json(), { "first scan green": (r) => r && r.result === "green" });
-    if (Math.random() < 0.1) {
-      const again = rpc(officer, "check_in_scan", { p_event: event.id, p_session: null, p_payload: ticket.payload }).json();
-      if (again && again.result === "green") doubleCheckin.add(1);
+    think(1, 3);
+    const [ticketRes] = page(who, "ticket", [["community", "EventTicket", { eventId: event.id }, { idempotency: false }]]);
+    const ticketDoc = wrappedJson(ticketRes);
+    const officer = officerForEvent(data, event);
+
+    if (check(Boolean(ticketDoc.payload && officer), { "ticket payload and officer ready": (ok) => ok })) {
+      const scanRes = rpc(officer, "community", "CheckInScan", {
+        eventId: event.id,
+        sessionId: event.sessionId || "",
+        payload: ticketDoc.payload,
+      });
+      if (scanRes.status === 200) {
+        eventCheckedIn.add(scanRes.timings.duration);
+      }
+      const scanDoc = wrappedJson(scanRes);
+      check(scanDoc, { "first scan green": (r) => Boolean(r && r.result === "green") });
+
+      // 10% double-scan check: second scan MUST be refused (amber), never green.
+      if (Math.random() < 0.1) {
+        const againRes = rpc(officer, "community", "CheckInScan", {
+          eventId: event.id,
+          sessionId: event.sessionId || "",
+          payload: ticketDoc.payload,
+        });
+        const againDoc = wrappedJson(againRes);
+        const refusedDouble = Boolean(againDoc && againDoc.result !== "green");
+        check(refusedDouble, { "double scan refused": (ok) => ok });
+        if (!refusedDouble) {
+          doubleCheckin.add(1);
+        }
+      }
     }
   }
-  think(5, 12);
+
+  think(4, 10);
 }
 
-/**
- * Core Web Vitals in a real browser on Lighthouse's mobile profile (150 ms RTT, 1.6 Mbps down, 4x CPU),
- * the same throttling Lighthouse CI scores against, while the other scenarios load the system.
- */
+// ---------------------------------------------------------------------------
+// Scenario 5: vitals (external Chromium pass via k6/browser against APP_URL)
+// ---------------------------------------------------------------------------
+
 export async function vitals() {
-  const who = as(me());
-  const context = await browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true });
-  const host = APP_URL.replace(/^https?:\/\//, "").split(/[:/]/)[0];
-  await context.addCookies(
-    who.cookie.split("; ").map((c) => {
-      const name = c.slice(0, c.indexOf("="));
-      return { name, value: c.slice(c.indexOf("=") + 1), domain: host, path: "/", secure: name.startsWith("__Secure-"), sameSite: "Lax" };
-    }),
-  );
+  const vitalsVus = Math.max(1, VITALS_VUS);
+  const vitalsPoolSize = STUDENTS.length > 0 ? STUDENTS.length : Math.max(1, Math.min(USERS, 60));
+  const vitalsIter =
+    typeof exec.vu.iterationInScenario === "number"
+      ? exec.vu.iterationInScenario
+      : exec.scenario.iterationInTest || 0;
+  const studentIdx = (((me() - 1) + vitalsIter * vitalsVus) % vitalsPoolSize + vitalsPoolSize) % vitalsPoolSize;
+  const student = STUDENTS.length > 0 ? STUDENTS[studentIdx] : studentRecord(studentIdx + 1);
+  const cfClientId = (__ENV.CF_ACCESS_CLIENT_ID || "").trim();
+  const cfClientSecret = (__ENV.CF_ACCESS_CLIENT_SECRET || "").trim();
+
+  const contextOptions = {
+    viewport: { width: 412, height: 915 },
+    isMobile: true,
+    hasTouch: true,
+  };
+  if (cfClientId && cfClientSecret) {
+    contextOptions.extraHTTPHeaders = {
+      "CF-Access-Client-Id": cfClientId,
+      "CF-Access-Client-Secret": cfClientSecret,
+    };
+  }
+
+  const context = await browser.newContext(contextOptions);
   const tab = await context.newPage();
+
   try {
-    await tab.throttleNetwork({ latency: 150, download: (1.6 * 1024 * 1024) / 8, upload: (750 * 1024) / 8 });
-    await tab.throttleCPU({ rate: 4 });
-    const event = FIXTURES.events[exec.scenario.iterationInTest % FIXTURES.events.length];
-    for (const path of ["/feed", "/openings", "/me/record", `/events/${event.id}`]) {
-      await tab.goto(`${APP_URL}${path}`, { waitUntil: "load" });
-      if (path === "/me/record") {
-        // The transcript PDF from the page, as the download button asks for it (the same Chromium path as the CV).
-        const [status, ms] = await tab.evaluate(async () => {
-          const t = performance.now();
-          const r = await fetch("/api/record/pdf", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "transcript" }) });
-          await r.arrayBuffer();
-          return [r.status, performance.now() - t];
-        });
-        if (check(status, { "record pdf 200": (s) => s === 200 })) pdfReady.add(ms);
+    // Obtain the real identity session cookie on APP_URL (`__Secure-skl-at` / `skl-at` + refresh).
+    // SigninForm submits via a Next.js Server Action (soft RSC redirect without a full `load` event),
+    // so poll `tab.url()` instead of `tab.waitForNavigation({ waitUntil: "load" })`.
+    if (PASSWORD) {
+      await tab.goto(`${APP_URL}/signin`, { waitUntil: "networkidle" });
+      await tab.locator("#email").fill(student.email);
+      await tab.locator("#password").fill(PASSWORD);
+      await tab.locator('button[type="submit"]').click();
+      const signInStarted = Date.now();
+      const signInTimeoutMs = 30000;
+      while (tab.url().includes("/signin") && Date.now() - signInStarted < signInTimeoutMs) {
+        await delay(200);
       }
-      // One interaction per page so INP has something to measure: open the first menu or tab, then Escape.
+      const signedInOk = !tab.url().includes("/signin");
+      if (!check(signedInOk, { "browser signed in": (ok) => ok })) {
+        fail(
+          `browser sign-in stayed on ${tab.url()} for ${student.email} after ${Date.now() - signInStarted}ms`,
+        );
+      }
+    } else if (student.accessToken) {
+      const isHttps = APP_URL.startsWith("https://");
+      const host = APP_URL.replace(/^https?:\/\//, "").split(/[:/]/)[0];
+      const cookieName = __ENV.LOAD_ACCESS_COOKIE || (isHttps ? "__Secure-skl-at" : "skl-at");
+      await context.addCookies([
+        {
+          name: cookieName,
+          value: student.accessToken,
+          domain: host,
+          path: "/",
+          httpOnly: true,
+          secure: isHttps,
+          sameSite: "Lax",
+        },
+      ]);
+    } else {
+      fail("vitals mode requires LOAD_PASSWORD (preferred) or preminted student.accessToken in fixtures");
+    }
+
+    // Lighthouse mobile profile: 150 ms RTT, 1.6 Mbps down, 750 kbps up, 4x CPU.
+    if (typeof tab.throttleNetwork === "function") {
+      await tab.throttleNetwork({ latency: 150, download: (1.6 * 1024 * 1024) / 8, upload: (750 * 1024) / 8 });
+    }
+    if (typeof tab.throttleCPU === "function") {
+      await tab.throttleCPU({ rate: 4 });
+    }
+
+    const eventPool = EVENTS.length > 0 ? EVENTS : RACE_EVENTS;
+    const event = eventPool.length > 0 ? eventPool[exec.scenario.iterationInTest % eventPool.length] : null;
+    const paths = ["/feed", "/openings", "/me/record"];
+    if (event && event.id) paths.push(`/events/${event.id}`);
+
+    for (const path of paths) {
+      await tab.goto(`${APP_URL}${path}`, { waitUntil: "load" });
+
+      if (path === "/me/record") {
+        const [status, ms] = await tab.evaluate(async () => {
+          const t0 = performance.now();
+          const res = await fetch("/api/record/pdf", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ kind: "transcript" }),
+          });
+          await res.arrayBuffer();
+          return [res.status, performance.now() - t0];
+        });
+        if (check(status, { "record pdf 200": (s) => s === 200 })) {
+          pdfReady.add(ms);
+        }
+      }
+
+      // Keyboard interaction on every page so INP captures a real user event.
       await tab.keyboard.press("Tab");
       await tab.keyboard.press("Tab");
       await tab.keyboard.press("Enter");
@@ -307,14 +822,36 @@ export async function vitals() {
     await tab.close();
     await context.close();
   }
+
   await delay(5000);
 }
 
-/** Correctness after the run: no event confirmed more seats than it has. */
+// ---------------------------------------------------------------------------
+// Teardown: audit every race event via community.EventManage (oversold == 0)
+// ---------------------------------------------------------------------------
+
 export function teardown(data) {
-  for (const e of FIXTURES.events) {
-    const res = rpc(data.officers[e.society], "event_manage", { p_event: e.id });
-    const stats = (res.json() || {}).stats || {};
-    if (Number(stats.registered) > Number(stats.capacity || e.capacity)) oversold.add(1);
+  if (LOAD_MODE === "vitals") return;
+
+  // Ensure correctness counters always appear in summary-export JSON even when 0.
+  oversold.add(0);
+  doubleCheckin.add(0);
+
+  for (let i = 0; i < RACE_EVENTS.length; i++) {
+    const ev = RACE_EVENTS[i];
+    const officer = officerForEvent(data, ev);
+    if (!officer) {
+      console.warn(`teardown: missing officer session for race event ${ev.id} (society ${ev.societyId})`);
+      continue;
+    }
+    const res = rpc(officer, "community", "EventManage", { eventId: ev.id }, { idempotency: false });
+    const doc = wrappedJson(res);
+    const stats = doc.stats || {};
+    const registered = Number(stats.registered || 0);
+    const capacity = Number(stats.capacity || ev.capacity || 25);
+    if (registered > capacity) {
+      console.error(`OVERSOLD event=${ev.id} registered=${registered} capacity=${capacity}`);
+      oversold.add(1);
+    }
   }
 }

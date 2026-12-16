@@ -1,82 +1,264 @@
-import { WebSocket } from "k6/experimental/websockets";
-import { PUBLISHABLE_KEY, SUPABASE_URL } from "./api.js";
+/**
+ * Native `services/realtime` WebSocket client for k6 (`k6/ws`).
+ *
+ * Protocol (services/realtime/src/hub.ts):
+ *   Endpoint: `ws(s)://<REALTIME_URL>/realtime`
+ *   1. Client -> `{"type":"auth","token":"<ed25519-jwt>"}`
+ *      Server -> `{"type":"ready"}` (or closes 4401)
+ *   2. Client -> `{"type":"subscribe","topic":"thread:<threadId>"}`
+ *      Client -> `{"type":"subscribe","topic":"user:<userId>"}`  (multiplexed on ONE socket)
+ *      Server -> `{"type":"subscribed","topic":"..."}` (or `{"type":"refused","topic":"...","reason":"..."}`)
+ *   3. Server -> `{"type":"message","topic":"thread:<id>","event":"message.sent","payload":{...},"id":"..."}`
+ *      Server -> `{"type":"message","topic":"user:<id>","event":"badge","payload":{"key":"notifications"|"chat","count":...},"id":"..."}`
+ */
+import ws from "k6/ws";
+import { check } from "k6";
+
+export const REALTIME_URL = (__ENV.REALTIME_URL || "http://skilprev-load-rt:8081").replace(/\/$/, "");
+
+/** Normalizes an http(s)/ws(s) base URL to the exact `/realtime` WebSocket endpoint. */
+export function realtimeWsUrl(rawUrl = REALTIME_URL) {
+  const base = String(rawUrl || "").trim().replace(/\/+$/, "");
+  const wsBase = base.replace(/^https:\/\//i, "wss://").replace(/^http:\/\//i, "ws://");
+  return wsBase.endsWith("/realtime") ? wsBase : `${wsBase}/realtime`;
+}
 
 /**
- * A minimal Supabase Realtime client (Phoenix protocol, vsn 1.0.0): enough to subscribe to
- * postgres_changes the way components/chat/conversation.tsx and the nav badges do, and to time
- * how long a row takes to arrive. One socket per iteration; close() before the iteration ends.
+ * Opens ONE multiplexed WebSocket for `recipient` (`thread:<threadId>` + `user:<recipient.userId>`),
+ * performs the `auth` -> `ready` -> `subscribe` handshake, drives the DM sends and optional comment
+ * notification through caller callbacks, measures `chat_delivered` and `badge_update` latencies,
+ * and always closes the socket cleanly (zero hung handles).
+ *
+ * @param {object} opts
+ * @param {{ userId: string, token: string }} opts.recipient
+ * @param {string} opts.threadId
+ * @param {string[]} opts.chatMarkers        Unique message bodies to send via `onSendMessage(marker)`
+ * @param {(marker: string) => { ok: boolean, messageId?: string }} opts.onSendMessage
+ * @param {(() => { ok: boolean }) | null} [opts.onTriggerBadge] Optional comment/action triggering `user:<id>` notification badge
+ * @param {number} [opts.messageSpacingMs=2500]
+ * @param {number} [opts.connectTimeoutMs=10000]
+ * @param {number} [opts.deliveryTimeoutMs=5000]
+ * @param {number} [opts.overallTimeoutMs=30000]
+ * @returns {{
+ *   connected: boolean,
+ *   ready: boolean,
+ *   subscribedAll: boolean,
+ *   chatLatencies: number[],
+ *   chatMisses: number,
+ *   badgeLatency: number | null,
+ *   badgeTimedOut: boolean,
+ *   refused: string[],
+ *   error: string | null,
+ * }}
  */
-export function connect() {
-  const url = `${SUPABASE_URL.replace(/^http/, "ws")}/realtime/v1/websocket?apikey=${PUBLISHABLE_KEY}&vsn=1.0.0`;
-  const ws = new WebSocket(url);
-  const waiting = []; // { match, resolve, timer }
-  const subscribed = {};
-  let ref = 0;
-  let heartbeat = null;
+export function runRealtimeSession({
+  recipient,
+  threadId,
+  chatMarkers = [],
+  onSendMessage,
+  onTriggerBadge = null,
+  messageSpacingMs = 2500,
+  connectTimeoutMs = 10000,
+  deliveryTimeoutMs = 5000,
+  overallTimeoutMs = 30000,
+}) {
+  const url = realtimeWsUrl();
+  const threadTopic = `thread:${threadId}`;
+  const userTopic = `user:${recipient.userId}`;
+  const requiredTopics = [threadTopic, userTopic];
 
-  const send = (msg) => ws.send(JSON.stringify(msg));
+  const result = {
+    connected: false,
+    ready: false,
+    subscribedAll: false,
+    chatLatencies: [],
+    chatMisses: 0,
+    badgeLatency: null,
+    badgeTimedOut: false,
+    refused: [],
+    error: null,
+  };
 
-  ws.addEventListener("message", (e) => {
-    const msg = JSON.parse(e.data);
-    if (msg.event === "system" && msg.payload && msg.payload.status === "ok" && msg.payload.extension === "postgres_changes") {
-      subscribed[msg.topic] = true;
-    }
-    for (let i = waiting.length - 1; i >= 0; i--) {
-      const w = waiting[i];
-      if (w.match(msg)) {
-        clearTimeout(w.timer);
-        waiting.splice(i, 1);
-        w.resolve(msg);
+  const subscribed = new Set();
+  let closed = false;
+  let started = false;
+  let chatIndex = 0;
+  let pendingChat = null; // { marker, messageId, sentAt, seq }
+  let pendingBadge = null; // { key, sentAt, seq }
+  let fallbackChatBadgeLatency = null;
+  let stepSeq = 0;
+
+  const wsRes = ws.connect(url, { tags: { name: "realtime.ws", kind: "ws" } }, (socket) => {
+    const safeClose = (reason) => {
+      if (closed) return;
+      closed = true;
+      if (reason && !result.error) result.error = reason;
+      try {
+        socket.close();
+      } catch {
+        // already closed
       }
-    }
-  });
+    };
 
-  /** Resolves with the first message `match` accepts, or null after `ms`. */
-  const next = (match, ms) =>
-    new Promise((resolve) => {
-      const w = { match, resolve };
-      w.timer = setTimeout(() => {
-        waiting.splice(waiting.indexOf(w), 1);
-        resolve(null);
-      }, ms);
-      waiting.push(w);
+    const sendFrame = (frame) => {
+      if (closed) return;
+      socket.send(JSON.stringify(frame));
+    };
+
+    const finishOrBadge = () => {
+      if (closed) return;
+      if (!onTriggerBadge) {
+        if (fallbackChatBadgeLatency !== null) {
+          result.badgeLatency = fallbackChatBadgeLatency;
+        }
+        safeClose();
+        return;
+      }
+
+      const seq = ++stepSeq;
+      const sentAt = Date.now();
+      pendingBadge = { key: "notifications", sentAt, seq };
+
+      socket.setTimeout(() => {
+        if (!closed && pendingBadge && pendingBadge.seq === seq) {
+          pendingBadge = null;
+          result.badgeTimedOut = true;
+          safeClose("badge_timeout");
+        }
+      }, deliveryTimeoutMs);
+
+      const trigger = onTriggerBadge();
+      if (!trigger || !trigger.ok) {
+        pendingBadge = null;
+        safeClose("badge_trigger_failed");
+      }
+    };
+
+    const sendNextChat = () => {
+      if (closed) return;
+      if (chatIndex >= chatMarkers.length) {
+        finishOrBadge();
+        return;
+      }
+
+      const marker = chatMarkers[chatIndex++];
+      const seq = ++stepSeq;
+      const sentAt = Date.now();
+      pendingChat = { marker, messageId: "", sentAt, seq };
+
+      socket.setTimeout(() => {
+        if (!closed && pendingChat && pendingChat.seq === seq) {
+          pendingChat = null;
+          result.chatMisses += 1;
+          sendNextChat();
+        }
+      }, deliveryTimeoutMs);
+
+      const sent = onSendMessage(marker);
+      if (pendingChat && pendingChat.seq === seq) {
+        if (!sent || !sent.ok) {
+          pendingChat = null;
+          result.chatMisses += 1;
+          socket.setTimeout(sendNextChat, 250);
+          return;
+        }
+        if (sent.messageId) pendingChat.messageId = sent.messageId;
+      }
+    };
+
+    // Hard ceiling so a stalled server or dropped frame can never hang a VU.
+    socket.setTimeout(() => {
+      if (!closed) safeClose("overall_timeout");
+    }, overallTimeoutMs);
+
+    // Handshake ceiling: auth + both topic subscriptions must complete promptly.
+    socket.setTimeout(() => {
+      if (!closed && !result.subscribedAll) safeClose("handshake_timeout");
+    }, connectTimeoutMs);
+
+    socket.on("open", () => {
+      result.connected = true;
+      sendFrame({ type: "auth", token: recipient.token });
     });
 
-  return {
-    open: () =>
-      new Promise((resolve) => {
-        ws.addEventListener("open", () => {
-          heartbeat = setInterval(() => send({ topic: "phoenix", event: "heartbeat", payload: {}, ref: `hb${++ref}` }), 25000);
-          resolve(true);
-        });
-        ws.addEventListener("error", () => resolve(false));
-      }),
-    /** Joins `realtime:{name}` for one table's changes as the user; resolves true once Postgres confirms. */
-    async subscribe(name, token, change) {
-      const topic = `realtime:${name}`;
-      const r = String(++ref);
-      send({
-        topic,
-        event: "phx_join",
-        ref: r,
-        join_ref: r,
-        payload: { config: { broadcast: { ack: false, self: false }, presence: { key: "", enabled: false }, postgres_changes: [change], private: false }, access_token: token },
-      });
-      const reply = await next((m) => m.topic === topic && m.event === "phx_reply" && m.ref === r, 10000);
-      if (!reply || reply.payload.status !== "ok") return false;
-      if (subscribed[topic]) return true;
-      const sys = await next((m) => m.topic === topic && m.event === "system", 10000);
-      return !!sys && sys.payload.status === "ok";
-    },
-    /** Waits for a postgres_changes event on `name` whose record passes `test`. */
-    change: (name, test, ms) => next((m) => m.topic === `realtime:${name}` && m.event === "postgres_changes" && test(m.payload.data.record || {}), ms),
-    close() {
-      if (heartbeat) clearInterval(heartbeat);
-      for (const w of waiting.splice(0)) {
-        clearTimeout(w.timer);
-        w.resolve(null);
+    socket.on("message", (raw) => {
+      let frame;
+      try {
+        frame = JSON.parse(raw);
+      } catch {
+        return;
       }
-      ws.close();
-    },
-  };
+      if (!frame || typeof frame !== "object") return;
+
+      if (frame.type === "ready") {
+        result.ready = true;
+        // Multiplex BOTH thread:<id> and user:<id> on this single socket.
+        for (const topic of requiredTopics) {
+          sendFrame({ type: "subscribe", topic });
+        }
+        return;
+      }
+
+      if (frame.type === "subscribed" && typeof frame.topic === "string") {
+        subscribed.add(frame.topic);
+        if (!started && requiredTopics.every((t) => subscribed.has(t))) {
+          result.subscribedAll = true;
+          started = true;
+          sendNextChat();
+        }
+        return;
+      }
+
+      if (frame.type === "refused") {
+        result.refused.push(`${frame.topic || "unknown"}:${frame.reason || "refused"}`);
+        safeClose("topic_refused");
+        return;
+      }
+
+      if (frame.type === "message") {
+        const payload = frame.payload || {};
+
+        // 1. Incoming chat message on thread:<threadId>
+        if (frame.topic === threadTopic && frame.event === "message.sent" && pendingChat) {
+          const bodyMatches = payload.body === pendingChat.marker;
+          const idMatches = Boolean(pendingChat.messageId) && payload.id === pendingChat.messageId;
+          if (bodyMatches || idMatches) {
+            result.chatLatencies.push(Math.max(0, Date.now() - pendingChat.sentAt));
+            pendingChat = null;
+            if (chatIndex < chatMarkers.length) {
+              const jitter = Math.floor(Math.random() * Math.max(1, Math.floor(messageSpacingMs * 0.4)));
+              socket.setTimeout(sendNextChat, messageSpacingMs + jitter);
+            } else {
+              socket.setTimeout(finishOrBadge, 300);
+            }
+          }
+          return;
+        }
+
+        // 2. Incoming badge update on user:<userId>
+        if (frame.topic === userTopic && frame.event === "badge") {
+          if (pendingBadge && payload.key === pendingBadge.key) {
+            result.badgeLatency = Math.max(0, Date.now() - pendingBadge.sentAt);
+            pendingBadge = null;
+            safeClose();
+            return;
+          }
+          if (!onTriggerBadge && pendingChat && payload.key === "chat" && fallbackChatBadgeLatency === null) {
+            fallbackChatBadgeLatency = Math.max(0, Date.now() - pendingChat.sentAt);
+          }
+        }
+      }
+    });
+
+    socket.on("error", (err) => {
+      safeClose(err && err.error ? String(err.error()) : "ws_error");
+    });
+
+    socket.on("close", () => {
+      closed = true;
+    });
+  });
+
+  check(wsRes, { "realtime ws upgrade 101": (r) => Boolean(r && r.status === 101) });
+  return result;
 }

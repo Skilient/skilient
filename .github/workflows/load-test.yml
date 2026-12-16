@@ -1,159 +1,1098 @@
+# W15 Azure load test (docs/load-test.md, docs/azure/prd.md). Manual only.
+# Runs strictly inside skilient-preview-rg (skilprev-env, skilprev-pg, DB `load`) using the
+# skilient-preview-deployer OIDC identity, which has zero permissions on production (skilient-rg).
+# Scales skilprev-pg up temporarily for larger profiles and ALWAYS scales it back to Standard_B1ms
+# with max_connections=100 (and drops DB `load` + deletes skilprev-load-*) in an `if: always()` teardown job.
 name: Load test
-
-# PRD 10 "Load test before launch"; phase 13 (docs/load-test.md). Manual only. Seeds synthetic load data into the
-# scratch project (scripts/load/seed.mjs) and/or runs the k6 busy-hour mix (tests/load/journeys.js) against it and a
-# deployed app pointed at it. The full run is 300 concurrent students for 30 minutes; the thresholds are every
-# PRD 10 target, and the job fails on any miss. Never production: the seeder refuses any project but the scratch one.
 
 on:
   workflow_dispatch:
     inputs:
       confirm:
-        description: 'Type "load the scratch project" to run'
+        description: 'Type "load the preview environment" to confirm'
+        type: string
         required: true
-      step:
-        description: "What to do (run alone still refreshes the events, which must start 90 minutes out)"
-        type: choice
-        options: [seed-and-run, seed, run]
-        default: seed-and-run
       profile:
-        description: "full = 300 users for 30 minutes; smoke = a few users for 2 minutes"
+        description: "Load profile: smoke (10 VUs), beta (30), launch (100), busy (300), stress-1k (1,000)"
         type: choice
-        options: [full, smoke]
-        default: full
-      where:
-        description: "cloud = Grafana Cloud k6 from Mumbai (free plan: 100 VUs, smoke only); github = k6 on the self-hosted runner in Pakistan (the full 300-user run)"
+        options:
+          - smoke
+          - beta
+          - launch
+          - busy
+          - stress-1k
+        default: smoke
+      thresholds:
+        description: "Threshold policy: prd (PRD 10 launch gates) or strict (tighter internal targets)"
         type: choice
-        options: [cloud, github]
-        default: cloud
-      migrate:
-        description: "Apply migrations to the scratch project first (supabase db push)"
+        options:
+          - prd
+          - strict
+        default: prd
+      auth_mode:
+        description: "Auth mode: preminted (Ed25519 JWTs + 2% real SignIn slice) or signin (full Argon2id SignIn)"
+        type: choice
+        options:
+          - preminted
+          - signin
+        default: preminted
+      run_vitals:
+        description: "Also deploy web and run external k6 browser Core Web Vitals via Cloudflare Access Service Token"
+        type: boolean
+        default: true
+      keep_env:
+        description: "Skip teardown after the run (WARNING: leaves scaled skilprev-pg and skilprev-load-* running!)"
         type: boolean
         default: false
 
 permissions:
   contents: read
+  packages: write
+  id-token: write
 
 concurrency:
-  group: load-test
+  group: load-test-preview
   cancel-in-progress: false
 
+env:
+  RG: skilient-preview-rg
+  PREFIX: skilprev
+  PG_SERVER: skilprev-pg
+  APP_NAME: load
+  DB_NAME: load
+  WEB_HOST: load.skilient.com
+  RT_HOST: load-rt.skilient.com
+  TAG: load-${{ github.sha }}
+
 jobs:
-  load:
-    name: Scratch project under load
-    # GitHub-hosted minutes are used up and the budget is $0 (decisions 2026-11-05), so this runs on Ahmed's own
-    # Linux machine registered as a self-hosted runner with the label `skilient` (docs/self-hosted-runner.md).
-    runs-on: [self-hosted, linux, skilient]
-    defaults:
-      run:
-        # The Next.js app lives in apps/web (docs/azure/prd.md, "Repository layout").
-        working-directory: apps/web
-    timeout-minutes: 120
-    environment: production
-    env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
-      SCRATCH_SUPABASE_PROJECT_REF: ${{ secrets.SCRATCH_SUPABASE_PROJECT_REF }}
-      SCRATCH_SUPABASE_DB_PASSWORD: ${{ secrets.SCRATCH_SUPABASE_DB_PASSWORD }}
-      LOAD_PASSWORD: ${{ secrets.LOAD_PASSWORD }}
-      LOAD_APP_URL: ${{ secrets.LOAD_APP_URL }}
-      K6_CLOUD_TOKEN: ${{ secrets.K6_CLOUD_TOKEN }}
-      K6_CLOUD_PROJECT_ID: ${{ secrets.K6_CLOUD_PROJECT_ID }}
+  plan:
+    name: Validate & size (${{ inputs.profile }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run_id: ${{ steps.size.outputs.run_id }}
+      run_vitals_effective: ${{ steps.size.outputs.run_vitals_effective }}
+      vitals_skip_reason: ${{ steps.size.outputs.vitals_skip_reason }}
+      pg_sku: ${{ steps.size.outputs.pg_sku }}
+      pg_tier: ${{ steps.size.outputs.pg_tier }}
+      pg_max_connections: ${{ steps.size.outputs.pg_max_connections }}
+      core_min_replicas: ${{ steps.size.outputs.core_min_replicas }}
+      core_max_replicas: ${{ steps.size.outputs.core_max_replicas }}
+      core_cpu: ${{ steps.size.outputs.core_cpu }}
+      core_memory: ${{ steps.size.outputs.core_memory }}
+      rt_min_replicas: ${{ steps.size.outputs.rt_min_replicas }}
+      rt_max_replicas: ${{ steps.size.outputs.rt_max_replicas }}
+      rt_cpu: ${{ steps.size.outputs.rt_cpu }}
+      rt_memory: ${{ steps.size.outputs.rt_memory }}
+      db_pool_max: ${{ steps.size.outputs.db_pool_max }}
+      runner_cpu: ${{ steps.size.outputs.runner_cpu }}
+      runner_memory: ${{ steps.size.outputs.runner_memory }}
+      load_peak_vus: ${{ steps.size.outputs.load_peak_vus }}
+      job_timeout: ${{ steps.size.outputs.job_timeout }}
     steps:
-      - name: Check the request and the secrets
+      - name: Guard confirmation, variables, and profile sizing
+        id: size
         env:
           CONFIRM: ${{ inputs.confirm }}
-          STEP: ${{ inputs.step }}
-          WHERE: ${{ inputs.where }}
+          PROFILE: ${{ inputs.profile }}
+          RUN_VITALS: ${{ inputs.run_vitals }}
+          AZURE_PREVIEW_CLIENT_ID: ${{ vars.AZURE_PREVIEW_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          PREVIEW_IDENTITY_SIGNING_KIDS: ${{ vars.PREVIEW_IDENTITY_SIGNING_KIDS }}
+          PREVIEW_GHCR_USERNAME: ${{ vars.PREVIEW_GHCR_USERNAME }}
+          PREVIEW_KEY_VAULT: ${{ vars.PREVIEW_KEY_VAULT }}
+          PREVIEW_MEDIA_URL: ${{ vars.PREVIEW_MEDIA_URL }}
+          CLOUDFLARE_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID }}
+          LOAD_PASSWORD: ${{ secrets.LOAD_PASSWORD }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: |
-          [ "$CONFIRM" = "load the scratch project" ] || { echo "::error::Type exactly: load the scratch project"; exit 1; }
-          need="SUPABASE_ACCESS_TOKEN SUPABASE_PROJECT_REF SCRATCH_SUPABASE_PROJECT_REF SCRATCH_SUPABASE_DB_PASSWORD LOAD_PASSWORD"
-          [ "$STEP" = "seed" ] || need="$need LOAD_APP_URL"
-          [ "$STEP" = "seed" ] || [ "$WHERE" != "cloud" ] || need="$need K6_CLOUD_TOKEN K6_CLOUD_PROJECT_ID"
-          for v in $need; do
-            [ -n "${!v}" ] || { echo "::error::Secret $v is not set (docs/archive/supabase-era/setup-checklist.md Phase 13, load test)"; exit 1; }
-          done
-          [ "$SCRATCH_SUPABASE_PROJECT_REF" != "$SUPABASE_PROJECT_REF" ] || { echo "::error::The scratch project is production"; exit 1; }
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Postgres client and k6
-        run: |
-          command -v psql || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client > /dev/null)
-          # k6 into the job's temp folder: no root needed on the runner machine.
-          curl -fsSL -o "$RUNNER_TEMP/k6.tgz" https://github.com/grafana/k6/releases/download/v0.57.0/k6-v0.57.0-linux-amd64.tar.gz
-          echo "49b1072c29d3682a1ea2ec98df9d17f2bd1cfabb27c1c5e01050766848925c74  $RUNNER_TEMP/k6.tgz" | sha256sum -c -
-          tar -xzf "$RUNNER_TEMP/k6.tgz" -C "$RUNNER_TEMP" && echo "$RUNNER_TEMP/k6-v0.57.0-linux-amd64" >> "$GITHUB_PATH"
-          "$RUNNER_TEMP/k6-v0.57.0-linux-amd64/k6" version
-
-      - name: Connection string and keys for the scratch project
-        run: |
-          db=$(node scripts/restore/db-url.mjs "$SCRATCH_SUPABASE_PROJECT_REF" SCRATCH_SUPABASE_DB_PASSWORD)
-          secret=$(node scripts/restore/keys.mjs "$SCRATCH_SUPABASE_PROJECT_REF" secret)
-          pub=$(node scripts/restore/keys.mjs "$SCRATCH_SUPABASE_PROJECT_REF" publishable)
-          for s in "$db" "$secret" "$pub"; do echo "::add-mask::$s"; done
-          {
-            echo "DATABASE_URL=$db"
-            echo "SUPABASE_URL=https://$SCRATCH_SUPABASE_PROJECT_REF.supabase.co"
-            echo "SUPABASE_SECRET_KEY=$secret"
-            echo "SUPABASE_PUBLISHABLE_KEY=$pub"
-          } >> "$GITHUB_ENV"
-
-      - name: Apply migrations to the scratch project
-        if: inputs.migrate
-        run: |
-          pnpm exec supabase link --project-ref "$SCRATCH_SUPABASE_PROJECT_REF" --password "$SCRATCH_SUPABASE_DB_PASSWORD"
-          pnpm exec supabase db push --password "$SCRATCH_SUPABASE_DB_PASSWORD"
-
-      - name: Seed synthetic load data (a run alone only resets the events and rewrites the fixtures)
-        env:
-          LOAD_CONFIRM_SCRATCH: ${{ secrets.SCRATCH_SUPABASE_PROJECT_REF }}
-          PRODUCTION_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
-          LOAD_USERS: ${{ inputs.profile == 'smoke' && '200' || '5000' }}
-          LOAD_FIXTURES: tests/load/fixtures.json
-        run: node --no-warnings scripts/load/seed.mjs
-
-      - name: Reset pg_stat_statements
-        if: inputs.step != 'seed'
-        run: psql "$DATABASE_URL" -qtAc "select extensions.pg_stat_statements_reset()"
-
-      - name: k6 busy-hour run
-        if: inputs.step != 'seed'
-        env:
-          WHERE: ${{ inputs.where }}
-          SCALE: ${{ inputs.profile == 'smoke' && '0.02' || '1' }}
-          HOLD: ${{ inputs.profile == 'smoke' && '2m' || '30m' }}
-          RAMP: ${{ inputs.profile == 'smoke' && '20s' || '5m' }}
-        run: |
-          # The pipe into tee must not hide k6's exit code: a crossed threshold fails the job.
-          set -o pipefail
-          args=(-e SUPABASE_URL="$SUPABASE_URL" -e SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" -e APP_URL="$LOAD_APP_URL"
-                -e LOAD_PASSWORD="$LOAD_PASSWORD" -e LOAD_FIXTURES=./fixtures.json -e LOAD_SCALE="$SCALE" -e LOAD_HOLD="$HOLD" -e LOAD_RAMP="$RAMP")
-          if [ "$WHERE" = "cloud" ]; then
-            # Grafana Cloud k6 runs the script from Mumbai (ap-south-1), next to the app and the database.
-            K6_CLOUD_PROJECT_ID="$K6_CLOUD_PROJECT_ID" k6 cloud run "${args[@]}" tests/load/journeys.js | tee k6-output.txt
-          else
-            # The full run goes from Ahmed's machine in Pakistan: PRD 10 measures TTFB "from Pakistan", and Grafana's free
-            # plan caps a test at 100 VUs (decisions 2026-11-05). The browser scenario needs Chromium installed there.
-            echo "Running k6 on the self-hosted runner ($(hostname)): timings include this machine's round trip to Mumbai."
-            K6_BROWSER_ARGS=no-sandbox k6 run "${args[@]}" --summary-export k6-summary.json tests/load/journeys.js | tee k6-output.txt
+          set -euo pipefail
+          if [ "$CONFIRM" != "load the preview environment" ]; then
+            echo "::error::Confirmation mismatch. Type exactly: load the preview environment"
+            exit 1
           fi
 
-      - name: Database report (pg_stat_statements)
-        if: always() && inputs.step != 'seed'
-        run: psql "$DATABASE_URL" -f scripts/load/db-report.sql | tee db-report.txt
+          for v in AZURE_PREVIEW_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID PREVIEW_IDENTITY_SIGNING_KIDS PREVIEW_GHCR_USERNAME LOAD_PASSWORD; do
+            if [ -z "${!v}" ]; then
+              echo "::error::Missing required repository variable or secret: $v (see docs/azure/setup-checklist.md)"
+              exit 1
+            fi
+          done
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && inputs.step != 'seed'
+          run_vitals_effective="false"
+          vitals_skip_reason=""
+          if [ "$RUN_VITALS" = "true" ]; then
+            if [ -z "$CF_ACCESS_CLIENT_ID" ] || [ -z "$CF_ACCESS_CLIENT_SECRET" ]; then
+              vitals_skip_reason="CF_ACCESS_CLIENT_ID / CF_ACCESS_CLIENT_SECRET secrets are not configured"
+              echo "::notice::Skipping web deploy and external vitals: $vitals_skip_reason"
+            elif [ -z "$PREVIEW_KEY_VAULT" ] || [ -z "$CLOUDFLARE_ZONE_ID" ] || [ -z "$PREVIEW_MEDIA_URL" ]; then
+              vitals_skip_reason="PREVIEW_KEY_VAULT, CLOUDFLARE_ZONE_ID, or PREVIEW_MEDIA_URL variable is missing"
+              echo "::notice::Skipping web deploy and external vitals: $vitals_skip_reason"
+            else
+              run_vitals_effective="true"
+            fi
+          else
+            vitals_skip_reason="run_vitals input set to false"
+          fi
+
+          # Connection math (packages/host/src/boot.ts):
+          #   - `core` opens 13 service pools (DB_POOL_MAX each, 1..10) + 1 revocation pool = <= 14 * dbPoolMax per replica.
+          #   - `rt` opens 1 realtime pool + 1 revocation pool = <= 2 * dbPoolMax per replica.
+          #   - Reserve >= 25 slots for Azure superuser connections (~15) + seeder (max 8).
+          #   - Keep worst-case connections <= 75% of max_connections on launch/busy/stress-1k so Postgres never hits 53300.
+          case "$PROFILE" in
+            smoke)
+              pg_sku="Standard_B1ms";    pg_tier="Burstable";      pg_max_connections=100
+              core_min=1; core_max=1; core_cpu="0.5"; core_mem="1Gi"
+              rt_min=1;   rt_max=1;   rt_cpu="0.25";  rt_mem="0.5Gi"
+              db_pool_max=2
+              runner_cpu="0.5"; runner_mem="1Gi"; peak_vus=10; job_timeout=1800
+              ;;
+            beta)
+              pg_sku="Standard_B1ms";    pg_tier="Burstable";      pg_max_connections=100
+              core_min=1; core_max=2; core_cpu="0.5"; core_mem="1Gi"
+              rt_min=1;   rt_max=1;   rt_cpu="0.25";  rt_mem="0.5Gi"
+              db_pool_max=2
+              runner_cpu="1.0"; runner_mem="2Gi"; peak_vus=30; job_timeout=2400
+              ;;
+            launch)
+              pg_sku="Standard_B2ms";    pg_tier="Burstable";      pg_max_connections=250
+              core_min=2; core_max=4; core_cpu="1.0"; core_mem="2Gi"
+              rt_min=1;   rt_max=2;   rt_cpu="0.5";   rt_mem="1Gi"
+              db_pool_max=3
+              runner_cpu="1.5"; runner_mem="3Gi"; peak_vus=100; job_timeout=3600
+              ;;
+            busy)
+              pg_sku="Standard_D2ds_v4"; pg_tier="GeneralPurpose"; pg_max_connections=360
+              core_min=3; core_max=6; core_cpu="1.0"; core_mem="2Gi"
+              rt_min=2;   rt_max=3;   rt_cpu="0.5";   rt_mem="1Gi"
+              db_pool_max=3
+              runner_cpu="2.0"; runner_mem="4Gi"; peak_vus=300; job_timeout=3600
+              ;;
+            stress-1k)
+              pg_sku="Standard_D4ds_v4"; pg_tier="GeneralPurpose"; pg_max_connections=600
+              core_min=6; core_max=10; core_cpu="1.0"; core_mem="2Gi"
+              rt_min=3;   rt_max=4;    rt_cpu="0.5";   rt_mem="1Gi"
+              db_pool_max=3
+              runner_cpu="4.0"; runner_mem="8Gi"; peak_vus=1000; job_timeout=3600
+              ;;
+            *)
+              echo "::error::Unknown profile: $PROFILE"
+              exit 1
+              ;;
+          esac
+
+          # Static safety assertion on pool bounds (packages/host/src/boot.ts: 1..10) and Postgres connection headroom.
+          if [ "$db_pool_max" -lt 2 ] || [ "$db_pool_max" -gt 10 ]; then
+            echo "::error::db_pool_max ($db_pool_max) must be in 2..10"
+            exit 1
+          fi
+          worst_case_conns=$(( core_max * 14 * db_pool_max + rt_max * 2 * db_pool_max ))
+          usable_conns=$(( pg_max_connections - 15 ))
+          if [ "$worst_case_conns" -gt "$usable_conns" ]; then
+            echo "::error::Worst-case app connections ($worst_case_conns) exceed usable max_connections ($usable_conns)"
+            exit 1
+          fi
+          echo "Profile $PROFILE: pg=$pg_sku/$pg_tier max_connections=$pg_max_connections worst_case_conns=$worst_case_conns/$usable_conns"
+
+          run_id="load-${PROFILE}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          {
+            echo "run_id=$run_id"
+            echo "run_vitals_effective=$run_vitals_effective"
+            echo "vitals_skip_reason=$vitals_skip_reason"
+            echo "pg_sku=$pg_sku"
+            echo "pg_tier=$pg_tier"
+            echo "pg_max_connections=$pg_max_connections"
+            echo "core_min_replicas=$core_min"
+            echo "core_max_replicas=$core_max"
+            echo "core_cpu=$core_cpu"
+            echo "core_memory=$core_mem"
+            echo "rt_min_replicas=$rt_min"
+            echo "rt_max_replicas=$rt_max"
+            echo "rt_cpu=$rt_cpu"
+            echo "rt_memory=$rt_mem"
+            echo "db_pool_max=$db_pool_max"
+            echo "runner_cpu=$runner_cpu"
+            echo "runner_memory=$runner_mem"
+            echo "load_peak_vus=$peak_vus"
+            echo "job_timeout=$job_timeout"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build & push load images
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
         with:
-          name: load-test-results
-          path: |
-            apps/web/k6-output.txt
-            apps/web/k6-summary.json
-            apps/web/db-report.txt
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Services image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: packages/host/Dockerfile
+          push: true
+          tags: ghcr.io/skilient/services:${{ env.TAG }}
+          cache-from: type=gha,scope=services
+          cache-to: type=gha,mode=max,scope=services-load
+
+      - name: Load-runner image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: tools/load/Dockerfile
+          push: true
+          tags: ghcr.io/skilient/load-runner:${{ env.TAG }}
+          cache-from: type=gha,scope=load-runner
+          cache-to: type=gha,mode=max,scope=load-runner
+
+      - name: Web image (for external vitals)
+        if: needs.plan.outputs.run_vitals_effective == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: true
+          tags: ghcr.io/skilient/web:${{ env.TAG }}
+          build-args: |
+            NEXT_PUBLIC_APP_URL=https://${{ env.WEB_HOST }}
+            NEXT_PUBLIC_MEDIA_URL=${{ vars.PREVIEW_MEDIA_URL }}
+            NEXT_PUBLIC_REALTIME_URL=https://${{ env.RT_HOST }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web-load
+
+  run:
+    name: Run ${{ inputs.profile }} load test in Azure
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sign in to Azure (preview deployer OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_PREVIEW_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Wake & temporarily scale skilprev-pg
+        env:
+          PG_SKU: ${{ needs.plan.outputs.pg_sku }}
+          PG_TIER: ${{ needs.plan.outputs.pg_tier }}
+          PG_MAX_CONNECTIONS: ${{ needs.plan.outputs.pg_max_connections }}
+        run: |
+          set -euo pipefail
+          wait_for_pg_ready() {
+            local max_iters="${1:-60}"
+            local i state
+            for ((i = 1; i <= max_iters; i++)); do
+              state=$(az postgres flexible-server show -g "$RG" -n "$PG_SERVER" --query state -o tsv)
+              echo "[$i/$max_iters] $PG_SERVER state=$state"
+              case "$state" in
+                Ready)
+                  return 0
+                  ;;
+                Stopped)
+                  echo "Starting $PG_SERVER (state=Stopped)..."
+                  az postgres flexible-server start -g "$RG" -n "$PG_SERVER" -o none
+                  ;;
+                Updating|Restarting|Starting|Stopping)
+                  sleep 10
+                  ;;
+                *)
+                  echo "::warning::Unexpected $PG_SERVER state '$state'; continuing to poll..."
+                  sleep 10
+                  ;;
+              esac
+            done
+            state=$(az postgres flexible-server show -g "$RG" -n "$PG_SERVER" --query state -o tsv || echo "unknown")
+            echo "::error::Timed out waiting for $PG_SERVER to reach Ready after $((max_iters * 10))s (last state: $state)"
+            return 1
+          }
+
+          wait_for_pg_ready
+
+          # Mark server active so preview-sleep.yml does not stop it mid-run.
+          pg_id=$(az postgres flexible-server show -g "$RG" -n "$PG_SERVER" --query id -o tsv)
+          az tag update --resource-id "$pg_id" --operation merge --tags lastActive="$(date -u +%s)" -o none
+
+          cur_sku=$(az postgres flexible-server show -g "$RG" -n "$PG_SERVER" --query sku.name -o tsv)
+          cur_tier=$(az postgres flexible-server show -g "$RG" -n "$PG_SERVER" --query sku.tier -o tsv)
+          cur_max_conn=$(az postgres flexible-server parameter show -g "$RG" -n "$PG_SERVER" --name max_connections --query value -o tsv)
+          echo "Current $PG_SERVER: sku=$cur_sku tier=$cur_tier max_connections=$cur_max_conn"
+          echo "Target  $PG_SERVER: sku=$PG_SKU tier=$PG_TIER max_connections=$PG_MAX_CONNECTIONS"
+
+          # Scale SKU/tier UP before raising max_connections so the server's RAM ceiling accepts the new value.
+          if [ "$cur_sku" != "$PG_SKU" ] || [ "$cur_tier" != "$PG_TIER" ]; then
+            echo "Scaling $PG_SERVER to $PG_SKU ($PG_TIER)..."
+            az postgres flexible-server update -g "$RG" -n "$PG_SERVER" \
+              --sku-name "$PG_SKU" --tier "$PG_TIER" --yes -o none
+            wait_for_pg_ready
+          fi
+
+          if [ "$cur_max_conn" != "$PG_MAX_CONNECTIONS" ]; then
+            echo "Setting max_connections=$PG_MAX_CONNECTIONS and restarting $PG_SERVER..."
+            az postgres flexible-server parameter set -g "$RG" -n "$PG_SERVER" \
+              --name max_connections --value "$PG_MAX_CONNECTIONS" -o none
+            az postgres flexible-server restart -g "$RG" -n "$PG_SERVER" -o none
+            wait_for_pg_ready
+          fi
+
+      # Refresh OIDC token before Key Vault access (GitHub assertion lasts 5 minutes; avoids AADSTS700024).
+      - name: Refresh Azure login for Key Vault & Bicep deploy
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_PREVIEW_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Upsert temporary Cloudflare DNS records (vitals only)
+        if: needs.plan.outputs.run_vitals_effective == 'true'
+        env:
+          CF_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID }}
+          PREVIEW_KEY_VAULT: ${{ vars.PREVIEW_KEY_VAULT }}
+        run: |
+          set -euo pipefail
+          domain=$(az containerapp env show -g "$RG" -n "$PREFIX-env" --query properties.defaultDomain -o tsv)
+          verification=$(az containerapp env show -g "$RG" -n "$PREFIX-env" --query properties.customDomainConfiguration.customDomainVerificationId -o tsv)
+          CF_API_TOKEN=$(az keyvault secret show --vault-name "$PREVIEW_KEY_VAULT" -n cloudflare-dns-token --query value -o tsv)
+          echo "::add-mask::$CF_API_TOKEN"
+
+          api="https://api.cloudflare.com/client/v4/zones/$CF_ZONE_ID/dns_records"
+          upsert_record() {
+            local type="$1" name="$2" content="$3" proxied="$4"
+            if ! [[ "$name" =~ ^(asuid\.)?load(-rt)?\.skilient\.com$ ]]; then
+              echo "::error::Refusing to touch non-load DNS record: $name"
+              exit 1
+            fi
+            local id body
+            id=$(curl -fsS -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" \
+              "$api?type=$type&name=$name" | jq -r '.result[0].id // empty')
+            body=$(jq -nc --arg t "$type" --arg n "$name" --arg c "$content" --argjson p "$proxied" \
+              '{type:$t,name:$n,content:$c,proxied:$p,ttl:1}')
+            if [ -n "$id" ]; then
+              curl -fsS -X PUT -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" \
+                "$api/$id" --data "$body" >/dev/null
+            else
+              curl -fsS -X POST -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" \
+                "$api" --data "$body" >/dev/null
+            fi
+            echo "dns $type $name set"
+          }
+
+          upsert_record CNAME "$WEB_HOST" "$PREFIX-$APP_NAME-web.$domain" true
+          upsert_record TXT   "asuid.$WEB_HOST" "$verification" false
+          upsert_record CNAME "$RT_HOST" "$PREFIX-$APP_NAME-rt.$domain" true
+          upsert_record TXT   "asuid.$RT_HOST" "$verification" false
+
+      - name: Deploy skilprev-load-* instance (0 replicas until DB migrated)
+        env:
+          RUN_VITALS_EFFECTIVE: ${{ needs.plan.outputs.run_vitals_effective }}
+          CORE_MAX: ${{ needs.plan.outputs.core_max_replicas }}
+          CORE_CPU: ${{ needs.plan.outputs.core_cpu }}
+          CORE_MEM: ${{ needs.plan.outputs.core_memory }}
+          RT_MAX: ${{ needs.plan.outputs.rt_max_replicas }}
+          RT_CPU: ${{ needs.plan.outputs.rt_cpu }}
+          RT_MEM: ${{ needs.plan.outputs.rt_memory }}
+          DB_POOL_MAX: ${{ needs.plan.outputs.db_pool_max }}
+          GHCR_USER: ${{ vars.PREVIEW_GHCR_USERNAME }}
+          SIGNING_KIDS: ${{ vars.PREVIEW_IDENTITY_SIGNING_KIDS }}
+        run: |
+          set -euo pipefail
+          web_image=""
+          web_max=1
+          if [ "$RUN_VITALS_EFFECTIVE" = "true" ]; then
+            web_image="ghcr.io/skilient/web:$TAG"
+            web_max=2
+          fi
+
+          # Deploy with minReplicas=0 so core/rt/web do not boot and CrashLoopBackOff before
+          # skilprev-load-migrate creates and migrates database `load`.
+          inst_out=$(az deployment group create -g "$RG" -n "load-instance" -f deploy/preview/instance.bicep \
+            --query properties.outputs -o json \
+            -p appName="$APP_NAME" \
+               dbName="$DB_NAME" \
+               webHostname="$WEB_HOST" \
+               realtimeHostname="$RT_HOST" \
+               bindHostnames="$RUN_VITALS_EFFECTIVE" \
+               deployWeb="$RUN_VITALS_EFFECTIVE" \
+               realtimeExternal="$RUN_VITALS_EFFECTIVE" \
+               allowEnvironmentIngress="true" \
+               webImage="$web_image" \
+               serviceImage="ghcr.io/skilient/services:$TAG" \
+               seedImage="ghcr.io/skilient/services:$TAG" \
+               coreMinReplicas="0" \
+               coreMaxReplicas="$CORE_MAX" \
+               coreCpu="$CORE_CPU" \
+               coreMemory="$CORE_MEM" \
+               rtMinReplicas="0" \
+               rtMaxReplicas="$RT_MAX" \
+               rtCpu="$RT_CPU" \
+               rtMemory="$RT_MEM" \
+               webMinReplicas="0" \
+               webMaxReplicas="$web_max" \
+               dbPoolMax="$DB_POOL_MAX" \
+               ghcrUsername="$GHCR_USER" \
+               identitySigningKids="$SIGNING_KIDS")
+
+          echo "CORE_URL=$(jq -r '.coreUrl.value' <<<"$inst_out")" >> "$GITHUB_ENV"
+          echo "REALTIME_URL=$(jq -r '.realtimeUrl.value' <<<"$inst_out")" >> "$GITHUB_ENV"
+
+      - name: Deploy skilprev-load-runner job
+        id: load_job
+        env:
+          GHCR_USER: ${{ vars.PREVIEW_GHCR_USERNAME }}
+          SIGNING_KIDS: ${{ vars.PREVIEW_IDENTITY_SIGNING_KIDS }}
+          LOAD_PROFILE: ${{ inputs.profile }}
+          LOAD_THRESHOLDS: ${{ inputs.thresholds }}
+          LOAD_AUTH_MODE: ${{ inputs.auth_mode }}
+          LOAD_PASSWORD: ${{ secrets.LOAD_PASSWORD }}
+          LOAD_RUN_ID: ${{ needs.plan.outputs.run_id }}
+          LOAD_PEAK_VUS: ${{ needs.plan.outputs.load_peak_vus }}
+          RUNNER_CPU: ${{ needs.plan.outputs.runner_cpu }}
+          RUNNER_MEM: ${{ needs.plan.outputs.runner_memory }}
+          JOB_TIMEOUT: ${{ needs.plan.outputs.job_timeout }}
+        run: |
+          set -euo pipefail
+          out=$(az deployment group create -g "$RG" -n "load-runner" -f deploy/preview/load-job.bicep \
+            --query properties.outputs -o json \
+            -p appName="$APP_NAME" \
+               dbName="$DB_NAME" \
+               loadImage="ghcr.io/skilient/load-runner:$TAG" \
+               ghcrUsername="$GHCR_USER" \
+               identitySigningKids="$SIGNING_KIDS" \
+               coreUrl="$CORE_URL" \
+               realtimeUrl="$REALTIME_URL" \
+               cpu="$RUNNER_CPU" \
+               memory="$RUNNER_MEM" \
+               replicaTimeout="$JOB_TIMEOUT" \
+               loadProfile="$LOAD_PROFILE" \
+               loadThresholds="$LOAD_THRESHOLDS" \
+               loadAuthMode="$LOAD_AUTH_MODE" \
+               loadMode="api" \
+               loadPassword="$LOAD_PASSWORD" \
+               loadRunId="$LOAD_RUN_ID" \
+               loadPeakVus="$LOAD_PEAK_VUS")
+
+          storage_account=$(jq -r '.storageAccountName.value' <<<"$out")
+          results_container=$(jq -r '.resultsContainer.value' <<<"$out")
+          {
+            echo "storage_account=$storage_account"
+            echo "results_container=$results_container"
+          } >> "$GITHUB_OUTPUT"
+          echo "Deployed skilprev-load-runner (storage=$storage_account container=$results_container)"
+
+      - name: Migrate load database (DB_CREATE=1, DB_NAME=load)
+        run: deploy/preview/scripts/run-job.sh "$RG" "$PREFIX-$APP_NAME-migrate" 900
+
+      - name: Scale up skilprev-load-* apps and wait for ready replicas
+        env:
+          RUN_VITALS_EFFECTIVE: ${{ needs.plan.outputs.run_vitals_effective }}
+          CORE_MIN: ${{ needs.plan.outputs.core_min_replicas }}
+          CORE_MAX: ${{ needs.plan.outputs.core_max_replicas }}
+          RT_MIN: ${{ needs.plan.outputs.rt_min_replicas }}
+          RT_MAX: ${{ needs.plan.outputs.rt_max_replicas }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+          az containerapp update -g "$RG" -n "$PREFIX-$APP_NAME-core" \
+            --min-replicas "$CORE_MIN" --max-replicas "$CORE_MAX" -o none
+          az containerapp update -g "$RG" -n "$PREFIX-$APP_NAME-rt" \
+            --min-replicas "$RT_MIN" --max-replicas "$RT_MAX" -o none
+          if [ "$RUN_VITALS_EFFECTIVE" = "true" ]; then
+            az containerapp update -g "$RG" -n "$PREFIX-$APP_NAME-web" \
+              --min-replicas 1 --max-replicas 2 -o none
+          fi
+
+          wait_for_app_ready() {
+            local app="$1" min_rep="$2" max_iters="${3:-36}"
+            local i rev info running_state health_state replicas running_replicas
+            for ((i = 1; i <= max_iters; i++)); do
+              rev=$(az containerapp show -g "$RG" -n "$app" --query properties.latestRevisionName -o tsv)
+              info=$(az containerapp revision show -g "$RG" -n "$app" --revision "$rev" \
+                --query "{running:properties.runningState,health:properties.healthState,replicas:properties.replicas}" -o json)
+              running_state=$(jq -r '.running // "Unknown"' <<<"$info")
+              health_state=$(jq -r '.health // "Unknown"' <<<"$info")
+              replicas=$(jq -r '.replicas // 0' <<<"$info")
+              running_replicas=$(az containerapp replica list -g "$RG" -n "$app" --revision "$rev" \
+                --query "[?properties.runningState=='Running'] | length(@)" -o tsv 2>/dev/null || echo 0)
+              echo "[$i/$max_iters] $app rev=$rev runningState=$running_state healthState=$health_state replicas=$replicas runningReplicas=$running_replicas/$min_rep"
+              if { [ "$running_state" = "Running" ] || [ "$running_state" = "RunningAtMaxScale" ]; } \
+                && [ "$health_state" != "Unhealthy" ] \
+                && [ "${running_replicas:-0}" -ge "$min_rep" ]; then
+                return 0
+              fi
+              sleep 5
+            done
+            echo "::error::$app failed to reach $min_rep ready replica(s) after $((max_iters * 5))s"
+            az containerapp logs show -g "$RG" -n "$app" --tail 30 2>/dev/null || true
+            return 1
+          }
+
+          wait_for_app_ready "$PREFIX-$APP_NAME-core" "$CORE_MIN"
+          wait_for_app_ready "$PREFIX-$APP_NAME-rt" "$RT_MIN"
+          if [ "$RUN_VITALS_EFFECTIVE" = "true" ]; then
+            wait_for_app_ready "$PREFIX-$APP_NAME-web" 1
+            for url in "https://$RT_HOST/readyz" "https://$WEB_HOST/signin"; do
+              ok=0
+              for ((i = 1; i <= 24; i++)); do
+                code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 \
+                  -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" \
+                  -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
+                  "$url" || echo "000")
+                echo "[$i/24] GET $url -> $code"
+                if [ "$code" = "200" ]; then
+                  ok=1
+                  break
+                fi
+                sleep 5
+              done
+              if [ "$ok" -ne 1 ]; then
+                echo "::error::External readiness probe failed for $url (last HTTP $code)"
+                exit 1
+              fi
+            done
+          fi
+
+      - name: Run in-VNet k6 load job
+        id: k6_api
+        env:
+          JOB_TIMEOUT: ${{ needs.plan.outputs.job_timeout }}
+        run: |
+          set +e
+          deploy/preview/scripts/run-job.sh "$RG" "$PREFIX-load-runner" "$JOB_TIMEOUT"
+          rc=$?
+          set -e
+          echo "exit_code=$rc" >> "$GITHUB_OUTPUT"
+          if [ "$rc" -ne 0 ]; then
+            echo "::warning::skilprev-load-runner exited with status $rc (continuing to download artifacts and summarize)"
+          fi
+
+      # Refresh OIDC token after the k6 run (which can exceed the 5-minute OIDC assertion lifetime).
+      - name: Refresh Azure login for Blob download
+        if: always() && steps.load_job.outputs.storage_account != ''
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_PREVIEW_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Download load artifacts from Azure Blob Storage
+        if: always() && steps.load_job.outputs.storage_account != ''
+        env:
+          STORAGE_ACCOUNT: ${{ steps.load_job.outputs.storage_account }}
+          RESULTS_CONTAINER: ${{ steps.load_job.outputs.results_container }}
+          LOAD_RUN_ID: ${{ needs.plan.outputs.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p load-artifacts
+          for file in k6-output.txt k6-summary.json db-report.txt; do
+            if az storage blob download \
+              --auth-mode login \
+              --account-name "$STORAGE_ACCOUNT" \
+              --container-name "$RESULTS_CONTAINER" \
+              --name "${LOAD_RUN_ID}/${file}" \
+              --file "load-artifacts/${file}" \
+              --no-progress -o none; then
+              echo "Downloaded ${RESULTS_CONTAINER}/${LOAD_RUN_ID}/${file}"
+            else
+              echo "::warning::Could not download ${RESULTS_CONTAINER}/${LOAD_RUN_ID}/${file} (verify Storage Blob Data Reader on $STORAGE_ACCOUNT for skilient-preview-deployer)"
+            fi
+          done
+
+      - name: Run external k6 browser Core Web Vitals (Cloudflare Access)
+        id: k6_vitals
+        if: needs.plan.outputs.run_vitals_effective == 'true'
+        env:
+          APP_URL: https://${{ env.WEB_HOST }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          LOAD_PASSWORD: ${{ secrets.LOAD_PASSWORD }}
+          LOAD_PROFILE: ${{ inputs.profile }}
+          LOAD_THRESHOLDS: ${{ inputs.thresholds }}
+          K6_VERSION: "0.57.0"
+          K6_SHA256: "49b1072c29d3682a1ea2ec98df9d17f2bd1cfabb27c1c5e01050766848925c74"
+        run: |
+          set -euo pipefail
+          mkdir -p load-artifacts
+
+          # Install pinned k6 v0.57.0 with sha256 verification.
+          curl -fsSL -o "$RUNNER_TEMP/k6.tgz" \
+            "https://github.com/grafana/k6/releases/download/v${K6_VERSION}/k6-v${K6_VERSION}-linux-amd64.tar.gz"
+          echo "${K6_SHA256}  $RUNNER_TEMP/k6.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/k6.tgz" -C "$RUNNER_TEMP"
+          k6_bin="$RUNNER_TEMP/k6-v${K6_VERSION}-linux-amd64/k6"
+          "$k6_bin" version
+
+          # Locate Chromium on ubuntu-latest (install if absent).
+          chrome_bin="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          if [ -z "$chrome_bin" ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq chromium-browser >/dev/null || sudo apt-get install -y -qq chromium >/dev/null
+            chrome_bin="$(command -v chromium-browser || command -v chromium || command -v google-chrome)"
+          fi
+          echo "Using browser binary: $chrome_bin"
+
+          # Synthesize lightweight deterministic fixtures (zero tokens) matching the seeded `load` DB.
+          OUT="$RUNNER_TEMP/vitals-fixtures.json" node -e '
+            const fs = require("node:fs");
+            import("./apps/web/scripts/load/lib.mjs").then((lib) => {
+              const domain = lib.DEFAULT_LOAD_DOMAIN;
+              const events = Array.from({ length: 20 }, (_, idx) => {
+                const i = idx + 1;
+                const id = lib.eventUuid(i);
+                return {
+                  index: i,
+                  id,
+                  societyIndex: ((i - 1) % 10) + 1,
+                  societyId: lib.societyUuid(((i - 1) % 10) + 1),
+                  sessionId: lib.eventSessionUuid(id, 1),
+                  ticketTypeId: lib.eventTicketTypeUuid(id, 1),
+                  ticket: lib.eventTicketTypeUuid(id, 1),
+                  capacity: i % 10 === 0 ? 25 : 200,
+                };
+              });
+              const students = Array.from({ length: 60 }, (_, idx) => {
+                const i = idx + 1;
+                return {
+                  index: i,
+                  userId: lib.studentUuid(i),
+                  email: lib.studentEmail(i, domain),
+                  username: lib.loadUsername(i),
+                };
+              });
+              const fixtures = { domain, users: 5000, authMode: "signin", students, events, societies: [], officers: [] };
+              fs.writeFileSync(process.env.OUT, JSON.stringify(fixtures, null, 2));
+            }).catch((err) => {
+              console.error(err);
+              process.exit(1);
+            });
+          '
+
+          set +e
+          set -o pipefail
+          K6_BROWSER_ENABLED=true \
+          K6_BROWSER_ARGS=no-sandbox \
+          K6_BROWSER_EXECUTABLE_PATH="$chrome_bin" \
+          LOAD_MODE=vitals \
+          LOAD_AUTH_MODE=signin \
+          LOAD_FIXTURES="$RUNNER_TEMP/vitals-fixtures.json" \
+          "$k6_bin" run \
+            --summary-export=load-artifacts/vitals-summary.json \
+            apps/web/tests/load/journeys.js 2>&1 | tee load-artifacts/vitals-output.txt
+          rc="${PIPESTATUS[0]}"
+          set -e
+          echo "exit_code=$rc" >> "$GITHUB_OUTPUT"
+          if [ "$rc" -ne 0 ]; then
+            echo "::warning::External k6 vitals exited with status $rc (continuing to upload artifacts and summarize)"
+          fi
+
+      - name: Upload GitHub Actions artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: load-test-${{ inputs.profile }}-${{ github.run_id }}
+          path: load-artifacts/
+          if-no-files-found: warn
           retention-days: 30
+
+      - name: Write run summary
+        if: always()
+        env:
+          PROFILE: ${{ inputs.profile }}
+          PEAK_VUS: ${{ needs.plan.outputs.load_peak_vus }}
+          AUTH_MODE: ${{ inputs.auth_mode }}
+          THRESHOLDS: ${{ inputs.thresholds }}
+          PG_SKU: ${{ needs.plan.outputs.pg_sku }}
+          PG_MAX_CONN: ${{ needs.plan.outputs.pg_max_connections }}
+          RUN_ID: ${{ needs.plan.outputs.run_id }}
+          RUNNER_EXIT: ${{ steps.k6_api.outputs.exit_code }}
+          RUN_VITALS_EFFECTIVE: ${{ needs.plan.outputs.run_vitals_effective }}
+          VITALS_SKIP_REASON: ${{ needs.plan.outputs.vitals_skip_reason }}
+          VITALS_EXIT: ${{ steps.k6_vitals.outputs.exit_code }}
+          KEEP_ENV: ${{ inputs.keep_env }}
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const env = process.env;
+          const out = [];
+
+          out.push(`## W15 Azure Load Test — \`${env.PROFILE}\` (${env.PEAK_VUS} VUs)`);
+          out.push("");
+          if (env.KEEP_ENV === "true") {
+            out.push("> [!WARNING]");
+            out.push("> `keep_env=true` was set: teardown was **skipped**. `skilprev-load-*` and `skilprev-pg` (`" + env.PG_SKU + "`, `max_connections=" + env.PG_MAX_CONN + "`) remain running and billing until manually torn down and scaled back to `Standard_B1ms` / `max_connections=100`.");
+            out.push("");
+          }
+
+          const apiStatus = env.RUNNER_EXIT === "0" ? "PASS (exit 0)" : env.RUNNER_EXIT ? `FAIL (exit ${env.RUNNER_EXIT})` : "NOT RUN";
+          let vitalsStatus;
+          if (env.RUN_VITALS_EFFECTIVE !== "true") {
+            vitalsStatus = `SKIPPED (${env.VITALS_SKIP_REASON || "disabled"})`;
+          } else {
+            vitalsStatus = env.VITALS_EXIT === "0" ? "PASS (exit 0)" : env.VITALS_EXIT ? `FAIL (exit ${env.VITALS_EXIT})` : "NOT RUN";
+          }
+
+          out.push("| Setting | Value |");
+          out.push("| --- | --- |");
+          out.push(`| Run ID | \`${env.RUN_ID}\` |`);
+          out.push(`| Profile / Peak VUs | \`${env.PROFILE}\` / ${env.PEAK_VUS} |`);
+          out.push(`| Auth mode / Thresholds | \`${env.AUTH_MODE}\` / \`${env.THRESHOLDS}\` |`);
+          out.push(`| Temporary Postgres size | \`${env.PG_SKU}\` (\`max_connections=${env.PG_MAX_CONN}\`) |`);
+          out.push(`| In-VNet API run | **${apiStatus}** |`);
+          out.push(`| External browser vitals | **${vitalsStatus}** |`);
+          out.push("");
+
+          const fmt = (v, unit = "ms") => {
+            if (typeof v !== "number" || !Number.isFinite(v)) return "—";
+            if (unit === "pct") return `${(v * 100).toFixed(3)}%`;
+            if (unit === "raw") return v.toFixed(3);
+            if (unit === "int") return String(Math.round(v));
+            return `${v.toFixed(1)} ms`;
+          };
+
+          const renderMetrics = (title, filePath, specs) => {
+            if (!fs.existsSync(filePath)) return;
+            let data;
+            try { data = JSON.parse(fs.readFileSync(filePath, "utf8")); } catch { return; }
+            const metrics = data.metrics || {};
+            const rows = [];
+            for (const [key, label, mode] of specs) {
+              const m = metrics[key];
+              if (!m) continue;
+              const vals = m.values || m;
+              const th = m.thresholds
+                ? Object.entries(m.thresholds).map(([expr, res]) => `${res.ok ? "PASS" : "FAIL"} (\`${expr}\`)`).join(", ")
+                : "—";
+              if (mode === "rate") {
+                rows.push(`| \`${key}\` | ${label} | ${fmt(vals.rate ?? vals.value, "pct")} | — | ${th} |`);
+              } else if (mode === "count") {
+                rows.push(`| \`${key}\` | ${label} | ${fmt(vals.count ?? vals.value ?? 0, "int")} | — | ${th} |`);
+              } else if (mode === "cls") {
+                rows.push(`| \`${key}\` | ${label} | ${fmt(vals["p(75)"], "raw")} | ${fmt(vals["p(95)"], "raw")} | ${th} |`);
+              } else {
+                rows.push(`| \`${key}\` | ${label} | ${fmt(vals["p(75)"])} | ${fmt(vals["p(95)"])} | ${th} |`);
+              }
+            }
+            if (rows.length > 0) {
+              out.push(`### ${title}`);
+              out.push("");
+              out.push("| Metric | Description | p75 / Value | p95 | Thresholds |");
+              out.push("| --- | --- | ---: | ---: | --- |");
+              out.push(...rows);
+              out.push("");
+            }
+          };
+
+          renderMetrics("In-VNet k6 API Metrics", "load-artifacts/k6-summary.json", [
+            ["http_req_failed", "HTTP error rate", "rate"],
+            ["checks", "Check pass rate", "rate"],
+            ["page_data", "Page RPC bundle", "trend"],
+            ["feed_first_page", "Feed first page", "trend"],
+            ["feed_next_page", "Feed next page", "trend"],
+            ["survey_saved", "Survey answer save", "trend"],
+            ["chat_delivered", "Chat realtime delivery", "trend"],
+            ["search_results", "Search RPCs", "trend"],
+            ["badge_update", "Notification badge update", "trend"],
+            ["openings_ready", "Openings load", "trend"],
+            ["record_ready", "My Record load", "trend"],
+            ["event_registered", "Event registration", "trend"],
+            ["event_checked_in", "Event check-in scan", "trend"],
+            ["oversold", "Oversold events", "count"],
+            ["double_checkin", "Double check-ins", "count"],
+          ]);
+
+          renderMetrics("External Browser Core Web Vitals", "load-artifacts/vitals-summary.json", [
+            ["browser_web_vital_ttfb", "Browser TTFB", "trend"],
+            ["browser_web_vital_lcp", "LCP (mobile throttled)", "trend"],
+            ["browser_web_vital_inp", "INP (mobile throttled)", "trend"],
+            ["browser_web_vital_cls", "CLS (mobile throttled)", "cls"],
+            ["pdf_ready", "Record transcript PDF", "trend"],
+          ]);
+
+          if (fs.existsSync("load-artifacts/db-report.txt")) {
+            const report = fs.readFileSync("load-artifacts/db-report.txt", "utf8");
+            const vcpuMatch = report.match(/^\s*([\d.]+)\s*\|\s*([\d.]+)\s*\|\s*([\d.]+)\s*\|\s*([\d.]+)\s*\|\s*0\.008\s*\|\s*(PASS|FAIL|INVALID_PARAMS)\s*$/m);
+            const connMatch = report.match(/^\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*([\d.]+)\s*\|\s*(OK|WARN.*)\s*$/m);
+            out.push("### Postgres Capacity Verdict (`db-report.sql`)");
+            out.push("");
+            if (vcpuMatch) {
+              out.push(`- **DB vCPU / online user:** \`${vcpuMatch[4]}\` (target \`<= 0.008\`) → **${vcpuMatch[5]}** (svc_total_exec_ms=${vcpuMatch[1]}, run_duration_ms=${vcpuMatch[2]}, peak_vus=${vcpuMatch[3]})`);
+            } else {
+              out.push("- See `db-report.txt` in the workflow artifacts for the full `pg_stat_statements` breakdown.");
+            }
+            if (connMatch) {
+              out.push(`- **Connections at report time:** ${connMatch[1]} / ${connMatch[5]} (${connMatch[6]}%, status **${connMatch[7].trim()}**)`);
+            }
+            out.push("");
+          }
+
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, out.join("\n") + "\n");
+          NODE
+
+      - name: Enforce pass/fail gate
+        env:
+          RUNNER_EXIT: ${{ steps.k6_api.outputs.exit_code }}
+          RUN_VITALS_EFFECTIVE: ${{ needs.plan.outputs.run_vitals_effective }}
+          VITALS_EXIT: ${{ steps.k6_vitals.outputs.exit_code }}
+        run: |
+          set -euo pipefail
+          if [ "${RUNNER_EXIT:-1}" != "0" ]; then
+            echo "::error::In-VNet k6 load test failed (exit=${RUNNER_EXIT:-unset})"
+            exit 1
+          fi
+          if [ "$RUN_VITALS_EFFECTIVE" = "true" ] && [ "${VITALS_EXIT:-1}" != "0" ]; then
+            echo "::error::External k6 vitals run failed (exit=${VITALS_EXIT:-unset})"
+            exit 1
+          fi
+
+  teardown:
+    name: Teardown & scale skilprev-pg back to B1ms
+    needs: [plan, build, run]
+    # Runs even on cancellation or mid-run failure whenever `run` was reached and keep_env != true.
+    if: always() && needs.plan.result == 'success' && needs.run.result != 'skipped' && inputs.keep_env != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sign in to Azure (preview deployer OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_PREVIEW_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Delete skilprev-load-* Container Apps
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          for app in $(az containerapp list -g "$RG" --query "[?starts_with(name, '$PREFIX-$APP_NAME-')].name" -o tsv); do
+            az containerapp delete -g "$RG" -n "$app" --yes -o none && echo "deleted containerapp $app"
+          done
+          # Confirm zero skilprev-load-* apps remain before DROP DATABASE so no live replicas reconnect.
+          for ((i = 1; i <= 12; i++)); do
+            remaining=$(az containerapp list -g "$RG" --query "[?starts_with(name, '$PREFIX-$APP_NAME-')].name" -o tsv)
+            if [ -z "$remaining" ]; then
+              break
+            fi
+            echo "[$i/12] Waiting for container apps to finish deleting: $remaining"
+            sleep 5
+          done
+
+      - name: Drop load database
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          if ! az containerapp job show -g "$RG" -n "$PREFIX-$APP_NAME-dropdb" -o none 2>/dev/null; then
+            echo "No $PREFIX-$APP_NAME-dropdb job found; skipping DB drop"
+            exit 0
+          fi
+          wait_for_pg_ready() {
+            local max_iters="${1:-60}"
+            local i state
+            for ((i = 1; i <= max_iters; i++)); do
+              state=$(az postgres flexible-server show -g "$RG" -n "$PG_SERVER" --query state -o tsv)
+              echo "[$i/$max_iters] $PG_SERVER state=$state"
+              case "$state" in
+                Ready)
+                  return 0
+                  ;;
+                Stopped)
+                  echo "Starting $PG_SERVER (state=Stopped)..."
+                  az postgres flexible-server start -g "$RG" -n "$PG_SERVER" -o none
+                  ;;
+                Updating|Restarting|Starting|Stopping)
+                  sleep 10
+                  ;;
+                *)
+                  echo "::warning::Unexpected $PG_SERVER state '$state'; continuing to poll..."
+                  sleep 10
+                  ;;
+              esac
+            done
+            state=$(az postgres flexible-server show -g "$RG" -n "$PG_SERVER" --query state -o tsv || echo "unknown")
+            echo "::error::Timed out waiting for $PG_SERVER to reach Ready after $((max_iters * 10))s (last state: $state)"
+            return 1
+          }
+
+          wait_for_pg_ready
+          deploy/preview/scripts/run-job.sh "$RG" "$PREFIX-$APP_NAME-dropdb" 600
+
+      - name: Delete skilprev-load-* Container App Jobs
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          for job in $(az containerapp job list -g "$RG" --query "[?starts_with(name, '$PREFIX-$APP_NAME-')].name" -o tsv); do
+            az containerapp job delete -g "$RG" -n "$job" --yes -o none && echo "deleted job $job"
+          done
+
+      - name: Refresh Azure login for Cloudflare DNS cleanup
+        if: always() && needs.plan.outputs.run_vitals_effective == 'true'
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_PREVIEW_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Delete temporary Cloudflare DNS records
+        if: always() && needs.plan.outputs.run_vitals_effective == 'true'
+        continue-on-error: true
+        env:
+          CF_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID }}
+          PREVIEW_KEY_VAULT: ${{ vars.PREVIEW_KEY_VAULT }}
+        run: |
+          set -euo pipefail
+          CF_API_TOKEN=$(az keyvault secret show --vault-name "$PREVIEW_KEY_VAULT" -n cloudflare-dns-token --query value -o tsv)
+          echo "::add-mask::$CF_API_TOKEN"
+          api="https://api.cloudflare.com/client/v4/zones/$CF_ZONE_ID/dns_records"
+
+          drop_record() {
+            local type="$1" name="$2"
+            if ! [[ "$name" =~ ^(asuid\.)?load(-rt)?\.skilient\.com$ ]]; then
+              echo "::error::Refusing to delete non-load DNS record: $name"
+              exit 1
+            fi
+            local id
+            id=$(curl -fsS -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" \
+              "$api?type=$type&name=$name" | jq -r '.result[0].id // empty')
+            if [ -n "$id" ]; then
+              curl -fsS -X DELETE -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" \
+                "$api/$id" >/dev/null && echo "dns $type $name deleted"
+            fi
+          }
+
+          drop_record CNAME "$WEB_HOST"
+          drop_record TXT   "asuid.$WEB_HOST"
+          drop_record CNAME "$RT_HOST"
+          drop_record TXT   "asuid.$RT_HOST"
+
+      - name: Prune temporary load-<sha> GHCR images (best-effort)
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          org="Skilient"
+          for pkg in services load-runner web; do
+            versions=$(gh api --paginate "/orgs/$org/packages/container/$pkg/versions" 2>/dev/null || echo '[]')
+            ids=$(jq -r --arg tag "$TAG" \
+              '.[] | select((.metadata.container.tags | length) > 0 and all(.metadata.container.tags[]; . == $tag)) | .id' \
+              <<<"$versions")
+            for id in $ids; do
+              gh api -X DELETE "/orgs/$org/packages/container/$pkg/versions/$id" >/dev/null \
+                && echo "deleted ghcr.io/skilient/$pkg ($TAG, id=$id)"
+            done
+          done
+
+      # CRITICAL COST SAFETY: Always runs even if earlier teardown steps failed.
+      - name: Refresh Azure login for Postgres scale-back
+        if: always()
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_PREVIEW_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Scale skilprev-pg back down to Standard_B1ms & max_connections=100
+        if: always()
+        run: |
+          set -euo pipefail
+          wait_for_pg_ready() {
+            local max_iters="${1:-60}"
+            local i state
+            for ((i = 1; i <= max_iters; i++)); do
+              state=$(az postgres flexible-server show -g "$RG" -n "$PG_SERVER" --query state -o tsv)
+              echo "[$i/$max_iters] $PG_SERVER state=$state"
+              case "$state" in
+                Ready)
+                  return 0
+                  ;;
+                Stopped)
+                  echo "Starting $PG_SERVER (state=Stopped)..."
+                  az postgres flexible-server start -g "$RG" -n "$PG_SERVER" -o none
+                  ;;
+                Updating|Restarting|Starting|Stopping)
+                  sleep 10
+                  ;;
+                *)
+                  echo "::warning::Unexpected $PG_SERVER state '$state'; continuing to poll..."
+                  sleep 10
+                  ;;
+              esac
+            done
+            state=$(az postgres flexible-server show -g "$RG" -n "$PG_SERVER" --query state -o tsv || echo "unknown")
+            echo "::error::Timed out waiting for $PG_SERVER to reach Ready after $((max_iters * 10))s (last state: $state)"
+            return 1
+          }
+
+          # Wait out any in-flight scale/restart before reading current SKU or applying scale-back.
+          state=$(az postgres flexible-server show -g "$RG" -n "$PG_SERVER" --query state -o tsv)
+          if [ "$state" != "Ready" ] && [ "$state" != "Stopped" ]; then
+            wait_for_pg_ready
+            state=$(az postgres flexible-server show -g "$RG" -n "$PG_SERVER" --query state -o tsv)
+          fi
+
+          cur_sku=$(az postgres flexible-server show -g "$RG" -n "$PG_SERVER" --query sku.name -o tsv)
+          cur_tier=$(az postgres flexible-server show -g "$RG" -n "$PG_SERVER" --query sku.tier -o tsv)
+          cur_max_conn=$(az postgres flexible-server parameter show -g "$RG" -n "$PG_SERVER" --name max_connections --query value -o tsv || echo "unknown")
+          echo "Teardown check $PG_SERVER: state=$state sku=$cur_sku tier=$cur_tier max_connections=$cur_max_conn"
+
+          need_sku=0
+          need_conn=0
+          if [ "$cur_sku" != "Standard_B1ms" ] || [ "$cur_tier" != "Burstable" ]; then
+            need_sku=1
+          fi
+          if [ "$cur_max_conn" != "100" ]; then
+            need_conn=1
+          fi
+
+          if [ "$need_sku" -eq 1 ] || [ "$need_conn" -eq 1 ]; then
+            wait_for_pg_ready
+
+            # Reset max_connections=100 FIRST so downgrading to B1ms (2 GiB RAM) is never rejected.
+            if [ "$need_conn" -eq 1 ]; then
+              echo "Resetting max_connections=100 on $PG_SERVER..."
+              az postgres flexible-server parameter set -g "$RG" -n "$PG_SERVER" \
+                --name max_connections --value "100" -o none
+            fi
+
+            if [ "$need_sku" -eq 1 ]; then
+              echo "Scaling $PG_SERVER back down to Standard_B1ms (Burstable)..."
+              az postgres flexible-server update -g "$RG" -n "$PG_SERVER" \
+                --sku-name "Standard_B1ms" --tier "Burstable" --yes -o none
+              wait_for_pg_ready
+            elif [ "$need_conn" -eq 1 ]; then
+              echo "Restarting $PG_SERVER so max_connections=100 takes effect..."
+              az postgres flexible-server restart -g "$RG" -n "$PG_SERVER" -o none
+              wait_for_pg_ready
+            fi
+          fi
+
+          # Hard post-check: fail loudly if skilprev-pg is not back on Standard_B1ms / Burstable / 100.
+          final_sku=$(az postgres flexible-server show -g "$RG" -n "$PG_SERVER" --query sku.name -o tsv)
+          final_tier=$(az postgres flexible-server show -g "$RG" -n "$PG_SERVER" --query sku.tier -o tsv)
+          final_conn=$(az postgres flexible-server parameter show -g "$RG" -n "$PG_SERVER" --name max_connections --query value -o tsv)
+          if [ "$final_sku" != "Standard_B1ms" ] || [ "$final_tier" != "Burstable" ] || [ "$final_conn" != "100" ]; then
+            echo "::error::COST ALERT: $PG_SERVER did not return to Standard_B1ms/Burstable/100 (got sku=$final_sku tier=$final_tier max_connections=$final_conn). Scale it down manually immediately!"
+            exit 1
+          fi
+
+          {
+            echo "### Teardown"
+            echo "- Dropped database \`$DB_NAME\` and deleted \`$PREFIX-$APP_NAME-*\` apps & jobs."
+            echo "- Verified \`$PG_SERVER\` is back on \`Standard_B1ms\` (\`Burstable\`, \`max_connections=100\`)."
+          } >> "$GITHUB_STEP_SUMMARY"

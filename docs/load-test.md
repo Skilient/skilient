@@ -1,128 +1,87 @@
-# Load test
+# Load test (W15 — Azure Container Apps)
 
-PRD 10 "Load test before launch": a k6 script replaying a busy-hour mix at **300 concurrent users for 30 minutes**,
-with every target met and **no errors above 0.1%**. Phase 13; decisions.md "Phase 13 finish" (2026-11-04).
+PRD 10 "Load test before launch" and W15 performance verification: a k6 load suite replaying Skilient's busy-hour student mix over **ConnectRPC** and **native WebSocket realtime** inside Azure (`skilient-preview-rg`), plus an optional external browser Core Web Vitals pass through Cloudflare Access.
+
+> **Never run load tests locally** (dev machines cannot represent UAE North Azure Container Apps + Postgres Flexible Server capacity, and high-VU k6 runs exhaust local RAM).
+> **Never target production** (`skilient-rg`, `skilient.com`, `skilient` DB). All load infrastructure runs strictly inside `skilient-preview-rg` against the ephemeral `load` database using `skilient-preview-deployer` OIDC credentials.
 
 | Piece | Where |
 | --- | --- |
-| Journeys and thresholds | `tests/load/journeys.js`, `tests/load/lib/thresholds.js` |
-| Load data | `scripts/load/seed.mjs` (helpers `scripts/load/lib.mjs`, unit test `tests/unit/load-test.test.ts`) |
-| Database report | `scripts/load/db-report.sql` (`pg_stat_statements`) |
-| Workflow | `.github/workflows/load-test.yml` (manual) |
+| Workflow (manual dispatch + guaranteed teardown) | `.github/workflows/load-test.yml` |
+| Preview instance Bicep (scalable core/rt/web + `DB_POOL_MAX`) | `deploy/preview/instance.bicep` |
+| In-VNet load-runner Container Apps job + `load-results` container | `deploy/preview/load-job.bicep` |
+| Runner image, entrypoint, Managed Identity Blob uploader | `tools/load/Dockerfile`, `tools/load/entrypoint.sh`, `tools/load/upload-results.mjs` |
+| Direct-Postgres multi-schema seeder + helpers + unit tests | `apps/web/scripts/load/seed.mjs`, `apps/web/scripts/load/lib.mjs`, `apps/web/tests/unit/load-test.test.ts` |
+| k6 ConnectRPC + realtime journeys & thresholds | `apps/web/tests/load/journeys.js`, `apps/web/tests/load/lib/` |
+| Postgres capacity report (`pg_stat_statements` + vCPU/online user) | `apps/web/scripts/load/db-report.sql` |
 
-## The mix (300 students, 5-minute ramp, 30 minutes steady)
+## Architecture
 
-The student-first scope (portals off): no recruiter or job-fair traffic. Event day replaces the job-fair queue as
-the busy moment with a queue, because it is the one with a race for seats.
+1. **In-VNet API + Realtime load (`LOAD_MODE=api`):**
+   - Runs as an Azure Container Apps manual job (`skilprev-load-runner`) inside `skilprev-env`'s VNet (`uaenorth`), hitting `skilprev-load-core` and `skilprev-load-rt` directly over internal Container Apps ingress (`*.internal.<env-domain>`).
+   - The runner image (`tools/load/Dockerfile`) bundles Node 22, `psql`, pinned `k6 v0.57.0` (verified by SHA-256), the seeder, and the k6 suite.
+   - `tools/load/entrypoint.sh` refuses to start unless `SKILIENT_ENV=preview` and `DB_NAME=load` (never `main`, `pr_*`, or `skilient`).
+   - Execution order inside `skilprev-load-runner`:
+     1. Seed 5,000 synthetic students, 10 societies, 120 events, 20,000 posts, 300 ventures, 120 project ideas, DM pairs, and sealed Record entries directly into Postgres (`SET LOCAL ROLE svc_<schema>` per schema so default-deny forced RLS is respected) → `/tmp/fixtures.json`.
+     2. Reset `pg_stat_statements`.
+     3. Run `k6 run --summary-export=/tmp/k6-summary.json apps/web/tests/load/journeys.js` (capturing k6's exit code without skipping reporting or upload).
+     4. Run `apps/web/scripts/load/db-report.sql` with exact `run_duration_ms` and observed `peak_vus` → `/tmp/db-report.txt`.
+     5. Upload `k6-output.txt`, `k6-summary.json`, and `db-report.txt` to private Azure Blob container `load-results/<run-id>/` using `skilprev-jobs-id` Managed Identity (`allowSharedKeyAccess: false`).
+     6. Exit with k6's exit code.
+2. **Optional external browser Core Web Vitals (`LOAD_MODE=vitals`):**
+   - Runs on GitHub Actions `ubuntu-latest` with pinned `k6 v0.57.0` + Chromium (`K6_BROWSER_ENABLED=true`) against `https://load.skilient.com` (proxied through Cloudflare with a Cloudflare Access Service Token via `CF-Access-Client-Id` / `CF-Access-Client-Secret`).
+   - Only runs when `run_vitals=true` **and** both `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET` secrets are configured. Otherwise the workflow skips building `web`, skips DNS creation, keeps `skilprev-load-rt` internal, logs the skip reason in the job summary, and succeeds cleanly.
 
-| Scenario | VUs | What one iteration does |
+## Profiles & temporary sizing matrix
+
+`skilprev-pg` normally rests at `Standard_B1ms` (`Burstable`, `max_connections=100`). For larger profiles, `.github/workflows/load-test.yml` scales `skilprev-pg` up before deploying `skilprev-load-*`, and its **`if: always()` teardown job** scales it back down to `Standard_B1ms` and `max_connections=100` even if the run fails or is cancelled.
+
+Each `core` replica hosts **13 services** (`packages/host/src/boot.ts`) plus 1 revocation listener (`<= 14 * dbPoolMax` connections worst case); each `rt` replica hosts `realtime` plus 1 revocation listener (`<= 2 * dbPoolMax`). Every profile keeps worst-case app connections safely below usable `max_connections` (reserving ~15 Azure superuser slots + 8 seeder connections):
+
+| Profile | Peak VUs | `skilprev-pg` SKU (Tier) | `max_connections` | `core` replicas (CPU / Mem) | `rt` replicas (CPU / Mem) | `DB_POOL_MAX` | Worst-case conns | Runner CPU / Mem |
+| --- | ---: | --- | ---: | --- | --- | ---: | ---: | --- |
+| `smoke` | 10 | `Standard_B1ms` (Burstable) | 100 | 1–1 (`0.5` / `1Gi`) | 1–1 (`0.25` / `0.5Gi`) | 2 | 32 | `0.5` / `1Gi` |
+| `beta` | 30 | `Standard_B1ms` (Burstable) | 100 | 1–2 (`0.5` / `1Gi`) | 1–1 (`0.25` / `0.5Gi`) | 2 | 60 | `1.0` / `2Gi` |
+| `launch` | 100 | `Standard_B2ms` (Burstable) | 250 | 2–4 (`1.0` / `2Gi`) | 1–2 (`0.5` / `1Gi`) | 3 | 180 | `1.5` / `3Gi` |
+| `busy` | 300 | `Standard_D2ds_v4` (GeneralPurpose) | 360 | 3–6 (`1.0` / `2Gi`) | 2–3 (`0.5` / `1Gi`) | 3 | 270 | `2.0` / `4Gi` |
+| `stress-1k` | 1,000 | `Standard_D4ds_v4` (GeneralPurpose) | 600 | 6–10 (`1.0` / `2Gi`) | 3–4 (`0.5` / `1Gi`) | 3 | 444 | `4.0` / `8Gi` |
+
+## Auth modes & thresholds
+
+- **`auth_mode=preminted` (default):** `seed.mjs` pre-mints 2-hour Ed25519 user access tokens using the preview Key Vault's active `identity-signing-key-<kid>` so high-VU runs test application, realtime, and Postgres throughput without turning into an Argon2id login flood. A small (~2%) real `SignIn` slice still exercises live Argon2id password verification + token issuance.
+- **`auth_mode=signin`:** Every VU performs a real `IdentityService/SignIn` with `LOAD_PASSWORD` (Argon2id) to stress authentication capacity directly.
+- **`thresholds=prd` (default):** Enforces PRD 10 launch gates (error rate < 0.1%, checks > 99.9%, feed first page p75 < 1.5 s, feed next page p75 < 400 ms, survey saved p75 < 500 ms, chat delivered p95 < 1 s, search p95 < 300 ms, badge update p75 < 2 s, event register & check-in p75 < 500 ms, zero oversold events, zero double check-ins, plus mobile-throttled LCP/INP/CLS and transcript PDF p95 < 10 s when vitals run).
+- **`thresholds=strict`:** Tighter internal latency targets for regression hunting and headroom verification.
+- **Database capacity report (`db-report.sql`):** Groups `pg_stat_statements` by `svc_*` role, flags queries breaching budgets (feed > 120 ms mean, reads > 50 ms mean, any query > 100 ms approx p95), checks connection utilization (< 80% of `max_connections`), and computes **DB vCPU per online user** (`sum(total_exec_time_ms) / (run_duration_ms * peak_vus)`, target `<= 0.008`).
+
+## Running a load test
+
+Prerequisites are tracked in [`docs/azure/setup-checklist.md`](azure/setup-checklist.md) (Section 10, "Load testing (W15)").
+
+1. Open GitHub → **Actions → Load test → Run workflow**.
+2. Set **`confirm`** to exactly: `load the preview environment`
+3. Choose:
+   - **`profile`**: start with `smoke`, then progress through `beta` → `launch` → `busy` → `stress-1k`.
+   - **`thresholds`**: `prd` (default) or `strict`.
+   - **`auth_mode`**: `preminted` (default) or `signin`.
+   - **`run_vitals`**: `true` (default; auto-skips cleanly if Cloudflare Access Service Token secrets are not set) or `false` for API-only runs.
+   - **`keep_env`**: leave `false` (default) so teardown always runs. Only set `true` when actively debugging a failed run — and scale `skilprev-pg` back to `Standard_B1ms` (`max_connections=100`) immediately afterward!
+4. Inspect the Markdown summary table on the workflow run page and download the `load-test-<profile>-<run_id>` artifact (`k6-output.txt`, `k6-summary.json`, `db-report.txt`, and `vitals-output.txt` / `vitals-summary.json` when vitals ran). A copy of the in-VNet artifacts is also retained in `skilprevst*` under `load-results/<run_id>/`.
+
+## Guaranteed teardown & cost safety
+
+The workflow uses concurrency group `load-test-preview` (`cancel-in-progress: false`) so two runs never fight over `skilprev-pg`. Unless `keep_env=true`, the `teardown` job runs with `if: always()` (even on failure or cancellation) and:
+
+1. Runs `skilprev-load-dropdb` to drop the `load` database cleanly.
+2. Deletes every `skilprev-load-*` Container App and Job.
+3. Deletes temporary `load.skilient.com` / `load-rt.skilient.com` Cloudflare DNS records (if created for vitals).
+4. Prunes temporary `load-<sha>` GHCR image tags (best-effort).
+5. Resets `max_connections=100` first (so B1ms's RAM limit never rejects the downgrade), scales `skilprev-pg` back down to `Standard_B1ms` (`Burstable`), and fails loudly with a `COST ALERT` error if the final verification query does not confirm `Standard_B1ms / Burstable / 100`.
+
+## Historical runs
+
+| Date | Environment & Run | Outcome |
 | --- | --- | --- |
-| browse | 155 | `/feed`, two "load more" pages (`feed_page` + `post_cards`), views and up to two survey answers per page, `/openings`, an Openings category, `/me/record`, sometimes `/notifications` |
-| social | 60 | the DM page, three messages to a friend timed until the friend's Realtime subscription has them, a comment on the friend's post timed until the friend's notification event and `nav_badges()` |
-| search | 40 | `/explore`, then `search_people`, `search_ventures`, `search_chats` |
-| events | 45 | an event page, `register_event` (one event in ten has 25 seats, so registrations race for the last seat and spill to the waitlist), the ticket page and `event_ticket`, then an officer's `check_in_scan`; one scan in ten is repeated and must not be green |
-| vitals | 2 | a real browser on Lighthouse's mobile profile (150 ms RTT, 1.6 Mbps, 4x CPU) through Vercel: `/feed`, `/openings`, `/me/record` (and its transcript PDF, the same Chromium path as the CV) and an event, with one keyboard interaction each |
-
-**Pages without Vercel (2026-11-05).** On Vercel Hobby the platform's DDoS mitigation challenges every
-non-browser request from one address, and only Pro can bypass it, so the 298 API users never request a page
-from Vercel. For each page they replay its database work straight against Supabase, as measured on the
-local stack: the proxy's `getUser()` and `my_gate_state()`, then in parallel the layout's `getUser()`,
-`my_restriction()`, `tour_state()`, `touch_activity()` and profile, and the page's own reads
-(`page()` in `tests/load/lib/api.js`). That loads the database, Auth and PostgREST as 300 students would;
-Vercel's rendering is measured by the two browsers only. Once the project is on Pro, a run through Vercel
-with a System Bypass for the runner's address covers the rest.
-
-Think times are 2–12 seconds between steps, so the mix is people reading, not a request flood.
-
-## Targets (thresholds)
-
-The run fails if any threshold misses. PRD 10 measures at p75 unless a row says p95.
-
-| PRD 10 target | k6 metric | Threshold |
-| --- | --- | --- |
-| Errors ≤ 0.1% | `http_req_failed`, `checks` | rate < 0.001, > 0.999 |
-| TTFB from Pakistan ≤ 600 ms | `page_data` (each page's database work from the runner; the browsers' TTFB is `browser_web_vital_ttfb`) | p75 < 600 ms |
-| Feed first page visible ≤ 1.5 s | `feed_first_page` (the `/feed` database work and its first cards) | p75 < 1.5 s |
-| Next feed page ≤ 400 ms | `feed_next_page` (`feed_page` + `post_cards`) | p75 < 400 ms |
-| Survey saved ≤ 500 ms | `survey_saved` (`answer_survey`) | p75 < 500 ms |
-| Chat delivered ≤ 1 s p95 | `chat_delivered` (send until the recipient's Realtime event) | p95 < 1 s |
-| Search ≤ 300 ms p95 | `search_results` | p95 < 300 ms |
-| Badge update ≤ 2 s | `badge_update` (comment until the author's event and `nav_badges()`) | p75 < 2 s |
-| CV PDF ≤ 10 s p95 | `pdf_ready` (Record transcript, from the browsers) | p95 < 10 s |
-| LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1 | `browser_web_vital_lcp/inp/cls` | p75 |
-| *Derived:* Openings and My Record first view | `openings_ready`, `record_ready` | p75 < 1.5 s (the feed's budget) |
-| *Derived:* register and check in | `event_registered`, `event_checked_in` | p75 < 500 ms (the survey's save budget) |
-| *Correctness:* no oversold event, no double check-in | `oversold` (teardown reads every event's stats), `double_checkin` | count == 0 |
-
-Measured elsewhere, not by this run:
-
-- **`feed_page` ≤ 150 ms and other reads ≤ 50 ms in the database; anything over 100 ms p95 gets a ticket:**
-  `scripts/load/db-report.sql` after the run (the workflow resets `pg_stat_statements` first and prints the report).
-- **At most 3 database round trips per page:** a code rule, checked in review.
-- **First GitHub skills ≤ 5 min for 90%:** the GitHub worker against GitHub's API (`/ops/metrics`, `pnpm test:worker`).
-- **Real-user LCP and INP:** Vercel Speed Insights and the `web_vitals` alert (`docs/alerts.md`).
-
-## Running it
-
-Accounts and secrets (`docs/archive/supabase-era/setup-checklist.md` Phase 13, "Load test"): the scratch project's ref and database
-password (shared with the restore drill), `LOAD_PASSWORD`, `LOAD_APP_URL` (a Vercel deployment whose environment
-points at the scratch project, region `bom1`), and a Grafana Cloud k6 token and project id.
-
-On the scratch project, before the first run:
-
-1. **Raise the Auth rate limit** for sign-ins (Authentication → Rate Limits) to at least 1,000 per 5 minutes:
-   every virtual user signs in once from the same few IPs. Scratch only; production keeps its limits.
-2. **Turn captcha off** for Auth (the k6 users sign in with the password grant).
-3. Check that `pg_stat_statements` is enabled (it is by default).
-
-Then Actions → **Load test** → Run workflow, `confirm` = `load the scratch project`:
-
-- `step: seed-and-run`, `profile: full`, `where: cloud` is the launch run. Seeding 5,000 students takes about
-  10–15 minutes the first time and seconds after (it is idempotent).
-- `profile: smoke` runs a few users for 2 minutes, to check the setup before the full run.
-- `where: github` runs from GitHub's runner in the US: fine for checking that the journeys work, but every
-  timing carries about 250 ms of round trip, so it doesn't count against PRD 10.
-
-The seeder refuses every project but the local stack and the one named in `LOAD_CONFIRM_SCRATCH`, and never the
-production ref. A restore drill needs an empty scratch project, so seed after a drill, not before.
-
-Locally (the smoke run this phase used):
-
-```bash
-node --no-warnings scripts/load/seed.mjs   # SUPABASE_URL, SUPABASE_SECRET_KEY, DATABASE_URL, LOAD_PASSWORD, LOAD_USERS=60 …
-k6 run -e LOAD_SCALE=0.01 -e LOAD_RAMP=10s -e LOAD_HOLD=1m -e SUPABASE_URL=… -e SUPABASE_PUBLISHABLE_KEY=… -e APP_URL=http://127.0.0.1:3100 -e LOAD_PASSWORD=… tests/load/journeys.js
-```
-
-## What the data looks like
-
-5,000 students at one university (the busiest case: every feed, search and leaderboard read covers the whole
-population), about 14 friends each, 30 days of posts (20,000) and comments, a DM thread per k6 chat pair,
-300 ventures, 10 verified societies with two officers each, 120 event-day events (starting 90 minutes after the
-seed, so check-in is open; a re-run moves them and clears the last run's registrations), and past events whose
-attendees hold sealed Record entries: the first 1,000 students (the accounts k6 signs in as) hold about two each. The
-Record step tops up anyone in that range without an entry, so a re-run or a larger `LOAD_USERS` never leaves the
-k6 accounts with empty ledgers, and it seals with eight drainers at once.
-
-## Results
-
-| Date | Run | Result |
-| --- | --- | --- |
-| 2026-11-04 | Local smoke: 7 VUs plus 1 browser for 1 minute, local stack and a production build on one 4-core container | Every journey and check passes (0 failed requests). p75: page TTFB 81 ms, feed first page 650 ms, next page 33 ms, survey 6 ms, register 27 ms, check-in 15 ms; p95: chat delivered 471 ms, search 30 ms, PDF 1.4 s; badge p75 238 ms; LCP p75 739 ms, CLS 0; no oversell, no double check-in. **INP p75 700 ms missed** (3 samples). |
-| 2026-11-05 | Smoke runs #5–#9 on the scratch project (Nano), 9 VUs from the self-hosted runner | Found and fixed: the proxy signed students out when the gate check failed under load (now a 503 that keeps the session); scheduled jobs used about 560 s of database time an hour (one `wake-workers` job, `feed-stage` only on changed posts); the first feed page cost 2.5–3.5 s in the database (two-step ranking, one exploration query). Vercel Hobby's DDoS mitigation blocks non-browser traffic from one address, so pages now replay their database work against Supabase. **Run #9: Nano runs out of memory at 9 users.** Swap about 550 MB on about 430 MB of RAM, memory commitment 1.87 GB ("severe"), 85% IOwait; every call 50–100 times slower than on the local stack (`my_gate_state` 236 ms mean, page work p75 7.7 s). Not a code limit: the next run needs a larger compute size. |
-| | Full run (300 VUs, 30 minutes) | Not run yet: waits on the compute size. The build-plan box stays open until it passes. |
-
-**The smoke INP miss.** The slowest interaction is opening the ⌘K menu (`components/ui/command-menu.tsx`). Measured
-alone in Playwright at the same 4x CPU throttle it takes 104–272 ms between runs, so the 700 ms in the smoke run is
-mostly the container itself: k6, Chromium, the Next server and the whole Supabase stack share four cores there.
-Removing the overlay's backdrop blur made no measurable difference. The opening code does no work beyond filtering
-about 20 items, so nothing was changed. The full run measures INP from a Grafana Cloud machine with nothing else on it.
-If it misses there, the follow-up starts with this menu.
-
-## Where the runs go from (2026-11-05)
-
-Grafana Cloud's free plan allows 100 virtual users per test (and 500 VU-hours a month), so only the smoke run goes
-from Grafana's Mumbai zone (`where: cloud`). **The full 300-user run goes from the self-hosted runner in Pakistan**
-(`where: github`): no VU cap, and it is the literal reading of PRD 10's "TTFB from Pakistan" (about 30–60 ms to
-Mumbai). That machine needs Chromium for the two browser users (`sudo dnf install -y chromium` on Fedora), about
-10 Mbps, and to stay awake for the 40 minutes. The run summary, `k6-summary.json` and the database report are the
-run's artifact.
+| 2026-11-04 | Pre-Azure Supabase local smoke (7 VUs + 1 browser, 1 min) | Passed API & correctness checks (0% errors); INP missed due to single-host contention. |
+| 2026-11-05 | Pre-Azure Supabase Nano scratch smoke (9 VUs) | Identified Nano OOM ceiling and feed-query optimizations before Azure migration. |
+| W15 (Azure) | `smoke` → `beta` → `launch` → `busy` → `stress-1k` on `skilient-preview-rg` | Pending first CI execution after W15 branch merges / secrets are configured. |

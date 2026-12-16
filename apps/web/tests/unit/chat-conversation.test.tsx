@@ -15,6 +15,8 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/realtime/client", () => ({
   subscribe: () => () => {},
   signal: vi.fn(),
+  subscribePresence: () => () => {},
+  requestPresence: vi.fn(),
 }));
 
 vi.mock("@/lib/actions/chat", () => ({
@@ -22,6 +24,7 @@ vi.mock("@/lib/actions/chat", () => ({
   muteThread: (...args: unknown[]) => muteThread(...args),
   openDm: (...args: unknown[]) => openDm(...args),
   markThreadRead: vi.fn().mockResolvedValue({ ok: true, data: undefined }),
+  markThreadDelivered: vi.fn().mockResolvedValue({ ok: true, data: undefined }),
   loadLatestMessages: vi.fn().mockResolvedValue({ ok: true, data: [] }),
   loadPins: vi.fn().mockResolvedValue({ ok: true, data: [] }),
   loadReactions: vi.fn().mockResolvedValue({ ok: true, data: {} }),
@@ -52,6 +55,18 @@ const THREAD: ThreadRow = {
   title: "Bina Chatter",
   username: "bina",
   ventureId: null,
+  eventId: null,
+  societyId: null,
+  readOnlyAfter: null,
+  readOnly: false,
+  canModerate: false,
+  requestState: "",
+  requestIncoming: false,
+  pinnedAt: null,
+  archivedAt: null,
+  otherDeliveredAt: null,
+  otherReadAt: null,
+  otherId: "other",
   avatarUrl: null,
   lastMessage: null,
   lastSenderIsMe: false,

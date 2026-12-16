@@ -78,7 +78,7 @@ function ChatSearch({ threads, friends }: { threads: ThreadRow[]; friends: reado
                 </li>
               ))}
               {matchedFriends.map((f) => (
-                <li key={`f-${f.userId}`}>
+                <li key={`f-${f.username}`}>
                   <button
                     type="button"
                     onClick={() => startDmTransition(() => void openDm(f.username))}

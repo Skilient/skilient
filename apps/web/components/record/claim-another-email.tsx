@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 import { CodeInput } from "@/components/auth/code-input";
 import { FormAlert } from "@/components/auth/form-alert";
-import { Button, Field, Input, Label } from "@/components/ui";
+import { Button, Field, Input } from "@/components/ui";
 import { confirmClaimEmail, startClaimEmail } from "@/lib/actions/record";
 
 /**
@@ -74,9 +74,8 @@ export function ClaimAnotherEmail() {
 
       {open && step === "email" ? (
         <form method="post" onSubmit={sendCode} className="flex flex-col gap-3 pt-1">
-          <FormAlert message={error} />
-          <Field>
-            <Label htmlFor={`${id}-email`}>Email used at the event</Label>
+          {error ? <FormAlert>{error}</FormAlert> : null}
+          <Field id={`${id}-email`} label="Email used at the event">
             <Input
               id={`${id}-email`}
               type="email"
@@ -107,11 +106,11 @@ export function ClaimAnotherEmail() {
 
       {open && step === "code" ? (
         <form method="post" onSubmit={verifyCode} className="flex flex-col gap-3 pt-1">
-          <FormAlert message={error} />
+          {error ? <FormAlert>{error}</FormAlert> : null}
           <p className="text-body-sm text-text-secondary">
             Enter the 6-digit code sent to <strong className="text-text-primary">{email}</strong>. It works for 15 minutes.
           </p>
-          <CodeInput value={code} onChange={setCode} disabled={pending} label="Verification code" />
+          <CodeInput id={`${id}-code`} value={code} onChange={setCode} label="Verification code" />
           <div className="flex flex-wrap items-center gap-2">
             <Button type="submit" loading={pending} loadingText="Checking…" disabled={code.length !== 6} data-testid="claim-another-confirm">
               Verify and claim

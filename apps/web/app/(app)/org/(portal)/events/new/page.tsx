@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { EventStepper } from "@/components/events/event-stepper";
 import { getEventEditPayload, getEventUniversities } from "@/lib/data/events";
 import { getMyOrg } from "@/lib/features/organizations/data";
-import { publicObjectUrl } from "@/lib/services/media";
+import { publicImageUrl } from "@/lib/storage";
 
 export const metadata: Metadata = { title: "Create event" };
 
@@ -32,7 +32,7 @@ export default async function OrgNewEventPage({ searchParams }: PageProps<"/org/
         host={{ kind: "org", orgId: org.id, slug: org.slug, name: org.name, verified: org.status === "verified" }}
         payload={payload}
         duplicate={Boolean(fromId && !editId)}
-        coverUrl={coverPath ? publicObjectUrl("society-media", coverPath) : null}
+        coverUrl={publicImageUrl("society-media", coverPath)}
         hasPaymentDetails={false}
         universities={universities}
       />

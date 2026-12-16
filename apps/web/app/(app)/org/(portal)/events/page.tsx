@@ -58,7 +58,7 @@ export default async function OrgEventsPage() {
                   {g.items.map((e) => (
                     <li key={e.id} className="neu-tile flex flex-col justify-between gap-3 p-4">
                       <div>
-                        <p className="text-caption text-text-secondary">{e.whenLabel}</p>
+                        <p className="text-caption text-text-secondary">{e.startsLabel}</p>
                         <p className="mt-1 text-h4">{e.title}</p>
                         {e.location ? <p className="mt-1 text-body-sm text-text-secondary">{e.location}</p> : null}
                       </div>

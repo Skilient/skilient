@@ -84,10 +84,7 @@ export function PostIdeaForm({ skills }: { skills: SkillOption[] }) {
         </label>
       </div>
 
-      <div className="flex flex-col gap-1">
-        <span className="text-body-sm font-medium">Skills wanted</span>
-        <SkillPicker skills={skills} selected={skillIds} onChange={setSkillIds} max={10} />
-      </div>
+      <SkillPicker id="idea-skills" label="Skills wanted" options={skills} value={skillIds} onChange={setSkillIds} max={10} />
 
       {error ? <FieldError>{error}</FieldError> : null}
 

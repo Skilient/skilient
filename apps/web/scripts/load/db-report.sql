@@ -32,7 +32,7 @@ END $$;
 \endif
 
 \echo '========================================================================'
-\echo '1. Per-service summary (pg_stat_statements grouped by svc_* role)'
+\echo '1. Per-service summary (pg_stat_statements grouped by service/identity role)'
 \echo '========================================================================'
 SELECT coalesce(r.rolname, 'unknown') AS service_role,
        count(*) AS distinct_statements,
@@ -43,7 +43,13 @@ SELECT coalesce(r.rolname, 'unknown') AS service_role,
   FROM pg_stat_statements s
   JOIN pg_roles r ON r.oid = s.userid
  WHERE s.dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
-   AND r.rolname LIKE 'svc\_%' ESCAPE '\'
+   AND (
+     r.rolname LIKE 'svc\_%' ESCAPE '\'
+     OR r.rolname LIKE '%-core-id'
+     OR r.rolname LIKE '%-core-a-id'
+     OR r.rolname LIKE '%-core-b-id'
+     OR r.rolname LIKE '%-realtime-id'
+   )
  GROUP BY r.rolname
  ORDER BY total_exec_s DESC;
 
@@ -61,7 +67,7 @@ SELECT r.rolname AS service_role,
   FROM pg_stat_statements s
   JOIN pg_roles r ON r.oid = s.userid
  WHERE s.dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
-   AND s.calls > 10
+   AND s.calls >= 3
  ORDER BY s.total_exec_time DESC
  LIMIT 25;
 
@@ -78,17 +84,22 @@ WITH classified AS (
          s.calls,
          s.mean_exec_time,
          s.mean_exec_time + 2 * s.stddev_exec_time AS approx_p95_ms,
-         (r.rolname = 'svc_content'
-          AND (s.query ILIKE '%content.posts%'
-               OR s.query ILIKE '%content.feed_sessions%'
-               OR s.query ILIKE '%content.post_survey_counts%')) AS is_feed,
+         (s.query ILIKE '%content.posts%'
+          OR s.query ILIKE '%content.feed_sessions%'
+          OR s.query ILIKE '%content.post_survey_counts%') AS is_feed,
          (ltrim(s.query) ~* '^(select|with)\b'
           AND s.query !~* '\b(insert|update|delete)\b') AS is_read
     FROM pg_stat_statements s
     JOIN pg_roles r ON r.oid = s.userid
    WHERE s.dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
-     AND r.rolname LIKE 'svc\_%' ESCAPE '\'
-     AND s.calls > 10
+     AND (
+       r.rolname LIKE 'svc\_%' ESCAPE '\'
+       OR r.rolname LIKE '%-core-id'
+       OR r.rolname LIKE '%-core-a-id'
+       OR r.rolname LIKE '%-core-b-id'
+       OR r.rolname LIKE '%-realtime-id'
+     )
+     AND s.calls >= 3
 )
 SELECT service_role,
        statement,
@@ -165,7 +176,13 @@ totals AS (
     FROM pg_stat_statements s
     JOIN pg_roles r ON r.oid = s.userid
    WHERE s.dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
-     AND r.rolname LIKE 'svc\_%' ESCAPE '\'
+     AND (
+       r.rolname LIKE 'svc\_%' ESCAPE '\'
+       OR r.rolname LIKE '%-core-id'
+       OR r.rolname LIKE '%-core-a-id'
+       OR r.rolname LIKE '%-core-b-id'
+       OR r.rolname LIKE '%-realtime-id'
+     )
 )
 SELECT round(t.total_exec_ms, 1) AS svc_total_exec_ms,
        p.run_duration_ms,
@@ -193,6 +210,12 @@ SELECT r.rolname AS service_role,
   JOIN pg_roles r ON r.oid = s.userid
   CROSS JOIN params p
  WHERE s.dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
-   AND r.rolname LIKE 'svc\_%' ESCAPE '\'
+   AND (
+     r.rolname LIKE 'svc\_%' ESCAPE '\'
+     OR r.rolname LIKE '%-core-id'
+     OR r.rolname LIKE '%-core-a-id'
+     OR r.rolname LIKE '%-core-b-id'
+     OR r.rolname LIKE '%-realtime-id'
+   )
  GROUP BY r.rolname, p.run_duration_ms, p.peak_vus
  ORDER BY vcpu_per_online_user DESC;

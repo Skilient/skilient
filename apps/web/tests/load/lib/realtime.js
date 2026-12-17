@@ -259,6 +259,12 @@ export function runRealtimeSession({
     });
   });
 
-  check(wsRes, { "realtime ws upgrade 101": (r) => Boolean(r && r.status === 101) });
+  const upgraded = check(wsRes, { "realtime ws upgrade 101": (r) => Boolean(r && r.status === 101) });
+  if (!upgraded) {
+    const status = wsRes ? wsRes.status : "none";
+    const err = wsRes && wsRes.error ? wsRes.error : result.error || "";
+    const body = wsRes && typeof wsRes.body === "string" ? wsRes.body.slice(0, 160) : "";
+    console.warn(`realtime ws upgrade failed: url=${url} status=${status} err=${err} body=${body}`);
+  }
   return result;
 }

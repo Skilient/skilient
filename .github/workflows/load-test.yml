@@ -145,9 +145,9 @@ jobs:
           case "$PROFILE" in
             smoke)
               pg_sku="Standard_B1ms";    pg_tier="Burstable";      pg_max_connections=100
-              core_min=1; core_max=1; core_cpu="0.5"; core_mem="1Gi"
+              core_min=1; core_max=1; core_cpu="1.0"; core_mem="2Gi"
               rt_min=1;   rt_max=1;   rt_cpu="0.25";  rt_mem="0.5Gi"
-              db_pool_max=2
+              db_pool_max=4
               runner_cpu="0.5"; runner_mem="1Gi"; peak_vus=10; job_timeout=1800
               ;;
             beta)
@@ -419,6 +419,10 @@ jobs:
 
           # Deploy with minReplicas=0 so core/rt/web do not boot and CrashLoopBackOff before
           # skilprev-load-migrate creates and migrates database `load`.
+          # Keep realtime INTERNAL (`realtimeExternal=false`) during the in-VNet API load test so
+          # skilprev-load-runner connects directly over the private VNet (`*.internal.*`) with zero
+          # NAT hairpinning or Cloudflare IP restriction blocks. When vitals is enabled, we flip
+          # realtime to external right before the external Chromium vitals step.
           inst_out=$(az deployment group create -g "$RG" -n "load-instance" -f deploy/preview/instance.bicep \
             --query properties.outputs -o json \
             -p appName="$APP_NAME" \
@@ -427,7 +431,7 @@ jobs:
                realtimeHostname="$RT_HOST" \
                bindHostnames="$RUN_VITALS_EFFECTIVE" \
                deployWeb="$RUN_VITALS_EFFECTIVE" \
-               realtimeExternal="$RUN_VITALS_EFFECTIVE" \
+               realtimeExternal="false" \
                allowEnvironmentIngress="true" \
                webImage="$web_image" \
                serviceImage="ghcr.io/skilient/services:$TAG" \
@@ -442,6 +446,8 @@ jobs:
                rtMemory="$RT_MEM" \
                webMinReplicas="0" \
                webMaxReplicas="$web_max" \
+               webCpu="1.0" \
+               webMemory="2Gi" \
                dbPoolMax="$DB_POOL_MAX" \
                ghcrUsername="$GHCR_USER" \
                identitySigningKids="$SIGNING_KIDS")
@@ -545,7 +551,7 @@ jobs:
           wait_for_app_ready "$PREFIX-$APP_NAME-rt" "$RT_MIN"
           if [ "$RUN_VITALS_EFFECTIVE" = "true" ]; then
             wait_for_app_ready "$PREFIX-$APP_NAME-web" 1
-            for url in "https://$RT_HOST/readyz" "https://$WEB_HOST/signin"; do
+            for url in "https://$WEB_HOST/signin"; do
               ok=0
               for ((i = 1; i <= 24; i++)); do
                 code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 \
@@ -609,6 +615,72 @@ jobs:
               echo "Downloaded ${RESULTS_CONTAINER}/${LOAD_RUN_ID}/${file}"
             else
               echo "::warning::Could not download ${RESULTS_CONTAINER}/${LOAD_RUN_ID}/${file} (verify Storage Blob Data Reader on $STORAGE_ACCOUNT for skilient-preview-deployer)"
+            fi
+          done
+
+      - name: Expose realtime externally for browser vitals
+        if: needs.plan.outputs.run_vitals_effective == 'true'
+        env:
+          CORE_MIN: ${{ needs.plan.outputs.core_min_replicas }}
+          CORE_MAX: ${{ needs.plan.outputs.core_max_replicas }}
+          CORE_CPU: ${{ needs.plan.outputs.core_cpu }}
+          CORE_MEM: ${{ needs.plan.outputs.core_memory }}
+          RT_MIN: ${{ needs.plan.outputs.rt_min_replicas }}
+          RT_MAX: ${{ needs.plan.outputs.rt_max_replicas }}
+          RT_CPU: ${{ needs.plan.outputs.rt_cpu }}
+          RT_MEM: ${{ needs.plan.outputs.rt_memory }}
+          DB_POOL_MAX: ${{ needs.plan.outputs.db_pool_max }}
+          GHCR_USER: ${{ vars.PREVIEW_GHCR_USERNAME }}
+          SIGNING_KIDS: ${{ vars.PREVIEW_IDENTITY_SIGNING_KIDS }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+          az deployment group create -g "$RG" -n "load-instance-vitals" -f deploy/preview/instance.bicep -o none \
+            -p appName="$APP_NAME" \
+               dbName="$DB_NAME" \
+               webHostname="$WEB_HOST" \
+               realtimeHostname="$RT_HOST" \
+               bindHostnames="true" \
+               deployWeb="true" \
+               realtimeExternal="true" \
+               allowEnvironmentIngress="false" \
+               webImage="ghcr.io/skilient/web:$TAG" \
+               serviceImage="ghcr.io/skilient/services:$TAG" \
+               seedImage="ghcr.io/skilient/services:$TAG" \
+               coreMinReplicas="$CORE_MIN" \
+               coreMaxReplicas="$CORE_MAX" \
+               coreCpu="$CORE_CPU" \
+               coreMemory="$CORE_MEM" \
+               rtMinReplicas="$RT_MIN" \
+               rtMaxReplicas="$RT_MAX" \
+               rtCpu="$RT_CPU" \
+               rtMemory="$RT_MEM" \
+               webMinReplicas="1" \
+               webMaxReplicas="2" \
+               webCpu="1.0" \
+               webMemory="2Gi" \
+               dbPoolMax="$DB_POOL_MAX" \
+               ghcrUsername="$GHCR_USER" \
+               identitySigningKids="$SIGNING_KIDS"
+
+          for url in "https://$RT_HOST/readyz" "https://$WEB_HOST/signin"; do
+            ok=0
+            for ((i = 1; i <= 24; i++)); do
+              code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 \
+                -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" \
+                -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
+                "$url" || echo "000")
+              echo "[$i/24] GET $url -> $code"
+              if [ "$code" = "200" ]; then
+                ok=1
+                break
+              fi
+              sleep 5
+            done
+            if [ "$ok" -ne 1 ]; then
+              echo "::error::External readiness probe failed for $url (last HTTP $code)"
+              exit 1
             fi
           done
 
@@ -681,6 +753,11 @@ jobs:
             });
           '
 
+          vitals_vus="2"
+          if [ "$LOAD_PROFILE" = "smoke" ]; then
+            vitals_vus="1"
+          fi
+
           set +e
           set -o pipefail
           K6_BROWSER_ENABLED=true \
@@ -688,6 +765,8 @@ jobs:
           K6_BROWSER_EXECUTABLE_PATH="$chrome_bin" \
           LOAD_MODE=vitals \
           LOAD_AUTH_MODE=signin \
+          LOAD_VITALS_VUS="$vitals_vus" \
+          LOAD_CPU_THROTTLE=2 \
           LOAD_FIXTURES="$RUNNER_TEMP/vitals-fixtures.json" \
           "$k6_bin" run \
             --summary-export=load-artifacts/vitals-summary.json \

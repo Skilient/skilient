@@ -335,7 +335,8 @@ export function page(who, name, calls = [], extra = null) {
     const r = responses[i];
     if (!r || r.status !== 200) {
       const [svc, meth] = batchSpecs[i];
-      failed.push(`${svc}.${meth}:${r ? r.status : "none"}`);
+      const detail = r && typeof r.body === "string" && r.body.length > 0 ? `(${r.body.slice(0, 160)})` : "";
+      failed.push(`${svc}.${meth}:${r ? r.status : "none"}${detail}`);
     }
   }
   if (!check(failed, { [`${name} page data`]: (f) => f.length === 0 })) {

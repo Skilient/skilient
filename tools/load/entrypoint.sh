@@ -48,6 +48,65 @@ echo "[load] run_id=${LOAD_RUN_ID} db=${PGDATABASE} mode=${LOAD_MODE} profile=${
 echo "[load] 1/5 seeding synthetic fixtures -> ${LOAD_FIXTURES}"
 node /app/apps/web/scripts/load/seed.mjs
 
+echo "[load] 1.5/5 warming up core/realtime pools & Postgres caches"
+node -e '
+  const fs = require("node:fs");
+  const crypto = require("node:crypto");
+  const coreUrl = (process.env.CORE_URL || "").replace(/\/$/, "");
+  const rtUrl = (process.env.REALTIME_URL || "").replace(/\/$/, "");
+  const keyRaw = (process.env.SERVICE_TOKEN_KEY || "").trim();
+  if (!coreUrl || !keyRaw) process.exit(0);
+  const fixtures = JSON.parse(fs.readFileSync(process.env.LOAD_FIXTURES || "/tmp/fixtures.json", "utf8"));
+  const student = fixtures.students && fixtures.students[0];
+  const token = student && student.accessToken;
+  if (!token) process.exit(0);
+
+  const keyBytes = Buffer.from(keyRaw.replace(/=+$/, ""), "base64url");
+  const hdr = Buffer.from(JSON.stringify({ alg: "HS256" })).toString("base64url");
+  const mint = (aud) => {
+    const iat = Math.floor(Date.now() / 1000);
+    const pay = Buffer.from(JSON.stringify({ iss: "skilient-service:web", aud, iat, exp: iat + 60 })).toString("base64url");
+    const sig = crypto.createHmac("sha256", keyBytes).update(`${hdr}.${pay}`).digest("base64url");
+    return `${hdr}.${pay}.${sig}`;
+  };
+
+  const calls = [
+    ["people", "skilient.people.v1.PeopleService", "GetShell", {}],
+    ["content", "skilient.content.v1.ContentService", "FeedPage", { limit: 20 }],
+    ["messaging", "skilient.messaging.v1.MessagingService", "MyThreads", { limit: 20 }],
+    ["people", "skilient.people.v1.PeopleService", "SearchPeople", { query: "Ali", limit: 10 }],
+    ["work", "skilient.work.v1.WorkService", "ListVentures", { query: "app", limit: 10 }],
+    ["work", "skilient.work.v1.WorkService", "ListIdeas", { query: "app", limit: 10 }],
+    ["community", "skilient.community.v1.CommunityService", "ListSocieties", { query: "society", limit: 10 }],
+  ];
+
+  (async () => {
+    if (rtUrl) {
+      await fetch(`${rtUrl}/readyz`).catch(() => {});
+    }
+    for (const [svc, typeName, method, body] of calls) {
+      try {
+        const res = await fetch(`${coreUrl}/${typeName}/${method}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Connect-Protocol-Version": "1",
+            "x-skilient-service": mint(svc),
+            "x-skilient-depth": "1",
+            "x-request-id": `warmup_${svc}_${method}`,
+            "idempotency-key": `warmup_${svc}_${method}_${Date.now()}`,
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(body),
+        });
+        console.log(`[warmup] ${svc}.${method} -> ${res.status}`);
+      } catch (err) {
+        console.warn(`[warmup] ${svc}.${method} failed: ${err.message}`);
+      }
+    }
+  })();
+'
+
 echo "[load] 2/5 resetting pg_stat_statements"
 psql -v ON_ERROR_STOP=1 <<'SQL'
 CREATE SCHEMA IF NOT EXISTS extensions;

@@ -147,7 +147,7 @@ jobs:
               pg_sku="Standard_B1ms";    pg_tier="Burstable";      pg_max_connections=100
               core_min=1; core_max=1; core_cpu="1.0"; core_mem="2Gi"
               rt_min=1;   rt_max=1;   rt_cpu="0.25";  rt_mem="0.5Gi"
-              db_pool_max=4
+              db_pool_max=2
               runner_cpu="0.5"; runner_mem="1Gi"; peak_vus=10; job_timeout=1800
               ;;
             beta)

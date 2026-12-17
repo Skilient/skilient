@@ -60,7 +60,12 @@ export function AppShell({ children, tour, nextAction = null }: { children: Reac
       <ChatToastListener userId={user.id} />
       <Sidebar />
       {/* Padding stays anchored to the pinned rail state so hover-expand floats over the adjacent column without layout shift. */}
-      <div className={cn("min-w-0 max-w-full transition-[padding] duration-[140ms] ease-out", sidebarPinned ? "md:pl-[176px] lg:pl-[376px]" : "md:pl-[88px] lg:pl-[288px]")}>
+      <div
+        className={cn(
+          "min-w-0 max-w-full transition-[padding] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+          sidebarPinned ? "md:pl-[176px] lg:pl-[376px]" : "md:pl-[88px] lg:pl-[288px]",
+        )}
+      >
         <div className={mobileFullscreenChat ? "hidden md:block" : undefined}>
           <TopBar />
         </div>

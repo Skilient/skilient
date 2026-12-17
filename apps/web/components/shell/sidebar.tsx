@@ -35,6 +35,9 @@ export const RAIL_GROUPS: { id: string; heading: string; items: NavItem[] }[] = 
   items: g.keys.map((k) => NAV_BY_KEY.get(k)).filter((item): item is NavItem => Boolean(item)),
 }));
 
+const RAIL_MOTION = "duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none";
+const LABEL_MOTION = "duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none";
+
 /** One place on the rail: unmistakable vibrant active state vs calm muted glass when unselected (UX-088). */
 function RailLink({ item, pathname, expanded }: { item: NavItem; pathname: string; expanded: boolean }) {
   const badges = useNavBadges();
@@ -56,30 +59,39 @@ function RailLink({ item, pathname, expanded }: { item: NavItem; pathname: strin
           data-tour={`nav-${item.key}`}
           data-testid={`nav-${item.key}`}
           className={cn(
-            "relative flex w-full rounded-[14px] transition-[background-color,border-color,color,box-shadow] duration-[140ms] ease-out",
-            expanded
-              ? "min-h-10 items-center gap-2.5 px-3 py-1.5 text-left text-body-sm font-semibold"
-              : "min-h-12 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-center text-[0.6875rem] leading-tight font-semibold",
+            "relative flex h-[40px] w-full items-center overflow-hidden rounded-[14px] border pl-[11px] pr-[10px] text-left text-body-sm font-semibold transition-[background-color,border-color,color,box-shadow] duration-[140ms] ease-out motion-reduce:transition-none",
             active
-              ? "border border-[var(--selected-border)] bg-[var(--selected-bg)] text-text-primary shadow-[var(--accent-glow)]"
-              : "border border-transparent text-text-secondary hover:border-[var(--glass-border)] hover:bg-[var(--unselected-bg)] hover:text-text-primary",
+              ? "border-[var(--selected-border)] bg-[var(--selected-bg)] text-text-primary shadow-[var(--accent-glow)]"
+              : "border-transparent text-text-secondary hover:border-[var(--glass-border)] hover:bg-[var(--unselected-bg)] hover:text-text-primary",
           )}
         >
           {active ? (
             <span
               aria-hidden
-              className={cn(
-                "shrink-0 rounded-full bg-[var(--selected-solid)]",
-                expanded ? "h-4 w-1" : "absolute top-1/2 left-0.5 h-5 w-1 -translate-y-1/2",
-              )}
+              className="pointer-events-none absolute top-1/2 left-1 h-5 w-1 -translate-y-1/2 rounded-full bg-[var(--selected-solid)]"
             />
           ) : null}
-          <Icon aria-hidden weight={active ? "fill" : "bold"} className={cn("size-5 shrink-0", active && "text-[var(--info-ink)]")} />
-          <span className={cn("min-w-0", expanded ? "flex-1 truncate" : "max-w-full truncate")}>{item.label}</span>
+          <span className="flex w-[40px] shrink-0 items-center justify-center">
+            <Icon aria-hidden weight={active ? "fill" : "bold"} className={cn("size-5 shrink-0", active && "text-[var(--info-ink)]")} />
+          </span>
+          <span
+            className={cn(
+              "min-w-0 flex-1 truncate whitespace-nowrap transition-[opacity,transform]",
+              LABEL_MOTION,
+              count > 0 && "pr-7",
+              expanded ? "translate-x-0 opacity-100 delay-[50ms]" : "pointer-events-none -translate-x-2 opacity-0 delay-0",
+            )}
+          >
+            {item.label}
+          </span>
           <BadgePill
             count={count}
             srSuffix={srSuffix}
-            className={expanded ? "shrink-0" : "absolute -top-1 -right-1"}
+            className={cn(
+              "pointer-events-none absolute transition-[top,right,transform]",
+              RAIL_MOTION,
+              expanded ? "top-1/2 right-2.5 -translate-y-1/2 scale-100" : "top-[3px] right-[4px] translate-y-0 scale-90",
+            )}
             testId={item.key === "notifications" ? "notification-count" : `${item.key}-badge`}
           />
         </Link>
@@ -224,7 +236,7 @@ export function Sidebar() {
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden md:flex" aria-label="Sidebar">
       {/* Slot width tracks only `pinned` so hover-expansion floats over adjacent columns without layout shift. */}
-      <div className={cn("relative shrink-0 transition-[width] duration-[160ms] ease-out", pinned ? "w-[176px]" : "w-[88px]")}>
+      <div className={cn("relative shrink-0 transition-[width]", RAIL_MOTION, pinned ? "w-[176px]" : "w-[88px]")}>
         <div
           data-testid="sidebar-rail"
           data-expanded={isExpanded ? "true" : "false"}
@@ -234,27 +246,48 @@ export function Sidebar() {
           onFocus={handleFocus}
           onBlur={handleBlur}
           className={cn(
-            "group/rail flex h-full flex-col gap-3 border-r border-[var(--glass-border)] py-3 transition-[width,background-color,box-shadow,border-color] duration-[180ms] ease-out",
+            "group/rail absolute inset-y-0 left-0 z-40 flex h-full flex-col gap-3 border-r border-[var(--glass-border)] py-3 backdrop-blur-xl transition-[width,background-color,box-shadow,border-color] will-change-[width]",
+            RAIL_MOTION,
             isFloating
-              ? "absolute inset-y-0 left-0 z-40 w-[216px] bg-[var(--glass-bg-elevated)] px-2.5 shadow-[var(--glass-shadow),var(--glass-specular)] backdrop-blur-2xl"
+              ? "w-[216px] bg-[var(--glass-bg-elevated)] shadow-[var(--glass-shadow),var(--glass-specular)]"
               : pinned
-                ? "w-[176px] bg-[var(--glass-bg)] px-2.5 shadow-[var(--glass-shadow)] backdrop-blur-xl"
-                : "w-[88px] items-center bg-[var(--glass-bg)] px-1.5 shadow-[var(--glass-shadow)] backdrop-blur-xl",
+                ? "w-[176px] bg-[var(--glass-bg)] shadow-[var(--glass-shadow)]"
+                : "w-[88px] bg-[var(--glass-bg)] shadow-[var(--glass-shadow)]",
           )}
         >
-          {!isExpanded ? (
-            <span
-              aria-hidden
-              className="pointer-events-none absolute top-1/2 -right-2.5 z-10 flex size-5 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--glass-border)] bg-[var(--glass-bg-elevated)] text-text-secondary shadow-[var(--glass-shadow)] backdrop-blur-md transition-transform duration-[160ms] ease-out group-hover/rail:translate-x-0.5 group-hover/rail:text-[var(--info-ink)]"
-            >
-              <CaretRight weight="bold" className="size-3" />
-            </span>
-          ) : null}
+          <span
+            aria-hidden
+            className={cn(
+              "pointer-events-none absolute top-1/2 -right-2.5 z-10 flex size-5 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--glass-border)] bg-[var(--glass-bg-elevated)] text-text-secondary shadow-[var(--glass-shadow)] backdrop-blur-md transition-[opacity,transform,color]",
+              LABEL_MOTION,
+              isExpanded
+                ? "scale-75 opacity-0"
+                : "scale-100 opacity-100 group-hover/rail:translate-x-0.5 group-hover/rail:text-[var(--info-ink)]",
+            )}
+          >
+            <CaretRight weight="bold" className="size-3" />
+          </span>
 
-          <div className={cn("flex w-full items-center", isExpanded ? "justify-between px-1" : "flex-col gap-2")}>
-            <Link href="/feed" aria-label="Skilient home" className="flex size-10 items-center justify-center rounded-full">
-              <Image src="/brand/skilient-icon.svg" alt="" width={28} height={28} className="size-7 dark:hidden" />
-              <Image src="/brand/skilient-icon-white.svg" alt="" width={28} height={28} className="hidden size-7 dark:block" />
+          <div className="flex w-full shrink-0 flex-col gap-1.5 overflow-hidden pl-[12px] pr-[11px]">
+            <Link
+              href="/feed"
+              aria-label="Skilient home"
+              className="flex h-[40px] w-full items-center overflow-hidden rounded-[14px] pl-[12px] pr-[10px]"
+            >
+              <span className="flex w-[40px] shrink-0 items-center justify-center">
+                <Image src="/brand/skilient-icon.svg" alt="" width={28} height={28} className="size-7 dark:hidden" />
+                <Image src="/brand/skilient-icon-white.svg" alt="" width={28} height={28} className="hidden size-7 dark:block" />
+              </span>
+              <span
+                aria-hidden
+                className={cn(
+                  "min-w-0 flex-1 truncate whitespace-nowrap text-h4 font-semibold tracking-tight text-text-primary transition-[opacity,transform]",
+                  LABEL_MOTION,
+                  isExpanded ? "translate-x-0 opacity-100 delay-[50ms]" : "pointer-events-none -translate-x-2 opacity-0 delay-0",
+                )}
+              >
+                Skilient
+              </span>
             </Link>
             <button
               type="button"
@@ -263,26 +296,35 @@ export function Sidebar() {
               aria-label={pinned ? "Use compact navigation labels" : "Expand navigation labels"}
               data-testid="sidebar-rail-toggle"
               className={cn(
-                "inline-flex min-h-8 items-center justify-center gap-1 rounded-full border border-[var(--glass-border)] bg-[var(--unselected-bg)] px-2 py-1 text-[0.6875rem] font-semibold text-text-secondary transition-[border-color,color,background-color,box-shadow] duration-[140ms] hover:border-[var(--glass-border-hover)] hover:text-text-primary",
-                pinned && "border-[var(--selected-border)] bg-[var(--selected-bg)] px-2.5 text-text-primary shadow-[var(--accent-glow)]",
-                !pinned && isExpanded && "px-2.5",
+                "relative flex h-[32px] w-full items-center overflow-hidden rounded-full border border-[var(--glass-border)] bg-[var(--unselected-bg)] pl-[11px] pr-[10px] text-[0.6875rem] font-semibold text-text-secondary transition-[border-color,color,background-color,box-shadow] duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[var(--glass-border-hover)] hover:text-text-primary motion-reduce:transition-none",
+                pinned && "border-[var(--selected-border)] bg-[var(--selected-bg)] text-text-primary shadow-[var(--accent-glow)]",
               )}
             >
-              <SidebarSimple aria-hidden weight={pinned ? "fill" : "bold"} className={cn("size-3.5 shrink-0", pinned && "text-[var(--info-ink)]")} />
-              <span>{pinned ? "Compact" : isFloating ? "Pin" : "Expand"}</span>
-              {!isExpanded ? <CaretRight aria-hidden weight="bold" className="size-2.5 shrink-0 opacity-75" /> : null}
+              <span className="flex w-[40px] shrink-0 items-center justify-center">
+                <SidebarSimple aria-hidden weight={pinned ? "fill" : "bold"} className={cn("size-4 shrink-0", pinned && "text-[var(--info-ink)]")} />
+              </span>
+              <span
+                className={cn(
+                  "min-w-0 flex-1 truncate whitespace-nowrap text-left transition-[opacity,transform]",
+                  LABEL_MOTION,
+                  isExpanded ? "translate-x-0 opacity-100 delay-[50ms]" : "pointer-events-none -translate-x-2 opacity-0 delay-0",
+                )}
+              >
+                {pinned ? "Compact" : isFloating ? "Pin" : "Expand"}
+              </span>
             </button>
           </div>
 
-          <nav aria-label="Main" className="flex min-h-0 w-full flex-1 flex-col gap-3 overflow-y-auto px-0.5 pt-1 pb-2">
+          <nav aria-label="Main" className="flex min-h-0 w-full flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto pt-1 pb-2 pl-[12px] pr-[11px]">
             {RAIL_GROUPS.map((group, idx) => (
               <div key={group.id} className="flex w-full flex-col gap-1.5">
-                {idx > 0 ? <span aria-hidden className="mx-auto h-px w-8 shrink-0 bg-[var(--glass-border)]" /> : null}
+                {idx > 0 ? <span aria-hidden className="h-px w-full shrink-0 bg-[var(--glass-border)]" /> : null}
                 <p
                   id={group.id}
                   className={cn(
-                    "text-[0.6875rem] font-semibold tracking-wider text-text-secondary uppercase",
-                    isExpanded ? "px-2.5 text-left" : "text-center",
+                    "h-[16px] truncate pl-[12px] text-left text-[0.6875rem] leading-[16px] font-semibold tracking-wider text-text-secondary uppercase transition-opacity",
+                    LABEL_MOTION,
+                    isExpanded ? "opacity-100" : "opacity-75",
                   )}
                 >
                   {group.heading}
@@ -297,33 +339,37 @@ export function Sidebar() {
           </nav>
 
           {user ? (
-            <div className={cn("mt-auto w-full border-t border-[var(--glass-border)] pt-2.5 lg:hidden", !isExpanded && "flex justify-center")}>
+            <div className="mt-auto w-full shrink-0 overflow-hidden border-t border-[var(--glass-border)] pt-2.5 pl-[12px] pr-[11px] lg:hidden">
               <Link
                 href={profileHref}
                 // Collapsed, only the avatar shows; expanded, the visible name and handle name the link (WCAG 2.5.3).
                 aria-label={isExpanded ? undefined : `${user.fullName}, your profile`}
-                className={cn(
-                  "group flex items-center rounded-[14px] border border-[var(--glass-border)] bg-[var(--unselected-bg)] transition-[border-color,background-color] duration-[140ms] hover:border-[var(--glass-border-hover)]",
-                  isExpanded ? "w-full gap-2.5 p-2" : "size-[44px] justify-center p-1",
-                )}
+                className="group flex h-[52px] w-full items-center overflow-hidden rounded-[14px] border border-[var(--glass-border)] bg-[var(--unselected-bg)] pl-[11px] pr-[10px] transition-[border-color,background-color] duration-[140ms] hover:border-[var(--glass-border-hover)] motion-reduce:transition-none"
               >
-                <Avatar name={user.fullName} src={user.avatarUrl} size="sm" decorative />
-                {isExpanded ? (
-                  <>
-                    <div className="min-w-0 flex-1">
-                      <span className="block truncate text-body-sm font-semibold text-text-primary">{user.fullName}</span>
-                      <span className="block truncate text-caption text-text-secondary">
-                        {user.username ? `@${user.username}` : "View profile"}
-                      </span>
-                    </div>
-                    <span className="sr-only">, your profile</span>
-                    <CaretRight
-                      aria-hidden
-                      weight="bold"
-                      className="size-4 shrink-0 text-text-secondary transition-transform duration-[160ms] ease-out group-hover:translate-x-0.5 group-hover:text-[var(--signal-ink)]"
-                    />
-                  </>
-                ) : null}
+                <span className="flex w-[40px] shrink-0 items-center justify-center">
+                  <Avatar name={user.fullName} src={user.avatarUrl} size="sm" decorative />
+                </span>
+                <div
+                  aria-hidden={!isExpanded || undefined}
+                  className={cn(
+                    "flex min-w-0 flex-1 items-center gap-1.5 transition-[opacity,transform]",
+                    LABEL_MOTION,
+                    isExpanded ? "translate-x-0 opacity-100 delay-[50ms]" : "pointer-events-none -translate-x-2 opacity-0 delay-0",
+                  )}
+                >
+                  <div className="min-w-0 flex-1">
+                    <span className="block truncate text-body-sm font-semibold text-text-primary">{user.fullName}</span>
+                    <span className="block truncate text-caption text-text-secondary">
+                      {user.username ? `@${user.username}` : "View profile"}
+                    </span>
+                  </div>
+                  <span className="sr-only">, your profile</span>
+                  <CaretRight
+                    aria-hidden
+                    weight="bold"
+                    className="size-4 shrink-0 text-text-secondary transition-transform duration-[160ms] ease-out group-hover:translate-x-0.5 group-hover:text-[var(--signal-ink)] motion-reduce:transition-none"
+                  />
+                </div>
               </Link>
             </div>
           ) : null}

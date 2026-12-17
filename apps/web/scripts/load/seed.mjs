@@ -105,7 +105,8 @@ const VENTURES = Number(requireEnv("LOAD_VENTURES", "300"));
 const IDEAS = Number(requireEnv("LOAD_IDEAS", "120"));
 const RECORD_FOCUS = Math.min(USERS, Number(requireEnv("LOAD_RECORD_FOCUS", "1000")));
 const FIXTURES_PATH = process.env.FIXTURES_PATH ?? process.env.LOAD_FIXTURES ?? "/tmp/fixtures.json";
-const TOKEN_TTL = Number(requireEnv("LOAD_TOKEN_TTL_SECONDS", String(DEFAULT_ACCESS_TOKEN_TTL_SECONDS)));
+// Default to 2h so 15-30m beta/launch/busy/stress-1k runs never expire preminted JWTs mid-test.
+const TOKEN_TTL = Number(requireEnv("LOAD_TOKEN_TTL_SECONDS", "7200"));
 const FIXTURE_POSTS = Math.min(POSTS, Number(requireEnv("LOAD_FIXTURE_POSTS", "500")));
 
 function connectDb() {

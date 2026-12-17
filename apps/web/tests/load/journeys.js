@@ -174,7 +174,7 @@ if (LOAD_MODE === "vitals" || (LOAD_MODE === "all" && VITALS_VUS > 0) || (LOAD_M
     executor: "constant-vus",
     exec: "vitals",
     vus,
-    duration: HOLD,
+    duration: __ENV.LOAD_VITALS_DURATION || HOLD,
     startTime: LOAD_MODE === "vitals" ? "0s" : RAMP,
     options: { browser: { type: "chromium" } },
   };

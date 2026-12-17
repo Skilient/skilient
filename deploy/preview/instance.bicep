@@ -8,11 +8,11 @@ targetScope = 'resourceGroup'
 param location string = 'uaenorth'
 param prefix string = 'skilprev'
 
-@description('Short name in app names: pr<n> or stg. Lowercase letters and digits.')
+@description('Short name in app names: pr<n>, stg, or load. Lowercase letters and digits.')
 @maxLength(10)
 param appName string
 
-@description('The preview database: pr_<n> or main (packages/host/src/migrate-all.ts refuses anything else).')
+@description('The preview database: pr_<n>, main, or load (packages/host/src/migrate-all.ts refuses anything else).')
 param dbName string
 
 @description('Public hostnames, e.g. pr-12.skilient.com and pr-12-rt.skilient.com. Bound only when the foundation has its certificate.')
@@ -20,9 +20,34 @@ param webHostname string
 param realtimeHostname string
 param bindHostnames bool = true
 
-param webImage string
+@description('Deploy the web container app. Set false for API-only load runs when browser vitals are disabled.')
+param deployWeb bool = true
+
+@description('Expose realtime with external ingress (true for previews/staging; false keeps realtime internal to the Container Apps environment).')
+param realtimeExternal bool = true
+
+@description('Allow traffic from the Container Apps environment subnet (10.20.0.0/23) alongside Cloudflare ranges on external ingress.')
+param allowEnvironmentIngress bool = false
+
+param webImage string = ''
 param serviceImage string
 param seedImage string
+
+@description('Optional scale, resource, and connection-pool overrides. Defaults preserve PR/staging preview behavior.')
+param coreMinReplicas int = 0
+param coreMaxReplicas int = 1
+param coreCpu string = '0.5'
+param coreMemory string = '1Gi'
+param rtMinReplicas int = 0
+param rtMaxReplicas int = 1
+param rtCpu string = '0.25'
+param rtMemory string = '0.5Gi'
+param webMinReplicas int = 0
+param webMaxReplicas int = 1
+param webCpu string = '0.5'
+param webMemory string = '1Gi'
+@description('Postgres connection pool size per service (DB_POOL_MAX, integer 1..10).')
+param dbPoolMax string = '2'
 
 @description('GHCR user for the pull; the read-only token is Key Vault\'s ghcr-read-token.')
 param ghcrUsername string
@@ -99,6 +124,14 @@ var cfRestrictions = [for (range, i) in cloudflareIpRanges: {
   ipAddressRange: range
   action: 'Allow'
 }]
+var ingressRestrictions = allowEnvironmentIngress ? concat(cfRestrictions, [
+  {
+    // The environment's own subnet (deploy/modules/network.bicep), for in-VNet load runner traffic.
+    name: 'environment'
+    ipAddressRange: '10.20.0.0/23'
+    action: 'Allow'
+  }
+]) : cfRestrictions
 
 // Pulls from GHCR with Key Vault's read-only token. Azure refuses an identity here for any registry but its own;
 // the app's identity is used only to read the token (ghcrSecret).
@@ -114,9 +147,9 @@ func ghcrSecret(vaultUri string, identityId string) object => {
   identity: identityId
 }
 
-func httpScale(concurrent string) object => {
-  minReplicas: 0
-  maxReplicas: 1
+func httpScale(concurrent string, minReplicas int, maxReplicas int) object => {
+  minReplicas: minReplicas
+  maxReplicas: maxReplicas
   rules: [
     {
       name: 'concurrent-requests'
@@ -148,7 +181,7 @@ var common = [
     // Not 1: an event consumer keeps its connection while it calls another service in this same container, and
     // with one each they can wait on each other for ever (the core then never starts; decision 2026-12-14).
     name: 'DB_POOL_MAX'
-    value: '2'
+    value: dbPoolMax
   }
   {
     name: 'KEY_VAULT_URL'
@@ -198,8 +231,8 @@ resource core 'Microsoft.App/containerApps@2024-03-01' = {
           name: 'core'
           image: serviceImage
           resources: {
-            cpu: json('0.5')
-            memory: '1Gi'
+            cpu: json(coreCpu)
+            memory: coreMemory
           }
           env: concat(common, [
             {
@@ -253,7 +286,7 @@ resource core 'Microsoft.App/containerApps@2024-03-01' = {
           ])
         }
       ]
-      scale: httpScale('50')
+      scale: httpScale('50', coreMinReplicas, coreMaxReplicas)
     }
   }
 }
@@ -278,12 +311,12 @@ resource realtime 'Microsoft.App/containerApps@2024-03-01' = {
       ]
       activeRevisionsMode: 'Single'
       ingress: {
-        external: true
+        external: realtimeExternal
         targetPort: 8081
         transport: 'auto'
         allowInsecure: false
-        ipSecurityRestrictions: cfRestrictions
-        customDomains: bindHostnames ? [
+        ipSecurityRestrictions: realtimeExternal ? ingressRestrictions : []
+        customDomains: realtimeExternal && bindHostnames ? [
           {
             name: realtimeHostname
             bindingType: 'SniEnabled'
@@ -298,8 +331,8 @@ resource realtime 'Microsoft.App/containerApps@2024-03-01' = {
           name: 'realtime'
           image: serviceImage
           resources: {
-            cpu: json('0.25')
-            memory: '0.5Gi'
+            cpu: json(rtCpu)
+            memory: rtMemory
           }
           env: concat(common, [
             {
@@ -325,12 +358,12 @@ resource realtime 'Microsoft.App/containerApps@2024-03-01' = {
           ])
         }
       ]
-      scale: httpScale('50')
+      scale: httpScale('50', rtMinReplicas, rtMaxReplicas)
     }
   }
 }
 
-resource web 'Microsoft.App/containerApps@2024-03-01' = {
+resource web 'Microsoft.App/containerApps@2024-03-01' = if (deployWeb) {
   name: '${prefix}-${appName}-web'
   location: location
   identity: {
@@ -364,7 +397,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
         targetPort: 3000
         transport: 'auto'
         allowInsecure: false
-        ipSecurityRestrictions: cfRestrictions
+        ipSecurityRestrictions: ingressRestrictions
         customDomains: bindHostnames ? [
           {
             name: webHostname
@@ -380,8 +413,8 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
           name: 'web'
           image: webImage
           resources: {
-            cpu: json('0.5')
-            memory: '1Gi'
+            cpu: json(webCpu)
+            memory: webMemory
           }
           env: [
             {
@@ -411,7 +444,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
           ]
         }
       ]
-      scale: httpScale('20')
+      scale: httpScale('20', webMinReplicas, webMaxReplicas)
     }
   }
 }
@@ -548,7 +581,9 @@ resource previewJobs 'Microsoft.App/jobs@2024-03-01' = [for name in ['migrate', 
   ]
 }]
 
-output webFqdn string = web.properties.configuration.ingress.fqdn
+output webFqdn string = deployWeb ? web!.properties.configuration.ingress.fqdn : ''
 output realtimeFqdn string = realtime.properties.configuration.ingress.fqdn
+output coreUrl string = coreUrl
+output realtimeUrl string = 'https://${realtime.properties.configuration.ingress.fqdn}'
 output customDomainVerificationId string = env.properties.customDomainConfiguration.customDomainVerificationId
 output appUrl string = appUrl

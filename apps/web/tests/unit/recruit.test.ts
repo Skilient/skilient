@@ -5,11 +5,10 @@ import { filtersFromParams, filtersToParams, CONTACT_TEMPLATES, CONTACT_LIMITS }
 
 describe("talent filters in the URL (PRD 5.20)", () => {
   it("round-trips every filter the allow-list has", () => {
-    const sp = { skills: "react:3,python:2", code: "1", tier: "spark", active: "90", avail: "internship,part_time", city: "Lahore", remote: "1", from: "2026", to: "2028" };
+    const sp = { skills: "react:3,python:2", tier: "spark", active: "90", avail: "internship,part_time", city: "Lahore", remote: "1", from: "2026", to: "2028" };
     const f = filtersFromParams(sp);
     expect(f).toMatchObject({
       skills: [{ skill: "react", min_level: 3 }, { skill: "python", min_level: 2 }],
-      code_check: true,
       min_tier: "spark",
       active_days: 90,
       availability: ["internship", "part_time"],

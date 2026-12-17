@@ -1,6 +1,7 @@
 import { ArrowRight, Check, SealCheck } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import { story } from "@/content/marketing";
+import { landingCopy } from "@/lib/portals/copy";
 import { Chapter } from "./chapters";
 import { ObjectImage } from "./object-image";
 import { Record, SignRow } from "./record";
@@ -41,7 +42,8 @@ function ShareCard({ className }: { className?: string }) {
  * stamps it (the page's one moment of light), then a share link to the signed CV slides in over
  * it and is copied to send. Driven by `--story-b` (app/(marketing)/story.css).
  */
-export function StorySignedFound() {
+export function StorySignedFound({ recruiterPortal = false }: { recruiterPortal?: boolean }) {
+  const copy = landingCopy({ recruiter: recruiterPortal, university: false });
   return (
     <section aria-label="Ayesha’s story, chapters 6 and 7" className="story story-b">
       <div className="story-grid mx-auto max-w-page px-[var(--page-gutter)]">
@@ -53,7 +55,7 @@ export function StorySignedFound() {
             title={signed.title}
             body={
               <>
-                {signed.body}
+                {copy.signedBody}
                 <span className="mt-5 flex flex-wrap gap-2">
                   {signed.chips.map((c) => (
                     <span key={c} className="neu-mono neu-well-s rounded-full px-3 py-1.5 text-text-secondary">

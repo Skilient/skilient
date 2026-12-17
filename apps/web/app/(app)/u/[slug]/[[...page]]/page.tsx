@@ -2,7 +2,7 @@ import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Blocks, EcosphereFrame } from "@/components/uni/ecosphere-view";
-import { DataTable, Section } from "@/components/uni/page-parts";
+import { Section } from "@/components/uni/page-parts";
 import { isRefusal } from "@/lib/services/doc";
 import { getEcosphereHome, getEcospherePage, getEvents, getMyUniAnnouncements, type EcosphereHome } from "@/lib/data/uni";
 import { dayLabel, eventTime } from "@/lib/format/time";
@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "University", robots: { index: false,
 
 /**
  * /u/[slug]/[[...page]] (PRD 5.23): a university's ecosphere, for signed-in users only (no public
- * per-university pages). Members also see announcements, university events and the teachers directory.
+ * per-university pages). Members also see announcements and university events.
  */
 export default async function EcospherePage({ params }: PageProps<"/u/[slug]/[[...page]]">) {
   const { slug, page } = await params;
@@ -62,11 +62,6 @@ export default async function EcospherePage({ params }: PageProps<"/u/[slug]/[[.
       {home.semesters.length > 0 ? (
         <Section title="Academic calendar" id="c-h">
           <ul className="text-body">{home.semesters.map((s) => <li key={s.name}>{s.name}: {dayLabel(s.starts_on)} to {dayLabel(s.ends_on)}</li>)}</ul>
-        </Section>
-      ) : null}
-      {home.teachers ? (
-        <Section title="Teachers" id="t-h">
-          <DataTable head={["Name", "Title", "Department"]} empty="No teachers on Skilient yet." rows={home.teachers.map((t) => [t.name, t.title, t.department])} />
         </Section>
       ) : null}
       {home.jobs ? (

@@ -13,7 +13,7 @@ export const REFUSALS = {
   self_request: { kind: "invalid_input", text: "you can't send a friend request to yourself", sqlstate: "22023" },
   already_friends: { kind: "conflict", text: "you're already friends", sqlstate: "23505" },
   request_exists: { kind: "conflict", text: "there's already a request between you", sqlstate: "23505" },
-  request_rate_limited: { kind: "too_many", text: "wait a few seconds before sending another request", sqlstate: "54000" },
+  request_rate_limited: { kind: "too_many", text: "you're sending friend requests too quickly. Try again in 5 seconds", sqlstate: "54000" },
   request_not_pending: { kind: "not_found", text: "that request is no longer pending", sqlstate: "P0002" },
   not_friends: { kind: "not_found", text: "you're not friends with that person", sqlstate: "P0002" },
   self_block: { kind: "invalid_input", text: "you can't block yourself", sqlstate: "22023" },

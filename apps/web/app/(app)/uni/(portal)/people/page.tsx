@@ -1,20 +1,19 @@
 import type { Metadata, Route } from "next";
 import Link from "next/link";
-import { ActionButton } from "@/components/teach/action-button";
+import { ActionButton } from "@/components/app/action-button";
 import { DataTable, PageTitle, Section } from "@/components/uni/page-parts";
 import { RpcForm, type FormAction } from "@/components/uni/rpc-form";
 import { Badge } from "@/components/ui";
-import { approveTeacher, deleteDepartment, deleteProgramme, importFaculty, revokeTeacher, saveDepartment, saveProgramme, setTeacherDepartment } from "@/lib/actions/uni";
-import { getMyUni, getStructure, getUniTeachers } from "@/lib/data/uni";
-import { dayLabel } from "@/lib/format/time";
+import { deleteDepartment, deleteProgramme, saveDepartment, saveProgramme } from "@/lib/actions/uni";
+import { getMyUni, getStructure } from "@/lib/data/uni";
 
 export const metadata: Metadata = { title: "People" };
 
-/** /uni/people (PRD 5.23 "People and structure"): departments, programmes and teachers. Coordinators see their department. */
+/** /uni/people (PRD 5.23 "People and structure"): departments and programmes. Coordinators see their department. */
 export default async function PeoplePage() {
   const uni = await getMyUni();
   const isAdmin = uni?.role === "owner" || uni?.role === "admin";
-  const [structure, pending, approved] = await Promise.all([getStructure(), getUniTeachers("pending"), getUniTeachers("approved")]);
+  const structure = await getStructure();
   const deptOptions = structure.departments.map((d) => ({ value: d.id, label: d.name }));
   return (
     <main className="flex flex-col gap-8">
@@ -55,38 +54,6 @@ export default async function PeoplePage() {
         ) : null}
       </Section>
 
-      <Section title="Teacher requests" id="req-h">
-        <DataTable
-          testId="teacher-requests"
-          head={["Name", "Email", "Department", "Title", "Asked", ""]}
-          empty="No teacher requests waiting."
-          rows={pending.map((t) => [
-            t.name, <span key="e" className="font-mono text-code-sm">{t.email}</span>, t.department, t.title, dayLabel(t.requested_at),
-            <ActionButton key="a" size="sm" variant="primary" action={approveTeacher.bind(null, t.user_id)}>Approve</ActionButton>,
-          ])}
-        />
-      </Section>
-
-      <Section title="Teachers" id="tea-h">
-        <DataTable
-          head={["Name", "Department", "Title", "Change department", "Remove"]}
-          empty="No approved teachers yet."
-          rows={approved.map((t) => [
-            t.name, t.department, t.title,
-            deptOptions.length > 0 ? (
-              <RpcForm key="d" action={setTeacherDepartment as FormAction} extra={{ userId: t.user_id }} submitLabel="Save" fields={[{ name: "departmentId", label: "Department", type: "select", options: deptOptions }]} />
-            ) : "Add departments first",
-            <RpcForm key="r" action={revokeTeacher as FormAction} extra={{ userId: t.user_id }} submitLabel="Remove teacher" fields={[{ name: "reason", label: "Reason", type: "text", required: true }]} />,
-          ])}
-        />
-      </Section>
-
-      {isAdmin ? (
-        <Section title="Import faculty" id="csv-h">
-          <RpcForm action={importFaculty as FormAction} after="reset" submitLabel="Import" successText="Imported. Matching requests were approved."
-            fields={[{ name: "csv", label: "Rows: email, department, title", type: "textarea", rows: 6, help: "One teacher per line. Anyone on the list is approved the moment they ask for the teacher role." }]} />
-        </Section>
-      ) : null}
     </main>
   );
 }

@@ -6,7 +6,7 @@ import { z } from "zod";
 import type { ApiDeps } from "../deps";
 import { exchangeCode, GitHub } from "../gh/client";
 import { refused } from "../refusals";
-import { openingItems, passedChecks } from "../store/openings";
+import { openingItems } from "../store/openings";
 import * as G from "../store/github";
 import * as S from "../store/skills";
 import { linkVentureRepo } from "../store/ventures";
@@ -167,7 +167,6 @@ export function skillsApi(deps: ApiDeps): Partial<ServiceImpl<typeof W.WorkServi
           repos: r.repos,
           lastUsedAt: iso(r.last_used_at),
           aiLines: r.ai_lines,
-          aiAssisted: r.ai_assisted,
           peerVerified: r.peer_verified,
         })),
         heldCommits: held,
@@ -213,15 +212,15 @@ export function skillsApi(deps: ApiDeps): Partial<ServiceImpl<typeof W.WorkServi
     },
     async skillsOf(req) {
       const ids = parse(z.array(Uuid).max(500), req.userIds);
-      const [rows, passed] = ids.length ? await Promise.all([S.skillsOf(sql, ids), passedChecks(sql, ids)]) : [[], new Set<string>()];
+      const rows = ids.length ? await S.skillsOf(sql, ids) : [];
       return create(W.SkillsOfResponseSchema, {
-        skills: rows.map((r) => ({ userId: r.user_id, skillId: r.skill_id, level: r.level, peerVerified: r.peer_verified, aiAssisted: r.ai_assisted, codeCheckPassed: passed.has(`${r.user_id}:${r.skill_id}`) })),
+        skills: rows.map((r) => ({ userId: r.user_id, skillId: r.skill_id, level: r.level, peerVerified: r.peer_verified })),
       });
     },
     /** OpeningItems (market only, W11). */
     async openingItems(req) {
       const user = parse(Uuid, req.userId);
-      const cats = parse(z.array(z.enum(["venture_roles", "paths", "swaps", "new_ventures"])).max(4), req.categories);
+      const cats = parse(z.array(z.enum(["venture_roles", "new_ventures", "ideas"])).max(3), req.categories);
       const items = await openingItems(sql, user, cats);
       return create(W.OpeningItemsResponseSchema, { items: items.map((i) => ({ ...i, createdAt: i.created_at })) });
     },

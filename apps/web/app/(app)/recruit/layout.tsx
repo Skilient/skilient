@@ -16,7 +16,7 @@ export default async function RecruitLayout({ children }: LayoutProps<"/recruit"
   if (org.role === "billing") redirect("/org/plan");
   return (
     <div className="mx-auto flex w-full max-w-page flex-col gap-6 px-[var(--page-gutter)] py-6">
-      <PortalHeader org={org} />
+      <PortalHeader org={org} recruiterPortal />
       {children}
     </div>
   );

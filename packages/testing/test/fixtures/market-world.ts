@@ -27,7 +27,7 @@ export const LEAD = { name: "Nida Osprey", role: "Registrar", organisation: "Mar
 
 /** Inputs for the pure rules, recorded one by one. */
 export const FILTERS: Record<string, unknown> = {
-  ok: { skills: [{ skill: "python", min_level: 2 }], code_check: true, batch_from: "2025", active_days: "90", availability: ["internship"], city: "Lahore", remote: false },
+  ok: { skills: [{ skill: "python", min_level: 2 }], batch_from: "2025", active_days: "90", availability: ["internship"], city: "Lahore", remote: false },
   unknownKey: { salary: 1 },
   notObject: [],
   tooManySkills: { skills: Array.from({ length: 11 }, () => ({ skill: "go" })) },

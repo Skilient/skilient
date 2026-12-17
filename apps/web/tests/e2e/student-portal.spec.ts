@@ -3,7 +3,7 @@ import { ContentService } from "@skilient/contracts/content/v1/content_pb";
 import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
 import { arrange } from "@skilient/e2e-stack/fixtures";
 import { expect, test, type Page } from "@playwright/test";
-import { client, createStudent, serviceSql, sql, tokenFor, hasBackend, signInWithPassword, watchConsole } from "./support";
+import { client, createStudent, hasBackend, openComposer, serviceSql, signInWithPassword, sql, tokenFor, watchConsole } from "./support";
 
 /**
  * Phase 6 (PRD 5.25, 5.27): the five-area shell, the guided tour by keyboard, the progress
@@ -32,7 +32,8 @@ test.describe("Student portal", () => {
       await expect(page.getByTestId(`nav-${key}`)).toHaveAttribute("aria-describedby", /.+/);
     }
 
-    // The tour starts by itself, lights one thing at a time, and runs from the keyboard alone.
+    // UX-010: the tour starts by explicit choice (/feed?tour=1), lights one thing at a time, and runs from the keyboard alone.
+    await page.goto("/feed?tour=1");
     const popover = page.getByTestId("tour-popover");
     const progress = page.getByTestId("tour-progress");
     await expect(popover).toBeVisible();
@@ -74,13 +75,13 @@ test.describe("Student portal", () => {
     await expect(popover).toContainText("Your proof, in one place");
     await next(13);
     await next(14);
-    // It ends back on Home, with one thing to do.
+    // It ends back on Home, with one thing to do (UX-120: CTA resolves to the student's next best action).
     await next(15);
     await expect(page).toHaveURL(/\/feed$/);
     await expect(popover).toContainText("You're set");
     await page.getByTestId("tour-cta").click();
     await expect(popover).toHaveCount(0);
-    await expect(page.getByTestId("composer").locator("textarea").first()).toBeFocused();
+    await expect(page).toHaveURL(/\/ventures$/);
     const tour = async () => (await client(PeopleService, await tokenFor(me.email)).learnState({ tour: "student" })).tour;
     await expect.poll(async () => (await tour())?.completed ?? false, { timeout: 30_000 }).toBe(true);
     // With the tour out of the way the page can be used again: a nav tooltip on hover.
@@ -88,8 +89,8 @@ test.describe("Student portal", () => {
     await expect(page.getByRole("tooltip")).toContainText("each card with its newest opening");
     // Walking through Openings on the tour is not the student reading it: nothing was marked as seen.
     expect(await sql()`select category from market.openings_seen where user_id = ${me.id}`).toHaveLength(0);
-    // Finished: it doesn't start again.
-    await page.reload();
+    // Finished: returning to Home doesn't start it again.
+    await page.goto("/feed");
     await expect(page.getByTestId("progress-card")).toBeVisible();
     await expect(popover).toHaveCount(0);
 
@@ -117,7 +118,7 @@ test.describe("Student portal", () => {
     const tip = page.getByTestId("tip-opportunities");
     await expect(tip).toBeVisible();
     await tip.getByRole("button", { name: "Show me more" }).click();
-    await expect(tip).toContainText("This week is rebuilt every night");
+    await expect(tip).toContainText("This week updates nightly.");
     await tip.getByRole("button", { name: /Dismiss/ }).click();
     await expect(tip).toHaveCount(0);
     await page.reload();
@@ -125,7 +126,7 @@ test.describe("Student portal", () => {
 
     // Openings (phase 18): every category page shows its list or its empty state; shared lists may be filled by others.
     await axe(page, "openings");
-    for (const slug of ["venture-roles", "inductions", "events", "ideas", "paths", "swaps"]) {
+    for (const slug of ["venture-roles", "inductions", "events", "ideas"]) {
       await page.goto(`/openings/${slug}`);
       await expect(page.getByTestId("opening-list").or(page.locator("[data-empty-state]")).first()).toBeVisible();
     }
@@ -156,8 +157,8 @@ test.describe("Student portal", () => {
     const problems = watchConsole(page);
     const me = await createStudent({ domain: "nutech.edu.pk", fullName: "Wajiha Welcome", tour: true });
     await signInWithPassword(page, me.email, me.password);
-    // Signing in lands on Home, where the tour would start: leave it for the welcome screen.
-    await page.getByTestId("tour-skip").click();
+    // Landing on /feed without choosing "Start the tour" does not hijack the page (UX-010).
+    await expect(page.getByTestId("tour-popover")).toHaveCount(0);
 
     // First visit: the film plays to its end by itself and hands the keyboard to the way in.
     await page.goto("/onboarding/done");
@@ -194,8 +195,6 @@ test.describe("Student portal", () => {
     const next = await createStudent({ domain: "nutech.edu.pk", fullName: "Nida Next", tour: true });
     await page.context().clearCookies();
     await signInWithPassword(page, next.email, next.password);
-    await expect(page.getByTestId("tour-progress")).toHaveText("Step 1 of 15");
-    await page.getByTestId("tour-skip").click();
     await page.goto("/onboarding/done");
     await expect(page.getByRole("heading", { name: /Welcome to Skilient, Nida/ })).toBeAttached();
     await expect(page.getByTestId("welcome-skip-intro")).toBeVisible();
@@ -217,6 +216,7 @@ test.describe("Student portal", () => {
     test.setTimeout(90_000);
     const me = await createStudent({ domain: "nutech.edu.pk", fullName: "Phone Tabs", tour: true });
     await signInWithPassword(page, me.email, me.password);
+    await page.goto("/feed?tour=1");
     // Phone: every step but the sidebar's second tier, which only desktop has.
     await expect(page.getByTestId("tour-progress")).toHaveText(/Step 1 of 14/);
     // "Your progress" is a chip above the feed here, not a column.
@@ -265,8 +265,9 @@ test.describe("Student portal", () => {
     await posts.createPost({ audience: "global", type: "general", body: "hello world" });
     await signInWithPassword(page, grad.email, grad.password);
     await page.goto("/feed");
-    await expect(page.getByRole("radio", { name: "University" })).toBeDisabled();
-    await expect(page.getByRole("radio", { name: "Global" })).toBeChecked();
+    const composer = await openComposer(page);
+    await expect(composer.getByRole("radio", { name: "University" })).toBeDisabled();
+    await expect(composer.getByRole("radio", { name: "Global" })).toBeChecked();
   });
 
   test("deleting an account: cooling-off, locked to one page, cancel restores it", async ({ page }, info) => {

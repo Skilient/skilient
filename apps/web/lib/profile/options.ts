@@ -41,12 +41,20 @@ export const DEPARTMENTS = [
   "Other",
 ] as const;
 
-/** Batch = expected (or actual) graduation year. */
+/**
+ * Batch = expected (or actual) graduation year (UX-118).
+ * Likely upcoming graduation years (current year through +4) come first, followed by further
+ * future years (+5..+6) and then recent graduates (most recent first).
+ */
 export function graduationYears(now = new Date()): number[] {
   const year = now.getFullYear();
-  const years: number[] = [];
-  for (let y = year + 6; y >= year - 15; y--) years.push(y);
-  return years;
+  const upcoming: number[] = [];
+  for (let y = year; y <= year + 4; y++) upcoming.push(y);
+  const laterFuture: number[] = [];
+  for (let y = year + 5; y <= year + 6; y++) laterFuture.push(y);
+  const past: number[] = [];
+  for (let y = year - 1; y >= year - 15; y--) past.push(y);
+  return [...upcoming, ...laterFuture, ...past];
 }
 
 /** What a student is open to (5.27 multi-select). Stored as an enum array for matching later. */
@@ -55,7 +63,7 @@ export const LOOKING_FOR = [
   { value: "project", label: "A project to join" },
   { value: "internship", label: "An internship" },
   { value: "job", label: "A job" },
-  { value: "mentorship", label: "Faculty mentorship" },
+  { value: "mentorship", label: "Mentorship" },
 ] as const;
 export type LookingFor = (typeof LOOKING_FOR)[number]["value"];
 

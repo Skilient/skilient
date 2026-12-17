@@ -119,6 +119,17 @@ export interface VentureRole {
   filled: number;
 }
 
+export const REAPPLY_COOLDOWN_DAYS = 7;
+const REAPPLY_COOLDOWN_MS = REAPPLY_COOLDOWN_DAYS * 86_400_000;
+
+export interface DeclinedApplication {
+  roleId: string | null;
+  roleTitle: string | null;
+  decidedAt: string;
+  cooldownUntil: string;
+  inCooldown: boolean;
+}
+
 export interface VentureDetail {
   id: string;
   type: VentureType;
@@ -135,6 +146,7 @@ export interface VentureDetail {
   createdAt: string;
   completedAt: string | null;
   ownerId: string;
+  ideaId: string | null;
   team: TeamMember[];
   roles: VentureRole[];
   questions: { position: number; body: string }[];
@@ -149,6 +161,7 @@ export interface VentureDetail {
     pendingApplicationId: string | null;
     inviteId: string | null;
     sameUniversity: boolean;
+    declinedApplications?: DeclinedApplication[];
   };
 }
 
@@ -178,6 +191,35 @@ export const getVenture = cache(async (id: string): Promise<VentureDetail | null
       isOwner: m.isOwner,
     };
   });
+  const openForApply = (v.status === "recruiting" || v.status === "in_progress") && !r.isOwner && !r.isMember && !r.byLinkOnly && !r.pendingApplicationId;
+  const declinedApplications: DeclinedApplication[] = openForApply
+    ? await (await work())
+        .myRequests({})
+        .then((req) => {
+          const now = Date.now();
+          const seen = new Set<string>();
+          const out: DeclinedApplication[] = [];
+          for (const a of req.applications) {
+            if (!a.sent || a.ventureId !== id || a.status !== "declined") continue;
+            const roleId = a.roleId || null;
+            const key = roleId ?? "__any__";
+            if (seen.has(key)) continue;
+            seen.add(key);
+            const decidedAt = a.decidedAt || a.createdAt;
+            const decidedMs = Date.parse(decidedAt);
+            const untilMs = Number.isNaN(decidedMs) ? now : decidedMs + REAPPLY_COOLDOWN_MS;
+            out.push({
+              roleId,
+              roleTitle: a.roleTitle || null,
+              decidedAt,
+              cooldownUntil: new Date(untilMs).toISOString(),
+              inCooldown: !Number.isNaN(decidedMs) && now < untilMs,
+            });
+          }
+          return out;
+        })
+        .catch(() => [])
+    : [];
   return {
     id: v.id,
     type: v.type as VentureType,
@@ -194,6 +236,7 @@ export const getVenture = cache(async (id: string): Promise<VentureDetail | null
     createdAt: v.createdAt,
     completedAt: v.completedAt || null,
     ownerId: v.ownerId,
+    ideaId: v.ideaId || null,
     team,
     roles: r.roles.map((x) => ({ id: x.id, title: x.title, skills: toSkills(x.skillIds), slots: x.slots, filled: x.filled })),
     questions: r.questions.map((q) => ({ position: q.position, body: q.body })),
@@ -207,6 +250,7 @@ export const getVenture = cache(async (id: string): Promise<VentureDetail | null
       pendingApplicationId: r.pendingApplicationId || null,
       inviteId: r.pendingInviteId || null,
       sameUniversity: r.viewerUniversityId === v.universityId,
+      declinedApplications,
     },
   };
 });
@@ -349,8 +393,10 @@ export async function getProfileVentures(userId: string): Promise<ProfileVenture
 export type ContributionKind = "code" | "design" | "research" | "docs" | "management" | "other";
 
 export interface Contribution {
-  /** The original entry's id: what confirmations and corrections refer to. */
+  /** The original entry's id: what corrections refer to. */
   id: string;
+  /** The latest version's id (equals id unless corrected): what confirmations refer to (UX-100). */
+  currentId: string;
   userId: string;
   kind: ContributionKind;
   description: string;
@@ -361,8 +407,6 @@ export interface Contribution {
   correctedAt: string | null;
   confirmations: number;
   peerVerified: boolean;
-  /** The venture's supervisor confirmed it (PRD 5.21): counts as peer-verified. The faculty portal is deferred. */
-  facultyConfirmed: boolean;
   confirmedByMe: boolean;
   /** False once the author left or was removed: the entry stays but no longer counts. */
   byMember: boolean;
@@ -379,6 +423,7 @@ export async function getContributions(ventureId: string): Promise<Contribution[
   const r = await (await work()).contributions({ ventureId });
   return r.contributions.map((c) => ({
     id: c.id,
+    currentId: c.currentId || c.id,
     userId: c.userId,
     kind: c.kind as ContributionKind,
     description: c.description,
@@ -389,7 +434,6 @@ export async function getContributions(ventureId: string): Promise<Contribution[
     correctedAt: c.correctedAt || null,
     confirmations: c.confirmations,
     peerVerified: c.verified,
-    facultyConfirmed: false,
     confirmedByMe: c.confirmedByMe,
     byMember: c.byMember,
     beforeVenture: c.beforeVenture,

@@ -1,7 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AuthFrame } from "@/components/auth/auth-frame";
+import { safeNext } from "@/lib/auth/gate";
 import { getCurrentAgreement, type Agreement } from "@/lib/data/agreement";
 import { getPortals } from "@/lib/data/portals";
 import { logger } from "@/lib/log";
@@ -15,8 +16,9 @@ export const metadata: Metadata = {
 
 export default async function SignupPage({ searchParams }: PageProps<"/signup">) {
   const sp = await searchParams;
-  const faculty = sp.role === "faculty";
   const official = sp.role === "university_admin";
+  const next = safeNext(typeof sp.next === "string" ? sp.next : null);
+  const signInHref = (next ? `/signin?next=${encodeURIComponent(next)}` : "/signin") as Route;
   // Organisation signups go to "Talk to us" while their portal is off (phase 14).
   const portals = await getPortals();
   if (official && !portals.university) redirect("/universities#talk");
@@ -28,11 +30,11 @@ export default async function SignupPage({ searchParams }: PageProps<"/signup">)
   return (
     <AuthFrame
       title="Join Skilient"
-      description={official ? "University officials: sign up with your official email, then claim your university's portal." : faculty ? "Faculty: sign up with your university email, then ask for the teacher role." : "Sign up with your university email. We'll send a code to confirm it."}
+      description={official ? "University officials: sign up with your official email, then claim your university's portal." : "Sign up with your university email. We'll send a code to confirm it."}
       footer={
         <>
           Already have an account?{" "}
-          <Link href="/signin" className="font-semibold text-text-primary underline underline-offset-4">
+          <Link href={signInHref} className="font-semibold text-text-primary underline underline-offset-4">
             Sign in
           </Link>
         </>
@@ -41,9 +43,11 @@ export default async function SignupPage({ searchParams }: PageProps<"/signup">)
       <SignupForm
         siteKey={turnstileSiteKey()}
         agreement={agreement}
-        role={official ? "university_admin" : faculty ? "faculty" : "student"}
+        role={official ? "university_admin" : "student"}
         defaultEmail={typeof sp.email === "string" ? sp.email.trim().slice(0, 254) : ""}
+        next={next}
         recruiterPortal={portals.recruiter}
+        universityPortal={portals.university}
       />
     </AuthFrame>
   );

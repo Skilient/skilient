@@ -3,7 +3,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
 import type { EntryVerify } from "@/lib/data/record";
-import { KIND_LABELS, revokeCategoryLabel } from "@/lib/record/constants";
+import { recordEntryTitle, revokeCategoryLabel } from "@/lib/record/constants";
 import { formatCode } from "@/lib/cv/signing/sign.ts";
 
 const TEXT = {
@@ -41,7 +41,7 @@ export function EntryVerifyCard({ result }: { result: Exclude<EntryVerify, { sta
           <>
             <dt className="text-text-secondary">Record entry</dt>
             <dd className="font-semibold" data-testid="entry-title">
-              {KIND_LABELS[result.entry.kind]}: {result.entry.title}
+              {recordEntryTitle(result.entry.kind, result.entry.title)}
             </dd>
             <dt className="text-text-secondary">Student</dt>
             <dd>

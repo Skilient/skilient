@@ -26,6 +26,7 @@ export function ConnectGithubButton({
         type="button"
         size={size}
         loading={pending}
+        loadingText="Connecting…"
         onClick={() =>
           startTransition(async () => {
             setError(null);

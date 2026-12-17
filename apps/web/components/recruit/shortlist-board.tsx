@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { FormAlert } from "@/components/auth/form-alert";
-import { ActionButton } from "@/components/teach/action-button";
+import { ActionButton } from "@/components/app/action-button";
 import { Button, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, TierBadge } from "@/components/ui";
 import { createShortlist, deleteShortlist, removeFromShortlist, renameShortlist, reorderShortlist } from "@/lib/features/shortlists/actions";
 import { inviteToApply } from "@/lib/features/job-applications/actions";

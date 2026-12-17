@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { hasBackend, watchConsole } from "./support";
+import { hasBackend, pickScheme, watchConsole } from "./support";
 import { auditOf, staffSession } from "./staff-helpers";
 
 /**
@@ -18,7 +18,7 @@ test.describe("Config and metrics @slice-d", () => {
 
   async function axeBothThemes(page: Page, label: string) {
     for (const scheme of ["light", "dark"] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
+      await pickScheme(page, scheme);
       await page.reload();
       await expect(page).toHaveTitle(/\S/);
       await expect(page.locator("html")).toHaveClass(new RegExp(scheme));

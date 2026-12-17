@@ -58,6 +58,16 @@ export const callers: CallerPolicy<typeof BillingService> = {
   opsPlanHistory: WEB,
   opsInboxQueues: ["trust"],
   noticeFacts: ["notify"],
+  saveHostPayoutAccount: WEB,
+  confirmHostPayoutAccount: WEB,
+  hostPayoutAccount: ["web", "community"],
+  createTicketCheckout: ["community"],
+  ticketCheckoutSession: WEB,
+  completeSimulatedTicketCheckout: WEB,
+  refundTicketsBatch: ["community"],
+  eventPayoutStatement: WEB,
+  opsTicketPayouts: WEB,
+  opsDecideTicketPayout: WEB,
 };
 
 /** Staff roles (identity's). */

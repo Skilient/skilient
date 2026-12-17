@@ -3,6 +3,7 @@
 import { IdentityService, AccountRole, SignOutScope } from "@skilient/contracts/identity/v1/identity_pb";
 import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
 import type { Route } from "next";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { actionContext, type ActionContext } from "@/lib/actions/context";
@@ -23,7 +24,7 @@ import { passwordSchema } from "@/lib/auth/password";
 import { deviceHash } from "@/lib/auth/sign-in-record";
 import { reasonOf } from "@/lib/services/refusals";
 import { callIdentity } from "@/lib/services/server";
-import { endSession, startSession } from "@/lib/services/session-actions";
+import { endSession, refreshGate, startSession } from "@/lib/services/session-actions";
 import type { AccessClaims } from "@/lib/services/session";
 import { bind, ServiceError } from "@/lib/services/transport";
 
@@ -48,7 +49,6 @@ const SIGNUP_WORDING: Record<string, string> = {
   role_not_open: "This kind of account can't sign up here yet.",
   recruiter_portal_closed: "Recruiter accounts aren't open yet. Talk to us at skilient.com/recruiters.",
   university_portal_closed: "University accounts aren't open yet. Talk to us at skilient.com/universities.",
-  faculty_portal_closed: "Faculty accounts aren't open yet.",
   signup_refused: "Start again from the Skilient signup page.",
 };
 
@@ -107,8 +107,8 @@ const signUpSchema = z.object({
   universityId: z.union([z.uuid(), z.literal("")]).optional(),
   acceptAgreement: z.literal("on", { error: "Accept the User Agreement and Privacy Notice to continue." }),
   turnstileToken: z.string().max(4096).optional(),
-  // Faculty sign up here too (PRD 5.21); university officials too (PRD 5.23).
-  role: z.enum(["student", "faculty", "university_admin"]).optional(),
+  // University officials sign up here too (PRD 5.23). Faculty accounts were removed (December 2026 rework, part 1).
+  role: z.enum(["student", "university_admin"]).optional(),
 });
 
 /** Sign-up through identity, which checks every gate; the refusal becomes today's message on the right field. */
@@ -135,7 +135,10 @@ async function register(
     const reason = reasonOf(error, "identity");
     ctx.done(reason ? "refused" : "error", { error_code: errorCode(error) });
     if (reason === "breached_password") return fail("breached_password", BREACHED, { fields: { password: BREACHED } });
-    if (reason === "already_registered") return fail("already_registered", "This email is already registered. Sign in instead.");
+    if (reason === "already_registered") {
+      const message = "This email already has an account.";
+      return fail("already_registered", `${message} Sign in`, { fields: { email: message } });
+    }
     if (reason === "rate_limited") return fail("rate_limited", "Too many attempts. Wait a few minutes and try again.");
     if (reason === "captcha_required" || reason === "captcha_invalid") return fail("captcha", CAPTCHA, { requestId: ctx.requestId });
     if (reason === "invalid_input") return fail("invalid_input", "Check the highlighted fields.");
@@ -158,7 +161,7 @@ export async function signUp(formData: FormData): Promise<ActionResult> {
     return fail("invalid_input", "Check the highlighted fields.", { fields: fieldErrors(parsed.error.issues) });
   }
   const input = parsed.data;
-  const role = input.role === "faculty" ? AccountRole.FACULTY : input.role === "university_admin" ? AccountRole.UNIVERSITY_ADMIN : AccountRole.STUDENT;
+  const role = input.role === "university_admin" ? AccountRole.UNIVERSITY_ADMIN : AccountRole.STUDENT;
   // A domain several universities share needs a choice; the form shows the list (fast feedback only, identity decides).
   if (!input.universityId && role === AccountRole.STUDENT) {
     try {
@@ -291,7 +294,18 @@ export async function signIn(formData: FormData): Promise<ActionResult> {
     ctx.done(reason ? "refused" : "error", { error_code: errorCode(error) });
     if (reason === "email_not_confirmed") {
       await setPendingVerification(input.email);
-      return fail("email_not_confirmed", "Confirm your email first. We can send you a new code.", { hints: { verify: true } });
+      let resent = false;
+      let rateLimited = false;
+      try {
+        await id.requestEmailCode({ email: input.email, captchaToken: "", verify: true });
+        resent = true;
+      } catch (resendError) {
+        if (reasonOf(resendError, "identity") === "rate_limited") rateLimited = true;
+      }
+      const message = resent
+        ? `Confirm your email first. We sent a new code to ${input.email}.`
+        : "Confirm your email first. Use the code in your inbox or request a new one shortly.";
+      return fail("email_not_confirmed", message, { hints: { verify: true, resent, rateLimited } });
     }
     if (reason === "account_banned") return fail("suspended", "This account is suspended. Check your email for the reason and how to appeal.");
     if (reason === "captcha_required" || reason === "captcha_invalid")
@@ -551,6 +565,27 @@ export async function signOut(): Promise<ActionResult> {
   }
   await endSession();
   ctx.done(failed ? "error" : "ok", { user_id: who.claims?.sub });
+  return ok(null);
+}
+
+export async function signOutOtherDevices(): Promise<ActionResult> {
+  const ctx = await actionContext("auth.sign_out_others");
+  const who = await callIdentity();
+  if (!who.claims) {
+    ctx.done("refused", { error_code: "no_session" });
+    return fail("no_session", "You're already signed out.");
+  }
+  try {
+    const id = await identity();
+    await id.signOut({ scope: SignOutScope.OTHERS });
+    // Revoking other sessions bumps token_version; rotate this device's tokens immediately so it stays signed in.
+    await refreshGate();
+  } catch (error) {
+    ctx.done("error", { user_id: who.claims.sub, error_code: errorCode(error) });
+    return fail("unavailable", UNAVAILABLE, { requestId: ctx.requestId });
+  }
+  revalidatePath("/settings/security");
+  ctx.done("ok", { user_id: who.claims.sub });
   return ok(null);
 }
 

@@ -1,5 +1,5 @@
 import { CommunityService } from "@skilient/contracts/community/v1/community_pb";
-import { createScheduler, createWorker, defineService, type Consumer, type Scheduler, type Worker } from "@skilient/platform";
+import { createScheduler, createWorker, defineService, startCall, type Consumer, type Scheduler, type Worker } from "@skilient/platform";
 import type postgres from "postgres";
 import { createApi } from "./api";
 import { callers } from "./authorize";
@@ -22,7 +22,8 @@ let scheduler: Scheduler | undefined;
  * and fairs are market's (W11).
  *
  * Variables: COMMUNITY_JOBS (off to run no background work: no consumer, schedules or job worker; for tests).
- * Secrets (Key Vault): community-ticket-key (32 bytes, base64url; seals each event's ticket secret).
+ * Secrets (Key Vault): community-ticket-key (32 bytes, base64url; seals each event's ticket secret), and when used
+ * turnstile-secret-key (guests' forms).
  */
 export default defineService({
   name: "community",
@@ -31,8 +32,9 @@ export default defineService({
   async create(deps) {
     sql = deps.database();
     const key = Buffer.from(await deps.secrets.get("community-ticket-key"), "base64url");
+    const p = ports(deps.clients);
     if (process.env["COMMUNITY_JOBS"] !== "off") {
-      consumers = [copiesConsumer({ sql, logger: deps.logger })];
+      consumers = [copiesConsumer({ sql, logger: deps.logger, emailsOf: (ids) => p.confirmedEmails(ids, startCall()) })];
       for (const c of consumers) await c.start();
       worker = createWorker({ sql, workerId: deps.instance, handlers: communityJobs({ logger: deps.logger }), logger: deps.logger });
       scheduler = createScheduler({ sql, schedules: communitySchedules(), logger: deps.logger });
@@ -41,7 +43,8 @@ export default defineService({
     }
     // Files are media's (W9); MEDIA_CHECKS=off keeps the path rule for tests that don't host media.
     const files = process.env["MEDIA_CHECKS"] === "off" ? pathRuleOnly : mediaFiles(deps.clients);
-    return createApi({ sql, logger: deps.logger, ports: ports(deps.clients), tickets: tickets(key), files });
+    const turnstileSecret = await deps.secrets.get("turnstile-secret-key").catch(() => undefined);
+    return createApi({ sql, logger: deps.logger, ports: p, tickets: tickets(key), files, turnstileSecret });
   },
   async ready() {
     if (!sql) return false;

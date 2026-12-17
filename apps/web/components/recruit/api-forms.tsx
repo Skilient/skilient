@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 import { FormAlert } from "@/components/auth/form-alert";
-import { ActionButton } from "@/components/teach/action-button";
+import { ActionButton } from "@/components/app/action-button";
 import { Button, Field, Input } from "@/components/ui";
 import { createApiToken, createWebhook, deleteWebhook, revokeApiToken } from "@/lib/features/recruiter-api/actions";
 import { WEBHOOK_EVENTS } from "@/lib/recruit/constants";

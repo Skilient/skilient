@@ -19,7 +19,9 @@ const SQL = readdirSync(MIGRATIONS)
   .map((f) => readFileSync(join(MIGRATIONS, f), "utf8"))
   .join("\n");
 const FIRST = Object.fromEntries([...SQL.matchAll(/create table work\.([a-z_0-9]+) \(\n\s+"?([a-z_]+)"?/gi)].map((m) => [m[1]!, m[2]!]));
-const TABLES = Object.keys(FIRST);
+/** Tables a later migration dropped (code checks, paths, proof tasks and swaps, December 2026). */
+const DROPPED = new Set([...SQL.matchAll(/^drop table work\.([a-z_0-9]+);/gim)].map((m) => m[1]!));
+const TABLES = Object.keys(FIRST).filter((t) => !DROPPED.has(t));
 
 describe("work tables refuse every other service", () => {
   let pg: TestDatabase;
@@ -35,7 +37,7 @@ describe("work tables refuse every other service", () => {
   });
 
   it("has every table under forced row-level security with one policy, for work's role", async () => {
-    expect(TABLES.length).toBe(59);
+    expect(TABLES.length).toBe(49);
     const rows = await pg.admin<{ relname: string; rls: boolean; forced: boolean; policies: string[] }[]>`
       select c.relname, c.relrowsecurity as rls, c.relforcerowsecurity as forced,
              coalesce((select array_agg(array_to_string(p.roles::text[], ',')) from pg_policies p where p.schemaname = 'work' and p.tablename = c.relname), '{}') as policies

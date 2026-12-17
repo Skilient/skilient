@@ -71,7 +71,15 @@ describeTransports(
       const { threadId } = await messaging().getOrCreateDm({ username: await usernameOf(w, b.id) }, as(a.token));
       const { messageId } = await messaging().sendMessage({ threadId, body: "hello beta https://example.test/x", replyToId: "" }, as(a.token));
       const [sent] = await events("message.sent", messageId);
-      expect(sent!.payload).toEqual({ message_id: messageId, thread_id: threadId, sender_id: a.id, recipient_ids: [b.id] });
+      expect(sent!.payload).toEqual({
+        message_id: messageId,
+        thread_id: threadId,
+        sender_id: a.id,
+        recipient_ids: [b.id],
+        thread_type: "dm",
+        thread_title: null,
+        request: false,
+      });
       const [badge] = (await events("badge.count_changed", b.id)).slice(-1);
       expect(badge!.payload).toEqual({ user_id: b.id, key: "chat", count: 1 });
       expect((await messaging().unreadChatCount({}, read(b.token))).count).toBe(1);
@@ -134,7 +142,7 @@ describeTransports(
       const got = await s1.next((m) => m.event === "message.sent" && m.payload["id"] === messageId);
       expect(got.payload).toMatchObject({ body: "team news", sender_id: owner.id, thread_id: threadId });
       const badge = await s1.next((m) => m.topic === `user:${m1.id}` && m.event === "badge");
-      expect(badge.payload).toEqual({ key: "chat", count: 1 });
+      expect(badge.payload).toEqual({ key: "chat", count: 1, thread_id: threadId, muted: false, request: false });
       expect(badge.at - t0).toBeLessThan(500);
       await s2.next((m) => m.payload["id"] === messageId);
       // m2 blocks the owner: the owner's next message reaches m1, not m2.

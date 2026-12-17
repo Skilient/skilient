@@ -21,7 +21,7 @@ const LIST_LABELS: Record<string, string> = {
   by_department: "By department", by_batch: "By batch", weekly: "Contributions per week", by_level: "Students by highest level",
   top: "Top skills (students at L2+)", by_tier: "Students by tier",
 };
-const PLAN_FOR: Record<string, string> = { skills_gap: "Growth or Campus", outcomes: "Growth or Campus", faculty: "Growth or Campus", benchmark: "Campus" };
+const PLAN_FOR: Record<string, string> = { skills_gap: "Growth or Campus", outcomes: "Growth or Campus", benchmark: "Campus" };
 
 /** /uni/dashboard/[area] (PRD 5.23): nightly aggregates; every group under 5 is hidden in SQL. */
 export default async function DashboardPage({ params }: PageProps<"/uni/dashboard/[area]">) {
@@ -69,13 +69,7 @@ export default async function DashboardPage({ params }: PageProps<"/uni/dashboar
                 rows={(d.items as { label: string; demand: number; supply: number | null }[]).map((i) => [i.label, i.demand, countLabel(i.supply)])} />
             </Section>
           ) : null}
-          {Array.isArray(d.teachers) ? (
-            <Section title="Faculty engagement" id="fac-h">
-              <DataTable head={["Teacher", "Department", "Reviews", "Supervisions", "Code checks", "Endorsements", "Ideas"]}
-                rows={(d.teachers as Record<string, string | number>[]).map((t) => [t.name, t.department, t.reviews, t.supervisions, t.code_checks, t.endorsements, t.ideas])} />
-            </Section>
-          ) : null}
-          {numbers.length === 0 && lists.length === 0 && !d.items && !d.teachers ? <p className="text-body text-text-secondary">No numbers yet; they appear after the next nightly run.</p> : null}
+          {numbers.length === 0 && lists.length === 0 && !d.items ? <p className="text-body text-text-secondary">No numbers yet; they appear after the next nightly run.</p> : null}
           <p className="flex flex-wrap gap-4 text-body-sm text-text-secondary">
             {d.computed_at ? <span>Updated {dayLabel(d.computed_at)}.</span> : null}
             {!d.full ? <span>Basic shows totals; Growth and Campus add trends and breakdowns.</span> : null}

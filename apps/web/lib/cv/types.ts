@@ -28,7 +28,7 @@ export interface CvSnapshotV1 {
     /** The taxonomy category (language, framework, …), for grouping. Added later: absent in older CVs. */
     category?: string;
     level: number;
-    /** Mostly written with an AI coding agent (decisions 2026-10-03). Added later: absent means false. */
+    /** Mostly written with an AI coding agent (decisions 2026-10-03). Still signed; not shown since the label was removed (December 2026). */
     ai_assisted?: boolean;
     evidence: { repos: number; active_days: number; pull_requests: number; entries: number; endorsements: number };
   }[];
@@ -40,10 +40,13 @@ export interface CvSnapshotV1 {
     /** A team role, or "former_member" for a venture the student left with confirmed work. */
     role: string;
     owner: boolean;
+    /** Original founder/creator of the venture (false for later owners after transfer). Added later. */
+    creator?: boolean;
     started: string | null; // YYYY-MM
     completed: string | null; // YYYY-MM
     team_size: number;
     verified_entries: number;
+    /** Signed into CVs issued before the faculty portal was removed (December 2026); never shown. */
     faculty_confirmed: number;
     faculty_reviewed: boolean;
     deliverables: number;
@@ -54,7 +57,7 @@ export interface CvSnapshotV1 {
     description: string;
     /** Up to 3 of the student's own notes a teammate confirmed, newest first. Added later. */
     highlights?: string[];
-    /** Most of the student's counted lines in this venture came from an AI agent. Added later. */
+    /** Most of the student's counted lines in this venture came from an AI agent. Still signed; not shown (December 2026). */
     ai_assisted?: boolean;
   }[];
   open_source: { repository: string; number: number | null; merged: string; skills: string[] }[];

@@ -173,6 +173,75 @@ describeTransports(
       expect((await content().postCards({ postIds: [postId] }, asUser(session.accessToken, null))).cards).toHaveLength(1);
     });
 
+    it("public post (signed out): a global post in full with three comments; a university post as a teaser; hidden ones not at all", async () => {
+      const poster = await student(w, { fullName: "Global Poster" });
+      const reader = await student(w, { fullName: "Kind Reader" });
+      const banned = await student(w, { fullName: "Banned Commenter" });
+      const other = await student(w, { fullName: "Other Reader" });
+      const anon = env().call();
+
+      const { postId: g } = await content().createPost(newPost("Global hello\nSecond line", { audience: "global" }), asUser(poster.token));
+      // Comments go straight into the table: the API allows one per person every 10 seconds.
+      const comment = async (by: string, body: string, minutes: number, extra: { parent?: string; pinned?: boolean; hidden?: boolean } = {}) => {
+        const id = crypto.randomUUID();
+        await w.content`insert into content.post_comments (id, post_id, parent_id, author_id, body, pinned, created_at, hidden_by_university_at)
+                        values (${id}, ${g}, ${extra.parent ?? null}, ${by}, ${body}, ${extra.pinned ?? false}, now() - make_interval(mins => ${60 - minutes}),
+                                ${extra.hidden ? new Date() : null})`;
+        return id;
+      };
+      const first = await comment(reader.id, "First", 1);
+      await comment(poster.id, "A reply is never shown", 2, { parent: first });
+      await comment(banned.id, "From someone banned", 3);
+      await comment(poster.id, "Second", 4);
+      await comment(other.id, "Hidden by the university", 5, { hidden: true });
+      await comment(other.id, "Third, past the limit", 6);
+      await comment(reader.id, "Pinned", 7, { pinned: true });
+      const { postId: bannedPost } = await content().createPost(newPost("By the banned one", { audience: "global" }), asUser(banned.token));
+      await w.content`update content.members set banned_until = now() + interval '1 day' where user_id = ${banned.id}`;
+
+      const full = await content().publicPost({ postId: g }, anon);
+      expect(full.teaser).toBeUndefined();
+      expect(full.card).toMatchObject({ id: g, body: "Global hello\nSecond line", authorName: "Global Poster", authorId: "", authorUsername: "", isMine: false });
+      expect(full.comments.map((x) => [x.body, x.authorName])).toEqual([
+        ["Pinned", "Kind Reader"],
+        ["First", "Kind Reader"],
+        ["Second", "Global Poster"],
+      ]);
+      expect(JSON.stringify(full.comments)).not.toMatch(/author_?id|username/i);
+
+      // One post per person every 30 seconds: each post below has its own author.
+      const { postId: u } = await content().createPost(newPost("Campus only: the hackathon is on\nRoom 4, bring a laptop"), asUser(other.token));
+      await w.content`insert into content.post_media (post_id, position, path, width, height) values (${u}, 1, ${`${other.id}/${u}.webp`}, 1200, 800)`;
+      await content().addComment({ postId: u, parentId: "", body: "Campus comment" }, asUser(reader.token));
+      const teaser = await content().publicPost({ postId: u }, anon);
+      expect(teaser.card).toBeUndefined();
+      expect(teaser.comments).toEqual([]);
+      expect(teaser.publicLine).toEqual([]);
+      expect(teaser.teaser).toMatchObject({
+        id: u,
+        type: "general",
+        authorName: "Other Reader",
+        universityId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+        firstLine: "Campus only: the hackathon is on",
+        imagePath: `${other.id}/${u}.webp`,
+        imageWidth: 1200,
+        imageHeight: 800,
+        imageCount: 1,
+        commentCount: 1,
+      });
+      expect(JSON.stringify(teaser)).not.toContain("Room 4");
+
+      // Held, removed and university-hidden posts, and posts by banned authors, give nothing.
+      const { postId: h } = await content().createPost(newPost("Held one", { audience: "global" }), asUser(reader.token));
+      await w.content`update content.posts set stage = 'held' where id = ${h}`;
+      expect(await content().publicPost({ postId: h }, anon)).toMatchObject({ comments: [], publicLine: [] });
+      expect((await content().publicPost({ postId: h }, anon)).card).toBeUndefined();
+      const byBanned = await content().publicPost({ postId: bannedPost }, anon);
+      expect([byBanned.card, byBanned.teaser]).toEqual([undefined, undefined]);
+      const missing = await content().publicPost({ postId: crypto.randomUUID() }, anon);
+      expect([missing.card, missing.teaser]).toEqual([undefined, undefined]);
+    });
+
     it("other owners' events: a Shipped post on venture.completed, trust's removal, user.deleted with confirmation", async () => {
       const owner = await student(w, { fullName: "Venture Owner" });
       const reader = await student(w);

@@ -95,6 +95,14 @@ export const REFUSALS = {
   payment_details_first: { kind: "precondition", text: "add and confirm the society's payment details before publishing a paid ticket", sqlstate: "55000" },
   event_already: { kind: "precondition", text: "this event is already %", sqlstate: "55000" },
   unknown_list: { kind: "invalid_input", text: "unknown list", sqlstate: "22023" },
+  // Events for everyone (December 2026 rework, part 3)
+  students_host: { kind: "not_allowed", text: "only students host events", sqlstate: "42501" },
+  host_account_too_new: { kind: "precondition", text: "you can publish events once your account is % days old", sqlstate: "55000" },
+  host_upcoming_limit: { kind: "precondition", text: "you can host up to % upcoming events at once", sqlstate: "55000" },
+  paid_for_societies: { kind: "precondition", text: "paid tickets are for verified societies for now", sqlstate: "55000" },
+  pick_universities: { kind: "invalid_input", text: "choose 1 to 20 universities", sqlstate: "22023" },
+  org_not_member: { kind: "not_allowed", text: "you aren't a member of that organisation", sqlstate: "42501" },
+  org_unverified: { kind: "precondition", text: "your organisation must be verified by Skilient before publishing events", sqlstate: "55000" },
 
   // Registration: event_block_reason's wording, raised as is
   block_cancelled: { kind: "precondition", text: "This event was cancelled.", sqlstate: "55000" },
@@ -105,6 +113,16 @@ export const REFUSALS = {
   block_closed: { kind: "precondition", text: "Registration has closed.", sqlstate: "55000" },
   block_university: { kind: "precondition", text: "For students at % only.", sqlstate: "55000" },
   block_groups: { kind: "precondition", text: "For % only.", sqlstate: "55000" },
+  block_universities: { kind: "precondition", text: "For students at the universities the host chose.", sqlstate: "55000" },
+
+  // Guests (December 2026 rework, part 3.2)
+  guests_sign_up: { kind: "precondition", text: "Sign up to register for this event.", sqlstate: "55000" },
+  guest_university_email: { kind: "precondition", text: "Use your university email to register.", sqlstate: "55000" },
+  guest_email_of: { kind: "precondition", text: "Use your % email to register.", sqlstate: "55000" },
+  guest_has_account: { kind: "conflict", text: "There's already an account with this email. Sign in to register.", sqlstate: "23505" },
+  guest_code_wrong: { kind: "invalid_input", text: "That code isn't right. Check the email and try again.", sqlstate: "22023" },
+  guest_code_expired: { kind: "precondition", text: "That code has expired. Ask for a new one.", sqlstate: "55000" },
+  guest_ticket_not_found: { kind: "not_found", text: "We couldn't find that ticket. Use the link in your latest email.", sqlstate: "P0002" },
   pick_ticket_type: { kind: "invalid_input", text: "pick a ticket type", sqlstate: "22023" },
   already_registered: { kind: "conflict", text: "you're already registered", sqlstate: "23505" },
   answer_the_form: { kind: "invalid_input", text: "answer the form", sqlstate: "22023" },
@@ -143,6 +161,7 @@ export const REFUSALS = {
   no_volunteer_hours: { kind: "precondition", text: "this event doesn't log volunteer hours", sqlstate: "55000" },
   hours_capped: { kind: "invalid_input", text: "hours are capped at the event's length (% h)", sqlstate: "22023" },
   already_issued: { kind: "conflict", text: "entries for this event are already issued", sqlstate: "23505" },
+  verified_hosts_issue: { kind: "precondition", text: "certificates come from verified societies and organisations", sqlstate: "55000" },
 
   // Paid tickets
   payment_details_once_verified: { kind: "precondition", text: "payment details open once the society is verified", sqlstate: "55000" },
@@ -161,6 +180,8 @@ export const REFUSALS = {
   nothing_to_raise: { kind: "not_found", text: "nothing to raise", sqlstate: "P0002" },
   no_refund_waiting: { kind: "precondition", text: "no refund is waiting", sqlstate: "55000" },
   no_refund_to_confirm: { kind: "not_found", text: "no refund to confirm", sqlstate: "P0002" },
+  payout_details_first: { kind: "precondition", text: "complete and verify your payout details before publishing a paid event", sqlstate: "55000" },
+  ticket_checkout_unavailable: { kind: "unavailable", text: "online ticket checkout isn't available for this registration", sqlstate: "55000" },
 } as const satisfies Record<string, { kind: RefusalKind; text: string; sqlstate: string }>;
 
 export type RefusalReason = keyof typeof REFUSALS;

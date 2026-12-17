@@ -8,8 +8,8 @@ describe("E2E slice manifest (W13)", () => {
     const files = readdirSync(join(__dirname, "..", "e2e")).filter((f) => f.endsWith(".spec.ts")).sort();
     expect(Object.keys(SPEC_SLICES).sort()).toEqual(files);
   });
-  it("selects by slice and leaves faculty portal specs out", () => {
-    expect(selectedSpecs({ E2E_SLICE: "d" })).not.toContain("**/teacher.spec.ts");
+  it("selects by slice and by ported", () => {
+    expect(selectedSpecs({ E2E_SLICE: "a" })).not.toContain("**/billing.spec.ts");
     expect(selectedSpecs({ E2E_SLICE: "a", E2E_PORTED: "1" })).toContain("**/auth.spec.ts");
   });
 });

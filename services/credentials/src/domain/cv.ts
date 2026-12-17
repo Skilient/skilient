@@ -6,6 +6,42 @@
 export const ALL_SECTIONS = ["summary", "projects", "open_source", "skills", "activities", "endorsements", "credentials", "education"] as const;
 export type Section = (typeof ALL_SECTIONS)[number];
 
+export const SHARE_LINK_DAYS = [7, 30, 90] as const;
+export const SHARE_LINK_LIMIT_RAW = 1;
+export const SHARE_LINK_LIMIT_SPARK = 10;
+
+/** UX-005: Raw tier gets 1 active expiring share link; Spark and above get up to 10 (including non-expiring). */
+export function shareLinkAllowance(spark: boolean): { maxActive: number; allowNoExpiry: boolean } {
+  return spark
+    ? { maxActive: SHARE_LINK_LIMIT_SPARK, allowNoExpiry: true }
+    : { maxActive: SHARE_LINK_LIMIT_RAW, allowNoExpiry: false };
+}
+
+export type ShareLinkError = "cv_students_only" | "invalid_share_link" | "share_spark" | "cv_links_max";
+
+export function validateShareLinkRequest(input: {
+  eligible: boolean;
+  spark: boolean;
+  validHash: boolean;
+  days: number | null;
+  activeCount: number;
+}): ShareLinkError | null {
+  if (!input.eligible) return "cv_students_only";
+  if (!input.validHash || (input.days !== null && !(SHARE_LINK_DAYS as readonly number[]).includes(input.days))) {
+    return "invalid_share_link";
+  }
+  const { maxActive, allowNoExpiry } = shareLinkAllowance(input.spark);
+  if (input.days === null && !allowNoExpiry) return "share_spark";
+  if (input.activeCount >= maxActive) return input.spark ? "cv_links_max" : "share_spark";
+  return null;
+}
+
+/** UX-026: Hide the tier label below Spark (`raw` / unranked) on the CV by default. */
+export function visibleCvTier(tier: string | null | undefined): string | null {
+  if (!tier) return null;
+  return tier.trim().toLowerCase() === "raw" ? null : tier;
+}
+
 /** `cv_sections_valid`: known sections, each once (and at least one, for save_cv_settings). */
 export function sectionsValid(sections: readonly string[]): boolean {
   return sections.length > 0 && sections.every((s) => (ALL_SECTIONS as readonly string[]).includes(s)) && new Set(sections).size === sections.length;
@@ -65,7 +101,8 @@ export function summary(f: {
   else if (f.projects > 1) s += ` across ${f.projects} team projects` + (f.completed > 0 ? `, ${f.completed} of them completed` : "");
   s += ".";
   if (f.pullRequests > 0) s += ` ${f.pullRequests}${f.pullRequests === 1 ? " merged pull request" : " merged pull requests"} to other developers' repositories.`;
-  if (f.tier !== null) s += ` ${initcap(f.tier)} tier on Skilient` + (f.top !== null ? `, top ${f.top}%` : "") + ".";
+  const shownTier = visibleCvTier(f.tier);
+  if (shownTier !== null) s += ` ${initcap(shownTier)} tier on Skilient` + (f.top !== null ? `, top ${f.top}%` : "") + ".";
   return s;
 }
 

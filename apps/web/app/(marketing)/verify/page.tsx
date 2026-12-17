@@ -1,5 +1,6 @@
 import type { Metadata, Route } from "next";
 import { redirect } from "next/navigation";
+import { VerifyPdfUpload } from "@/components/cv/verify-pdf-upload";
 import { VerifyColumn } from "@/components/marketing/verify-column";
 import { Button, Field, Input } from "@/components/ui";
 import { normaliseCode } from "@/lib/cv/signing/sign.ts";
@@ -21,15 +22,16 @@ export default async function VerifyIndexPage({ searchParams }: PageProps<"/veri
       <div className="neu-card p-6 sm:p-8">
         <h1 className="neu-h2">Check a verified CV</h1>
         <p className="mt-2 text-body text-text-secondary">
-          Every Skilient CV carries a 10-character code in its footer. Enter it to see whether the CV is genuine and current.
+          Every Skilient CV or Record entry carries a 10-character code. Enter it to see whether it is genuine and current, or drop a Skilient PDF below.
         </p>
         <form method="get" action="/verify" className="mt-6 flex flex-col gap-4">
-          <Field id="code" label="CV code" error={typed && !code ? "Codes have 10 letters and numbers, like ABCDE-12345." : undefined}>
+          <Field id="code" label="CV or Record code" error={typed && !code ? "Codes have 10 letters and numbers, like ABCDE-12345." : undefined}>
             <Input id="code" name="code" defaultValue={typed} autoComplete="off" placeholder="ABCDE-12345" className="font-mono" required />
           </Field>
           <Button type="submit">Check</Button>
         </form>
       </div>
+      <VerifyPdfUpload />
     </VerifyColumn>
   );
 }

@@ -85,11 +85,10 @@ export const recruitLimits = (db: Db) => config<RecruitLimits>(db, "recruit.limi
 export interface Portals {
   recruiter: boolean;
   university: boolean;
-  faculty: boolean;
 }
 export async function portals(db: Db): Promise<Portals> {
   const v = await config<Partial<Portals>>(db, "portals.enabled");
-  return { recruiter: v.recruiter === true, university: v.university === true, faculty: v.faculty === true };
+  return { recruiter: v.recruiter === true, university: v.university === true };
 }
 export async function requirePortal(db: Db, portal: "recruiter" | "university"): Promise<void> {
   if (!(await portals(db))[portal]) throw refused("portal_closed");

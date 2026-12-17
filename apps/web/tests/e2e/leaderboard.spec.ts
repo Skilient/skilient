@@ -58,16 +58,30 @@ test.describe("Leaderboard and score @slice-c", () => {
     const me = await createStudent({ domain: "nutech.edu.pk", fullName: `Mahnoor Me ${tag}`, department });
     const top = await createStudent({ domain: "nutech.edu.pk", fullName: `Talha Top ${tag}`, department });
     const tied = await createStudent({ domain: "nutech.edu.pk", fullName: `Tania Tied ${tag}`, department });
+    // UX-107: boards require at least 5 ranked students (MIN_RANKED_FOR_BOARD = 5); seed 6 visible so the board stays
+    // open both before and after `me` opts out (5 remaining).
+    const fourth = await createStudent({ domain: "nutech.edu.pk", fullName: `Bilal Fourth ${tag}`, department });
+    const fifth = await createStudent({ domain: "nutech.edu.pk", fullName: `Sana Fifth ${tag}`, department });
+    const sixth = await createStudent({ domain: "nutech.edu.pk", fullName: `Omar Sixth ${tag}`, department });
     const hidden = await createStudent({ domain: "nutech.edu.pk", fullName: `Hina Hidden ${tag}`, department });
-    for (const s of [me, top, tied, hidden]) await client(PeopleService, s.token).updateProfile({ visibility: "university" });
+    const all = [me, top, tied, fourth, fifth, sixth, hidden];
+    for (const s of all) await client(PeopleService, s.token).updateProfile({ visibility: "university" });
     await client(PeopleService, hidden.token).setLeaderboardOptOut({ out: true });
     // Ranking's copy of each profile arrives by event; the score rows need nothing else.
-    await eventually("ranking's copies of the four profiles", async () => {
-      const rows = await serviceSql("ranking")`select user_id from ranking.members where user_id = any(${[me, top, tied, hidden].map((x) => x.id)}::uuid[]) and department_hash is not null and onboarding_complete`;
+    await eventually("ranking's copies of the seven profiles", async () => {
+      const rows = await serviceSql("ranking")`select user_id from ranking.members where user_id = any(${all.map((x) => x.id)}::uuid[]) and department_hash is not null and onboarding_complete`;
       const out = await serviceSql("ranking")`select 1 from ranking.members where user_id = ${hidden.id} and leaderboard_opt_out`;
-      return rows.length === 4 && out.length === 1;
+      return rows.length === all.length && out.length === 1;
     });
-    await Promise.all([score(top, 640, "shine"), score(tied, 310, "flare"), score(me, 310, "flare"), score(hidden, 900, "shine")]);
+    await Promise.all([
+      score(top, 640, "shine"),
+      score(tied, 310, "flare"),
+      score(me, 310, "flare"),
+      score(fourth, 220, "spark"),
+      score(fifth, 180, "spark"),
+      score(sixth, 160, "spark"),
+      score(hidden, 900, "shine"),
+    ]);
     // Talha posts, so his card shows a tier badge.
     const { postId } = await client(ContentService, top.token).createPost({ audience: "university", type: "general", body: `Shipped the timetable ${tag}`, media: [], ventureId: "", societyId: "", pinDays: 0 });
     expect(postId).toBeTruthy();
@@ -81,7 +95,7 @@ test.describe("Leaderboard and score @slice-c", () => {
     await page.getByRole("button", { name: "Apply" }).click();
     await expect(page).toHaveURL(/department=Ranking/);
     const rows = page.getByTestId("leaderboard-row");
-    await expect(rows).toHaveCount(3);
+    await expect(rows).toHaveCount(6);
     await expect(rows.nth(0)).toContainText(`Talha Top ${tag}`);
     await expect(rows.nth(0)).toContainText("Shine");
     await expect(rows.filter({ hasText: `Tania Tied ${tag}` })).toContainText("2");
@@ -90,7 +104,7 @@ test.describe("Leaderboard and score @slice-c", () => {
     await expect(page.getByTestId("leaderboard")).not.toContainText("640");
     await expect(page.getByText(`Hina Hidden ${tag}`)).toHaveCount(0);
     await expect(page.getByTestId("my-place")).toContainText("#2");
-    await expect(page.getByTestId("my-place")).toContainText("of 3 on this board");
+    await expect(page.getByTestId("my-place")).toContainText("of 6 on this board");
     await expect(page.getByTestId("my-place")).toContainText("310 points");
     await axe(page, "leaderboard (university)");
 
@@ -127,7 +141,7 @@ test.describe("Leaderboard and score @slice-c", () => {
     await expect(page.getByText("Saved.")).toBeVisible();
     await page.goto(`/leaderboard?department=${encodeURIComponent(department)}`);
     await expect(page.getByTestId("my-place")).toContainText("You’ve left the leaderboards");
-    await expect(page.getByTestId("leaderboard-row")).toHaveCount(2);
+    await expect(page.getByTestId("leaderboard-row")).toHaveCount(5);
     await page.goto(`/profile/${me.username}`);
     await expect(page.getByRole("main").getByText("Flare", { exact: true }).first()).toBeVisible();
 

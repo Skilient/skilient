@@ -1,7 +1,7 @@
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ActionButton } from "@/components/teach/action-button";
+import { ActionButton } from "@/components/app/action-button";
 import { FairLive } from "@/components/uni/fair-live";
 import { Card, PageTitle, Section } from "@/components/uni/page-parts";
 import { RpcForm, type FormAction } from "@/components/uni/rpc-form";

@@ -54,7 +54,30 @@ export async function claimRecordEntries(input: unknown = {}) {
     schema: z.object({}),
     input,
     run: async () => (await (await credentials()).claimRecordEntries({})).claimed,
-    revalidate: RECORD,
+    revalidate: ["/me/record", "/me"],
+  });
+}
+
+export async function startClaimEmail(input: unknown) {
+  return proofAction({
+    name: "record.claim_email_start",
+    schema: z.object({ email: z.string().trim().toLowerCase().max(254).pipe(z.email("Enter a valid email address.")) }),
+    input,
+    run: async (v) => ({ challengeId: (await (await credentials()).startClaimEmail({ email: v.email })).challengeId }),
+  });
+}
+
+export async function confirmClaimEmail(input: unknown) {
+  return proofAction({
+    name: "record.claim_email_confirm",
+    schema: z.object({
+      challengeId: uuid,
+      email: z.string().trim().toLowerCase().max(254).pipe(z.email("Enter a valid email address.")),
+      code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code from your email."),
+    }),
+    input,
+    run: async (v) => ({ claimed: (await (await credentials()).confirmClaimEmail({ challengeId: v.challengeId, email: v.email, code: v.code })).claimed }),
+    revalidate: ["/me/record", "/me/tickets", "/me"],
   });
 }
 

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { actionContext } from "@/lib/actions/context";
 import { fail, type ActionResult } from "@/lib/actions/result";
-import { REACTIONS } from "@/lib/chat/constants";
+import { isSingleEmoji } from "@/lib/chat/constants";
 import { getPins, getThread, signChatImages, toReactions, type ChatMessage, type ChatPin, type Reaction } from "@/lib/data/chat";
 import { clockTime, shortTime } from "@/lib/format/time";
 import { storeImages } from "@/lib/images/store-images";
@@ -158,13 +158,13 @@ async function readReactions(ids: string[]): Promise<Record<string, Reaction[]>>
   return Object.fromEntries(r.messages.map((m) => [m.messageId, toReactions(m.reactions)]));
 }
 
-/** Adds or takes back one of the six reactions; returns the message's reactions after. */
+/** Adds, switches or takes back any single emoji reaction (part 5, Ahmed Q32); returns the message's reactions after. */
 export async function toggleReaction(messageId: string, emoji: string): Promise<ActionResult<Reaction[]>> {
   const ctx = await actionContext("chat.react");
-  const parsed = z.object({ id: uuid, emoji: z.enum(REACTIONS) }).safeParse({ id: messageId, emoji });
+  const parsed = z.object({ id: uuid, emoji: z.string().refine(isSingleEmoji, "Pick a single emoji.") }).safeParse({ id: messageId, emoji });
   if (!parsed.success) {
     ctx.done("refused", { error_code: "invalid_input" });
-    return fail("invalid_input", "Pick one of the six reactions.");
+    return fail("invalid_input", "Pick a single emoji.");
   }
   return serviceAction(ctx, async () => {
     await (await messaging()).toggleReaction({ messageId: parsed.data.id, emoji: parsed.data.emoji });
@@ -232,6 +232,93 @@ export async function setReadReceipts(on: boolean): Promise<ActionResult> {
   );
 }
 
+/** Updates Settings -> Chat preferences: who can message me, show active presence, and read receipts (part 5). */
+export async function setChatPrefs(input: {
+  dmPolicy?: "everyone" | "university" | "friends";
+  showActive?: boolean;
+  readReceipts?: boolean;
+}): Promise<ActionResult> {
+  const ctx = await actionContext("chat.prefs");
+  const parsed = z
+    .object({
+      dmPolicy: z.enum(["everyone", "university", "friends"]).optional(),
+      showActive: z.boolean().optional(),
+      readReceipts: z.boolean().optional(),
+    })
+    .safeParse(input);
+  if (!parsed.success) {
+    ctx.done("refused", { error_code: "invalid_input" });
+    return fail("invalid_input", "Invalid chat setting.");
+  }
+  return serviceAction(
+    ctx,
+    async () => {
+      await (await people()).setChatPrefs({
+        dmPolicy: parsed.data.dmPolicy ?? "",
+        ...(parsed.data.showActive === undefined ? {} : { showActive: parsed.data.showActive }),
+        ...(parsed.data.readReceipts === undefined ? {} : { readReceipts: parsed.data.readReceipts }),
+      });
+      return null;
+    },
+    { revalidate: ["/settings/chat"] },
+  );
+}
+
+/** Accept or decline an incoming DM message request (part 5). */
+export async function respondDmRequest(threadId: string, accept: boolean): Promise<ActionResult> {
+  const ctx = await actionContext("chat.respond_request");
+  if (!uuid.safeParse(threadId).success) {
+    ctx.done("refused", { error_code: "invalid_input" });
+    return fail("invalid_input", "That request doesn't exist.");
+  }
+  return serviceAction(
+    ctx,
+    async () => {
+      await (await messaging()).respondDmRequest({ threadId, accept });
+      return null;
+    },
+    { revalidate: ["/chat", `/chat/${threadId}`] },
+  );
+}
+
+/** Mark messages delivered for the viewer (part 5). */
+export async function markThreadDelivered(threadId: string): Promise<ActionResult> {
+  const ctx = await actionContext("chat.delivered");
+  if (!uuid.safeParse(threadId).success) return fail("invalid_input", "That chat doesn't exist.");
+  return serviceAction(ctx, async () => {
+    await (await messaging()).markThreadDelivered({ threadId });
+    return null;
+  });
+}
+
+/** Pin (up to 3) or unpin a chat in the inbox (part 5). */
+export async function pinThread(threadId: string, pin: boolean): Promise<ActionResult> {
+  const ctx = await actionContext("chat.pin_thread");
+  if (!uuid.safeParse(threadId).success) return fail("invalid_input", "That chat doesn't exist.");
+  return serviceAction(
+    ctx,
+    async () => {
+      await (await messaging()).pinThread({ threadId, pin });
+      return null;
+    },
+    { revalidate: ["/chat"] },
+  );
+}
+
+/** Archive or unarchive a chat in the inbox (part 5). */
+export async function archiveThread(threadId: string, archive: boolean): Promise<ActionResult> {
+  const ctx = await actionContext("chat.archive_thread");
+  if (!uuid.safeParse(threadId).success) return fail("invalid_input", "That chat doesn't exist.");
+  return serviceAction(
+    ctx,
+    async () => {
+      await (await messaging()).archiveThread({ threadId, archive });
+      return null;
+    },
+    { revalidate: ["/chat"] },
+  );
+}
+
 export interface ChatSearchHit {
   messageId: string;
   threadId: string;
@@ -270,4 +357,53 @@ export async function loadLatestMessages(threadId: string): Promise<ActionResult
     return fail("invalid_input", "That chat doesn't exist.");
   }
   return serviceAction(ctx, async () => (await getThread(threadId))?.messages ?? []);
+}
+
+/** Leave an event chat (keeps event registration intact). */
+export async function leaveThread(threadId: string): Promise<ActionResult> {
+  const ctx = await actionContext("chat.leave");
+  if (!uuid.safeParse(threadId).success) {
+    ctx.done("refused", { error_code: "invalid_input" });
+    return fail("invalid_input", "That chat doesn't exist.");
+  }
+  return serviceAction(
+    ctx,
+    async () => {
+      await (await messaging()).leaveThread({ threadId });
+      return null;
+    },
+    { revalidate: ["/chat"] },
+  );
+}
+
+/** Event host or society officer moderation in event/society chats. */
+export async function moderateThread(
+  threadId: string,
+  action: "remove_message" | "mute_member" | "unmute_member",
+  opts: { messageId?: string; userId?: string; hours?: number },
+): Promise<ActionResult> {
+  const ctx = await actionContext("chat.moderate");
+  const parsed = z
+    .object({
+      threadId: uuid,
+      action: z.enum(["remove_message", "mute_member", "unmute_member"]),
+      messageId: uuid.optional(),
+      userId: uuid.optional(),
+      hours: z.number().int().min(0).max(8760).optional(),
+    })
+    .safeParse({ threadId, action, ...opts });
+  if (!parsed.success) {
+    ctx.done("refused", { error_code: "invalid_input" });
+    return fail("invalid_input", "Invalid moderation request.");
+  }
+  return serviceAction(ctx, async () => {
+    await (await messaging()).moderateThread({
+      threadId: parsed.data.threadId,
+      action: parsed.data.action,
+      messageId: parsed.data.messageId ?? "",
+      userId: parsed.data.userId ?? "",
+      hours: parsed.data.hours ?? 0,
+    });
+    return null;
+  });
 }

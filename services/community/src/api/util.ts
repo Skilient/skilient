@@ -21,6 +21,8 @@ export interface ApiDeps {
   tickets: Tickets;
   /** Whether an uploaded file exists in media (W9); the path rule until then. */
   files: Files;
+  /** Cloudflare Turnstile secret for guests' forms; when absent outside production, the check is skipped. */
+  turnstileSecret?: string;
 }
 
 /** Validates input with zod; any failure is one typed refusal (no details echoed back). */

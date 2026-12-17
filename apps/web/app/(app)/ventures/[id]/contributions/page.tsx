@@ -18,9 +18,7 @@ function weekStart(iso: string): string {
 }
 
 function Status({ c }: { c: Contribution }) {
-  const verified = c.facultyConfirmed ? (
-    <Badge tone="verified">Faculty-confirmed</Badge>
-  ) : c.peerVerified ? (
+  const verified = c.peerVerified ? (
     <Badge tone="verified">Peer-verified</Badge>
   ) : null;
   if (c.source === "github") {
@@ -69,7 +67,7 @@ export default async function VentureContributionsPage({ params }: PageProps<"/v
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-body-sm text-text-secondary">
-          Peer-verified entries were confirmed by a teammate. GitHub entries come from commits in the linked repository; commits from before the venture started need a teammate&apos;s confirmation too.
+          Peer-verified (corroborated) entries are confirmed by a teammate. GitHub entries come from linked repo commits. Pre-venture commits also need teammate confirmation.
         </p>
         {canLog ? (
           <ContributionSheet
@@ -147,10 +145,16 @@ export default async function VentureContributionsPage({ params }: PageProps<"/v
                       <div className="mt-3 flex flex-wrap items-center gap-3">
                         {canConfirm ? (
                           <ConfirmAction
-                            action={confirmContribution.bind(null, v.id, c.id)}
+                            action={confirmContribution.bind(null, v.id, c.currentId)}
                             label="Confirm"
                             variant="secondary"
                             ariaLabel={`Confirm ${author}'s entry`}
+                            confirm={{
+                              title: `Confirm ${author}'s contribution?`,
+                              description: `You confirm ${author} did this. This can't be undone.`,
+                            }}
+                            confirmLabel="Confirm entry"
+                            toastMessage="Confirmed."
                           />
                         ) : null}
                         {c.confirmedByMe && confirmable ? <span className="text-body-sm text-text-secondary">You confirmed this.</span> : null}

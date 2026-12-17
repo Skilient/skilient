@@ -82,31 +82,6 @@ describe("credentials goldens replayed: issuing", () => {
         });
         return null;
       });
-      out["task"] = await job(tx, async (sp) => {
-        await issue(
-          sp,
-          "task.completed",
-          "svc_work",
-          { user_id: F.SAMI, attempt_id: F.ATTEMPT, skill_id: F.SKILL_ID, skill_label: F.SKILL_NAME, task_title: F.TASK_TITLE, verified_by: "peer" },
-          new Date(t!.now).toISOString(),
-        );
-        const [r] = await sp<{ id: string }[]>`select id::text from credentials.record_entries where source_id = ${F.ATTEMPT}`;
-        return { id: r!.id };
-      });
-      out["taught"] = await job(tx, async (sp) => {
-        await issue(sp, "swap.closed", "svc_work", {
-          swap_id: F.SWAP,
-          teacher_id: F.SAMI,
-          learner_id: F.NIDA,
-          skill_id: F.SKILL_ID,
-          skill_label: F.SKILL_NAME,
-          sessions: 2,
-          minutes: 90,
-          last_session_on: t!.ago,
-        });
-        const [r] = await sp<{ id: string }[]>`select id::text from credentials.record_entries where source_id = ${F.SWAP}`;
-        return { id: r!.id };
-      });
       out["sealed"] = await job(tx, (sp) => sealPending(sp));
       return out;
     }));

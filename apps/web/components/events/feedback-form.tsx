@@ -1,20 +1,31 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 import { FormAlert } from "@/components/auth/form-alert";
-import { Button, Label, Textarea } from "@/components/ui";
+import { Button, Label, Textarea, useOptionalToast } from "@/components/ui";
 import { submitEventFeedback } from "@/lib/actions/events";
+import { safeAction } from "@/lib/actions/safe-call";
 import { cn } from "@/lib/cn";
 
-/** Feedback for 7 days after the event (PRD 5.31): a 1–5 rating and an optional comment. Officers see totals only from 5 answers. */
+/** Feedback for 7 days after the event (PRD 5.31, UX-136): a 1–5 rating and an optional comment. Officers see totals only from 5 answers. */
 export function FeedbackForm({ eventId }: { eventId: string }) {
   const id = useId();
-  const router = useRouter();
+  const toast = useOptionalToast();
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
+  const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+
+  if (submitted) {
+    return (
+      <section role="status" className="neu-card flex flex-col gap-1 p-5" data-testid="feedback-thanks">
+        <h2 className="text-h4">Thanks: the society sees the totals.</h2>
+        <p className="text-body-sm text-text-secondary">Your rating is anonymous — officers only see totals once at least 5 people answer.</p>
+      </section>
+    );
+  }
+
   return (
     <form
       method="post"
@@ -24,9 +35,10 @@ export function FeedbackForm({ eventId }: { eventId: string }) {
         e.preventDefault();
         startTransition(async () => {
           setError(null);
-          const r = await submitEventFeedback({ eventId, rating, comment });
+          const r = await safeAction(() => submitEventFeedback({ eventId, rating, comment }));
           if (!r.ok) return setError(r.message);
-          router.refresh();
+          setSubmitted(true);
+          toast({ title: "Thanks: the society sees the totals.", tone: "success" });
         });
       }}
     >
@@ -43,7 +55,7 @@ export function FeedbackForm({ eventId }: { eventId: string }) {
               aria-checked={rating === n}
               aria-label={`${n} out of 5`}
               onClick={() => setRating(n)}
-              className={cn("neu-mono inline-flex size-11 items-center justify-center rounded-full", rating === n ? "neu-chip text-text-primary" : "neu-well-s text-text-secondary")}
+              className={cn("neu-mono inline-flex size-[44px] items-center justify-center rounded-full", rating === n ? "neu-chip text-text-primary" : "neu-well-s text-text-secondary")}
             >
               {n}
             </button>

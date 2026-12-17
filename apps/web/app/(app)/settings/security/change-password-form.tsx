@@ -3,11 +3,11 @@
 import { useState, useTransition, type FormEvent } from "react";
 import { FormAlert } from "@/components/auth/form-alert";
 import { PasswordField } from "@/components/auth/password-field";
-import { Button } from "@/components/ui";
+import { Button, type ButtonVariant } from "@/components/ui";
 import { changePassword } from "@/lib/actions/auth";
 import type { ActionError } from "@/lib/actions/result";
 
-export function ChangePasswordForm() {
+export function ChangePasswordForm({ submitVariant = "primary" }: { submitVariant?: ButtonVariant }) {
   const [current, setCurrent] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -42,7 +42,7 @@ export function ChangePasswordForm() {
       <PasswordField id="new-password" name="password" label="New password" value={password} onChange={setPassword} autoComplete="new-password" meter error={error?.fields?.password} />
       <PasswordField id="confirm" name="confirm" label="Type it again" value={confirm} onChange={setConfirm} autoComplete="new-password" error={error?.fields?.confirm} />
       <div>
-        <Button type="submit" loading={pending}>
+        <Button type="submit" variant={submitVariant} loading={pending}>
           Change password
         </Button>
       </div>

@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { ContentService } from "@skilient/contracts/content/v1/content_pb";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { client, createStudent, hasBackend, serviceSql, signInWithPassword, type TestStudent } from "./support";
+import { client, createStudent, hasBackend, serviceSql, signInWithPassword, type TestStudent, pickScheme } from "./support";
 import { befriend, openDm } from "./social-helpers";
 
 /**
@@ -22,13 +22,13 @@ test.describe("Community: Openings, share, push", () => {
 
   async function axeBothThemes(page: Page, label: string) {
     for (const scheme of ["light", "dark"] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
+      await pickScheme(page, scheme);
       await page.reload();
       await expect(page.locator("html")).toHaveClass(new RegExp(scheme));
       const results = await new AxeBuilder({ page }).withTags(RULES).analyze();
       expect(results.violations.map((v) => `${label} (${scheme}) ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
     }
-    await page.emulateMedia({ colorScheme: "light" });
+    await pickScheme(page, "light");
   }
 
   async function pageFor(browser: Browser, who: TestStudent): Promise<Page> {
@@ -81,8 +81,14 @@ test.describe("Community: Openings, share, push", () => {
     const card = page.getByTestId("pymk-card").filter({ hasText: peer.fullName });
     await expect(card.getByTestId("pymk-reason")).toContainText("Same batch");
     await axeBothThemes(page, "friends with suggestions");
+    const dismissed = page.waitForResponse(
+      (r) => r.request().method() === "POST" && Boolean(r.request().headers()["next-action"]) && new URL(r.url()).pathname === "/friends" && r.ok(),
+      { timeout: 15_000 },
+    );
     await page.getByRole("button", { name: `Dismiss ${peer.fullName}` }).click();
     await expect(card).toHaveCount(0);
+    // Dismiss commits after the 5-second undo toast window (UX-033).
+    await dismissed;
     await page.reload();
     await expect(page.getByTestId("pymk-card").filter({ hasText: peer.fullName })).toHaveCount(0);
 

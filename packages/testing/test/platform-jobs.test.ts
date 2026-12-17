@@ -99,6 +99,16 @@ describe("platform job queue and scheduler", () => {
     expect(row!.next_run_at.getUTCMinutes()).toBe(17);
   });
 
+  it("registering deletes the service's schedules it no longer lists, and no one else's", async () => {
+    await createScheduler({ sql: beta, schedules: [{ name: "beta.keep", cron: "5 * * * *" }] }).register();
+    await createScheduler({ sql: alpha, schedules: [{ name: "hourly.thing", cron: "17 * * * *" }, { name: "retired.thing", cron: "9 * * * *" }] }).register();
+    await createScheduler({ sql: alpha, schedules: [{ name: "hourly.thing", cron: "17 * * * *" }] }).register();
+    expect((await alpha<{ name: string }[]>`select name from platform.schedules order by name`).map((r) => r.name)).toEqual(["hourly.thing"]);
+    expect((await beta<{ name: string }[]>`select name from platform.schedules`).map((r) => r.name)).toEqual(["beta.keep"]);
+    await createScheduler({ sql: beta, schedules: [] }).register();
+    expect(await beta`select * from platform.schedules`).toHaveLength(0);
+  });
+
   it("evaluates cron in UTC", () => {
     expect(nextSlot("23 3 * * *", new Date("2026-11-25T03:22:00Z")).toISOString()).toBe("2026-11-25T03:23:00.000Z");
     expect(nextSlot("17 * * * *", new Date("2026-11-25T10:17:00Z")).toISOString()).toBe("2026-11-25T11:17:00.000Z");

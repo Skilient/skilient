@@ -4,10 +4,9 @@ import type { Db, Tx } from "./db";
 
 /**
  * Anti-gaming flags for trust reviewers (/ops evidence?tab=ranking), ported from _ranking.sql's
- * ranking_flag_queue, ranking_flag_case, claim_ranking_flag and review_ranking_flag, and _skill_swap.sql's
- * swap_flags (work detects; ranking keeps one open flag per kind and members). Names come from people's
- * ProfileCards in web: these return ids. Every change publishes `ranking_flag.changed` (work's peer-review
- * check reads open and upheld ring and swap flags), and every staff write is audited with its before and after.
+ * ranking_flag_queue, ranking_flag_case, claim_ranking_flag and review_ranking_flag. Names come from people's
+ * ProfileCards in web: these return ids. Every change publishes `ranking_flag.changed`, and every staff write is
+ * audited with its before and after.
  */
 export const flagChanged = (f: { id: string; kind: string; members: readonly string[]; status: string }): NewEvent => ({
   type: "ranking_flag.changed",
@@ -157,15 +156,4 @@ export async function reviewFlag(tx: Tx, me: string, id: string, uphold: boolean
     after: { status, adjustment },
   });
   await appendEvents(tx, [flagChanged({ id, kind: f.kind, members: f.members, status })]);
-}
-
-/** work's `swap.flagged`: one open flag per kind and members (swap_flags deduplicated here). */
-export async function recordSwapFlag(tx: Tx, kind: "swap_repeat" | "swap_ring", members: readonly string[], detail: Record<string, unknown>): Promise<boolean> {
-  const sorted = [...members].sort();
-  const [open] = await tx`select 1 from ranking.anti_gaming_flags where kind = ${kind} and status = 'open' and members = ${sorted}::uuid[]`;
-  if (open) return false;
-  const id = uuidv7();
-  await tx`insert into ranking.anti_gaming_flags (id, kind, members, detail) values (${id}, ${kind}, ${sorted}::uuid[], ${JSON.stringify(detail)}::text::jsonb)`;
-  await appendEvents(tx, [flagChanged({ id, kind, members: sorted, status: "open" })]);
-  return true;
 }

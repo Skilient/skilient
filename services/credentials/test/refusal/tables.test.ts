@@ -36,7 +36,7 @@ describe("credentials tables refuse every other service", () => {
   });
 
   it("has every table under forced row-level security with one policy, for credentials' role", async () => {
-    expect(TABLES.length).toBe(17);
+    expect(TABLES.length).toBe(18);
     const rows = await pg.admin<{ relname: string; rls: boolean; forced: boolean; policies: string[] }[]>`
       select c.relname, c.relrowsecurity as rls, c.relforcerowsecurity as forced,
              coalesce((select array_agg(array_to_string(p.roles::text[], ',')) from pg_policies p where p.schemaname = 'credentials' and p.tablename = c.relname), '{}') as policies

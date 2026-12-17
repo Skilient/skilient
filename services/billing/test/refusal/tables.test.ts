@@ -36,7 +36,7 @@ describe("billing tables refuse every other service", () => {
   });
 
   it("has every table under forced row-level security with one policy, for billing's role", async () => {
-    expect(TABLES.length).toBe(22);
+    expect(TABLES.length).toBe(26);
     const rows = await pg.admin<{ relname: string; rls: boolean; forced: boolean; policies: string[] }[]>`
       select c.relname, c.relrowsecurity as rls, c.relforcerowsecurity as forced,
              coalesce((select array_agg(array_to_string(p.roles::text[], ',')) from pg_policies p where p.schemaname = 'billing' and p.tablename = c.relname), '{}') as policies
@@ -58,8 +58,9 @@ describe("billing tables refuse every other service", () => {
   });
 
   it("invoices, their counters and gateway events are never deleted; the registry is read-only", async () => {
-    for (const t of ["invoices", "invoice_counters", "webhook_events", "tax_rates", "audit_log", "payments", "subscriptions", "checkout_sessions"])
+    for (const t of ["invoices", "invoice_counters", "webhook_events", "tax_rates", "audit_log", "payments", "subscriptions", "checkout_sessions", "ticket_ledger_entries"])
       await expect(billing.unsafe(`delete from billing.${t}`)).rejects.toThrow(/permission denied/);
+    await expect(billing.unsafe(`update billing.ticket_ledger_entries set amount_pkr = 0`)).rejects.toThrow(/permission denied/);
     for (const t of ["entitlement_keys", "entitlement_key_aliases"]) {
       await expect(billing.unsafe(`update billing.${t} set ${FIRST[t]!} = ${FIRST[t]!}`)).rejects.toThrow(/permission denied/);
       await expect(billing.unsafe(`delete from billing.${t}`)).rejects.toThrow(/permission denied/);

@@ -59,6 +59,21 @@ function amount(data: Record<string, unknown>): string {
   return `${str(data.currency) ?? "PKR"} ${n.toLocaleString("en-PK", { maximumFractionDigits: 2 })}`;
 }
 
+const RECORD_KIND_LABELS: Record<string, string> = {
+  attended: "Attended",
+  completed: "Completed",
+  result: "Result",
+  office_bearer: "Office bearer",
+  volunteer: "Volunteer",
+  organised: "Organised",
+  venture_completed: "Venture completed",
+};
+
+function recordKindLabel(value: unknown): string | null {
+  const key = str(value);
+  return key ? (RECORD_KIND_LABELS[key] ?? null) : null;
+}
+
 export function describeNotification(n: NotificationInput): NotificationText {
   const who = n.actorName ?? "Someone";
   const venture = str(n.data.venture_title) ?? "a venture";
@@ -254,53 +269,6 @@ export function describeNotification(n: NotificationInput): NotificationText {
       const title = str(n.data.title) ?? "A credential";
       return { text: `${title} has expired, so it no longer counts.`, href: "/me/credentials", subject: "A credential expired" };
     }
-    case "code_check_ready": {
-      const skill = str(n.data.skill) ?? "your skill";
-      return {
-        text: `Your ${skill} code check is ready. Start it when you have 10 quiet minutes.`,
-        href: `/me/code-checks/${n.entityId}`,
-        subject: `Your ${skill} code check is ready`,
-      };
-    }
-    case "code_check_graded": {
-      const skill = str(n.data.skill) ?? "your skill";
-      return n.data.passed === true
-        ? { text: `You passed your ${skill} code check. ${skill} is now L4.`, href: `/me/code-checks/${n.entityId}`, subject: `You passed your ${skill} code check` }
-        : { text: `Your ${skill} code check didn't pass this time. See the feedback.`, href: `/me/code-checks/${n.entityId}`, subject: `Your ${skill} code check result` };
-    }
-    case "teacher_decided":
-      return n.data.approved === true
-        ? { text: "You're approved as a teacher. Post a project idea or open your portal.", href: "/teach", subject: "You're approved as a teacher on Skilient" }
-        : { text: "Your teacher role was removed. Your past reviews and endorsements stay, marked as former faculty.", href: "/teach/apply", subject: "Your teacher role on Skilient" };
-    case "supervision_requested":
-      return {
-        text: `${who} asked you to supervise ${venture}.`,
-        href: ventureId ? `/teach/ventures/${ventureId}` : "/teach",
-        subject: `${who} asked you to supervise ${venture}`,
-      };
-    case "supervision_answered": {
-      const accepted = n.data.accepted === true;
-      const ended = n.data.ended === true;
-      return {
-        text: ended ? `Supervision of ${venture} ended.` : accepted ? `${who} will supervise ${venture}.` : `${who} can't supervise ${venture}.`,
-        href: `${venturePath}/reviews`,
-        subject: ended ? `Supervision of ${venture} ended` : accepted ? `${who} will supervise ${venture}` : `An answer about supervising ${venture}`,
-      };
-    }
-    case "supervisor_comment":
-      return { text: `${who} wrote in the supervisor thread of ${venture}.`, href: `${venturePath}/reviews`, subject: `A new comment on ${venture}` };
-    case "supervisor_confirmed":
-      return { text: `${who} confirmed one of your entries on ${venture}. It is faculty-confirmed now.`, href: `${venturePath}/contributions`, subject: `${who} confirmed your work` };
-    case "review_requested":
-      return { text: `${who} asked you to review ${venture}. You have 14 days.`, href: `/teach/reviews/${n.entityId}`, subject: `Review request for ${venture}` };
-    case "review_reminder":
-      return { text: `A review of ${venture} is still waiting for you.`, href: `/teach/reviews/${n.entityId}`, subject: `Reminder: review ${venture}` };
-    case "review_received":
-      return { text: `${who} reviewed ${venture}. Read their feedback.`, href: `${venturePath}/reviews`, subject: `${venture} was reviewed by faculty` };
-    case "review_expired":
-      return n.data.declined === true
-        ? { text: `${who} declined to review ${venture}.`, href: `${venturePath}/reviews`, subject: `A review request for ${venture} was declined` }
-        : { text: `A review request for ${venture} expired without an answer. You can ask again.`, href: `${venturePath}/reviews`, subject: `A review request for ${venture} expired` };
     case "venture_abandoned":
       return { text: `${venture} was closed without finishing.`, href: venturePath, subject: `${venture} was closed` };
     case "cv_refreshed":
@@ -401,8 +369,6 @@ export function describeNotification(n: NotificationInput): NotificationText {
       return { text: `${str(n.data.university) ?? "Your university"} hid your ${n.data.kind === "comment" ? "comment" : "post"} in the University Feed: ${str(n.data.reason) ?? ""}. Skilient will review it.`, href: str(n.data.post_id) ? `/post/${str(n.data.post_id)}` : "/feed", subject: "Your university hid your post" };
     case "content_restored":
       return { text: `Skilient reviewed your ${n.data.kind === "comment" ? "comment" : "post"} and restored it.`, href: "/feed", subject: "Your post is back" };
-    case "hackathon_judge":
-      return { text: `${who} asked you to judge ${str(n.data.title) ?? "a hackathon"}.`, href: "/teach/judging", subject: "You're judging a hackathon" };
     case "fair_invite":
       return { text: "Your company was invited to a university job fair.", href: "/recruit", subject: "Job fair invite" };
     case "fair_called":
@@ -440,11 +406,13 @@ export function describeNotification(n: NotificationInput): NotificationText {
     // Societies and events (PRD 5.31)
     case "society_decided": {
       const name = str(n.data.society) ?? "Your society";
-      const href = `/societies/${str(n.data.slug) ?? ""}`;
+      const slug = str(n.data.slug);
+      const href = slug ? `/societies/${slug}` : "/societies";
+      const reason = str(n.data.reason);
       if (n.data.status === "verified") return { text: `${name} is verified. You're its President: invite your officers and set it up.`, href, subject: `${name} is verified` };
-      if (n.data.status === "more_info") return { text: `Skilient needs more information about ${name}: ${str(n.data.reason) ?? ""}`, href, subject: "Your society request needs more information" };
-      if (n.data.status === "suspended") return { text: `${name} was suspended: ${str(n.data.reason) ?? ""}`, href, subject: `${name} was suspended` };
-      if (n.data.status === "rejected") return { text: `${name} wasn't approved: ${str(n.data.reason) ?? ""}`, href: "/societies", subject: "Your society request wasn't approved" };
+      if (n.data.status === "more_info") return { text: reason ? `Skilient needs more information about ${name}: ${reason}` : `Skilient needs more information about ${name}.`, href, subject: "Your society request needs more information" };
+      if (n.data.status === "suspended") return { text: reason ? `${name} was suspended: ${reason}` : `${name} was suspended.`, href, subject: `${name} was suspended` };
+      if (n.data.status === "rejected") return { text: reason ? `${name} wasn't approved: ${reason}` : `${name} wasn't approved.`, href: "/societies", subject: "Your society request wasn't approved" };
       return { text: `${name} is active again.`, href, subject: `${name} is active again` };
     }
     case "society_invite":
@@ -476,16 +444,27 @@ export function describeNotification(n: NotificationInput): NotificationText {
         subject: "New induction application",
       };
     case "induction_decided":
+      if (n.data.shortlisted === true || n.data.status === "shortlisted") {
+        return {
+          text: `${str(n.data.society) ?? "The society"} shortlisted you in ${str(n.data.round) ?? "its induction round"}.`,
+          href: `/societies/${str(n.data.slug) ?? ""}/inductions/${n.entityId}`,
+          subject: "You're shortlisted",
+        };
+      }
       return n.data.accepted
         ? { text: `${str(n.data.society) ?? "The society"} accepted you in ${str(n.data.round) ?? "its induction round"}. You're a member.`, href: `/societies/${str(n.data.slug) ?? ""}`, subject: "You're in" }
         : { text: `${str(n.data.society) ?? "The society"} didn't take you in ${str(n.data.round) ?? "this round"}${n.data.expired ? " (no decision before it closed)" : ""}. Thanks for applying.`, href: `/societies/${str(n.data.slug) ?? ""}`, subject: "Your induction application" };
     // The Record (phase 16, PRD 5.30)
-    case "record_entry":
+    case "record_entry": {
+      const kind = recordKindLabel(n.data.kind);
+      const title = str(n.data.title) ?? "an entry";
+      const entry = kind ? `${kind} · ${title}` : title;
       return {
-        text: `New on your Record: ${str(n.data.title) ?? "an entry"} · ${str(n.data.issuer) ?? "Skilient"}${str(n.data.date) ? ` · ${str(n.data.date)}` : ""}${n.data.corrected ? " (corrected)" : ""}.`,
+        text: `New on your Record: ${entry} · ${str(n.data.issuer) ?? "Skilient"}${str(n.data.date) ? ` · ${str(n.data.date)}` : ""}${n.data.corrected ? " (corrected)" : ""}.`,
         href: "/me/record",
-        subject: "New on your Record",
+        subject: kind ? `New on your Record (${kind})` : "New on your Record",
       };
+    }
     case "record_revoked":
       return {
         text: `${str(n.data.issuer) ?? "The issuer"} revoked ${str(n.data.title) ?? "an entry"} on your Record: ${str(n.data.reason) ?? "no reason given"}. You can appeal within 30 days.`,
@@ -509,65 +488,6 @@ export function describeNotification(n: NotificationInput): NotificationText {
         text: `${str(n.data.issuer) ?? "The issuer"} kept ${str(n.data.title) ?? "your entry"} as it is: ${str(n.data.note) ?? ""}`.trim(),
         href: "/me/record",
         subject: "Your Record entry stays as it is",
-      };
-    // Paths, proof tasks and the skill swap (phase 17, PRD 5.32)
-    case "task_done":
-      return {
-        text: `Your ${str(n.data.skill) ?? ""} proof task is done: ${str(n.data.title) ?? "the task"}, verified by ${n.data.by === "github" ? "GitHub" : n.data.by === "peer" ? "a peer review" : "a code check"}. It's on your Record.`,
-        href: `/me/tasks/${n.entityId}`,
-        subject: "Your proof task is done",
-      };
-    case "task_needs_changes":
-      return {
-        text: `A peer sent your ${str(n.data.skill) ?? ""} task back with a note: ${str(n.data.title) ?? "the task"}.`,
-        href: `/me/tasks/${n.entityId}`,
-        subject: "Your proof task needs changes",
-      };
-    case "task_review_offer":
-      return {
-        text: `Can you check ${str(n.data.student) ?? "a student"}'s ${str(n.data.skill) ?? ""} task? ${str(n.data.title) ?? ""}`.trim(),
-        href: `/me/tasks/reviews/${n.entityId}`,
-        subject: `Can you check ${str(n.data.student) ?? "a student"}'s ${str(n.data.skill) ?? ""} task?`,
-      };
-    case "swap_request":
-      return {
-        text: `${who} asked you to teach ${str(n.data.skill) ?? "a skill"} in a skill swap${str(n.data.offered) ? `, offering ${str(n.data.offered)} back` : ""}.`,
-        href: "/swaps?tab=teach",
-        subject: `${who} asked you to teach ${str(n.data.skill) ?? "a skill"}`,
-      };
-    case "swap_accepted":
-      return {
-        text: `${who} accepted your skill swap for ${str(n.data.skill) ?? "a skill"}${n.data.mutual ? " (mutual)" : ""}. Propose a first session.`,
-        href: `/swaps/${n.entityId}`,
-        subject: "Your skill swap was accepted",
-      };
-    case "swap_declined":
-      return {
-        text: n.data.expired
-          ? `Your skill swap request for ${str(n.data.skill) ?? "a skill"} expired without an answer. Try another teacher.`
-          : `${who} can't teach ${str(n.data.skill) ?? "it"} right now. Try another teacher.`,
-        href: "/swaps?tab=learn",
-        subject: "Your skill swap request",
-      };
-    case "swap_session_proposed":
-      return { text: `${who} proposed a ${str(n.data.skill) ?? "skill swap"} session: ${str(n.data.when) ?? "a new time"}.`, href: `/swaps/${n.entityId}`, subject: "A session was proposed" };
-    case "swap_session_accepted":
-      return { text: `${who} accepted the ${str(n.data.skill) ?? "skill swap"} session on ${str(n.data.when) ?? "the proposed time"}.`, href: `/swaps/${n.entityId}`, subject: "Session booked" };
-    case "swap_session_reminder":
-      return {
-        text: `Reminder: your ${str(n.data.skill) ?? "skill swap"} session is ${str(n.data.when) ?? "soon"}${str(n.data.place) ? ` at ${str(n.data.place)}` : ""}.`,
-        href: `/swaps/${n.entityId}`,
-        subject: "Your skill swap session is coming up",
-      };
-    case "swap_session_ask":
-      return { text: `Did your ${str(n.data.skill) ?? "skill swap"} session with ${who} happen?`, href: `/swaps/${n.entityId}`, subject: "Did your session happen?" };
-    case "swap_note":
-      return { text: `${who} left you a thank-you note for ${str(n.data.skill) ?? "a session"}. Approve it to show it on your profile.`, href: `/swaps/${n.entityId}`, subject: "A thank-you note" };
-    case "swap_closed":
-      return {
-        text: `Your ${str(n.data.skill) ?? "skill"} swap closed${n.data.reason === "inactive" ? " after 30 days without a session" : ""}.${n.data.taught ? " Your Record gets a Taught entry." : ""}`,
-        href: `/swaps/${n.entityId}`,
-        subject: "Your skill swap closed",
       };
     case "ranking_formula":
       return {
@@ -620,7 +540,11 @@ export function describeNotification(n: NotificationInput): NotificationText {
     case "event_message":
       return { text: `${str(n.data.event) ?? "An event"}: ${str(n.data.body) ?? ""}`, href: `/events/${n.entityId}`, subject: `Message about ${str(n.data.event) ?? "your event"}` };
     case "event_cohost":
-      return { text: `${str(n.data.society) ?? "A society"} asked your society to co-host ${str(n.data.event) ?? "an event"}.`, href: `/events/${n.entityId}`, subject: "Co-host an event?" };
+      return {
+        text: `${str(n.data.society) ?? (n.data.society === null ? who : "A society")} asked ${n.data.you ? "you" : "your society"} to co-host ${str(n.data.event) ?? "an event"}.`,
+        href: `/events/${n.entityId}`,
+        subject: "Co-host an event?",
+      };
     case "event_staff_added":
       return { text: `You're on the check-in team for ${str(n.data.event) ?? "an event"}.`, href: `/events/${n.entityId}/check-in`, subject: "You're helping at an event" };
     case "payment_review":

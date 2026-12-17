@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { CredentialsService } from "@skilient/contracts/credentials/v1/credentials_pb";
 import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
-import { client, createStudent, hasBackend, signInWithPassword, watchConsole, type TestStudent } from "./support";
+import { client, createStudent, hasBackend, signInWithPassword, type TestStudent, pickScheme, watchConsole } from "./support";
 import { grantEntitlement, publishScore } from "./proof-helpers";
 
 /** The formatted code ("ABCDE-12345"), as the pages show it. */
@@ -33,7 +33,7 @@ test.describe("Verified CV @slice-c", () => {
   /** axe on the current page in the light theme and again in the dark theme. */
   async function axe(page: Page, label: string) {
     for (const scheme of ["light", "dark"] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
+      await pickScheme(page, scheme);
       await page.reload();
       await expect(page).toHaveTitle(/\S/);
       await expect(page.locator("html")).toHaveClass(new RegExp(scheme));
@@ -59,7 +59,8 @@ test.describe("Verified CV @slice-c", () => {
     // Settings are saved for the next version.
     await page.getByLabel("Endorsements", { exact: true }).click();
     await page.getByRole("button", { name: "Save CV settings" }).click();
-    await expect(page.getByText(/^Saved\. Your CV changes on/)).toBeVisible();
+    await expect(page.getByTestId("cv-settings-saved")).toContainText("Settings saved.");
+    await expect(page.getByTestId("cv-settings-saved")).toContainText("take effect on your next signed CV on");
 
     // A share link, shown once, opened signed-out.
     await page.getByLabel("Label (optional)").fill("For Systems Ltd");
@@ -113,12 +114,19 @@ test.describe("Verified CV @slice-c", () => {
     expect(errors).toEqual([]);
   });
 
-  test("share links open at Spark; PDF export and refresh are Pro, free in the beta", async ({ page }) => {
+  test("Raw gets 1 expiring share link (no-expiry at Spark); PDF export and refresh are Pro, free in the beta", async ({ page }) => {
     const student = await createStudent({ domain: "nutech.edu.pk", fullName: "Bilal Below Spark" });
     await issue(student, "first");
     await signInWithPassword(page, student.email, student.password);
     await page.goto("/me/cv");
-    await expect(page.getByTestId("share-locked")).toBeVisible();
+    // UX-005: Raw students get 1 active expiring share link; no-expiry links and up to 10 active links open at Spark.
+    await expect(page.getByTestId("share-allowance")).toContainText("1 active expiring share link at Raw");
+    await expect(page.getByRole("radio", { name: /No expiry/ })).toBeDisabled();
+    await page.getByRole("button", { name: "Make a share link" }).click();
+    await expect(page.getByTestId("new-link-url")).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId("share-limit-note")).toContainText("1 active share link (the Raw limit)");
+    await expect(page.getByRole("button", { name: "Make a share link" })).toBeDisabled();
     // Beta (decisions 2026-12-02, W12): every active student holds Student Pro, so the Pro tools are open.
     await expect(page.getByTestId("export-locked")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Export ATS PDF" })).toBeEnabled();

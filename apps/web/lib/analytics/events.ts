@@ -17,7 +17,7 @@ export interface ClientEventProps {
   uni_not_live: { source: "hero" | "final"; known: boolean };
   /** "Request your university" was sent. */
   uni_requested: { known: boolean };
-  /** A call to action on an organisation page (/recruiters, /universities, /faculty, /features, /about). */
+  /** A call to action on an organisation page (/recruiters, /universities, /features, /about). */
   org_cta_click: { cta: string; page: string };
   /** The welcome screen after onboarding was shown (`replay`: opened again from Settings). */
   welcome_viewed: { replay: boolean };
@@ -75,14 +75,6 @@ export const SERVER_EVENTS = [
   "event_checked_in",
   "record_entry_sealed",
   "record_entries_claimed",
-  "path_followed",
-  "proof_task_started",
-  "proof_task_done",
-  "proof_task_reviewed",
-  "swap_requested",
-  "swap_accepted",
-  "swap_session_confirmed",
-  "swap_closed",
   "post_shared",
   "push_enabled",
 ] as const;

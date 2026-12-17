@@ -8,7 +8,7 @@ import { refused } from "../refusals";
 import * as A from "../store/applications";
 import * as R from "../store/reads";
 import * as V from "../store/ventures";
-import { canViewVenture } from "../store/db";
+import { blockedWith, canViewVenture } from "../store/db";
 import { callOf } from "@skilient/platform";
 import { iso, meOf, onward, OptionalUuid, parse, restrictedOf, Uuid, write } from "./util";
 
@@ -45,6 +45,7 @@ export function venturesApi(deps: ApiDeps): Partial<ServiceImpl<typeof W.WorkSer
           teamSize: z.number().int().min(0).max(6),
           roles: z.array(z.object({ title: Text(200), skillIds: Skills(5), slots: z.number().int().min(0).max(5) })).max(24),
           questions: z.array(Text(400)).max(12),
+          ideaId: OptionalUuid,
         }),
         req,
       );
@@ -62,6 +63,7 @@ export function venturesApi(deps: ApiDeps): Partial<ServiceImpl<typeof W.WorkSer
           team_size: p.teamSize || 4,
           roles: p.roles.map((r) => ({ title: r.title, skill_ids: r.skillIds, slots: r.slots || 1 })),
           questions: p.questions,
+          idea_id: opt(p.ideaId),
         });
         return create(W.CreateVentureResponseSchema, { ventureId: id });
       });
@@ -127,6 +129,7 @@ export function venturesApi(deps: ApiDeps): Partial<ServiceImpl<typeof W.WorkSer
           universityId: v.university_id,
           repoFullName: linkOnly ? "" : (v.repo_full_name ?? ""),
           repoId: linkOnly || !v.repo_id ? 0n : BigInt(v.repo_id),
+          ideaId: linkOnly ? "" : (v.idea_id ?? ""),
           createdAt: iso(v.created_at),
           completedAt: linkOnly ? "" : iso(v.completed_at),
           abandonedAt: linkOnly ? "" : iso(v.abandoned_at),
@@ -411,75 +414,60 @@ export function venturesApi(deps: ApiDeps): Partial<ServiceImpl<typeof W.WorkSer
     async noticeFacts(req) {
       const Ids = z.array(Uuid).max(200);
       const q = parse(
-        z.object({ ventureIds: Ids, skillIds: z.array(z.string().max(80)).max(200), credentialIds: Ids, attemptIds: Ids, sessionIds: Ids }),
-        { ventureIds: req.ventureIds, skillIds: req.skillIds, credentialIds: req.credentialIds, attemptIds: req.attemptIds, sessionIds: req.sessionIds },
+        z.object({ ventureIds: Ids, skillIds: z.array(z.string().max(80)).max(200), credentialIds: Ids }),
+        { ventureIds: req.ventureIds, skillIds: req.skillIds, credentialIds: req.credentialIds },
       );
-      const [r] = await sql<{ ventures: R0[]; skills: R0[]; credentials: R0[]; attempts: R0[]; sessions: R0[] }[]>`
+      const [r] = await sql<{ ventures: R0[]; skills: R0[]; credentials: R0[] }[]>`
         select
           coalesce((select json_agg(json_build_object('id', v.id, 'title', v.title, 'owner_id', v.owner_id,
                                                       'member_ids', coalesce((select json_agg(m.user_id order by m.joined_at) from work.venture_members m where m.venture_id = v.id), '[]')))
                       from work.ventures v where v.id = any(${q.ventureIds}::uuid[])), '[]') as ventures,
           coalesce((select json_agg(json_build_object('id', k.id, 'name', k.name)) from work.skills k where k.id = any(${q.skillIds}::text[])), '[]') as skills,
           coalesce((select json_agg(json_build_object('id', c.id, 'title', c.title, 'review_reason', coalesce(c.review_reason, '')))
-                      from work.credentials c where c.id = any(${q.credentialIds}::uuid[])), '[]') as credentials,
-          coalesce((select json_agg(json_build_object('id', a.id, 'title', t.title, 'skill', coalesce(k.name, '')))
-                      from work.task_attempts a join work.proof_tasks t on t.id = a.task_id left join work.skills k on k.id = a.skill_id
-                     where a.id = any(${q.attemptIds}::uuid[])), '[]') as attempts,
-          coalesce((select json_agg(json_build_object('id', s.id, 'swap_id', s.swap_id, 'proposed_by', s.proposed_by, 'place', s.place,
-                                                      'when', to_char(s.starts_at at time zone 'Asia/Karachi', 'FMDy DD Mon, HH24:MI')))
-                      from work.swap_sessions s where s.id = any(${q.sessionIds}::uuid[])), '[]') as sessions`;
+                      from work.credentials c where c.id = any(${q.credentialIds}::uuid[])), '[]') as credentials`;
       const s = (v: unknown) => String(v ?? "");
       return create(W.NoticeFactsResponseSchema, {
         ventures: r!.ventures.map((v) => ({ id: s(v["id"]), title: s(v["title"]), ownerId: s(v["owner_id"]), memberIds: (v["member_ids"] as string[]) ?? [] })),
         skills: r!.skills.map((k) => ({ id: s(k["id"]), name: s(k["name"]) })),
         credentials: r!.credentials.map((c) => ({ id: s(c["id"]), title: s(c["title"]), reviewReason: s(c["review_reason"]) })),
-        attempts: r!.attempts.map((a) => ({ id: s(a["id"]), title: s(a["title"]), skill: s(a["skill"]) })),
-        sessions: r!.sessions.map((x) => ({ id: s(x["id"]), swapId: s(x["swap_id"]), when: s(x["when"]), place: s(x["place"]), proposedBy: s(x["proposed_by"]) })),
       });
     },
-    // trust's SubmitReport (W10): can_report and report_snapshot for ventures and swaps. Names are trust's to fill.
+    // trust's SubmitReport (W10): can_report and report_snapshot for ventures and project ideas. Names are trust's to fill.
     async reportTargets(req) {
-      const q = parse(z.object({ viewerId: Uuid, targets: z.array(z.object({ type: z.enum(["venture", "swap"]), id: Uuid })).max(50) }), req);
+      const q = parse(z.object({ viewerId: Uuid, targets: z.array(z.object({ type: z.enum(["venture", "idea"]), id: Uuid })).max(50) }), req);
       const v = q.targets.filter((t) => t.type === "venture").map((t) => t.id);
-      const s = q.targets.filter((t) => t.type === "swap").map((t) => t.id);
-      const rows = await sql<{ type: string; id: string; reportable: boolean; owner_id: string; snapshot: R0 }[]>`
-        select 'venture' as type, v.id::text, ${canViewVenture(sql, q.viewerId)} as reportable, v.owner_id::text,
-               jsonb_build_object('title', v.title, 'body', v.description, 'venture_type', v.type, 'author', '$name:' || v.owner_id,
-                                  'author_username', '$username:' || v.owner_id, 'created_at', v.created_at) as snapshot
-          from work.ventures v where v.id = any(${v}::uuid[])
-        union all
-        select 'swap', x.id::text, ${q.viewerId}::uuid in (x.teacher_id, x.learner_id),
-               (case when x.teacher_id = ${q.viewerId}::uuid then x.learner_id else x.teacher_id end)::text,
-               jsonb_build_object('title', k.name || ' swap', 'body', x.note, 'status', x.status,
-                                  'teacher', '$name:' || x.teacher_id, 'teacher_username', '$username:' || x.teacher_id,
-                                  'learner', '$name:' || x.learner_id, 'learner_username', '$username:' || x.learner_id,
-                                  'author', '$name:' || (case when x.teacher_id = ${q.viewerId}::uuid then x.learner_id else x.teacher_id end),
-                                  'author_username', '$username:' || (case when x.teacher_id = ${q.viewerId}::uuid then x.learner_id else x.teacher_id end),
-                                  'sessions', (select count(*) from work.swap_sessions y where y.swap_id = x.id),
-                                  'notes', (select coalesce(jsonb_agg(n.body), '[]'::jsonb) from work.swap_notes n where n.swap_id = x.id),
-                                  'created_at', x.requested_at)
-          from work.swaps x join work.skills k on k.id = x.skill_id where x.id = any(${s}::uuid[])`;
+      const i = q.targets.filter((t) => t.type === "idea").map((t) => t.id);
+      const [ventures, ideas] = await Promise.all([
+        v.length
+          ? sql<{ type: string; id: string; reportable: boolean; owner_id: string; snapshot: R0 }[]>`
+              select 'venture' as type, v.id::text, ${canViewVenture(sql, q.viewerId)} as reportable, v.owner_id::text,
+                     jsonb_build_object('title', v.title, 'body', v.description, 'venture_type', v.type, 'author', '$name:' || v.owner_id,
+                                        'author_username', '$username:' || v.owner_id, 'created_at', v.created_at) as snapshot
+                from work.ventures v where v.id = any(${v}::uuid[])`
+          : Promise.resolve([]),
+        i.length
+          ? sql<{ type: string; id: string; reportable: boolean; owner_id: string; snapshot: R0 }[]>`
+              select 'idea' as type, i.id::text, (i.removed_at is null and not ${blockedWith(sql, q.viewerId, "i.author_id")}) as reportable, i.author_id::text as owner_id,
+                     jsonb_build_object('title', i.title, 'problem', i.problem, 'author', '$name:' || i.author_id, 'created_at', i.created_at) as snapshot
+                from work.ideas i where i.id = any(${i}::uuid[])`
+          : Promise.resolve([]),
+      ]);
+      const rows = [...ventures, ...ideas];
       return create(W.ReportTargetsResponseSchema, {
         facts: rows.map((r) => ({ type: r.type, id: r.id, reportable: r.reportable, ownerId: r.owner_id, authorId: r.owner_id, snapshotJson: JSON.stringify(r.snapshot) })),
       });
     },
-    // trust's appeals (W10): appeal_subject for rejected credentials and failed code checks, still appealable.
+    // trust's appeals (W10): appeal_subject for rejected credentials, still appealable.
     async appealSubjects(req) {
       const q = parse(z.object({ userId: z.union([z.literal(""), Uuid]), subjects: z.array(z.object({ type: z.string(), id: Uuid })).max(50) }), req);
       const all = q.subjects.length === 0;
       const user = q.userId || null;
       const creds = q.subjects.filter((x) => x.type === "credential").map((x) => x.id);
-      const checks = q.subjects.filter((x) => x.type === "code_check").map((x) => x.id);
       const rows = await sql<{ type: string; id: string; owner_id: string; staff_id: string; decided_at: Date; summary: R0 }[]>`
         select 'credential' as type, c.id::text, c.user_id::text as owner_id, c.reviewer_id::text as staff_id, c.reviewed_at as decided_at,
                jsonb_build_object('title', c.title, 'issuer', c.issuer, 'reason', c.review_reason) as summary
           from work.credentials c
-         where (${all} and c.user_id = ${user}::uuid or c.id = any(${creds}::uuid[])) and c.status = 'rejected' and c.reviewer_id is not null
-        union all
-        select 'code_check', c.id::text, c.user_id::text, c.grader_id::text, c.graded_at,
-               jsonb_build_object('skill', (select k.name from work.skills k where k.id = c.skill_id), 'feedback', c.feedback)
-          from work.code_checks c
-         where (${all} and c.user_id = ${user}::uuid or c.id = any(${checks}::uuid[])) and c.status = 'failed' and c.grader_id is not null`;
+         where (${all} and c.user_id = ${user}::uuid or c.id = any(${creds}::uuid[])) and c.status = 'rejected' and c.reviewer_id is not null`;
       return create(W.AppealSubjectsResponseSchema, {
         subjects: rows.map((r) => ({
           type: r.type,

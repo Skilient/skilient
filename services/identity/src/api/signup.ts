@@ -5,6 +5,10 @@ import {
   AcceptAgreementResponseSchema,
   AccountRole as Role,
   RequestEmailCodeRequestSchema,
+  SendAddressCodeRequestSchema,
+  SendAddressCodeResponseSchema,
+  CheckAddressCodeRequestSchema,
+  CheckAddressCodeResponseSchema,
   RequestEmailCodeResponseSchema,
   SignInWithCodeRequestSchema,
   SignInWithCodeResponseSchema,
@@ -25,7 +29,7 @@ import { emailDomain } from "../domain/email";
 import { signupRefusalCode } from "../domain/gate-state";
 import { validateSignup, type AccountRole } from "../domain/signup-gate";
 import { hashPassword } from "../domain/password";
-import { CODE_PATTERN, consumeCode, emailKey, issueCode, type CodePurpose } from "../store/email-codes";
+import { checkAddressCode, CODE_PATTERN, consumeCode, emailKey, issueAddressCode, issueCode, type CodePurpose } from "../store/email-codes";
 import { loadGateData, readGateState, readGateStateWithHistory } from "../store/gate";
 import { findGoogleAccount, googleVerifier, linkGoogle, touchGoogle } from "../store/google";
 import { rateLimit } from "../store/rate-limit";
@@ -80,6 +84,8 @@ const LIMITS = {
   verify: { limit: 5, window: 15 * 60 },
   // PRD 5.27: the sign-up code can be resent 3 times an hour.
   resend: { limit: 3, window: 3600 },
+  // Codes for an address with no account (December 2026 rework, part 3.2).
+  addressCode: { limit: 5, window: 3600 },
 };
 
 // Subjects carry the code, as today's Supabase templates do (apps/web/supabase/config.toml), so it shows in
@@ -232,6 +238,50 @@ export function signupApi(deps: ApiDeps): Partial<ServiceImpl<typeof IdentitySer
       });
       await send(outbox);
       return reply;
+    },
+
+    // An address with no account behind it (December 2026 rework, parts 3.2 & 3.3): community's guests and credentials' claim-another-email.
+    async sendAddressCode(req, ctx) {
+      const email = parse(EmailAddress, req.email);
+      const purpose = parse(z.enum(["event_guest", "claim_address"]), req.purpose);
+      const about = parse(z.string().trim().min(1).max(300), req.about);
+      const outbox: Email[] = [];
+      const reply = await withWrite(
+        ctx,
+        sql,
+        { input: SendAddressCodeRequestSchema, output: SendAddressCodeResponseSchema },
+        req,
+        async (tx) => {
+          if (!(await rateLimit(tx, `address_code:${emailKey(email)}`, LIMITS.addressCode.limit, LIMITS.addressCode.window))) throw refuse("too_many", "rate_limited");
+          const c = await issueAddressCode(tx, refreshPepper, email, purpose);
+          outbox.push({
+            to: email,
+            kind: "address_code",
+            subject: `Your Skilient code: ${c.code}`,
+            text:
+              purpose === "claim_address"
+                ? `Your code is ${c.code}. Enter it to claim your certificates for ${about}. It works for 15 minutes.\nIf you didn't ask for it, ignore this email.`
+                : `Your code is ${c.code}. Enter it to register for ${about}. It works for 15 minutes.\nIf you didn't ask for it, ignore this email.`,
+          });
+          return create(SendAddressCodeResponseSchema, { challengeId: c.id });
+        },
+        // The reply names the code's row; never stored.
+        { storeReply: false },
+      );
+      await send(outbox);
+      return reply;
+    },
+
+    async checkAddressCode(req, ctx) {
+      const input = parse(z.object({ challengeId: z.uuid(), email: EmailAddress, purpose: z.enum(["event_guest", "claim_address"]), code: z.string().trim().max(12) }), req);
+      return withWrite(
+        ctx,
+        sql,
+        { input: CheckAddressCodeRequestSchema, output: CheckAddressCodeResponseSchema },
+        req,
+        async (tx) => create(CheckAddressCodeResponseSchema, { result: await checkAddressCode(tx, refreshPepper, input.challengeId, input.email, input.purpose, input.code) }),
+        { storeReply: false },
+      );
     },
 
     async signInWithCode(req, ctx) {

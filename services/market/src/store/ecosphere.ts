@@ -12,7 +12,7 @@ import type { Seat } from "./uni";
  */
 
 const len = (s: string) => Array.from(s).length;
-export const DEFAULT_MODULES = { feed: true, events: true, ideas: true, teachers: true, leaderboard: true, job_board: true };
+export const DEFAULT_MODULES = { feed: true, events: true, ideas: true, leaderboard: true, job_board: true };
 
 export async function ensure(tx: Tx, universityId: string): Promise<void> {
   await tx`insert into market.ecosphere_config (university_id) values (${universityId}) on conflict do nothing`;
@@ -81,7 +81,7 @@ export async function ecosphere(tx: Tx, seat: Seat): Promise<Row> {
 
 export async function saveModules(tx: Tx, seat: Seat, p: Record<string, unknown>): Promise<void> {
   const v: Record<string, boolean> = {};
-  for (const k of ["feed", "events", "ideas", "teachers", "leaderboard", "job_board"]) {
+  for (const k of ["feed", "events", "ideas", "leaderboard", "job_board"]) {
     if (typeof p[k] !== "boolean") throw refused("send_every_module_as_on_or_off");
     v[k] = p[k];
   }
@@ -169,7 +169,7 @@ export function pageBlocksError(universityId: string, blocks: unknown): string |
       const c = b["count"];
       const n = typeof c === "number" ? c : typeof c === "string" && /^-?\d+$/.test(c.trim()) ? Number(c) : c === undefined || c === null ? 0 : NaN;
       if (!Number.isInteger(n) || n < 1 || n > 10) return "show 1 to 10 items";
-    } else if (t === "ventures" || t === "faculty") {
+    } else if (t === "ventures") {
       const ids = b["ids"];
       if (!Array.isArray(ids) || ids.length < 1 || ids.length > 12) return "pick 1 to 12 to feature";
       for (const x of ids) if (typeof x !== "string" || !UUID.test(x)) return "pick from the list";
@@ -219,8 +219,7 @@ export async function deletePage(tx: Tx, seat: Seat, id: string): Promise<void> 
 
 /**
  * `ecosphere_home(slug)` for a signed-in reader. `university` is people's (by slug), `member` whether the reader is a
- * student, faculty or official there (people's copy). Faculty lists wait with the faculty portal (decision 11 of
- * 2026-11-22): `teachers` is [] for members while the module is on.
+ * student, faculty or official there (people's copy). (The teachers directory went with the faculty portal in December 2026.)
  */
 export async function home(db: Db, u: { id: string; name: string; slug: string; city: string | null }, member: boolean): Promise<Row> {
   const [r] = await db<{ v: Row }[]>`
@@ -234,7 +233,6 @@ export async function home(db: Db, u: { id: string; name: string; slug: string; 
                            from market.ecosphere_pages p where p.university_id = ${u.id} and p.published), '[]'::jsonb),
       'semesters', case when ${member} then coalesce((select jsonb_agg(jsonb_build_object('name', s.name, 'starts_on', s.starts_on, 'ends_on', s.ends_on) order by s.starts_on)
                                                         from market.semesters s where s.university_id = ${u.id} and s.ends_on >= current_date), '[]'::jsonb) else '[]'::jsonb end,
-      'teachers', case when ${member} and coalesce(((select modules from c) ->> 'teachers')::boolean, true) then '[]'::jsonb else null end,
       'jobs', case when coalesce(((select modules from c) ->> 'job_board')::boolean, true) then coalesce((
                 select jsonb_agg(jsonb_build_object('id', j.id, 'title', j.title, 'company', o.name, 'type', j.type, 'deadline', j.deadline) order by j.published_at desc)
                   from (select * from market.job_posts where status = 'live' and deadline >= current_date order by published_at desc limit 8) j
@@ -244,7 +242,7 @@ export async function home(db: Db, u: { id: string; name: string; slug: string; 
 
 /**
  * `ecosphere_page(slug, page)`. Featured ventures are work's (`ventures`: the reader's VentureCards, already
- * filtered to what they may see); featured faculty wait with the faculty portal (items []).
+ * filtered to what they may see).
  */
 export async function page(db: Db, u: { id: string; name: string; slug: string }, pageSlug: string, member: boolean, ventures: Map<string, Row>): Promise<Row> {
   const [pg] = await db<{ title: string; slug: string; blocks: Row[] }[]>`
@@ -253,7 +251,6 @@ export async function page(db: Db, u: { id: string; name: string; slug: string }
   const out: Row[] = [];
   for (const b of pg.blocks) {
     if (b["type"] === "ventures") out.push({ ...b, items: ((b["ids"] as string[]) ?? []).map((i) => ventures.get(i)).filter(Boolean) });
-    else if (b["type"] === "faculty") out.push({ ...b, items: [] });
     else if (b["type"] === "announcements" && !member) continue;
     else out.push(b);
   }

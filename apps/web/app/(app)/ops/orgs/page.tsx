@@ -33,7 +33,7 @@ export default async function OpsOrgsPage({ searchParams }: PageProps<"/ops/orgs
         <ul className="-mb-px flex gap-1">
           {TABS.map((t) => (
             <li key={t}>
-              <Link href={(t === "pending" ? "/ops/orgs" : `/ops/orgs?status=${t}`) as Route} aria-current={tab === t ? "page" : undefined} className={cn("inline-flex h-11 items-center border-b-2 px-3 text-body font-semibold", tab === t ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary")}>
+              <Link href={(t === "pending" ? "/ops/orgs" : `/ops/orgs?status=${t}`) as Route} aria-current={tab === t ? "page" : undefined} className={cn("inline-flex h-[44px] items-center border-b-2 px-3 text-body font-semibold", tab === t ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary")}>
                 {t === "pending" ? "Waiting" : ORG_STATUS_LABELS[t]}
               </Link>
             </li>

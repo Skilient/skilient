@@ -8,9 +8,9 @@ version: 1
 summary:
   supabase_migration_tables: 263
   platform_source_tables: 6
-  mapped: 239
+  mapped: 225
   split: 3
-  dropped: 27
+  dropped: 41
 import_order:
   - identity
   - people
@@ -297,8 +297,6 @@ tables:
     target: ranking.anti_gaming_flags
     key_columns:
       - id
-    copies:
-      - work.ranking_flags
     reversible: true
   - source: public.api_tokens
     status: mapped
@@ -443,19 +441,13 @@ tables:
       - id
     reversible: true
   - source: public.code_check_prompts
-    status: mapped
-    service: work
-    target: work.code_check_prompts
-    key_columns:
-      - id
-    reversible: true
+    status: dropped
+    reason: Code checks retired after the cutover (docs/scope-2026-12-rework.md, section 3); dropped by work migration
+      0013_retire_growth_and_code_checks.sql.
   - source: public.code_checks
-    status: mapped
-    service: work
-    target: work.code_checks
-    key_columns:
-      - id
-    reversible: true
+    status: dropped
+    reason: Code checks retired after the cutover (docs/scope-2026-12-rework.md, section 3); dropped by work migration
+      0013_retire_growth_and_code_checks.sql.
   - source: public.company_blocks
     status: mapped
     service: market
@@ -484,13 +476,9 @@ tables:
       - judge_id
     reversible: true
   - source: public.competition_judges
-    status: mapped
-    service: market
-    target: market.competition_judges
-    key_columns:
-      - competition_id
-      - teacher_id
-    reversible: true
+    status: dropped
+    reason: Hackathons are now community events with no judging in Skilient (docs/scope-2026-12-rework.md, section 4.1);
+      dropped by market migration 0007_retire_university_hackathons.sql.
   - source: public.competition_team_members
     status: mapped
     service: market
@@ -1257,28 +1245,17 @@ tables:
       - billing.details
     reversible: true
   - source: public.path_follows
-    status: mapped
-    service: work
-    target: work.path_follows
-    key_columns:
-      - user_id
-      - role
-    reversible: true
+    status: dropped
+    reason: Paths retired after the cutover (docs/scope-2026-12-rework.md, section 3); dropped by work migration
+      0013_retire_growth_and_code_checks.sql.
   - source: public.path_skills
-    status: mapped
-    service: work
-    target: work.path_skills
-    key_columns:
-      - role
-      - skill_id
-    reversible: true
+    status: dropped
+    reason: Paths retired after the cutover (docs/scope-2026-12-rework.md, section 3); dropped by work migration
+      0013_retire_growth_and_code_checks.sql.
   - source: public.paths
-    status: mapped
-    service: work
-    target: work.paths
-    key_columns:
-      - role
-    reversible: true
+    status: dropped
+    reason: Paths retired after the cutover (docs/scope-2026-12-rework.md, section 3); dropped by work migration
+      0013_retire_growth_and_code_checks.sql.
   - source: public.payments
     status: mapped
     service: billing
@@ -1453,12 +1430,9 @@ tables:
     status: dropped
     reason: Faculty portal deferred (decision 11 of 2026-11-22).
   - source: public.proof_tasks
-    status: mapped
-    service: work
-    target: work.proof_tasks
-    key_columns:
-      - id
-    reversible: true
+    status: dropped
+    reason: Proof tasks retired after the cutover (docs/scope-2026-12-rework.md, section 3); dropped by work migration
+      0013_retire_growth_and_code_checks.sql.
   - source: public.push_subscriptions
     status: mapped
     service: notify
@@ -1777,42 +1751,25 @@ tables:
     status: dropped
     reason: Faculty portal deferred (decision 11 of 2026-11-22).
   - source: public.swap_notes
-    status: mapped
-    service: work
-    target: work.swap_notes
-    key_columns:
-      - id
-    reversible: true
+    status: dropped
+    reason: The skill swap retired after the cutover (docs/scope-2026-12-rework.md, section 3); dropped by work migration
+      0013_retire_growth_and_code_checks.sql.
   - source: public.swap_offers
-    status: mapped
-    service: work
-    target: work.swap_offers
-    key_columns:
-      - user_id
-      - skill_id
-    reversible: true
+    status: dropped
+    reason: The skill swap retired after the cutover (docs/scope-2026-12-rework.md, section 3); dropped by work migration
+      0013_retire_growth_and_code_checks.sql.
   - source: public.swap_sessions
-    status: mapped
-    service: work
-    target: work.swap_sessions
-    key_columns:
-      - id
-    reversible: true
+    status: dropped
+    reason: The skill swap retired after the cutover (docs/scope-2026-12-rework.md, section 3); dropped by work migration
+      0013_retire_growth_and_code_checks.sql.
   - source: public.swap_wants
-    status: mapped
-    service: work
-    target: work.swap_wants
-    key_columns:
-      - user_id
-      - skill_id
-    reversible: true
+    status: dropped
+    reason: The skill swap retired after the cutover (docs/scope-2026-12-rework.md, section 3); dropped by work migration
+      0013_retire_growth_and_code_checks.sql.
   - source: public.swaps
-    status: mapped
-    service: work
-    target: work.swaps
-    key_columns:
-      - id
-    reversible: true
+    status: dropped
+    reason: The skill swap retired after the cutover (docs/scope-2026-12-rework.md, section 3); dropped by work migration
+      0013_retire_growth_and_code_checks.sql.
   - source: public.sync_jobs
     status: mapped
     service: work
@@ -1827,20 +1784,17 @@ tables:
     key_columns:
       - student_id
     reversible: true
+    dropped_columns:
+      checked_skills: The "has passed a code check" talent filter was retired with code checks after the cutover
+        (docs/scope-2026-12-rework.md, section 3); dropped by market migration 0005_retire_code_check_filter.sql.
   - source: public.task_attempts
-    status: mapped
-    service: work
-    target: work.task_attempts
-    key_columns:
-      - id
-    reversible: true
+    status: dropped
+    reason: Proof tasks retired after the cutover (docs/scope-2026-12-rework.md, section 3); dropped by work migration
+      0013_retire_growth_and_code_checks.sql.
   - source: public.task_reviews
-    status: mapped
-    service: work
-    target: work.task_reviews
-    key_columns:
-      - id
-    reversible: true
+    status: dropped
+    reason: Proof tasks retired after the cutover (docs/scope-2026-12-rework.md, section 3); dropped by work migration
+      0013_retire_growth_and_code_checks.sql.
   - source: public.tax_rates
     status: mapped
     service: billing

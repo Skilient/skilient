@@ -15,8 +15,6 @@ export interface ProfileSkill {
   lastUsedLabel: string | null;
   /** Endorsed by 2+ different teammates (PRD 5.16). */
   peerVerified: boolean;
-  /** Mostly written with an AI coding agent, and no passed code check (decisions 2026-10-03). */
-  aiAssisted: boolean;
   /** The owner's own counts; absent for everyone else (PRD 6: others see the level). */
   stats?: SkillStats & { repos: number; aiLines: number };
 }
@@ -44,7 +42,6 @@ export const getProfileSkills = cache(async (userId: string, isOwner: boolean): 
         lastUsedAt: s.lastUsedAt || null,
         lastUsedLabel: s.lastUsedAt ? dayLabel(s.lastUsedAt) : null,
         peerVerified: s.peerVerified,
-        aiAssisted: s.aiAssisted,
         stats: { activeDays: s.activeDays, lines: s.lines, hits: s.hits, repos: s.repos, aiLines: s.aiLines },
       }))
       .sort(byStrength);
@@ -63,7 +60,6 @@ export const getProfileSkills = cache(async (userId: string, isOwner: boolean): 
       lastUsedAt: null,
       lastUsedLabel: null,
       peerVerified: s.peerVerified,
-      aiAssisted: s.aiAssisted,
     }))
     .sort(byStrength);
 });

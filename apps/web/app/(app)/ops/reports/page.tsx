@@ -27,7 +27,7 @@ export default async function OpsReportsPage({ searchParams }: PageProps<"/ops/r
                 href={(s === "open" ? "/ops/reports" : "/ops/reports?status=resolved") as Route}
                 aria-current={status === s ? "page" : undefined}
                 className={cn(
-                  "inline-flex h-11 items-center border-b-2 px-3 text-body font-semibold",
+                  "inline-flex h-[44px] items-center border-b-2 px-3 text-body font-semibold",
                   status === s ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary",
                 )}
               >

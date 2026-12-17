@@ -2,12 +2,12 @@ import AxeBuilder from "@axe-core/playwright";
 import { randomBytes } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { BillingService } from "@skilient/contracts/billing/v1/billing_pb";
-import { client, createStudent, hasBackend, signInWithPassword, watchConsole } from "./support";
+import { client, createStudent, hasBackend, signInWithPassword, pickScheme, watchConsole } from "./support";
 import { sql as stackSql } from "@skilient/e2e-stack/fixtures";
 
 /**
  * Phase 12 slice 3 (PRD 5.1, 4a; docs/marketing-design-plan.md B7), updated in phase 14: /recruiters,
- * /universities, /faculty, /features (was /pricing) and /about, each with axe in both themes; their CTAs signed out and in;
+ * /universities, /features (was /pricing) and /about, each with axe in both themes; their CTAs signed out and in;
  * pricing equal to `plans` with the monthly/yearly toggle working without JavaScript; and the
  * "Talk to us" form, sent once and limited to 5 an hour per network.
  */
@@ -15,7 +15,7 @@ const RULES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 async function axeBothThemes(page: Page, label: string) {
   for (const scheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
+    await pickScheme(page, scheme);
     await page.reload();
     await expect(page.locator("html")).toHaveClass(new RegExp(scheme));
     const results = await new AxeBuilder({ page }).withTags(RULES).analyze();
@@ -27,7 +27,6 @@ const PAGES = [
   // Phase 14: recruiter accounts aren't open, so /recruiters ends on Talk to us too.
   { path: "/recruiters", h1: "Hire on evidence you can check.", cta: "#talk" },
   { path: "/universities", h1: "Your campus, with proof of what students can do.", cta: "#talk" },
-  { path: "/faculty", h1: "Your judgement, on the record.", cta: "/signup?role=faculty" },
   { path: "/features", h1: "Proof is free. Everything else is a convenience.", cta: null },
   { path: "/about", h1: "A CV should show the work behind it.", cta: null },
 ] as const;
@@ -67,7 +66,6 @@ test.describe("Marketing: organisation pages, pricing and about", () => {
     for (const [label, href] of [
       ["For recruiters", "/recruiters"],
       ["For universities", "/universities"],
-      ["For faculty", "/faculty"],
       ["Features", "/features"],
     ]) {
       await expect(main.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", href);
@@ -80,7 +78,6 @@ test.describe("Marketing: organisation stories", () => {
   const STORIES = [
     { path: "/recruiters", chapters: ["You search for React. You get proof, not keywords.", "Open a skill and see the work behind it.", "You ask first. She decides.", "Post the job. Meet her at the fair.", "Every company is verified."] },
     { path: "/universities", chapters: ["An ecosphere in your colours.", "See what your students have proven.", "Open a record. Every view is logged.", "Run the fair. Fill the queue.", "Polish for every final-year student."] },
-    { path: "/faculty", chapters: ["Post an idea. Teams form around it.", "Follow the work in its own thread.", "Confirm what each student did.", "Score the work on five criteria.", "Endorse the skills you saw. Grade real code."] },
   ] as const;
 
   for (const story of STORIES) {
@@ -232,16 +229,17 @@ test.describe("Marketing: Talk to us", () => {
     expect(limited).toBe(true);
   });
 
-  test("signed-in visitors get Open Skilient on the organisation pages", async ({ page }, info) => {
+  test("signed-in visitors still get Talk to us on the organisation pages, and /faculty is gone", async ({ page }, info) => {
     test.skip(info.project.name !== "desktop", "account flows run once, on desktop");
     const student = await createStudent({ domain: "nutech.edu.pk", fullName: "Maham Pages" });
     await signInWithPassword(page, student.email, student.password);
-    await page.goto("/faculty");
-    await expect(page.getByTestId("org-cta").first()).toHaveText(/Open Skilient/);
-    await expect(page.getByTestId("org-cta").first()).toHaveAttribute("href", "/feed");
-    // Recruiter accounts aren't open (phase 14): /recruiters always ends on Talk to us.
-    await page.goto("/recruiters");
-    await expect(page.getByTestId("org-cta").first()).toHaveAttribute("href", "#talk");
+    // Recruiter and university accounts aren't open (phase 14): both pages end on Talk to us.
+    for (const path of ["/recruiters", "/universities"]) {
+      await page.goto(path);
+      await expect(page.getByTestId("org-cta").first()).toHaveAttribute("href", "#talk");
+    }
+    // The faculty portal was removed (December 2026): its page is gone, with no redirect.
+    expect((await page.goto("/faculty"))?.status()).toBe(404);
   });
 
   test("/recruiters takes a recruiter lead into the same queue", async ({ page }, info) => {
@@ -269,8 +267,9 @@ test.describe("Marketing: search, sharing and legal pages", () => {
     expect(robots).toContain("Disallow: /ops");
     expect(robots).toMatch(/Sitemap: .*\/sitemap\.xml/);
     const sitemap = await (await request.get("/sitemap.xml")).text();
-    for (const path of ["/recruiters", "/universities", "/faculty", "/features", "/about", "/verify"]) expect(sitemap).toContain(`${path}</loc>`);
+    for (const path of ["/recruiters", "/universities", "/features", "/about", "/verify"]) expect(sitemap).toContain(`${path}</loc>`);
     expect(sitemap).not.toContain("/pricing</loc>");
+    expect(sitemap).not.toContain("/faculty</loc>");
     for (const path of ["/terms", "/privacy"]) expect(sitemap).toContain(`${path}</loc>`);
 
     await page.goto("/recruiters");

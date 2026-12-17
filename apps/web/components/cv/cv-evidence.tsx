@@ -37,7 +37,7 @@ export function CvEvidence({ snapshot: s }: { snapshot: CvSnapshotV1 }) {
   const skills = shown.has("skills") ? s.skills : [];
   const projects = shown.has("projects") ? s.projects : [];
   const levels = [...new Set(skills.map((k) => Math.min(4, Math.max(2, k.level))))].sort((a, b) => b - a) as ShownLevel[];
-  const tier = s.standing.tier;
+  const tier = s.standing.tier && s.standing.tier !== "raw" ? s.standing.tier : null;
   const activities = shown.has("activities") ? (s.activities ?? []) : [];
   const others = (["open_source", "endorsements", "credentials"] as const).some((k) => shown.has(k) && s[k].length > 0);
   if (!tier && !projects.length && !skills.length && !others && !activities.length) return null;
@@ -66,13 +66,10 @@ export function CvEvidence({ snapshot: s }: { snapshot: CvSnapshotV1 }) {
               <li key={p.id} className="flex flex-col gap-1 px-4 py-3" data-testid="evidence-project">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold">{p.title}</span>
-                  {p.faculty_reviewed ? <Badge tone="verified">Reviewed by faculty</Badge> : null}
-                  {p.ai_assisted ? <Badge>AI-assisted</Badge> : null}
                 </div>
                 <p className="text-body-sm text-text-secondary">
                   {counts([
                     p.verified_entries > 0 && plural(p.verified_entries, "verified contribution"),
-                    p.faculty_confirmed > 0 && `${plural(p.faculty_confirmed, "entry", "entries")} confirmed by faculty`,
                     p.deliverables > 0 && plural(p.deliverables, "verified deliverable"),
                     p.repository ? `Code: ${p.repository}` : 0,
                   ]) || "Member of the team"}
@@ -84,12 +81,6 @@ export function CvEvidence({ snapshot: s }: { snapshot: CvSnapshotV1 }) {
             A verified contribution is one a teammate confirmed, or a commit to the project&rsquo;s repository that counted. The bullets on
             the CV are the student&rsquo;s own notes on contributions a teammate confirmed.
           </p>
-          {projects.some((p) => p.ai_assisted) ? (
-            <p className="mt-2 text-body-sm text-text-secondary">
-              AI-assisted: most of the student&rsquo;s code on that project was written by an AI coding agent through pull requests they
-              opened. Skilient allows this and says so.
-            </p>
-          ) : null}
         </Block>
       ) : null}
 
@@ -112,7 +103,6 @@ export function CvEvidence({ snapshot: s }: { snapshot: CvSnapshotV1 }) {
                     <span className="text-caption text-text-secondary">{CATEGORY_NAMES[k.category as SkillCategory]}</span>
                   ) : null}
                   <Badge tone="verified">{levelName(k.level)}</Badge>
-                  {k.ai_assisted ? <Badge>AI-assisted</Badge> : null}
                 </div>
                 <p className="text-body-sm text-text-secondary">
                   {counts([
@@ -126,12 +116,6 @@ export function CvEvidence({ snapshot: s }: { snapshot: CvSnapshotV1 }) {
               </li>
             ))}
           </ul>
-          {skills.some((k) => k.ai_assisted) ? (
-            <p className="mt-2 text-body-sm text-text-secondary">
-              AI-assisted: most of the code behind the skill was written by an AI coding agent. A passed Skilient code check removes the
-              label.
-            </p>
-          ) : null}
         </Block>
       ) : null}
 

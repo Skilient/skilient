@@ -40,6 +40,10 @@
     "p95Ms": 60,
     "dbTrips": 1
   },
+  "skilient.identity.v1.IdentityService/ListSessions": {
+    "p95Ms": 30,
+    "dbTrips": 1
+  },
   "skilient.identity.v1.IdentityService/SignUp": {
     "p95Ms": 250,
     "dbTrips": 8
@@ -432,6 +436,10 @@
     "p95Ms": 60,
     "dbTrips": 1
   },
+  "skilient.content.v1.ContentService/PublicPost": {
+    "p95Ms": 60,
+    "dbTrips": 1
+  },
   "skilient.content.v1.ContentService/ListPosts": {
     "p95Ms": 40,
     "dbTrips": 1
@@ -820,146 +828,6 @@
     "p95Ms": 150,
     "dbTrips": 8
   },
-  "skilient.work.v1.WorkService/RequestCodeCheck": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/StartCodeCheck": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/SaveCodeCheck": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/CodeCheckState": {
-    "p95Ms": 150,
-    "dbTrips": 8
-  },
-  "skilient.work.v1.WorkService/MyCodeCheck": {
-    "p95Ms": 150,
-    "dbTrips": 8
-  },
-  "skilient.work.v1.WorkService/CodeCheckSnippet": {
-    "p95Ms": 1500,
-    "dbTrips": 8
-  },
-  "skilient.work.v1.WorkService/MyPaths": {
-    "p95Ms": 300,
-    "dbTrips": 40
-  },
-  "skilient.work.v1.WorkService/PathView": {
-    "p95Ms": 150,
-    "dbTrips": 8
-  },
-  "skilient.work.v1.WorkService/FollowPath": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/PathSkillDrawer": {
-    "p95Ms": 300,
-    "dbTrips": 30
-  },
-  "skilient.work.v1.WorkService/StartTask": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/LinkTaskRepo": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/SubmitTask": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/AbandonTask": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/ChooseTaskCodeCheck": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/MyTask": {
-    "p95Ms": 150,
-    "dbTrips": 8
-  },
-  "skilient.work.v1.WorkService/TaskReviewPage": {
-    "p95Ms": 150,
-    "dbTrips": 8
-  },
-  "skilient.work.v1.WorkService/AcceptTaskReview": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/DeclineTaskReview": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/ReviewTask": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/SaveSwapOffer": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/SaveSwapWant": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/RequestSwap": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/RespondSwap": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/CancelSwapRequest": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/EndSwap": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/ProposeSwapSession": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/RespondSwapSession": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/CancelSwapSession": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/ConfirmSwapSession": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/DecideSwapNote": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/SwapsPage": {
-    "p95Ms": 300,
-    "dbTrips": 40
-  },
-  "skilient.work.v1.WorkService/SwapPage": {
-    "p95Ms": 150,
-    "dbTrips": 8
-  },
-  "skilient.work.v1.WorkService/SwapTeachers": {
-    "p95Ms": 150,
-    "dbTrips": 8
-  },
-  "skilient.work.v1.WorkService/SwapNotesFor": {
-    "p95Ms": 150,
-    "dbTrips": 8
-  },
   "skilient.work.v1.WorkService/OpsCredentialQueue": {
     "p95Ms": 150,
     "dbTrips": 8
@@ -975,22 +843,6 @@
   "skilient.work.v1.WorkService/OpsReviewCredential": {
     "p95Ms": 250,
     "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/OpsCodeCheckQueue": {
-    "p95Ms": 150,
-    "dbTrips": 8
-  },
-  "skilient.work.v1.WorkService/OpsCodeCheckCase": {
-    "p95Ms": 150,
-    "dbTrips": 8
-  },
-  "skilient.work.v1.WorkService/OpsClaimCodeCheck": {
-    "p95Ms": 250,
-    "dbTrips": 24
-  },
-  "skilient.work.v1.WorkService/OpsGradeCodeCheck": {
-    "p95Ms": 400,
-    "dbTrips": 40
   },
   "skilient.work.v1.WorkService/OpsReviewFlagQueue": {
     "p95Ms": 150,
@@ -2939,6 +2791,10 @@
     "p95Ms": 40,
     "dbTrips": 1
   },
+  "skilient.work.v1.WorkService/SetClaimedSkills": {
+    "p95Ms": 80,
+    "dbTrips": 4
+  },
   "skilient.work.v1.WorkService/MyContributions": {
     "p95Ms": 80,
     "dbTrips": 2
@@ -2946,14 +2802,6 @@
   "skilient.work.v1.WorkService/EndorsementsGiven": {
     "p95Ms": 60,
     "dbTrips": 1
-  },
-  "skilient.work.v1.WorkService/OpsProofTasks": {
-    "p95Ms": 80,
-    "dbTrips": 2
-  },
-  "skilient.work.v1.WorkService/OpsSaveProofTask": {
-    "p95Ms": 150,
-    "dbTrips": 6
   },
   "$w13-d": "W13 slice D (market, trust, billing): add this slice's lines below this marker",
   "skilient.market.v1.MarketService/MyUniAnnouncements": {
@@ -2979,6 +2827,162 @@
   "skilient.credentials.v1.CredentialsService/CheckRateLimit": {
     "p95Ms": 30,
     "dbTrips": 3
+  },
+  "skilient.community.v1.CommunityService/PublicEvent": {
+    "p95Ms": 150,
+    "dbTrips": 1
+  },
+  "skilient.community.v1.CommunityService/StartGuestRegistration": {
+    "p95Ms": 400,
+    "dbTrips": 20
+  },
+  "skilient.community.v1.CommunityService/ConfirmGuestRegistration": {
+    "p95Ms": 250,
+    "dbTrips": 30
+  },
+  "skilient.community.v1.CommunityService/GuestTicket": {
+    "p95Ms": 120,
+    "dbTrips": 1
+  },
+  "skilient.community.v1.CommunityService/UpdateGuestRegistration": {
+    "p95Ms": 200,
+    "dbTrips": 30
+  },
+  "skilient.community.v1.CommunityService/GuestContacts": {
+    "p95Ms": 80,
+    "dbTrips": 1
+  },
+  "skilient.identity.v1.IdentityService/SendAddressCode": {
+    "p95Ms": 200,
+    "dbTrips": 10
+  },
+  "skilient.identity.v1.IdentityService/CheckAddressCode": {
+    "p95Ms": 60,
+    "dbTrips": 5
+  },
+  "skilient.credentials.v1.CredentialsService/ProfileCertificates": {
+    "p95Ms": 60,
+    "dbTrips": 1
+  },
+  "skilient.credentials.v1.CredentialsService/StartClaimEmail": {
+    "p95Ms": 250,
+    "dbTrips": 6
+  },
+  "skilient.credentials.v1.CredentialsService/ConfirmClaimEmail": {
+    "p95Ms": 200,
+    "dbTrips": 12
+  },
+  "skilient.community.v1.CommunityService/OrgEvents": {
+    "p95Ms": 100,
+    "dbTrips": 1
+  },
+  "skilient.messaging.v1.MessagingService/EventChat": {
+    "p95Ms": 50,
+    "dbTrips": 1
+  },
+  "skilient.messaging.v1.MessagingService/SocietyChat": {
+    "p95Ms": 50,
+    "dbTrips": 1
+  },
+  "skilient.messaging.v1.MessagingService/LeaveThread": {
+    "p95Ms": 80,
+    "dbTrips": 3
+  },
+  "skilient.messaging.v1.MessagingService/ModerateThread": {
+    "p95Ms": 80,
+    "dbTrips": 4
+  },
+  "skilient.billing.v1.BillingService/SaveHostPayoutAccount": {
+    "p95Ms": 120,
+    "dbTrips": 4
+  },
+  "skilient.billing.v1.BillingService/ConfirmHostPayoutAccount": {
+    "p95Ms": 120,
+    "dbTrips": 4
+  },
+  "skilient.billing.v1.BillingService/HostPayoutAccount": {
+    "p95Ms": 60,
+    "dbTrips": 1
+  },
+  "skilient.billing.v1.BillingService/CreateTicketCheckout": {
+    "p95Ms": 180,
+    "dbTrips": 6
+  },
+  "skilient.billing.v1.BillingService/TicketCheckoutSession": {
+    "p95Ms": 60,
+    "dbTrips": 1
+  },
+  "skilient.billing.v1.BillingService/CompleteSimulatedTicketCheckout": {
+    "p95Ms": 200,
+    "dbTrips": 10
+  },
+  "skilient.billing.v1.BillingService/RefundTicketsBatch": {
+    "p95Ms": 250,
+    "dbTrips": 12
+  },
+  "skilient.billing.v1.BillingService/EventPayoutStatement": {
+    "p95Ms": 100,
+    "dbTrips": 1
+  },
+  "skilient.billing.v1.BillingService/OpsTicketPayouts": {
+    "p95Ms": 120,
+    "dbTrips": 3
+  },
+  "skilient.billing.v1.BillingService/OpsDecideTicketPayout": {
+    "p95Ms": 150,
+    "dbTrips": 6
+  },
+  "skilient.community.v1.CommunityService/StartPaidTicketCheckout": {
+    "p95Ms": 250,
+    "dbTrips": 10
+  },
+  "skilient.work.v1.WorkService/CreateIdea": {
+    "p95Ms": 120,
+    "dbTrips": 5
+  },
+  "skilient.work.v1.WorkService/UpdateIdeaStatus": {
+    "p95Ms": 80,
+    "dbTrips": 2
+  },
+  "skilient.work.v1.WorkService/ListIdeas": {
+    "p95Ms": 100,
+    "dbTrips": 1
+  },
+  "skilient.work.v1.WorkService/GetIdea": {
+    "p95Ms": 100,
+    "dbTrips": 1
+  },
+  "skilient.work.v1.WorkService/VoteIdea": {
+    "p95Ms": 80,
+    "dbTrips": 4
+  },
+  "skilient.work.v1.WorkService/AddIdeaComment": {
+    "p95Ms": 100,
+    "dbTrips": 5
+  },
+  "skilient.work.v1.WorkService/DeleteIdeaComment": {
+    "p95Ms": 80,
+    "dbTrips": 3
+  },
+  "skilient.people.v1.PeopleService/SetChatPrefs": {
+    "p95Ms": 80,
+    "dbTrips": 2
+  },
+  "skilient.messaging.v1.MessagingService/RespondDmRequest": {
+    "p95Ms": 80,
+    "dbTrips": 3
+  },
+  "skilient.messaging.v1.MessagingService/MarkThreadDelivered": {
+    "p95Ms": 60,
+    "dbTrips": 2
+  },
+  "skilient.messaging.v1.MessagingService/PinThread": {
+    "p95Ms": 80,
+    "dbTrips": 3
+  },
+  "skilient.messaging.v1.MessagingService/ArchiveThread": {
+    "p95Ms": 60,
+    "dbTrips": 2
   },
   "$w13-end": "end of the W13 sections"
 }

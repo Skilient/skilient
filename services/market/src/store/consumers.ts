@@ -71,7 +71,7 @@ const S = {
   }),
   sanction: z.object({ sanction_id: id, user_id: id.nullable().optional(), org_id: id.nullable().optional(), kind: z.string().max(20), until: ts, per_day: z.number().int().nullable().optional(), lifted: z.boolean().optional() }),
   config: z.object({ key: z.string().max(80), version: z.number().int().optional(), value: z.unknown() }),
-  portals: z.object({ recruiter: z.boolean(), university: z.boolean(), faculty: z.boolean() }),
+  portals: z.object({ recruiter: z.boolean(), university: z.boolean() }),
   resolved: z.object({ case_id: id, staff_id: id.nullable().optional(), action: z.string().max(40).nullable().optional() }),
   sponsored: z.object({ job_id: id, org_id: id, until: z.string().max(40).nullable() }),
   entitlement: z.object({ subject_id: id, key: z.string().max(80), value: z.unknown(), period_start: z.string().max(40).nullable().optional() }),
@@ -258,7 +258,6 @@ export async function deleteUser(tx: Tx, userId: string): Promise<void> {
   await tx`delete from market.competition_team_members where student_id = ${userId}`;
   await tx`delete from market.competition_awards where student_id = ${userId}`;
   await tx`update market.competitions set created_by = null where created_by = ${userId}`;
-  await tx`delete from market.competition_judges where teacher_id = ${userId}`;
   await tx`delete from market.openings_seen where user_id = ${userId}`;
   await tx`update market.sales_leads set claimed_by = null where claimed_by = ${userId}`;
   await tx`update market.audit_log set staff_id = null where staff_id = ${userId}`;

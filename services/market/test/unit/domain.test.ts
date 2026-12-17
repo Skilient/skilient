@@ -10,7 +10,10 @@ import { rubricOk, rubricTotal } from "../../src/store/competitions";
 import { brandColourError, contrast, pageBlocksError, sensitiveTopic } from "../../src/store/ecosphere";
 import { suppressGroups } from "../../src/store/fairs";
 import { validRequirements } from "../../src/store/hiring";
-import { emailDomain, hostOf, slugify } from "../../src/store/orgs";
+import { PORTAL } from "../../src/api";
+import { campusApi } from "../../src/api/campus";
+import { events as marketEvents } from "../../src/events";
+import { emailDomain, hostOf, memberChanged, orgStatusChanged, slugify } from "../../src/store/orgs";
 import { checkFilters } from "../../src/store/talent";
 import { REFUSALS } from "../../src/refusals";
 
@@ -25,10 +28,11 @@ const reason = (f: () => unknown) => {
 
 describe("talent_filters", () => {
   it("allows the listed keys and shapes", () => {
-    expect(reason(() => checkFilters({ skills: [{ skill: "python", min_level: 2 }], code_check: true, universities: ["99c10000-0000-4000-8000-00000000000a"], batch_from: "2025", active_days: 90, availability: ["internship"], city: "Lahore", remote: false }))).toBeNull();
+    expect(reason(() => checkFilters({ skills: [{ skill: "python", min_level: 2 }], universities: ["99c10000-0000-4000-8000-00000000000a"], batch_from: "2025", active_days: 90, availability: ["internship"], city: "Lahore", remote: false }))).toBeNull();
   });
   it("refuses unknown keys, bad levels, tiers, days and too many skills", () => {
     expect(reason(() => checkFilters({ salary: 1 }))).toBe("you_can_t_filter_by");
+    expect(reason(() => checkFilters({ code_check: true }))).toBe("you_can_t_filter_by"); // retired with code checks (December 2026)
     expect(reason(() => checkFilters([]))).toBe("filters_must_be_an_object");
     expect(reason(() => checkFilters({ skills: [{ skill: "python", min_level: 5 }] }))).toBe("each_skill_needs_a_name_and_a_level_from");
     expect(reason(() => checkFilters({ skills: Array.from({ length: 11 }, () => ({ skill: "go" })) }))).toBe("pick_up_to_10_skills");
@@ -115,7 +119,89 @@ describe("organisations", () => {
     expect(hostOf("https://www.Kestrel.test/careers")).toBe("kestrel.test");
     expect(emailDomain(" Amna@Kestrel.TEST ")).toBe("kestrel.test");
   });
+  it("opens organisation workspace methods while keeping recruiting gated behind recruiter portal", () => {
+    const openWorkspace = [
+      "createOrganization",
+      "myOrg",
+      "inviteOrgMember",
+      "acceptOrgInvite",
+      "myOrgInvites",
+      "orgInvitePreview",
+      "orgMembersList",
+      "removeOrgMember",
+      "revokeOrgInvite",
+      "setOrgMemberRole",
+      "submitOrgDocument",
+      "myOrgDocument",
+      "companyPage",
+      "updateCompanyPage",
+    ] as const;
+    for (const method of openWorkspace) expect(PORTAL[method]).toBeUndefined();
+    const gatedRecruit = [
+      "orgActivity",
+      "orgAnalytics",
+      "talentExplore",
+      "searchTalent",
+      "saveJob",
+      "publishJob",
+      "hiresList",
+      "sendContactRequest",
+      "createShortlist",
+      "saveSearch",
+      "myRecruiterPrefs",
+      "saveCompetition",
+      "apiSettings",
+      "createWebhook",
+    ] as const;
+    for (const method of gatedRecruit) expect(PORTAL[method]).toEqual(["recruiter"]);
+  });
+  it("builds org.member_changed and org.status_changed events for identity, community, credentials, and ranking", () => {
+    expect(marketEvents.publishes).toContain("org.status_changed");
+    const u = "00000000-0000-4000-8000-000000000001";
+    const org = "00000000-0000-4000-8000-000000000002";
+    expect(memberChanged(u, "acme.test", org, true)).toEqual({
+      type: "org.member_changed",
+      subjects: [u],
+      payload: { user_id: u, org_domain: "acme.test", org_id: org, active: true },
+    });
+    expect(memberChanged(u, null, org, false)).toEqual({
+      type: "org.member_changed",
+      subjects: [u],
+      payload: { user_id: u, org_domain: null, org_id: org, active: false },
+    });
+    expect(memberChanged(u, "acme.test")).toEqual({
+      type: "org.member_changed",
+      subjects: [u],
+      payload: { user_id: u, org_domain: "acme.test", org_id: null, active: true },
+    });
+    const ts = new Date("2026-12-16T00:00:00.000Z");
+    expect(orgStatusChanged({ id: org, name: "Acme", slug: "acme", status: "verified", verified_at: ts })).toEqual({
+      type: "org.status_changed",
+      subjects: [org],
+      payload: { org_id: org, title: "Acme", slug: "acme", logo_path: null, status: "verified", verified_at: "2026-12-16T00:00:00.000Z" },
+    });
+    expect(orgStatusChanged({ id: org, name: "Acme", slug: "acme", logo_path: "org/logo.webp", status: "pending", verified_at: null })).toEqual({
+      type: "org.status_changed",
+      subjects: [org],
+      payload: { org_id: org, title: "Acme", slug: "acme", logo_path: "org/logo.webp", status: "pending", verified_at: null },
+    });
+  });
   it("every refusal has a reason, a kind, wording and a SQLSTATE", () => {
     for (const [k, v] of Object.entries(REFUSALS)) expect([k, v.text.length > 0, /^[0-9A-Z]{5}$/.test(v.sqlstate)]).toEqual([k, true, true]);
+  });
+  it("retires university hackathons and judging with portal_closed while keeping recruiter competitions gated", async () => {
+    const api = campusApi({} as never);
+    const retired = ["saveHackathon", "uniHackathons", "finishHackathon", "judgeScoreTeam", "myJudging", "judgeHackathon"] as const;
+    for (const method of retired) {
+      const fn = api[method] as (() => Promise<unknown>) | undefined;
+      expect(fn, method).toBeDefined();
+      const got = await fn!().then(
+        () => null,
+        (e: unknown) => (e as { metadata?: Headers }).metadata?.get("x-refusal") ?? "thrown",
+      );
+      expect(got, method).toBe("portal_closed");
+    }
+    const recruiterCompetitions = ["saveCompetition", "submitCompetition", "competitionManage", "competitionsForOrg", "scoreTeam", "finishCompetition"] as const;
+    for (const method of recruiterCompetitions) expect(PORTAL[method]).toEqual(["recruiter"]);
   });
 });

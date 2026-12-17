@@ -1,6 +1,7 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { emailField, hero } from "@/content/marketing";
+import { landingCopy } from "@/lib/portals/copy";
 import { Orbit, type OrbitItem } from "./story/orbit";
 import { UniEmailField, type InitialEmailState } from "./uni-email-field";
 
@@ -39,21 +40,28 @@ export function Hero({
   siteKey,
   defaultEmail,
   initialState,
+  recruiterPortal = false,
 }: {
   home: string | null;
   siteKey: string | null;
   defaultEmail: string;
   initialState: InitialEmailState;
+  recruiterPortal?: boolean;
 }) {
+  const copy = landingCopy({ recruiter: recruiterPortal, university: false });
   return (
-    <section aria-labelledby="hero-title" className="hero">
-      <div className="mx-auto grid max-w-page gap-6 px-[var(--page-gutter)] pt-8 sm:pt-12 lg:grid-cols-12 lg:gap-6 lg:pt-10">
-        <div id="join" className="hero-copy flex flex-col gap-4 lg:col-span-8 lg:self-center lg:pb-16">
+    <section aria-labelledby="hero-title" className="hero hero-home relative">
+      <div className="relative mx-auto grid max-w-page gap-6 px-[var(--page-gutter)] pt-6 pb-4 sm:pt-10 lg:grid-cols-12 lg:gap-6 lg:pt-10 lg:pb-6">
+        <div aria-hidden className="hero-weave-backdrop" />
+        <div
+          id="join"
+          className="hero-copy hero-join flex flex-col gap-4 p-5 sm:p-7 lg:col-span-8 lg:self-center lg:px-7 lg:py-7"
+        >
           <h1 id="hero-title" className="text-hero text-text-primary">
             <Headline />
           </h1>
-          <p className="max-w-[54ch] text-body-lg text-text-secondary">{hero.subline}</p>
-          <div className="mt-2 sm:mt-3">
+          <p className="max-w-[54ch] text-body-lg text-text-secondary">{copy.heroSubline}</p>
+          <div className="mt-1 sm:mt-2">
             {home ? (
               <Link href={home as Route} className="neu-btn text-body-lg" data-testid="hero-open">
                 {emailField.signedIn}
@@ -63,7 +71,7 @@ export function Hero({
             )}
           </div>
         </div>
-        <div className="lg:col-span-4">
+        <div className="relative z-[1] lg:col-span-4">
           <Orbit id="orbit" items={ORBIT} alt={hero.orbitAlt} testId="hero-orbit" />
         </div>
       </div>

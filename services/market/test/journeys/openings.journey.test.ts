@@ -26,12 +26,12 @@ describeTransports(
       it("portal cards follow the flag; a live job is on the Jobs card; marking the overview seen clears the badge", async () => {
         const boss = await h.staff("Sara Openings", ["super_admin", "accounts"]);
         const s = await h.student("Olivia Openings");
-        await h.portals(boss, { recruiter: false, university: false, faculty: true });
+        await h.portals(boss, { recruiter: false, university: false });
         const closed = h.json<{ cards: Card[] }>(await h.m().openingsOverview({}, h.read(s.token))).cards.map((c) => c.category);
-        expect(closed).toEqual(["venture_roles", "inductions", "events", "ideas", "paths", "swaps", "this_week"]);
+        expect(closed).toEqual(["venture_roles", "inductions", "events", "ideas", "this_week"]);
         expect(await h.m().openings({ category: "jobs", sort: "newest", matchedOnly: false, query: "", after: 0 }, h.read(s.token)).then(() => "ok", (e: Error) => e.message)).toMatch(/unknown_category/);
 
-        await h.portals(boss, { recruiter: true, university: true, faculty: true });
+        await h.portals(boss, { recruiter: true, university: true });
         const { admin } = await h.organisation("Openings Co", `openings-${Date.now().toString(36)}.test`, boss);
         const deadline = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
         const { jobId } = await h.m().saveJob(

@@ -75,7 +75,7 @@ export const inviteChanged = (i: { id: string; venture_id: string; invitee_id: s
   payload: { invite_id: i.id, venture_id: i.venture_id, invitee_id: i.invitee_id, inviter_id: i.inviter_id, status: i.status, previous_status: i.previous_status },
 });
 
-export const conversationAllowed = (a: string, b: string, reason: "application" | "swap", allowed: boolean): NewEvent => ({
+export const conversationAllowed = (a: string, b: string, reason: "application", allowed: boolean): NewEvent => ({
   type: "conversation.allowed",
   subjects: [a, b],
   payload: { user_a: a, user_b: b, reason, allowed },

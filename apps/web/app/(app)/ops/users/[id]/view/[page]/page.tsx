@@ -79,7 +79,7 @@ export default async function ViewAsPage({ params }: PageProps<"/ops/users/[id]/
                 href={`/ops/users/${id}/view/${p}` as Route}
                 aria-current={p === page ? "page" : undefined}
                 className={cn(
-                  "inline-flex h-11 items-center border-b-2 px-3 text-body font-semibold whitespace-nowrap",
+                  "inline-flex h-[44px] items-center border-b-2 px-3 text-body font-semibold whitespace-nowrap",
                   p === page ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary",
                 )}
               >

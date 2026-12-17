@@ -1,17 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import {
-  codeFrom,
-  createStudent,
-  expectNoResidue,
-  hasBackend,
-  latestEmail,
-  PASSWORD,
-  signInWithPassword,
-  totp,
-  uniqueEmail,
-  watchConsole,
-} from "./support";
+import { codeFrom, createStudent, expectNoResidue, hasBackend, latestEmail, openComposer, PASSWORD, signInWithPassword, totp, uniqueEmail, pickScheme, watchConsole } from "./support";
 
 /**
  * Phase 1 auth flows (PRD 5.2 done-when): sign up with an allowed domain, a disallowed
@@ -86,7 +75,7 @@ test.describe("auth @slice-a", () => {
     const existing = await createStudent({ domain: "nu.edu.pk", fullName: "Dup Licate" });
     await fillSignup(page, existing.email);
     await page.getByRole("button", { name: "Create account" }).click();
-    await expect(page.getByRole("main").getByRole("alert")).toContainText("This email is already registered. Sign in instead.");
+    await expect(page.getByRole("main").getByRole("alert")).toContainText("This email already has an account.");
   });
 
   test("confirming from the email link in a second tab advances the first", async ({ page, context }, info) => {
@@ -186,8 +175,9 @@ test.describe("auth @slice-a", () => {
     await expect(page).toHaveURL(/\/feed$/);
     await expect(page.getByTestId("current-user-name")).toHaveText("Aisha Alpha");
     // An unsent post draft in the composer is Aisha's residue too.
-    await page.getByTestId("composer").getByLabel("What's on your mind?").fill("Aisha's unsent post");
+    await (await openComposer(page)).getByLabel("What's on your mind?").fill("Aisha's unsent post");
     await expect.poll(() => page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("sk:draft:")))).toBe(true);
+    await page.keyboard.press("Escape");
     await page.evaluate(() => {
       sessionStorage.setItem("draft", "Aisha's unsent draft");
       localStorage.setItem("sk:draft", "Aisha's unsent draft");
@@ -204,7 +194,9 @@ test.describe("auth @slice-a", () => {
     await signInWithPassword(page, b.email, b.password);
     await expect(page).toHaveURL(/\/feed$/);
     await expect(page.getByTestId("current-user-name")).toHaveText("Bilal Bravo");
-    await expect(page.getByTestId("composer").getByLabel("What's on your mind?")).toHaveValue("");
+    await expect(page.getByTestId("composer-draft-badge")).toHaveCount(0);
+    await expect((await openComposer(page)).getByLabel("What's on your mind?")).toHaveValue("");
+    await page.keyboard.press("Escape");
     await expectNoResidue(page, a);
     await page.goto("/settings/security");
     await expectNoResidue(page, a);
@@ -373,6 +365,7 @@ test.describe("auth @slice-a", () => {
 for (const colorScheme of ["light", "dark"] as const) {
   test.describe(`auth pages (${colorScheme})`, () => {
     test.use({ colorScheme });
+    test.beforeEach(({ page }) => pickScheme(page, colorScheme));
     test("have no axe-core violations or CSP errors", async ({ page }) => {
       const problems = watchConsole(page);
       for (const path of ["/signin", "/signin/code", "/signup", "/forgot-password", "/signup/verify", "/reset-password", "/auth/confirmed"]) {

@@ -137,7 +137,7 @@ export async function getSkills(): Promise<SkillRow[]> {
 
 export interface Metrics {
   refreshed: string;
-  signups: { day: string; student: number; faculty: number; recruiter: number; official: number }[];
+  signups: { day: string; student: number; recruiter: number; official: number }[];
   evidence: { university: string; students: number; l2: number }[];
   contacts: { week: string; sent: number; accepted: number; declined: number }[];
   hires: { month: string; intern: number; full_time: number }[];

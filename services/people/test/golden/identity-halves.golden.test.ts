@@ -35,7 +35,7 @@ beforeAll(async () => {
   identity = await pg.service("identity", IDENTITY_MIGRATIONS);
   people = await pg.service("people", MIGRATIONS);
   await identity.begin(async (tx) => {
-    await applyPortalsChanged(tx, { recruiter: true, university: true, faculty: true });
+    await applyPortalsChanged(tx, { recruiter: true, university: true });
     await applyDomainsChanged(tx, { university_id: UNI, live_at: new Date(Date.now() - 86_400_000).toISOString(), domains: [{ domain: "golden-uni.test", kind: "both" }] });
   });
   await people`insert into people.universities (id, name, slug) values (${UNI}, 'Golden University', 'golden-university')`;
@@ -70,7 +70,7 @@ describe("identity goldens, people's half", () => {
     const cases: [string, string, NewAccount][] = [
       ["handle_new_user", "student_with_agreement", account(NEWBIE, "golden.newbie@golden-uni.test", { full_name: "Golden Newbie" })],
       ["handle_new_user", "student_without_agreement", account(EXTRA, "golden.extra@golden-uni.test", {})],
-      ["handle_new_user_roles", "faculty", account("9b000000-0000-4000-8000-0000000000b6", "golden.prof@golden-uni.test", { role: "faculty", university_id: UNI })],
+      // (The faculty case went with the faculty portal, December 2026.)
       ["handle_new_user_roles", "recruiter", account("9b000000-0000-4000-8000-0000000000b5", "golden.hr@golden-company.test", { role: "recruiter", full_name: "Golden HR" })],
     ];
     for (const [group, name, input] of cases) {

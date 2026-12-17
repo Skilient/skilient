@@ -61,7 +61,7 @@ export default async function OpsUserPage({ params, searchParams }: PageProps<"/
                 href={(t.id === "overview" ? `/ops/users/${id}` : `/ops/users/${id}?tab=${t.id}`) as Route}
                 aria-current={tab === t.id ? "page" : undefined}
                 className={cn(
-                  "inline-flex h-11 items-center border-b-2 px-3 text-body font-semibold whitespace-nowrap",
+                  "inline-flex h-[44px] items-center border-b-2 px-3 text-body font-semibold whitespace-nowrap",
                   tab === t.id ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary",
                 )}
               >
@@ -177,8 +177,7 @@ export default async function OpsUserPage({ params, searchParams }: PageProps<"/
               <p className="mt-2 text-body-sm text-text-secondary">No skills yet.</p>
             )}
             <p className="mt-3 text-body-sm">
-              Credentials: {Object.entries(r.credentials).map(([s, n]) => `${n} ${s}`).join(", ") || "none"} · Code checks:{" "}
-              {r.codeChecks.map((c) => `${c.skill} ${c.status}`).join(", ") || "none"}
+              Credentials: {Object.entries(r.credentials).map(([s, n]) => `${n} ${s}`).join(", ") || "none"}
             </p>
           </section>
         </div>

@@ -10,7 +10,7 @@ import { RankingService } from "@skilient/contracts/ranking/v1/ranking_pb";
 import { describeTransports } from "@skilient/testing";
 import { afterAll, describe, expect, it } from "vitest";
 import { publishAs } from "../../../messaging/test/contract/world";
-import { rankingFlagsOf, rankingTiersOf } from "../../../work/test/contract/world";
+import { rankingTiersOf } from "../../../work/test/contract/world";
 import { teams } from "../contract/team";
 import { drain, nightly, rankingWorld, stopWorlds, type RankingWorld } from "../contract/world";
 
@@ -107,6 +107,18 @@ describeTransports(
         await nightly(w);
         const me = await ranking().leaderboardMe({ scope: "university" }, t.read(owner.token));
         expect([me.held, await total()]).toEqual([true, 0]);
+        const heldScore = JSON.parse((await ranking().myScore({}, t.read(owner.token))).scoreJson) as {
+          held: boolean;
+          held_total: number;
+          computed_at: string | null;
+          held_since: string | null;
+          current_formula_version: number;
+        };
+        expect(heldScore.held).toBe(true);
+        expect(heldScore.held_total).toBeGreaterThan(150);
+        expect(heldScore.computed_at).toBeTruthy();
+        expect(heldScore.held_since).toBeTruthy();
+        expect(heldScore.current_formula_version).toBeGreaterThanOrEqual(2);
         const queue = await ranking().rankingFlagQueue({ status: "open" }, t.read(reviewer.token));
         const gain = queue.flags.find((f) => f.kind === "rapid_gain" && f.memberIds.includes(owner.id))!;
         expect(gain.gain).toBeGreaterThan(150);
@@ -138,15 +150,13 @@ describeTransports(
     });
 
     describe("W6 hand-offs to work", () => {
-      it("paths' seniors: ranking's tiers reach work's copy; a ring reaches the peer-review check", async () => {
+      it("endorsers' tiers: ranking's tiers reach work's copy", async () => {
         const { owner, mate } = await t.team(["Senior One", "Senior Two"]);
-        const ring = await t.team(["Peer One", "Peer Two"], { complete: false });
         await nightly(w);
         expect(await rankingTiersOf(w, [owner.id, mate.id])).toEqual([
           { tier: "spark", ranked: true },
           { tier: "spark", ranked: true },
         ]);
-        expect((await rankingFlagsOf(w, [ring.owner.id, ring.mate.id])).map((f) => f.status)).toEqual(["open"]);
       });
     });
   },

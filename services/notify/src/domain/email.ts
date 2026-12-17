@@ -110,6 +110,90 @@ export function recordClaimEmail(to: string, appUrl: string, event: string, soci
   };
 }
 
+/** A guest's registration as the email needs it (community's GuestContacts). */
+export interface GuestEmailFacts {
+  eventId: string;
+  eventTitle: string;
+  startsAt: string;
+  location: string | null;
+  link: string | null;
+  host: string;
+  token: string;
+  waitlistPosition: number;
+}
+
+const karachi = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Karachi", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
+/** "Sat 21 Dec, 6:00 pm" in Pakistan time. */
+export function guestWhen(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const parts = Object.fromEntries(karachi.formatToParts(d).map((x) => [x.type, x.value]));
+  return `${parts["weekday"]} ${parts["day"]} ${parts["month"]}, ${parts["hour"]}:${parts["minute"]} ${String(parts["dayPeriod"] ?? "").toLowerCase()}`.trim();
+}
+
+/**
+ * A guest's event email (December 2026 rework, part 3.2): a guest registered without an account, so their ticket,
+ * waitlist and host's decision, reminders, the host's messages, changes and a cancellation come by email, each with
+ * the link to their ticket page (QR, calendar, cancel, emails off).
+ */
+export function guestEventEmail(
+  to: string,
+  appUrl: string,
+  g: GuestEmailFacts,
+  what: { kind: "status"; status: string; reason: string } | { kind: "reminder"; when: string } | { kind: "message"; body: string } | { kind: "changed" } | { kind: "cancelled"; reason: string | null },
+): EmailMessage {
+  const ticket = `${appUrl}/events/${g.eventId}/guest?t=${encodeURIComponent(g.token)}`;
+  const when = guestWhen(g.startsAt);
+  const where = g.link ? "Online" : (g.location ?? "");
+  const details = [when, where, g.host ? `Hosted by ${g.host}` : ""].filter(Boolean).join(". ") + ".";
+  let subject: string;
+  let lines: string[];
+  let cta: string | null = "Open your ticket";
+  switch (what.kind) {
+    case "status":
+      if (what.status === "confirmed") {
+        subject = what.reason === "promoted" ? `A spot opened: you're in for ${g.eventTitle}` : `You're registered: ${g.eventTitle}`;
+        lines = [details, "Open your ticket to show its QR code at the door and add the event to your calendar."];
+      } else if (what.status === "pending") {
+        subject = `Registration received: ${g.eventTitle}`;
+        lines = ["The host reviews registrations for this event. We'll email you when they decide.", details];
+      } else if (what.status === "waitlisted") {
+        subject = `You're on the waitlist: ${g.eventTitle}`;
+        lines = [`You're number ${g.waitlistPosition || 1} on the waitlist. If a spot opens, it's yours and we'll email you.`, details];
+      } else {
+        subject = `Your registration for ${g.eventTitle}`;
+        lines = ["The host couldn't offer you a place at this event."];
+        cta = null;
+      }
+      break;
+    case "reminder":
+      subject = what.when === "1h" ? `Starting in an hour: ${g.eventTitle}` : `Tomorrow: ${g.eventTitle}`;
+      lines = [details, g.link ? "The online link is on your ticket page." : "Show the QR code on your ticket page at the door."];
+      break;
+    case "message":
+      subject = `Message from ${g.host || "the host"}: ${g.eventTitle}`;
+      lines = [what.body];
+      break;
+    case "changed":
+      subject = `${g.eventTitle} has changed`;
+      lines = ["The host updated the event's details. Check the time and place before you go.", details];
+      break;
+    case "cancelled":
+      subject = `Cancelled: ${g.eventTitle}`;
+      lines = ["The host cancelled this event.", ...(what.reason ? [`Their note: ${what.reason}`] : [])];
+      cta = null;
+      break;
+  }
+  const footer = `You registered for this event with this address. Turn off reminders and messages, or cancel, from your ticket page: ${ticket}. Your name and email are deleted 180 days after the event.`;
+  return {
+    category: "notification",
+    to,
+    subject,
+    html: layout(subject, lines.map(p).join("") + (cta ? button(ticket, cta) : ""), footer),
+    text: `${subject}\n\n${lines.join("\n\n")}\n\n${cta ? `${cta}: ${ticket}\n\n` : ""}${footer}\n`,
+  };
+}
+
 /** An operational alert for staff (PRD 10 "Alerts — email only"), queued by private.job_watchdog. */
 export function opsAlertEmail(
   to: string,

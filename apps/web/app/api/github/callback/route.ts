@@ -38,25 +38,42 @@ export async function GET(request: NextRequest) {
   if (!userId) return done("refused", "/signin?next=%2Fsettings%2Fgithub", { error_code: "no_session" });
 
   const saved = await readGithubState();
-  if (!saved || saved.state !== params.get("state") || saved.userId !== userId) {
+  const stateParam = params.get("state");
+  const errorParam = params.get("error");
+  const code = params.get("code");
+  const installationId = Number(params.get("installation_id")) || null;
+  const setupAction = params.get("setup_action");
+  const ownState = saved !== null && saved.userId === userId;
+  const back = ownState ? githubReturnPath(saved.returnTo) : "/settings/github";
+
+  // Returning after cancelling on GitHub (UX-060): GitHub may send error=access_denied,
+  // setup_action=cancel, or return with no code/installation_id/state while this user's
+  // state cookie is still active. Treat as cancelled instead of a state mismatch.
+  if (errorParam === "access_denied" || setupAction === "cancel") {
+    await clearGithubState();
+    return done("refused", `${back}?github=denied`, { error_code: errorParam ?? "cancelled", user_id: userId });
+  }
+  if (ownState && !stateParam && !code && !installationId) {
+    await clearGithubState();
+    return done("refused", `${back}?github=denied`, { error_code: "cancelled", user_id: userId });
+  }
+
+  if (!ownState || saved.state !== stateParam) {
     await clearGithubState();
     return done("refused", "/settings/github?github=state", { error_code: "state_mismatch", user_id: userId });
   }
-  const back = githubReturnPath(saved.returnTo);
 
-  if (params.get("error")) {
+  if (errorParam) {
     await clearGithubState();
-    return done("refused", `${back}?github=denied`, { error_code: params.get("error") ?? "denied", user_id: userId });
+    return done("refused", `${back}?github=denied`, { error_code: errorParam, user_id: userId });
   }
 
-  const code = params.get("code");
-  const installationId = Number(params.get("installation_id")) || null;
   if (!code) {
     // Installed or reconfigured without authorising: ask GitHub to authorise, same state.
     const app = githubApp();
     if (installationId && app) return done("ok", authorizeUrl(app, saved.state), { step: "authorize", user_id: userId });
     await clearGithubState();
-    return done("refused", `${back}?github=failed`, { error_code: "no_code", user_id: userId });
+    return done("refused", `${back}?github=denied`, { error_code: "no_code", user_id: userId });
   }
   await clearGithubState();
 

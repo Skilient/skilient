@@ -2,7 +2,7 @@
 
 Skills come from verified evidence of the student's own work, never from repo tags or self-claims. Every skill carries an evidence level (L1–L4) that links to the commits, PRs or endorsements behind it. The feature verifies ownership and understanding. It does not try to detect AI-written code: AI-assisted work is legitimate, and stylometry and AI detectors fail against a motivated adversary and cause harmful false positives.
 
-> **AI-assisted commits (decisions 2026-10-03).** Commits a known AI coding agent wrote count as the student's work when they reach the default branch through a merged pull request the student opened, in a repository they shared. They count toward L1/L2. A skill mostly written that way is labelled "AI-assisted" on profiles, evidence lists, recruiter views and the verified CV until a passed code check removes the label. Ranking treats it like any L2.
+> **AI-assisted commits (decisions 2026-10-03).** Commits a known AI coding agent wrote count as the student's work when they reach the default branch through a merged pull request the student opened, in a repository they shared. They count toward L1/L2. A skill mostly written that way is labelled "AI-assisted" on profiles, evidence lists, recruiter views and the verified CV until a passed code check removes the label. Ranking treats it like any L2. **Removed 2026-12-14:** the label is no longer shown anywhere (code checks went, so nobody could clear it); see decisions.md.
 
 **Flow:** connect via GitHub App → bind identity → import repos and commits in the background → extract evidence → compute levels → show on profile → stay current via webhooks.
 
@@ -61,11 +61,13 @@ A framework counts only when the student's own commits import it or add it to a 
 | L1 Present | Detected in a shared repo the student owns or has ≥ 1 authored commit in | "Found in your repos" | 0 |
 | L2 Authored | Authored evidence on **≥ 3 distinct days** and **≥ 150 meaningful lines** (languages) or **≥ 3 import/manifest hits** (frameworks, tools); held commits excluded | "You've written this" + last used | 15 |
 | L3 Corroborated | ≥ 1 merged PR by the student touching the skill, in a repo they don't own, merged or approved by another human; or a teammate-confirmed Skilient contribution | "Accepted by others" | 20 |
-| L4 Demonstrated | Teammate or teacher endorsement tied to a specific evidence item, or a passed code check | "Vouched for" | 25 |
+| L4 Demonstrated | Teammate endorsement tied to a specific evidence item (code checks and teacher endorsements were removed 2026-12-14; L4 earned through a passed code check is kept) | "Vouched for" | 25 |
 
 A skill shows its highest level and never downgrades; freshness appears as "last used". Spanning 3+ categories adds the +10% diversity bonus. Distinct-day counting and the per-commit line cap neutralise commit splitting and giant dumps.
 
 #### Code check (path to L4)
+
+> **Removed 2026-12-14 (December rework, part 1), see decisions.md.** Kept for history.
 
 The student requests a check for one skill. The system picks a random ≥ 20-line snippet of their own L2 code and shows three fixed question templates about it: what it does, why it is written this way, and how they would change it for a requirement drawn from a curated bank for that skill (maintained by teachers and admins). 10 minutes, code visible. A teacher from the student's university, or a Skilient reviewer if none is available, grades the answers against a rubric within 72 hours. No AI generates questions or grades answers. One attempt per skill per 30 days. It tests understanding, so AI-assisted authorship is irrelevant.
 

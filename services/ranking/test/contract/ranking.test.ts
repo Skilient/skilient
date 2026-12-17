@@ -13,7 +13,7 @@ import { describeTransports } from "@skilient/testing";
 import { afterAll, expect, it } from "vitest";
 import { publishAs } from "../../../messaging/test/contract/world";
 import { factKeysOf } from "../../../people/test/contract/world";
-import { rankingFlagsOf, rankingTiersOf } from "../../../work/test/contract/world";
+import { rankingTiersOf } from "../../../work/test/contract/world";
 import { teams } from "./team";
 import { drain, nightly, rankingWorld, stopWorlds, type RankingWorld } from "./world";
 
@@ -92,7 +92,6 @@ describeTransports(
       const queue = await ranking().rankingFlagQueue({ status: "open" }, t.read(reviewer.token));
       const ring = queue.flags.find((f) => f.kind === "ring" && f.memberIds.includes(owner.id))!;
       expect([...ring.memberIds].sort()).toEqual([owner.id, mate.id].sort());
-      expect(await rankingFlagsOf(w, [owner.id, mate.id])).toEqual([{ flag_id: ring.id, status: "open" }]);
       const c = await ranking().rankingFlagCase({ id: ring.id }, t.read(reviewer.token));
       expect([c.found, (JSON.parse(c.caseJson) as { endorsements: unknown[] }).endorsements.length]).toEqual([true, 2]);
       await expect(ranking().claimRankingFlag({ id: ring.id, claim: true }, t.as(owner.token))).rejects.toSatisfy((e) => reason(e) === "trust_only");
@@ -106,8 +105,6 @@ describeTransports(
       ]);
       const recorded = await w.ranking`select 1 from platform.events where type = 'audit.recorded' and producer = 'svc_ranking' and payload->>'target_id' = ${ring.id}`;
       expect(recorded.length).toBe(2);
-      await drain(w);
-      expect(await rankingFlagsOf(w, [owner.id, mate.id])).toEqual([{ flag_id: ring.id, status: "upheld" }]);
     });
 
     it("exam periods: accounts staff (audited) and a university's own admins through market", async () => {
@@ -156,7 +153,7 @@ describeTransports(
       await publishAs(w, "trust", "config.changed", [], { key: "ranking.formula", version: 9, value: { note: "not in force yet" }, effective_at: "2099-01-01T00:00:00.000Z" });
       expect(await nightly(w)).toBe("done");
       expect([(await score())[0]!.components.record.points, (await score())[0]!.components.adjustments.points]).toEqual([0, 0]);
-      expect(await w.ranking`select version from ranking.formulas order by version`).toEqual([{ version: 1 }, { version: 2 }, { version: 9 }]);
+      expect(await w.ranking`select version from ranking.formulas order by version`).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }, { version: 9 }]);
     });
 
     it("user.deleted: the user's rows go and ranking confirms", async () => {

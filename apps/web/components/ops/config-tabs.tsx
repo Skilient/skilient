@@ -6,7 +6,6 @@ const TABS = [
   { href: "/ops/config", label: "Settings" },
   { href: "/ops/config/plans", label: "Plan prices" },
   { href: "/ops/config/skills", label: "Skills" },
-  { href: "/ops/config/tasks", label: "Proof tasks" },
 ] as const;
 
 export function ConfigTabs({ current }: { current: (typeof TABS)[number]["href"] }) {
@@ -19,7 +18,7 @@ export function ConfigTabs({ current }: { current: (typeof TABS)[number]["href"]
               href={t.href as Route}
               aria-current={t.href === current ? "page" : undefined}
               className={cn(
-                "inline-flex h-11 items-center border-b-2 px-3 text-body font-semibold",
+                "inline-flex h-[44px] items-center border-b-2 px-3 text-body font-semibold",
                 t.href === current ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary",
               )}
             >

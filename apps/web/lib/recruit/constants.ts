@@ -118,7 +118,6 @@ export const SKILL_LEVEL_LABELS: Record<number, string> = { 1: "L1", 2: "L2", 3:
 
 export interface TalentFilters {
   skills?: { skill: string; min_level: number }[];
-  code_check?: boolean;
   universities?: string[];
   departments?: string[];
   batch_from?: number;
@@ -147,7 +146,6 @@ export function filtersFromParams(sp: Record<string, string | string[] | undefin
     .filter((x): x is { skill: string; min_level: number } => x !== null)
     .slice(0, 10);
   if (skills?.length) f.skills = skills;
-  if (one("code") === "1") f.code_check = true;
   const unis = list("uni")?.filter((u) => /^[0-9a-f-]{36}$/.test(u)).slice(0, 50);
   if (unis?.length) f.universities = unis;
   const depts = list("dept")?.slice(0, 30);
@@ -171,7 +169,6 @@ export function filtersFromParams(sp: Record<string, string | string[] | undefin
 export function filtersToParams(f: TalentFilters): URLSearchParams {
   const p = new URLSearchParams();
   if (f.skills?.length) p.set("skills", f.skills.map((s) => `${s.skill}:${s.min_level}`).join(","));
-  if (f.code_check) p.set("code", "1");
   if (f.universities?.length) p.set("uni", f.universities.join(","));
   if (f.departments?.length) p.set("dept", f.departments.join(","));
   if (f.batch_from) p.set("from", String(f.batch_from));

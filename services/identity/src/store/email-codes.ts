@@ -51,3 +51,43 @@ export async function consumeCode(tx: Tx, pepper: string, userId: string, purpos
   const used = await tx`update identity.email_codes set used_at = now() where id = ${open.id} and used_at is null`;
   return used.count === 1;
 }
+
+// ---------------------------------------------------------------------------
+// Address codes (December 2026 rework, part 3.2): an address with no account behind it
+// ---------------------------------------------------------------------------
+export type AddressPurpose = "event_guest" | "claim_address";
+
+const hashAddressCode = (pepper: string, id: string, purpose: AddressPurpose, email: string, code: string) =>
+  createHmac("sha256", pepper).update(`address:${purpose}:${id}:${email.trim().toLowerCase()}:${code}`).digest("hex");
+
+/** Issues a code for an address and purpose; any open one for the same pair stops working. */
+export async function issueAddressCode(tx: Tx, pepper: string, email: string, purpose: AddressPurpose): Promise<{ id: string; code: string }> {
+  const id = uuidv7();
+  const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  const key = emailKey(email);
+  await tx`update identity.address_codes set used_at = now() where email_key = ${key} and purpose = ${purpose} and used_at is null`;
+  await tx`
+    insert into identity.address_codes (id, purpose, email_key, code_hash, expires_at)
+    values (${id}, ${purpose}, ${key}, ${hashAddressCode(pepper, id, purpose, email, code)}, now() + make_interval(secs => ${CODE_TTL_SECONDS}))`;
+  return { id, code };
+}
+
+/**
+ * Checks a code for that address and purpose: "ok" uses it up; "wrong" counts a try (the caller must commit, so
+ * the count survives); "expired" once it ran out of time or tries, or a newer code replaced it.
+ */
+export async function checkAddressCode(tx: Tx, pepper: string, id: string, email: string, purpose: AddressPurpose, code: string): Promise<"ok" | "wrong" | "expired"> {
+  const [open] = await tx<{ code_hash: string; attempts: number; expired: boolean; used: boolean; key: string }[]>`
+    select code_hash, attempts, expires_at <= now() as expired, used_at is not null as used, email_key as key
+      from identity.address_codes where id = ${id} and purpose = ${purpose} for update`;
+  if (!open || open.key !== emailKey(email)) return "expired";
+  if (open.used || open.expired || open.attempts >= CODE_MAX_ATTEMPTS) return "expired";
+  const want = Buffer.from(open.code_hash, "hex");
+  const got = Buffer.from(hashAddressCode(pepper, id, purpose, email, CODE_PATTERN.test(code) ? code : "x"), "hex");
+  if (!CODE_PATTERN.test(code) || !timingSafeEqual(want, got)) {
+    await tx`update identity.address_codes set attempts = attempts + 1 where id = ${id}`;
+    return "wrong";
+  }
+  const used = await tx`update identity.address_codes set used_at = now() where id = ${id} and used_at is null`;
+  return used.count === 1 ? "ok" : "expired";
+}

@@ -3,6 +3,8 @@ import type { HandlerContext, ServiceImpl } from "@connectrpc/connect";
 import {
   ClaimRecordEntriesRequestSchema,
   ClaimRecordEntriesResponseSchema,
+  ConfirmClaimEmailRequestSchema,
+  ConfirmClaimEmailResponseSchema,
   ConfirmRecordEntryRequestSchema,
   ConfirmRecordEntryResponseSchema,
   CorrectRecordEntryRequestSchema,
@@ -25,8 +27,11 @@ import {
   SaveCvActivitiesResponseSchema,
   SetRecordDisplayRequestSchema,
   SetRecordDisplayResponseSchema,
+  StartClaimEmailRequestSchema,
+  StartClaimEmailResponseSchema,
   type CredentialsService,
 } from "@skilient/contracts/credentials/v1/credentials_pb";
+import { rateLimit } from "@skilient/platform";
 import { z } from "zod";
 import { emailHash } from "../domain/record";
 import { refused } from "../refusals";
@@ -48,8 +53,11 @@ export function recordApi(deps: ApiDeps): Pick<
   | "revokeRecordShareLink"
   | "openRecordShare"
   | "recordHighlights"
+  | "profileCertificates"
   | "recordWaiting"
   | "claimRecordEntries"
+  | "startClaimEmail"
+  | "confirmClaimEmail"
   | "saveCvActivities"
   | "cvActivityOptions"
   | "myEntries"
@@ -146,6 +154,13 @@ export function recordApi(deps: ApiDeps): Pick<
       return { json: json(await Rec.highlights(deps.sql, user)) };
     },
 
+    async profileCertificates(req, ctx) {
+      const reader = me(ctx);
+      const user = id(req.userId);
+      if ((await deps.ports.blocked(user, [reader], onward(ctx))).has(reader)) return { json: "[]" };
+      return { json: json(await Rec.profileCertificates(deps.sql, user)) };
+    },
+
     async recordWaiting(_req, ctx) {
       const user = me(ctx);
       return { count: await Rec.waitingCount(deps.sql, user, await myHash(ctx, user)) };
@@ -155,6 +170,51 @@ export function recordApi(deps: ApiDeps): Pick<
       const user = me(ctx);
       const hash = await myHash(ctx, user);
       return write(deps, ctx, ClaimRecordEntriesRequestSchema, ClaimRecordEntriesResponseSchema, req, async (tx) => ({ claimed: await Rec.claim(tx, user, hash) }));
+    },
+
+    async startClaimEmail(req, ctx) {
+      const user = me(ctx);
+      const parsed = z.string().trim().toLowerCase().max(254).pipe(z.email()).safeParse(req.email);
+      if (!parsed.success) throw refused("invalid_email");
+      const email = parsed.data;
+      const existing = (await deps.ports.resolveEmails([email], onward(ctx))).get(email) ?? null;
+      if (existing && existing !== user) throw refused("claim_email_taken");
+      return write(
+        deps,
+        ctx,
+        StartClaimEmailRequestSchema,
+        StartClaimEmailResponseSchema,
+        req,
+        async (tx) => {
+          if (!(await rateLimit(tx, `claim-email-start:${user}`, 5, 3600))) throw refused("claim_email_limit");
+          const challengeId = await deps.ports.sendAddressCode(email, "claim_address", "your Skilient Record", onward(ctx));
+          return { challengeId };
+        },
+        { storeReply: false },
+      );
+    },
+
+    async confirmClaimEmail(req, ctx) {
+      const user = me(ctx);
+      const parsedEmail = z.string().trim().toLowerCase().max(254).pipe(z.email()).safeParse(req.email);
+      if (!parsedEmail.success) throw refused("invalid_email");
+      const email = parsedEmail.data;
+      const challengeId = id(req.challengeId);
+      const code = parse(z.string().trim().regex(/^\d{6}$/), req.code);
+      const existing = (await deps.ports.resolveEmails([email], onward(ctx))).get(email) ?? null;
+      if (existing && existing !== user) throw refused("claim_email_taken");
+      const result = await deps.ports.checkAddressCode(challengeId, email, "claim_address", code, onward(ctx));
+      if (result === "wrong") throw refused("claim_code_wrong");
+      if (result === "expired") throw refused("claim_code_expired");
+      return write(
+        deps,
+        ctx,
+        ConfirmClaimEmailRequestSchema,
+        ConfirmClaimEmailResponseSchema,
+        req,
+        async (tx) => ({ claimed: await Rec.claimByVerifiedEmailHash(tx, user, emailHash(email)) }),
+        { storeReply: false },
+      );
     },
 
     async saveCvActivities(req, ctx) {

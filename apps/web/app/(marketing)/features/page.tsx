@@ -1,4 +1,4 @@
-import { ArrowRight, CaretDown, Check } from "@phosphor-icons/react/dist/ssr";
+import { ArrowDown, ArrowRight, CaretDown, Check } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Seal } from "@/components/marketing/neu";
@@ -15,7 +15,7 @@ const ORBIT: OrbitItem[] = [
 export const metadata: Metadata = { title: copy.title, description: copy.description, alternates: { canonical: "/features" } };
 
 /**
- * /features (phase 14, decisions 2026-11-02 "Marketing routes"): what students, Student Pro, faculty
+ * /features (phase 14, decisions 2026-11-02 "Marketing routes"): what students, Student Pro
  * and organisations get, with no prices. /pricing redirects here (308). Organisations end on
  * "Talk to us" while their portals are off. No JavaScript.
  */
@@ -30,14 +30,15 @@ export default async function FeaturesPage() {
               {copy.headline}
             </h1>
             <p className="max-w-[60ch] text-body-lg text-text-secondary">{copy.intro}</p>
-            <nav aria-label="Features for" className="neu-well flex flex-wrap gap-2 self-start rounded-full p-1.5">
+            <nav aria-label="Features for" className="glass-panel flex flex-wrap gap-2 self-start rounded-full p-2">
               {copy.audiences.map((a) => (
                 <a
                   key={a.id}
                   href={`#${a.id}`}
-                  className="inline-flex h-11 items-center rounded-full px-5 text-body font-semibold transition-shadow duration-[140ms] ease-out hover:shadow-[var(--raised-s)]"
+                  className="glass-pill-unselected glass-interactive group inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 text-body font-semibold hover:shadow-[var(--accent-glow)]"
                 >
-                  {a.label}
+                  <span>{a.label}</span>
+                  <ArrowDown aria-hidden weight="bold" className="size-4 text-[var(--signal-ink)] transition-transform duration-150 group-hover:translate-y-0.5" />
                 </a>
               ))}
             </nav>
@@ -53,8 +54,8 @@ export default async function FeaturesPage() {
         <SectionHeading id="students-title">{copy.students.heading}</SectionHeading>
         <ul className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3" data-testid="features-students">
           {copy.students.items.map((item) => (
-            <li key={item.title} className="neu-tile flex flex-col gap-3 p-6">
-              <h3 className="text-h4">{item.title}</h3>
+            <li key={item.title} className="glass-panel glass-interactive flex flex-col gap-3 p-6">
+              <h3 className="text-h4 text-text-primary">{item.title}</h3>
               <p className="text-body text-text-secondary">{item.text}</p>
               <p className="proof-line neu-mono mt-auto text-text-secondary">
                 <Seal size={18} />
@@ -64,7 +65,7 @@ export default async function FeaturesPage() {
           ))}
         </ul>
         {viewer ? null : (
-          <Link href="/signup" className="neu-btn mt-10 self-start text-body-lg">
+          <Link href="/signup" className="neu-btn glass-interactive mt-10 self-start text-body-lg">
             {nav.join.label}
             <ArrowRight aria-hidden weight="bold" className="cta-arrow size-5" />
           </Link>
@@ -77,12 +78,23 @@ export default async function FeaturesPage() {
             <SectionHeading id="pro-title">{copy.pro.heading}</SectionHeading>
             <p className="text-body-lg text-text-secondary">{copy.pro.text}</p>
           </div>
-          <div className="neu-ink flex flex-col gap-4 p-7 md:col-span-6 md:col-start-7" data-testid="features-pro">
+          <div
+            className="glass-panel flex flex-col gap-5 border-[var(--selected-border)] p-6 sm:p-7 md:col-span-6 md:col-start-7"
+            data-testid="features-pro"
+          >
             <ul className="flex flex-col gap-3">
               {copy.pro.items.map((line) => (
-                <li key={line} className="flex items-start gap-3 text-body">
-                  <Check aria-hidden weight="bold" className="mt-1 size-4 shrink-0" />
-                  {line}
+                <li
+                  key={line}
+                  className="glass-interactive flex items-center gap-3.5 rounded-[var(--r-well)] border border-[var(--glass-border)] [background:var(--glass-bg-subtle)] px-4 py-3 text-body text-text-primary"
+                >
+                  <span
+                    aria-hidden
+                    className="inline-grid size-7 shrink-0 place-items-center rounded-full border border-[var(--selected-border)] [background:var(--selected-bg)] text-[var(--signal-ink)]"
+                  >
+                    <Check aria-hidden weight="bold" className="size-4" />
+                  </span>
+                  <span>{line}</span>
                 </li>
               ))}
             </ul>
@@ -91,41 +103,24 @@ export default async function FeaturesPage() {
         </div>
       </Section>
 
-      <Section id="faculty" labelledBy="faculty-title" className="scroll-mt-4 epilogue" step="03 · Faculty">
-        <div className="grid gap-8 md:grid-cols-12 md:gap-6">
-          <SectionHeading id="faculty-title" className="md:col-span-4">
-            {copy.faculty.heading}
-          </SectionHeading>
-          <div className="flex flex-col gap-6 md:col-span-7 md:col-start-6">
-            <ul className="neu-well flex flex-col gap-3 p-6">
-              {copy.faculty.items.map((line) => (
-                <li key={line} className="flex items-start gap-3 text-body">
-                  <Check aria-hidden weight="bold" className="mt-1 size-4 shrink-0 text-[var(--signal-ink)]" />
-                  {line}
-                </li>
-              ))}
-            </ul>
-            <Link href={copy.faculty.cta.href} className="neu-btn-2 self-start text-body">
-              {copy.faculty.cta.label}
-              <ArrowRight aria-hidden weight="bold" className="cta-arrow size-4" />
-            </Link>
-          </div>
-        </div>
-      </Section>
-
-      <Section id="organisations" labelledBy="organisations-title" className="scroll-mt-4 epilogue" step="04 · Organisations">
+      <Section id="organisations" labelledBy="organisations-title" className="scroll-mt-4 epilogue" step="03 · Organisations">
         <div className="flex flex-col gap-3">
           <SectionHeading id="organisations-title">{copy.organisations.heading}</SectionHeading>
           <p className="max-w-[62ch] text-body-lg text-text-secondary">{copy.organisations.text}</p>
         </div>
         <ul className="mt-10 grid gap-5 md:grid-cols-2" data-testid="features-orgs">
           {copy.organisations.rows.map((row) => (
-            <li key={row.id} className="neu-tile flex flex-col gap-4 p-6">
-              <h3 className="text-h3">{row.title}</h3>
+            <li key={row.id} className="glass-panel glass-interactive flex flex-col gap-4 p-6">
+              <h3 className="text-h3 text-text-primary">{row.title}</h3>
               <p className="text-body text-text-secondary">{row.text}</p>
-              <Link href={row.href} className="neu-btn-2 self-start text-body" data-track="org_cta_click" data-track-cta={`talk_to_us_${row.id}`}>
+              <Link
+                href={row.href}
+                className="glass-pill-unselected glass-interactive mt-auto inline-flex min-h-12 items-center justify-center gap-2 self-start rounded-full px-5 py-2 text-body font-semibold text-text-primary hover:shadow-[var(--accent-glow)]"
+                data-track="org_cta_click"
+                data-track-cta={`talk_to_us_${row.id}`}
+              >
                 {copy.organisations.cta}
-                <ArrowRight aria-hidden weight="bold" className="cta-arrow size-4" />
+                <ArrowRight aria-hidden weight="bold" className="cta-arrow size-4 text-[var(--signal-ink)]" />
               </Link>
             </li>
           ))}
@@ -138,13 +133,28 @@ export default async function FeaturesPage() {
             Questions
           </SectionHeading>
           <div className="flex flex-col gap-4 md:col-span-8 md:col-start-5">
-            {copy.faq.map((item) => (
-              <details key={item.q} className="faq-item group px-6">
-                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-4 text-h4 [&::-webkit-details-marker]:hidden">
-                  {item.q}
-                  <CaretDown aria-hidden weight="bold" className="faq-caret size-5 shrink-0 text-[var(--signal-ink)]" />
+            {copy.faq.map((item, i) => (
+              <details key={item.q} open={i === 0} className="faq-item group px-5 sm:px-6">
+                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-4 text-h4 font-semibold text-text-primary transition-colors duration-150 hover:text-[var(--signal-ink)] [&::-webkit-details-marker]:hidden">
+                  <span className="flex items-center gap-3.5">
+                    <span
+                      aria-hidden
+                      className="faq-badge neu-mono inline-flex shrink-0 items-center justify-center rounded-full px-2.5 py-1 font-semibold"
+                    >
+                      Q{String(i + 1).padStart(2, "0")}
+                    </span>
+                    <span>{item.q}</span>
+                  </span>
+                  <span
+                    aria-hidden
+                    className="faq-caret-btn inline-grid size-9 shrink-0 place-items-center rounded-full border border-[var(--glass-border)] bg-[var(--unselected-bg)] group-open:bg-[var(--selected-solid)] group-open:text-white group-open:shadow-[var(--accent-glow)]"
+                  >
+                    <CaretDown aria-hidden weight="bold" className="faq-caret size-4" />
+                  </span>
                 </summary>
-                <p className="max-w-[64ch] pb-6 text-body-lg text-text-secondary">{item.a}</p>
+                <div className="pb-6 pl-0 sm:pl-[3.75rem]">
+                  <p className="max-w-[64ch] text-body-lg text-text-secondary">{item.a}</p>
+                </div>
               </details>
             ))}
           </div>

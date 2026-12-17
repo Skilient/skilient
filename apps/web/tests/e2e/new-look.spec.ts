@@ -4,7 +4,7 @@ import { SWEEP, sweepPath, type SweepFixtures, type SweepRole } from "./sweep-ro
 import { ContentService } from "@skilient/contracts/content/v1/content_pb";
 import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
 import { WorkService } from "@skilient/contracts/work/v1/work_pb";
-import { client, createStudent, hasBackend, signInWithPassword, watchConsole, type TestStudent } from "./support";
+import { client, createStudent, hasBackend, signInWithPassword, type TestStudent, pickScheme, watchConsole } from "./support";
 
 /**
  * Phase 14 "New look" (decisions 2026-11-02, "How the app looks"): the shell (two-tier sidebar,
@@ -30,7 +30,9 @@ async function axeSweep(browser: Browser, who: TestStudent | null, role: SweepRo
   const failures: string[] = [];
   {
     // Less motion: every screen is measured in its end state (the welcome film would otherwise be mid-way).
-    const page = await (await browser.newContext({ colorScheme, reducedMotion: "reduce" })).newPage();
+    const context = await browser.newContext({ colorScheme, reducedMotion: "reduce" });
+    await pickScheme(context, colorScheme);
+    const page = await context.newPage();
     if (who) await signInWithPassword(page, who.email, who.password);
     for (const entry of SWEEP.filter((s) => s.role === role)) {
       const path = sweepPath(entry, fixtures);
@@ -64,13 +66,6 @@ test.describe("New look: axe on every screen, light and dark", () => {
       const { student, fixtures } = await studentWithContent();
       await axeSweep(browser, student, "student", fixtures, scheme);
     });
-
-    test(`faculty pages (${scheme})`, async ({ browser }) => {
-      test.setTimeout(400_000);
-      // The faculty portal waits (decision 11 of 2026-11-22).
-      test.skip(true, "the faculty portal waits");
-      void browser;
-    });
   }
 });
 
@@ -88,8 +83,8 @@ test.describe("New look: the shell", () => {
     const problems = watchConsole(page);
     await signedIn(page);
     await page.goto("/feed");
-    // The badge may count openings other tests created ("Openings, 3 waiting").
-    await expect(page.getByTestId("nav-openings")).toHaveAttribute("aria-label", /^Openings(, \d+ waiting)?$/);
+    // The badge may count openings other tests created ("Openings 3 waiting", via visible text + sr-only suffix).
+    await expect(page.getByTestId("nav-openings")).toHaveAccessibleName(/^Openings(\s+\d+\+? waiting)?$/);
     await page.keyboard.press("Control+k");
     const menu = page.getByTestId("command-menu");
     await expect(menu).toBeVisible();
@@ -128,11 +123,11 @@ test.describe("New look: the shell", () => {
     const card = page.getByTestId("post").first();
     // Share opens the share-to-chat sheet (phase 18).
     await expect(card.getByTestId("post-share")).toHaveAttribute("aria-haspopup", "dialog");
-    await expect(card.getByRole("button", { name: "Not for me" })).toHaveCount(0);
+    await expect(card.getByRole("menuitem", { name: "Not for me" })).toHaveCount(0);
     await card.getByRole("button", { name: "More for this post" }).click();
     await expect(card.getByRole("button", { name: "More for this post" })).toHaveAttribute("aria-expanded", "true");
-    for (const name of ["Not for me", "Mute Neha", "Report"]) await expect(card.getByRole("button", { name })).toBeVisible();
+    for (const name of ["Not for me", "Mute Neha", "Report"]) await expect(card.getByRole("menuitem", { name })).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(card.getByRole("button", { name: "Not for me" })).toHaveCount(0);
+    await expect(card.getByRole("menuitem", { name: "Not for me" })).toHaveCount(0);
   });
 });

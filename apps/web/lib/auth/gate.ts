@@ -24,11 +24,10 @@ export interface GateState {
 export interface Portals {
   recruiter: boolean;
   university: boolean;
-  faculty: boolean;
 }
 
-/** The student-first default: recruiter and university portals off, faculty on. */
-export const DEFAULT_PORTALS: Portals = { recruiter: false, university: false, faculty: true };
+/** The student-first default: recruiter and university portals off. */
+export const DEFAULT_PORTALS: Portals = { recruiter: false, university: false };
 
 /**
  * Where a closed portal's own sign-up and claim pages send people: the marketing page's
@@ -36,19 +35,15 @@ export const DEFAULT_PORTALS: Portals = { recruiter: false, university: false, f
  */
 const PORTAL_TALK: { prefix: string; portal: keyof Portals; to: string }[] = [
   { prefix: "/signup/recruiter", portal: "recruiter", to: "/recruiters#talk" },
-  { prefix: "/org/join", portal: "recruiter", to: "/recruiters#talk" },
   { prefix: "/uni/claim", portal: "university", to: "/universities#talk" },
   { prefix: "/uni/join", portal: "university", to: "/universities#talk" },
 ];
 
-/** The rest of each portal's routes answer 404 while it is closed. Job fairs need both portals. */
+/** The rest of each portal's routes answer 404 while it is closed. Organisation workspace (/org, /companies) is open for event hosts (part 3.4). */
 const PORTAL_ROUTES: { prefix: string; needs: (keyof Portals)[] }[] = [
   { prefix: "/recruit", needs: ["recruiter"] },
-  { prefix: "/org", needs: ["recruiter"] },
-  { prefix: "/companies", needs: ["recruiter"] },
   { prefix: "/uni", needs: ["university"] },
   { prefix: "/fairs", needs: ["university", "recruiter"] },
-  { prefix: "/teach", needs: ["faculty"] },
   // The student side of the recruiter portal (Openings categories and their detail pages).
   { prefix: "/openings/jobs", needs: ["recruiter"] },
   { prefix: "/openings/applications", needs: ["recruiter"] },
@@ -70,11 +65,9 @@ export function closedPortalDecision(pathname: string, portals: Portals): GateDe
   return null;
 }
 
-/** The portal a role works in, if it has one of its own. */
+/** The portal a role works in, if its entire workspace is closed. Organiser/recruiter accounts host events even when recruiting is off (part 3.4). */
 function portalOfRole(role: string | null): keyof Portals | null {
-  if (role === "recruiter") return "recruiter";
   if (role === "university_admin") return "university";
-  if (role === "faculty") return "faculty";
   return null;
 }
 
@@ -99,13 +92,11 @@ export function homeFor(state: GateState): string {
   if (state.status === "deleting") return DELETE_PATH;
   if (!state.agreement_accepted) return "/agreement";
   if (!state.onboarding_complete) return onboardingPath(state.onboarding_step);
-  // Faculty have no student onboarding: their home is the teacher portal (PRD 5.21); recruiters'
-  // is the recruiter portal (PRD 5.20), where /recruit sends them on to /org/join until they
-  // belong to an organisation.
-  if (state.role === "recruiter") return "/recruit";
+  // Organiser/recruiter accounts land on /recruit when recruiting is open, or /org/events for hosting (part 3.4).
+  if (state.role === "recruiter") return state.portals?.recruiter ? "/recruit" : "/org/events";
   // University officials' home is their portal; without a seat it sends them on to /uni/claim.
   if (state.role === "university_admin") return "/uni";
-  return state.role === "faculty" ? "/teach" : "/feed";
+  return "/feed";
 }
 
 const AUTH_PAGES = ["/signin", "/signup", "/forgot-password"];
@@ -138,9 +129,9 @@ function matches(pathname: string, prefix: string): boolean {
 
 /** The public marketing site (PRD 5.1). */
 export const MARKETING_PATHS = [
+  "/host",
   "/recruiters",
   "/universities",
-  "/faculty",
   "/about",
   "/pricing",
   "/features",
@@ -164,18 +155,43 @@ export function isPublicPath(pathname: string): boolean {
   );
 }
 
+const PUBLIC_POST_PATH = /^\/post\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/photo\/[1-4]|\/opengraph-image(?:-[a-z0-9]+)?)?$/i;
+
+/**
+ * Signed-out visitors may preview a single post at /post/<uuid> (read-only), open its photos at /post/<uuid>/photo/<n>
+ * and fetch its link-preview card (scope 10); signed-in gates still apply.
+ */
+export function isPublicPostPath(pathname: string): boolean {
+  return PUBLIC_POST_PATH.test(pathname);
+}
+
+const PUBLIC_EVENT_PATH = /^\/events\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/guest(?:\/calendar)?|\/opengraph-image(?:-[a-z0-9]+)?)?$/i;
+
+/**
+ * Signed-out visitors may open an event at /events/<uuid> (the whole page when it is public, a teaser otherwise), its
+ * link-preview card, and a guest's ticket page and calendar file by the token in their email (December 2026 rework,
+ * part 3.2); signed-in gates still apply.
+ */
+export function isPublicEventPath(pathname: string): boolean {
+  return PUBLIC_EVENT_PATH.test(pathname);
+}
+
 /** Signed-in users are sent home from these (PRD 5.2). */
 export function isAuthPage(pathname: string): boolean {
   return AUTH_PAGES.some((p) => matches(pathname, p)) && pathname !== "/signin/mfa";
 }
 
-/** Portals whose roles must use two-factor (PRD 10): refused on an aal1 session. */
+/**
+ * Portals whose roles must use two-factor (PRD 10): refused on an aal1 session.
+ * Note: /ops checks staff membership BEFORE two-factor in OpsLayout (UX-022) so non-staff
+ * students receive a plain 404 instead of being told the area requires two-factor.
+ */
 export function requiresTwoFactor(pathname: string): boolean {
-  return ["/ops", "/uni", "/recruit", "/org"].some((p) => matches(pathname, p));
+  return ["/uni", "/recruit", "/org"].some((p) => matches(pathname, p));
 }
 
-/** The only areas a recruiter account uses (PRD 5.20): everything else is for students. */
-const RECRUITER_PREFIXES = ["/recruit", "/org", "/companies", "/chat", "/notifications", "/settings", "/feedback", "/fairs", "/billing", "/appeals"];
+/** The only areas an organiser/recruiter account uses (PRD 5.20 + part 3.4): never feed, profiles or Explore. */
+const RECRUITER_PREFIXES = ["/recruit", "/org", "/companies", "/events", "/chat", "/notifications", "/settings", "/feedback", "/fairs", "/billing", "/appeals"];
 
 /** The areas a university-official account uses (PRD 5.23): its portal, ecospheres and events. */
 const UNI_ADMIN_PREFIXES = ["/uni", "/u", "/events", "/notifications", "/settings", "/feedback", "/competitions", "/billing"];
@@ -207,7 +223,13 @@ const withNext = (base: string, path: string) => {
 };
 
 export function decideRoute({ pathname, path, signedIn, aal, hasVerifiedFactor, state, portals }: GateInput): GateDecision {
-  if (isPublicPath(pathname)) return next;
+  // UX-117: `/` is public for signed-out visitors, but signed-in accounts go straight to their home
+  // (current onboarding step if incomplete, agreement if pending, or /feed if complete).
+  if (pathname === "/") {
+    if (!signedIn) return next;
+  } else if (isPublicPath(pathname)) {
+    return next;
+  }
 
   // Closed portals (phase 14): their routes are gone for everyone, signed in or not.
   const flag = state?.portals ?? portals ?? null;
@@ -217,7 +239,7 @@ export function decideRoute({ pathname, path, signedIn, aal, hasVerifiedFactor, 
   }
 
   if (!signedIn) {
-    if (isAuthPage(pathname) || pathname === "/reset-password") return next;
+    if (isAuthPage(pathname) || pathname === "/reset-password" || isPublicPostPath(pathname) || isPublicEventPath(pathname)) return next;
     return redirect(withNext("/signin", path));
   }
 
@@ -230,19 +252,22 @@ export function decideRoute({ pathname, path, signedIn, aal, hasVerifiedFactor, 
     return { type: "sign-out", to: "/signin?error=domain" };
   }
 
-  // An account whose portal is closed has nothing to open (phase 14 deleted them; this is the guard).
+  // An account whose portal is closed has nothing to open (phase 14 deleted them; this is the guard). Faculty
+  // accounts went with the faculty portal (December 2026 rework, part 1): any left are signed out the same way.
+  if (state.role === "faculty") return { type: "sign-out", to: "/signin?error=portal_closed" };
   const ownPortal = portalOfRole(state.role);
   if (ownPortal && flag && !flag[ownPortal]) return { type: "sign-out", to: "/signin?error=portal_closed" };
 
   // Cooling-off (PRD 5.25): a deleting account can only reach the page that cancels it.
   if (state.status === "deleting") return pathname === DELETE_PATH ? next : redirect(DELETE_PATH);
 
-  if (isAuthPage(pathname)) return redirect(homeFor(state));
+  if (isAuthPage(pathname) || pathname === "/") return redirect(homeFor(state));
   if (pathname === "/reset-password") return next;
   if (requiresTwoFactor(pathname) && aal !== "aal2") return redirect("/settings/security?required=1");
 
   if (!state.agreement_accepted) {
-    return pathname === "/agreement" ? next : redirect(withNext("/agreement", path));
+    // UX-091: someone declining an updated agreement must still be able to delete their account.
+    return pathname === "/agreement" || pathname === DELETE_PATH ? next : redirect(withNext("/agreement", path));
   }
   if (pathname === "/agreement") return redirect(homeFor(state));
 
@@ -258,11 +283,11 @@ export function decideRoute({ pathname, path, signedIn, aal, hasVerifiedFactor, 
   }
   if (matches(pathname, "/onboarding") && pathname !== "/onboarding/done") return redirect(homeFor(state));
 
-  // Recruiter accounts stay in their own area; nobody else opens it.
-  if (state.role === "recruiter" && !RECRUITER_PREFIXES.some((p) => matches(pathname, p))) return redirect("/recruit");
+  // Organiser/recruiter accounts stay in their own area; nobody else opens it.
+  if (state.role === "recruiter" && !RECRUITER_PREFIXES.some((p) => matches(pathname, p))) return redirect(homeFor(state));
   if (isRecruiterArea(pathname) && state.role !== "recruiter") return redirect(homeFor(state));
   if (state.role === "university_admin" && !UNI_ADMIN_PREFIXES.some((p) => matches(pathname, p))) return redirect("/uni");
-  // Students and recruiters never hold a portal seat (faculty may).
+  // Students and recruiters never hold a portal seat.
   if (matches(pathname, "/uni") && (state.role === "student" || state.role === "recruiter")) return redirect(homeFor(state));
 
   return next;

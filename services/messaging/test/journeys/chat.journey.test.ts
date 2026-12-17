@@ -5,7 +5,7 @@
 import { appendEvents, refusalReason } from "@skilient/platform";
 import { describeTransports } from "@skilient/testing";
 import { afterAll, describe, expect, it } from "vitest";
-import { NUTECH } from "../../../people/test/contract/world";
+import { NU, NUTECH } from "../../../people/test/contract/world";
 import { messagingWorld, stopWorlds, venture, type MessagingWorld } from "../contract/world";
 import { journeyClient } from "./journey";
 
@@ -55,19 +55,23 @@ describeTransports(
         await j.messaging().markThreadRead({ threadId }, j.as(b.token));
         const { messageId: four } = await j.say(a.token, threadId, "See you at 4");
         const badge = await bTab.next((m) => m.event === "badge" && m.payload["count"] === 1);
-        expect(badge.payload).toEqual({ key: "chat", count: 1 });
+        expect(badge.payload).toEqual({ key: "chat", count: 1, thread_id: threadId, muted: false, request: false });
         const list = await j.messaging().myThreads({}, j.read(b.token));
         expect(list.threads.map((t) => [t.title, t.unread, t.lastMessage])).toEqual([["Amir Chatter", 1, "See you at 4"]]);
         expect((await j.messaging().threadMessages({ threadId, before: "", limit: 0 }, j.read(b.token))).messages[0]!.id).toBe(four);
         await j.messaging().markThreadRead({ threadId }, j.as(b.token));
         expect((await j.messaging().myThreads({}, j.read(b.token))).threads[0]!.unread).toBe(0);
 
-        // A non-member can't read, listen, post or open a DM with someone who isn't a friend.
+        // A non-member can't read, listen, or post; same-university non-friend opens a pending message request,
+        // while a non-friend at another university is refused under the default 'university' DM policy (part 5).
         expect((await j.messaging().threadMessages({ threadId, before: "", limit: 0 }, j.read(outsider.token))).messages).toEqual([]);
         const cTab = await j.tab(outsider.token);
         expect(await cTab.subscribe(`thread:${threadId}`)).toMatchObject({ type: "refused" });
         await expect(j.say(outsider.token, threadId, "let me in")).rejects.toSatisfy((e) => refusalReason(e) === "not_in_chat");
-        await expect(j.messaging().getOrCreateDm({ username: a.username }, j.as(outsider.token))).rejects.toSatisfy((e) => refusalReason(e) === "dm_not_allowed");
+        const { threadId: reqThread } = await j.messaging().getOrCreateDm({ username: a.username }, j.as(outsider.token));
+        expect((await j.messaging().getThread({ threadId: reqThread }, j.read(a.token))).thread).toMatchObject({ id: reqThread, requestState: "pending", requestIncoming: true });
+        const far = await j.createStudent(NU, "Far Outsider");
+        await expect(j.messaging().getOrCreateDm({ username: a.username }, j.as(far.token))).rejects.toSatisfy((e) => refusalReason(e) === "dm_not_allowed");
 
         // The venture's Chat tab takes members to the team chat (membership is work's, W5: published here as work will).
         const vid = await venture(w, a.id, [b.id]);

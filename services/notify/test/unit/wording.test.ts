@@ -8,9 +8,8 @@ import { NOTICE_EVENTS } from "../../src/domain/notices";
 const TYPES = [
   "friend_request", "friend_accepted", "application_received", "application_decided", "application_withdrawn", "invite_received", "invite_answered",
   "ownership_transferred", "member_left", "member_removed", "venture_completed", "venture_abandoned", "comment_received", "comment_reply", "comment_mention",
-  "chat_message", "endorsement_received", "endorse_teammates", "code_check_ready", "code_check_graded", "credential_reviewed", "credential_expired",
-  "cv_refreshed", "cv_revoked", "task_done", "task_review_offer", "task_needs_changes", "swap_request", "swap_accepted", "swap_declined", "swap_closed",
-  "swap_session_proposed", "swap_session_accepted", "swap_session_reminder", "swap_session_ask", "swap_note", "ranking_formula", "society_decided",
+  "chat_message", "endorsement_received", "endorse_teammates", "credential_reviewed", "credential_expired",
+  "cv_refreshed", "cv_revoked", "ranking_formula", "society_decided",
   "society_invite", "society_invite_answered", "society_join_request", "society_joined", "term_ended", "induction_published", "induction_applied",
   "induction_decided", "event_published", "event_changed", "event_cancelled", "event_registration", "event_promoted", "event_decided", "hold_expired",
   "event_reminder", "event_cohost", "event_staff_added", "event_message", "payment_review", "payment_decided", "refund_requested", "refund_sent",

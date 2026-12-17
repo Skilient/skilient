@@ -21,8 +21,19 @@ const STATE_LABEL: Record<LadderState, string> = { done: "done", current: "you a
  * filled, the current one is raised, the next is outlined in orange, later ones are pressed holes.
  * Each step says its state in words too, so nothing rests on depth or colour alone.
  */
-export function Ladder({ steps, label, className }: { steps: LadderStep[]; label: string; className?: string }) {
-  const done = steps.filter((s) => s.state === "done").length;
+export function Ladder({
+  steps,
+  label,
+  includeCurrent = false,
+  className,
+}: {
+  steps: LadderStep[];
+  label: string;
+  /** Count the `current` step as reached (e.g. tiers reached on /me/score), not in-progress (path skills). */
+  includeCurrent?: boolean;
+  className?: string;
+}) {
+  const done = steps.filter((s) => s.state === "done" || (includeCurrent && s.state === "current")).length;
   return (
     <div className={cn("flex flex-col gap-3", className)}>
       <p className="neu-mono text-text-secondary">

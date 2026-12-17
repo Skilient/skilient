@@ -1,5 +1,5 @@
 import { appendEvents, publishRealtime, rateLimit, uuidv7, type NewEvent } from "@skilient/platform";
-import { extractLink } from "../domain/text";
+import { extractLink, isSingleEmoji } from "../domain/text";
 import { refused } from "../refusals";
 import { blockedWith, dmBlocked, excerptSql, isMember, type Db, type Tx } from "./db";
 import { unreadCountsFor } from "./threads";
@@ -42,11 +42,37 @@ export async function sendMessage(
   checks: SendChecks,
 ): Promise<string> {
   const [t] = me
-    ? await tx<{ member: boolean; blocked: boolean }[]>`
-        select ${isMember(tx, me, "t.id")} as member, ${dmBlocked(tx, me, "t.id")} as blocked from messaging.threads t where t.id = ${threadId}`
+    ? await tx<{
+        type: string;
+        title: string | null;
+        member: boolean;
+        blocked: boolean;
+        read_only: boolean;
+        mod_muted: boolean;
+        my_req: string | null;
+        other_req: string | null;
+        prior_sent: number;
+      }[]>`
+        select t.type, t.title, ${isMember(tx, me, "t.id")} as member,
+               ${dmBlocked(tx, me, "t.id")} as blocked,
+               (t.type = 'event' and t.read_only_after is not null and t.read_only_after <= now()) as read_only,
+               coalesce((select m.muted_by_mod_until > now() from messaging.members m where m.thread_id = t.id and m.user_id = ${me}::uuid), false) as mod_muted,
+               (select m.request_state from messaging.members m where m.thread_id = t.id and m.user_id = ${me}::uuid) as my_req,
+               (select o.request_state from messaging.members o where o.thread_id = t.id and o.user_id <> ${me}::uuid limit 1) as other_req,
+               (select count(*)::int from messaging.messages cm where cm.thread_id = t.id and cm.sender_id = ${me}::uuid and cm.deleted_at is null) as prior_sent
+          from messaging.threads t where t.id = ${threadId}`
     : [];
   if (!me || !t?.member) throw refused("not_in_chat");
   if (t.blocked) throw refused("conversation_closed");
+  if (t.read_only) throw refused("thread_read_only");
+  if (t.mod_muted) throw refused("muted_in_chat");
+  if (t.type === "dm") {
+    if (t.other_req === "declined") throw refused("conversation_closed");
+    if (t.other_req === "pending") {
+      if (media) throw refused("dm_request_no_image");
+      if (t.prior_sent >= 1) throw refused("dm_request_waiting");
+    }
+  }
   const body = rawBody ?? "";
   if (body.length > 10000) throw refused("message_length");
   if (body.trim() === "" && !media && !sharedPost) throw refused("empty_message");
@@ -67,8 +93,19 @@ export async function sendMessage(
             ${extractLink(body)}, ${sharedPost}, ${sharedPost !== null})
     returning created_at`;
   await tx`update messaging.threads set last_message_at = now() where id = ${threadId}`;
-  await tx`update messaging.members set last_read_at = now() where thread_id = ${threadId} and user_id = ${me}`;
-  await deliver(tx, id, threadId, me, { body, media, replyTo, sharedPost, createdAt: m!.created_at });
+  // Auto-accept if replying to an incoming request, and unarchive the thread for everyone on new activity.
+  await tx`update messaging.members set last_read_at = now(), last_delivered_at = now(), request_state = case when request_state = 'pending' then 'accepted' else request_state end where thread_id = ${threadId} and user_id = ${me}`;
+  await tx`update messaging.members set archived_at = null where thread_id = ${threadId} and archived_at is not null`;
+  await deliver(tx, id, threadId, me, {
+    body,
+    media,
+    replyTo,
+    sharedPost,
+    createdAt: m!.created_at,
+    request: t.type === "dm" && t.other_req === "pending",
+    threadType: t.type,
+    threadTitle: t.title,
+  });
   return id;
 }
 
@@ -78,7 +115,16 @@ async function deliver(
   id: string,
   threadId: string,
   sender: string,
-  m: { body: string; media: Media | null; replyTo: string | null; sharedPost: string | null; createdAt: Date },
+  m: {
+    body: string;
+    media: Media | null;
+    replyTo: string | null;
+    sharedPost: string | null;
+    createdAt: Date;
+    request?: boolean;
+    threadType?: string;
+    threadTitle?: string | null;
+  },
 ): Promise<void> {
   const members = await tx<{ user_id: string; muted: boolean; blocked: boolean }[]>`
     select mm.user_id::text, coalesce(mm.muted_until > now(), false) as muted,
@@ -108,10 +154,28 @@ async function deliver(
     { id, thread_id: threadId },
   );
   const counts = await unreadCountsFor(tx, members.filter((x) => !x.blocked).map((x) => x.user_id));
-  const events: NewEvent[] = [{ type: "message.sent", subjects: [id, threadId, sender], payload: { message_id: id, thread_id: threadId, sender_id: sender, recipient_ids: recipients } }];
+  const events: NewEvent[] = [
+    {
+      type: "message.sent",
+      subjects: [id, threadId, sender],
+      payload: {
+        message_id: id,
+        thread_id: threadId,
+        sender_id: sender,
+        recipient_ids: recipients,
+        request: Boolean(m.request),
+        thread_type: m.threadType ?? "dm",
+        thread_title: m.threadTitle ?? null,
+      },
+    },
+  ];
   for (const x of members.filter((y) => !y.blocked)) {
     const count = counts.get(x.user_id) ?? 0;
-    await publishRealtime(tx, { topic: `user:${x.user_id}`, event: "badge", payload: { key: "chat", count } });
+    await publishRealtime(tx, {
+      topic: `user:${x.user_id}`,
+      event: "badge",
+      payload: { key: "chat", count, thread_id: threadId, muted: x.muted, request: Boolean(m.request) },
+    });
     events.push({ type: "badge.count_changed", subjects: [x.user_id], payload: { user_id: x.user_id, key: "chat", count } });
   }
   await appendEvents(tx, events);
@@ -164,8 +228,6 @@ export interface MessageRow {
   shared: boolean;
 }
 
-const EMOJI = ["👍", "❤️", "😂", "🎉", "😮", "🙏"] as const;
-
 /** `thread_messages(thread, before, limit)`: newest first, with replies, reactions and pins, in one query. */
 export async function threadMessages(db: Db, me: string | null, threadId: string, before: string | null, rawLimit: number | null): Promise<MessageRow[]> {
   if (!me) throw refused("not_signed_in");
@@ -181,7 +243,7 @@ export async function threadMessages(db: Db, me: string | null, threadId: string
            m.deleted_at is not null as deleted, m.reply_to_id::text, r.sender_id::text as reply_sender_id,
            ${db.unsafe(`case when r.id is null then null else ${excerptSql("r")} end`)} as reply_excerpt,
            coalesce((
-             select jsonb_agg(jsonb_build_object('emoji', x.emoji, 'count', x.n, 'mine', x.mine) order by array_position(${EMOJI as unknown as string[]}::text[], x.emoji))
+             select jsonb_agg(jsonb_build_object('emoji', x.emoji, 'count', x.n, 'mine', x.mine) order by x.n desc, x.emoji asc)
                from (select mr.emoji, count(*)::int as n, bool_or(mr.user_id = ${me}::uuid) as mine
                        from messaging.reactions mr
                       where mr.message_id = m.id and (mr.user_id = ${me}::uuid or not ${blockedWith(db, me, "mr.user_id")})
@@ -194,13 +256,13 @@ export async function threadMessages(db: Db, me: string | null, threadId: string
      order by m.created_at desc`;
 }
 
-/** `toggle_reaction`: adds, switches or removes the reader's one reaction. Returns whether one is on. */
+/** `toggle_reaction`: adds, switches or removes the reader's one reaction (any single emoji, Ahmed Q32). */
 export async function toggleReaction(tx: Tx, me: string | null, messageId: string, emoji: string, restricted: () => void): Promise<boolean> {
   const [m] = await tx<{ thread_id: string; ok: boolean }[]>`
     select m.thread_id::text, ${isMember(tx, me, "m.thread_id")} and not ${dmBlocked(tx, me, "m.thread_id")} as ok
       from messaging.messages m where m.id = ${messageId} and m.deleted_at is null`;
   if (!m?.ok) throw refused("message_unavailable");
-  if (!(EMOJI as readonly string[]).includes(emoji)) throw refused("reaction_choice");
+  if (!isSingleEmoji(emoji)) throw refused("reaction_choice");
   const removed = await tx`delete from messaging.reactions where message_id = ${messageId} and user_id = ${me} and emoji = ${emoji}`;
   let on = false;
   if (removed.count === 0) {
@@ -220,7 +282,7 @@ export async function reactionSummary(db: Db, me: string | null, ids: readonly s
   if (!me) throw refused("not_signed_in");
   return db`
     select r.message_id::text, jsonb_agg(jsonb_build_object('emoji', r.emoji, 'count', r.n, 'mine', r.mine)
-                                         order by array_position(${EMOJI as unknown as string[]}::text[], r.emoji)) as reactions
+                                         order by r.n desc, r.emoji asc) as reactions
       from (select mr.message_id, mr.emoji, count(*)::int as n, bool_or(mr.user_id = ${me}::uuid) as mine
               from messaging.reactions mr
              where mr.message_id = any(${ids as string[]}::uuid[])
@@ -240,13 +302,16 @@ export async function threadImagePaths(db: Db, me: string | null, threadId: stri
   return rows.map((r) => r.path);
 }
 
-/** `pin_message`: the venture owner, in the team chat, at most 3 pins. */
+/** `pin_message`: venture owner in team chat, or moderator in event/society chat, at most 3 pins. */
 export async function pinMessage(tx: Tx, me: string | null, messageId: string, pin: boolean, restricted: () => void): Promise<void> {
   const [t] = await tx<{ id: string }[]>`
     select t.id::text from messaging.messages m
-      join messaging.threads t on t.id = m.thread_id and t.type = 'group'
-      join messaging.ventures v on v.venture_id = t.venture_id and v.owner_id = ${me}::uuid
-     where m.id = ${messageId} and m.deleted_at is null and ${isMember(tx, me, "t.id")}`;
+      join messaging.threads t on t.id = m.thread_id
+     where m.id = ${messageId} and m.deleted_at is null and ${isMember(tx, me, "t.id")}
+       and (
+         (t.type = 'group' and exists (select 1 from messaging.ventures v where v.venture_id = t.venture_id and v.owner_id = ${me}::uuid))
+         or (t.type in ('event', 'society') and exists (select 1 from messaging.members mm where mm.thread_id = t.id and mm.user_id = ${me}::uuid and mm.role = 'moderator'))
+       )`;
   if (!t) throw refused("pin_owner_only");
   if (!pin) {
     await tx`delete from messaging.pins where message_id = ${messageId}`;
@@ -290,6 +355,7 @@ export interface HitRow {
   message_id: string;
   thread_id: string;
   thread_type: string;
+  thread_title: string | null;
   venture_id: string | null;
   other_id: string | null;
   sender_id: string;
@@ -303,7 +369,7 @@ export async function searchChats(db: Db, me: string | null, q: string, threadId
   const query = prefixQuery(q);
   if (!query || q.trim().length < 2) return [];
   return db<HitRow[]>`
-    select m.id::text as message_id, m.thread_id::text, t.type as thread_type, t.venture_id::text, o.user_id::text as other_id,
+    select m.id::text as message_id, m.thread_id::text, t.type as thread_type, t.title as thread_title, t.venture_id::text, o.user_id::text as other_id,
            m.sender_id::text, left(m.body, 200) as excerpt, m.created_at
       from messaging.members me
       join messaging.threads t on t.id = me.thread_id

@@ -52,11 +52,13 @@ export async function noticeFacts(db: Db, q: NoticeQuery) {
                           from (select f.society_id as sid, f.user_id as uid from community.society_follows f where f.society_id = any(${q.audienceSocietyIds}::uuid[])
                                 union select m.society_id, m.user_id from community.society_members m where m.society_id = any(${q.audienceSocietyIds}::uuid[])) x
                          group by x.sid) a), '[]') as audiences,
-      coalesce((select json_agg(json_build_object('event_id', z.eid, 'user_ids', z.ids, 'paid_user_ids', z.paid))
-                  from (select g.event_id as eid, json_agg(g.user_id order by g.user_id) as ids,
-                               coalesce(json_agg(g.user_id order by g.user_id) filter (where tt.price_pkr is not null), '[]') as paid
+      coalesce((select json_agg(json_build_object('event_id', z.eid, 'user_ids', z.ids, 'paid_user_ids', z.paid, 'guest_registration_ids', z.guests))
+                  from (select g.event_id as eid, coalesce(json_agg(g.user_id order by g.user_id) filter (where g.user_id is not null), '[]') as ids,
+                               coalesce(json_agg(g.user_id order by g.user_id) filter (where g.user_id is not null and tt.price_pkr is not null), '[]') as paid,
+                               -- Guests (December 2026 rework, part 3.2): notify leaves out messages and changes for those with emails off.
+                               coalesce(json_agg(g.id order by g.id) filter (where g.user_id is null), '[]') as guests
                           from community.event_registrations g left join community.event_ticket_types tt on tt.id = g.ticket_type_id
-                         where g.event_id = any(${q.registrantEventIds}::uuid[]) and g.status in ('confirmed', 'held', 'pending', 'waitlisted') and g.user_id is not null
+                         where g.event_id = any(${q.registrantEventIds}::uuid[]) and g.status in ('confirmed', 'held', 'pending', 'waitlisted')
                          group by g.event_id) z), '[]') as registrants`;
   const s = (v: unknown) => String(v ?? "");
   const ids = (v: unknown) => ((v as string[] | null) ?? []).map(String);
@@ -73,6 +75,6 @@ export async function noticeFacts(db: Db, q: NoticeQuery) {
     registrations: x["registrations"]!.map((o) => ({ id: s(o["id"]), paid: o["paid"] === true, waitlistPosition: Number(o["waitlist_position"] ?? 0) })),
     officers: x["officers"]!.map((o) => ({ societyId: s(o["society_id"]), userIds: ids(o["user_ids"]) })),
     audiences: x["audiences"]!.map((o) => ({ societyId: s(o["society_id"]), userIds: ids(o["user_ids"]) })),
-    registrants: x["registrants"]!.map((o) => ({ eventId: s(o["event_id"]), userIds: ids(o["user_ids"]), paidUserIds: ids(o["paid_user_ids"]) })),
+    registrants: x["registrants"]!.map((o) => ({ eventId: s(o["event_id"]), userIds: ids(o["user_ids"]), paidUserIds: ids(o["paid_user_ids"]), guestRegistrationIds: ids(o["guest_registration_ids"]) })),
   };
 }

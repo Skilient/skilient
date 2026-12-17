@@ -20,8 +20,9 @@ function tierSteps(current: Tier | null, next: Tier | null, needs: number): Ladd
 }
 
 function signed(n: number): string {
-  if (n === 0) return "no change";
-  return `${n > 0 ? "+" : "−"}${points(Math.abs(n))}`;
+  const rounded = Math.round(n);
+  if (rounded === 0) return "no change";
+  return `${rounded > 0 ? "+" : "−"}${points(Math.abs(rounded))}`;
 }
 
 /**
@@ -31,61 +32,84 @@ function signed(n: number): string {
  */
 export default async function ScorePage() {
   const s = await getMyScore();
+  const activeFormula = s.currentFormulaVersion ?? s.formulaVersion ?? 2;
+  const publishedFormula = s.formulaVersion ?? activeFormula;
+  const formulaPendingUpgrade = s.scored && publishedFormula < activeFormula;
   return (
-    <main className="mx-auto flex w-full max-w-[680px] flex-col gap-6 px-[var(--page-gutter)] py-8">
-      <FirstVisitTip id="score" />
+    <main className="mx-auto flex w-full max-w-[680px] min-w-0 flex-col gap-5 px-[var(--page-gutter)] py-6 sm:gap-6 sm:py-8">
       <div>
         <h1 className="text-h1">Your score</h1>
         <p className="mt-1 text-body text-text-secondary">
-          Proof (verified work, skills, endorsements, credentials, your Record) never fades; Momentum does when you&rsquo;re inactive. Only you
-          see your points. Scores update every night at about 3 AM.
+          Proof never fades, while Momentum fades when you&rsquo;re inactive. Only you see your points. Scores update nightly at about 3 AM.
         </p>
       </div>
 
-      {/* PRD 5.13: a formula change is announced in-app and applied in one recompute (formula v2, PRD 5.30). */}
-      <aside aria-labelledby="formula-h" className="neu-well flex flex-col gap-1 p-4" data-testid="formula-v2">
-        <h2 id="formula-h" className="text-body font-semibold">
-          New in formula v2: the Record counts
-        </h2>
-        <p className="text-body-sm text-text-secondary">
-          Office-bearer terms, competition results (5 or more entrants) and volunteer hours from verified societies add up to 100 points, at most
-          50 from one society. Attendance and paid tickets never add rank, and no score went down: every other weight is unchanged.
-        </p>
-      </aside>
-
       {!s.scored ? (
-        <EmptyState
-          object="medallion-raw"
-          title="No score yet"
-          description="You'll get one after the next nightly run. To be ranked, log a contribution on a venture and ask a teammate to confirm it."
-        />
+        <>
+          <EmptyState
+            object="medallion-raw"
+            title="No score yet"
+            description="Your score appears after the next nightly run. Log a venture contribution and ask a teammate to confirm it."
+          />
+          <FirstVisitTip id="score" />
+        </>
       ) : (
         <>
-          <section aria-labelledby="total-h" className="neu-card flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:p-6" data-testid="score-total">
+          {s.heldTotal !== null ? (
+            <aside aria-labelledby="held-h" className="neu-well flex flex-col gap-2 border-l-4 border-accent p-4" data-testid="score-held">
+              <h2 id="held-h" className="text-h4">
+                Score under review: {points(s.total)} published · {points(s.heldTotal)} pending
+              </h2>
+              <p className="text-body-sm text-text-secondary">
+                Your score rose quickly to {points(s.heldTotal)}, so a Skilient reviewer is checking it
+                {s.heldSinceLabel ? ` (held since ${s.heldSinceLabel})` : ""}. Reviews usually finish within 3 days. Waiting longer?{" "}
+                <Link href="/feedback?from=/me/score" className="underline underline-offset-4 hover:text-text-primary">
+                  Let us know
+                </Link>
+                .
+              </p>
+              <p className="text-body-sm text-text-secondary">
+                Your published total ({points(s.total)}), tier and breakdown stay frozen during review
+                {s.updatedLabel ? ` as of ${s.updatedLabel}` : ""}
+                {s.computedLabel ? ` (last calculated ${s.computedLabel})` : ""}. New skills and work count in your pending total.
+              </p>
+            </aside>
+          ) : null}
+
+          <section aria-labelledby="total-h" className="neu-card flex min-w-0 flex-col gap-4 p-5 sm:flex-row sm:items-center sm:gap-5 sm:p-6" data-testid="score-total">
             <h2 id="total-h" className="sr-only">
               Total
             </h2>
             {/* The medallion is an earned object: the tier you hold, rendered once, never in navigation. */}
-            <span className="block w-28 shrink-0 self-center sm:w-32">
+            <span className="block w-24 shrink-0 self-center sm:w-32">
               <ObjectImage name={`medallion-${s.tier ?? "raw"}`} alt={s.tier ? `${tierLabel[s.tier]} medallion` : ""} sizes="128px" eager />
             </span>
-            <div className="flex min-w-0 flex-col gap-3">
+            <div className="flex min-w-0 flex-col gap-2.5 sm:gap-3">
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
                 <p className="font-mono text-[3rem] leading-none font-medium tabular-nums">{points(s.total)}</p>
                 <p className="text-body text-text-secondary">points</p>
                 {s.tier ? <TierBadge tier={s.tier} size="md" /> : <span className="text-body-sm font-semibold text-text-secondary">Not ranked yet</span>}
               </div>
-              <p className="neu-mono text-text-secondary">
-                {s.weekDelta !== null ? `This week: ${signed(s.weekDelta)} since ${s.lastWeekLabel}.` : "Your weekly change shows after your first Sunday."}
-                {s.updatedLabel ? ` Updated ${s.updatedLabel}.` : ""}
-              </p>
+              {s.heldTotal !== null ? (
+                <p className="neu-mono text-text-secondary">
+                  {s.updatedLabel ? `Published ${s.updatedLabel} (frozen during review).` : "Published score frozen during review."}
+                  {s.computedLabel ? ` Last calculated ${s.computedLabel}.` : ""}
+                </p>
+              ) : (
+                <p className="neu-mono text-text-secondary">
+                  {s.weekDelta !== null ? `This week: ${signed(s.weekDelta)} since ${s.lastWeekLabel}.` : "Your weekly change shows after your first Sunday."}
+                  {s.updatedLabel ? ` Updated ${s.updatedLabel}.` : ""}
+                </p>
+              )}
             </div>
           </section>
+
+          <FirstVisitTip id="score" />
 
           <Notices s={s} />
 
           <section aria-labelledby="next-h" className="neu-tile grid gap-6 p-5 sm:grid-cols-2" data-testid="next-tier">
-            <Ladder label="tiers reached" steps={tierSteps(s.tier, s.next.tier, s.next.needs.length)} />
+            <Ladder label="tiers reached" includeCurrent steps={tierSteps(s.tier, s.next.tier, s.next.needs.length)} />
             <div>
               <h2 id="next-h" className="text-h3">
                 {s.next.tier ? `What ${tierLabel[s.next.tier]} needs` : "You're at the top tier"}
@@ -124,35 +148,42 @@ export default async function ScorePage() {
               <Evidence lines={s.adjustments} />
             </section>
           ) : null}
-
-          <p className="text-caption text-text-secondary">
-            Formula v{s.formulaVersion}. The same rules apply to every student;{" "}
-            <Link href="/leaderboard" className="underline underline-offset-4">
-              see the leaderboard
-            </Link>
-            .
-          </p>
         </>
       )}
+
+      {/* Formula version shown once so published version and formula v2 rules never contradict (UX-002). */}
+      <aside aria-labelledby="formula-h" className="neu-well flex flex-col gap-1.5 p-4" data-testid="formula-v2">
+        <h2 id="formula-h" className="text-body font-semibold">
+          {formulaPendingUpgrade
+            ? `Formula v${publishedFormula} (v${activeFormula} applies after review)`
+            : `Formula v${publishedFormula}: the Record counts`}
+        </h2>
+        <p className="text-body-sm text-text-secondary">
+          {formulaPendingUpgrade
+            ? `Your published score uses formula v${publishedFormula} while under review. Once cleared, formula v${activeFormula} applies. Society offices, competition results (5+ entrants), volunteer hours and verified-host event certificates (5 points each) add up to 100 points (max 50 per host). Paid tickets never buy extra rank.`
+            : "Society offices, competition results (5+ entrants), volunteer hours and verified-host event certificates (5 points each) add up to 100 points (max 50 per host). Paid tickets never buy extra rank."}
+        </p>
+        <p className="text-caption text-text-secondary">
+          The same rules apply to every student;{" "}
+          <Link href="/leaderboard" className="underline underline-offset-4">
+            see the leaderboard
+          </Link>
+          .
+        </p>
+      </aside>
     </main>
   );
 }
 
 function Notices({ s }: { s: Awaited<ReturnType<typeof getMyScore>> }) {
   const notes: { key: string; text: string }[] = [];
-  if (s.heldTotal !== null) {
-    notes.push({
-      key: "held",
-      text: `Your score rose quickly, to ${points(s.heldTotal)}, so a Skilient reviewer is checking it. Until then your score and tier stay where they were.`,
-    });
-  }
   if (s.exam) notes.push({ key: "exam", text: `Exam period (${s.exam.startsLabel} to ${s.exam.endsLabel}): Momentum doesn't fade on these days.` });
   if (s.decay && s.decay.weeks > 0) {
     notes.push({
       key: "decay",
-      text: `Momentum is fading: ${s.decay.inactiveDays} days since your last activity${s.decay.lastActiveLabel ? ` (${s.decay.lastActiveLabel})` : ""}${
-        s.decay.examDays ? `, not counting ${s.decay.examDays} exam days` : ""
-      }, so it's down ${s.decay.percent}%. A post, a contribution or confirming a teammate's entry restarts the clock.`,
+      text: `Momentum is down ${s.decay.percent}% after ${s.decay.inactiveDays} inactive days${s.decay.lastActiveLabel ? ` (since ${s.decay.lastActiveLabel})` : ""}${
+        s.decay.examDays ? `, excluding ${s.decay.examDays} exam days` : ""
+      }. Post, log work or confirm a teammate's entry to restart the clock.`,
     });
   }
   if (s.belowSinceLabel && s.tier && s.tierMet !== s.tier) {
@@ -199,7 +230,7 @@ function ComponentSection({ c }: { c: ComponentView }) {
       </div>
       <p className="mt-2 text-body-sm text-text-secondary">
         {c.hint}
-        {c.delta !== null && c.delta !== 0 ? ` This week: ${signed(c.delta)}.` : ""}
+        {c.delta !== null && Math.round(c.delta) !== 0 ? ` This week: ${signed(c.delta)}.` : ""}
       </p>
       {c.lines.length ? <Evidence lines={c.lines} /> : <p className="mt-3 text-body-sm">{c.empty}</p>}
     </section>

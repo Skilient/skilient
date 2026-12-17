@@ -50,8 +50,9 @@ describeTransports(
         const boss = await h.onboarded("Sara Config", { staffRoles: ["super_admin"] });
         const mod = await h.onboarded("Mona Config", { staffRoles: ["moderator"] });
         const keys = json<{ key: string; version: number }[]>(await t().opsConfigKeys({}, read(mod.token)));
-        // The stack's 43 keys and billing's beta switch (W12, 2026-12-02).
-        expect(keys).toHaveLength(44);
+        // The stack's 43 keys plus billing.beta, events.limits, events.guests, and events.ticket_fee, less the four
+        // retired code checks, paths, proof tasks and skill swap (December 2026).
+        expect(keys).toHaveLength(43);
         const v = keys.find((k) => k.key === "feed.diversity")!.version;
         const value = { seen: 0.25, page_size: 20, same_author_page: 0.5 };
         expect(await reason(t().opsSetConfig({ key: "feed.diversity", valueJson: JSON.stringify(value), reason: "Fewer repeats", expectedVersion: v }, as(mod.token)))).toBe("super_admins_only");
@@ -59,10 +60,13 @@ describeTransports(
         expect(await reason(t().opsSetConfig({ key: "feed.diversity", valueJson: JSON.stringify(value), reason: "Fewer repeats", expectedVersion: v + 3 }, as(boss.token)))).toBe("stale_version");
         expect((await t().opsSetConfig({ key: "feed.diversity", valueJson: JSON.stringify(value), reason: "Fewer repeats", expectedVersion: v }, as(boss.token))).version).toBe(v + 1);
         expect(await reason(t().opsSetConfig({ key: "feed.diversity", valueJson: JSON.stringify(value), reason: "Again", expectedVersion: v + 1 }, as(boss.token)))).toBe("config_unchanged");
-        await t().opsSetConfig({ key: "portals.enabled", valueJson: JSON.stringify({ faculty: true, recruiter: true, university: false }), reason: "Recruiter pilot", expectedVersion: 1 }, as(boss.token));
+        // portals.enabled is at version 2 (trust 0004 removed the faculty switch).
+        const pv = keys.find((k) => k.key === "portals.enabled")!.version;
+        expect(pv).toBe(2);
+        await t().opsSetConfig({ key: "portals.enabled", valueJson: JSON.stringify({ recruiter: true, university: false }), reason: "Recruiter pilot", expectedVersion: pv }, as(boss.token));
         await settle();
         expect(await configCopyOf(w, "feed.diversity")).toEqual({ version: v + 1, value });
-        expect(await portalsCopyOf(w.sql)).toEqual({ faculty: true, recruiter: true, university: false });
+        expect(await portalsCopyOf(w.sql)).toEqual({ recruiter: true, university: false });
         const history = json<{ versions: { version: number; staff_name: string }[] }>(await t().opsConfigHistory({ key: "feed.diversity" }, read(mod.token)));
         expect(history.versions[0]).toMatchObject({ version: v + 1, staff_name: "Sara Config" });
         const values = await env().client(TrustService, "ranking").configValues({ keys: ["feed.diversity"] }, env().call());

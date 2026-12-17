@@ -13,6 +13,7 @@ export const events = {
     "record.mistake_reported",
     "record.mistake_declined",
     "record.claim_held",
+    "record.email_claimed",
     "cv.issued",
     "cv.revoked",
     "cv_export.released",

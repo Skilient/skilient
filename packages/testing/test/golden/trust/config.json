@@ -151,12 +151,6 @@
         },
         {
           "applies": "now",
-          "area": "code_check",
-          "description": "Code-check timings, sizes and the pass mark.",
-          "key": "code_check.limits"
-        },
-        {
-          "applies": "now",
           "area": "credentials",
           "description": "Credential upload limits.",
           "key": "credentials.limits"
@@ -253,12 +247,6 @@
         },
         {
           "applies": "now",
-          "area": "paths",
-          "description": "Paths: the roles, their skills in starter order, and when data takes over (seniors, share of the role, tier). Applied by the weekly paths-weekly run.",
-          "key": "paths.seed"
-        },
-        {
-          "applies": "now",
           "area": "portals",
           "description": "Which portals are open. While one is off its routes answer 404, its signup is refused and student pages hide its parts.",
           "key": "portals.enabled"
@@ -328,18 +316,6 @@
           "area": "survey",
           "description": "Platform setting survey.weights.",
           "key": "survey.weights"
-        },
-        {
-          "applies": "now",
-          "area": "paths",
-          "description": "Skill swap: request expiry, inactivity close, confirmed minutes per pair a week, open requests, upcoming sessions, and the anti-gaming thresholds.",
-          "key": "swaps.limits"
-        },
-        {
-          "applies": "now",
-          "area": "paths",
-          "description": "Proof tasks: active tasks per student, peers per offer, reviews a week per peer, days before 3 more peers, minutes GitHub gets first.",
-          "key": "tasks.limits"
         },
         {
           "applies": "now",
@@ -722,59 +698,6 @@
         },
         "billing.simulated_testers": {
           "type": "array"
-        },
-        "code_check.limits": {
-          "additionalProperties": false,
-          "properties": {
-            "answer_max": {
-              "minimum": 0,
-              "type": "number"
-            },
-            "due_hours": {
-              "minimum": 0,
-              "type": "number"
-            },
-            "grace_seconds": {
-              "minimum": 0,
-              "type": "number"
-            },
-            "max_lines": {
-              "minimum": 0,
-              "type": "number"
-            },
-            "min_lines": {
-              "minimum": 0,
-              "type": "number"
-            },
-            "minutes": {
-              "minimum": 0,
-              "type": "number"
-            },
-            "pass_parts": {
-              "minimum": 0,
-              "type": "number"
-            },
-            "ready_days": {
-              "minimum": 0,
-              "type": "number"
-            },
-            "retry_days": {
-              "minimum": 0,
-              "type": "number"
-            }
-          },
-          "required": [
-            "minutes",
-            "due_hours",
-            "max_lines",
-            "min_lines",
-            "answer_max",
-            "pass_parts",
-            "ready_days",
-            "retry_days",
-            "grace_seconds"
-          ],
-          "type": "object"
         },
         "credentials.limits": {
           "additionalProperties": false,
@@ -1261,97 +1184,9 @@
         "org.trial_limits": {
           "type": "object"
         },
-        "paths.seed": {
-          "additionalProperties": false,
-          "properties": {
-            "max_follows": {
-              "maximum": 4,
-              "minimum": 1,
-              "type": "integer"
-            },
-            "min_seniors": {
-              "maximum": 1000,
-              "minimum": 10,
-              "type": "integer"
-            },
-            "min_share": {
-              "maximum": 1,
-              "minimum": 0.3,
-              "type": "number"
-            },
-            "min_tier": {
-              "enum": [
-                "spark",
-                "flare",
-                "shine",
-                "radiant",
-                "luminary"
-              ]
-            },
-            "roles": {
-              "items": {
-                "additionalProperties": false,
-                "properties": {
-                  "name": {
-                    "maxLength": 40,
-                    "minLength": 2,
-                    "type": "string"
-                  },
-                  "pictogram": {
-                    "enum": [
-                      "browser",
-                      "database",
-                      "device-mobile",
-                      "chart-line",
-                      "brain",
-                      "cloud",
-                      "pen-nib",
-                      "compass"
-                    ]
-                  },
-                  "role": {
-                    "pattern": "^[a-z][a-z0-9-]{1,30}$",
-                    "type": "string"
-                  },
-                  "skills": {
-                    "items": {
-                      "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
-                      "type": "string"
-                    },
-                    "maxItems": 20,
-                    "minItems": 3,
-                    "type": "array",
-                    "uniqueItems": true
-                  }
-                },
-                "required": [
-                  "role",
-                  "name",
-                  "pictogram",
-                  "skills"
-                ],
-                "type": "object"
-              },
-              "maxItems": 16,
-              "minItems": 1,
-              "type": "array"
-            }
-          },
-          "required": [
-            "min_seniors",
-            "min_share",
-            "min_tier",
-            "max_follows",
-            "roles"
-          ],
-          "type": "object"
-        },
         "portals.enabled": {
           "additionalProperties": false,
           "properties": {
-            "faculty": {
-              "type": "boolean"
-            },
             "recruiter": {
               "type": "boolean"
             },
@@ -1361,8 +1196,7 @@
           },
           "required": [
             "recruiter",
-            "university",
-            "faculty"
+            "university"
           ],
           "type": "object"
         },
@@ -1684,6 +1518,10 @@
             "record": {
               "additionalProperties": false,
               "properties": {
+                "attended": {
+                  "minimum": 0,
+                  "type": "number"
+                },
                 "finalist": {
                   "minimum": 0,
                   "type": "number"
@@ -1733,7 +1571,8 @@
                 "volunteer_hour",
                 "volunteer_year_cap",
                 "society_cap",
-                "hold_days"
+                "hold_days",
+                "attended"
               ],
               "type": "object"
             },
@@ -2114,100 +1953,6 @@
             "new_account_days",
             "friend_or_teammate",
             "straight_liner_min"
-          ],
-          "type": "object"
-        },
-        "swaps.limits": {
-          "additionalProperties": false,
-          "properties": {
-            "inactive_days": {
-              "maximum": 180,
-              "minimum": 7,
-              "type": "integer"
-            },
-            "open_requests": {
-              "maximum": 20,
-              "minimum": 1,
-              "type": "integer"
-            },
-            "pair_week_minutes": {
-              "maximum": 2400,
-              "minimum": 60,
-              "type": "integer"
-            },
-            "rapid_confirms": {
-              "maximum": 20,
-              "minimum": 2,
-              "type": "integer"
-            },
-            "rapid_hours": {
-              "maximum": 168,
-              "minimum": 1,
-              "type": "integer"
-            },
-            "request_days": {
-              "maximum": 30,
-              "minimum": 1,
-              "type": "integer"
-            },
-            "ring_days": {
-              "maximum": 180,
-              "minimum": 1,
-              "type": "integer"
-            },
-            "upcoming_sessions": {
-              "maximum": 10,
-              "minimum": 1,
-              "type": "integer"
-            }
-          },
-          "required": [
-            "request_days",
-            "inactive_days",
-            "pair_week_minutes",
-            "open_requests",
-            "upcoming_sessions",
-            "rapid_confirms",
-            "rapid_hours",
-            "ring_days"
-          ],
-          "type": "object"
-        },
-        "tasks.limits": {
-          "additionalProperties": false,
-          "properties": {
-            "active": {
-              "maximum": 10,
-              "minimum": 1,
-              "type": "integer"
-            },
-            "github_wait_minutes": {
-              "maximum": 1440,
-              "minimum": 5,
-              "type": "integer"
-            },
-            "peers": {
-              "maximum": 10,
-              "minimum": 1,
-              "type": "integer"
-            },
-            "reoffer_days": {
-              "maximum": 30,
-              "minimum": 1,
-              "type": "integer"
-            },
-            "reviews_week": {
-              "maximum": 20,
-              "minimum": 1,
-              "type": "integer"
-            }
-          },
-          "required": [
-            "active",
-            "peers",
-            "reviews_week",
-            "reoffer_days",
-            "github_wait_minutes"
           ],
           "type": "object"
         },

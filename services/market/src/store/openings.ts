@@ -6,8 +6,8 @@ import { config, portals, publish, type Db, type Row, type Tx } from "./db";
  * every source's items with `matched` (the student's L2+ skills), never ordered by payment; seen marks and the nav
  * badge (badge.count_changed `openings` for people's shell); the weekly "this week" build. Ported from
  * 20261114000001_openings.sql. Market's own categories come from its tables; society events and induction rounds
- * from community's events (copies), their titles from community's batch read; venture roles, paths, swaps and the
- * week's posts and ventures from work's and content's batch reads (`Outside`).
+ * from community's events (copies), their titles from community's batch read; venture roles and the week's posts
+ * and ventures from work's and content's batch reads (`Outside`).
  */
 
 export interface Item {
@@ -22,15 +22,14 @@ export interface Item {
   matched: boolean;
 }
 
-const BASE = ["venture_roles", "inductions", "events", "ideas", "paths", "swaps", "this_week"];
+const BASE = ["venture_roles", "inductions", "events", "ideas", "this_week"];
 
 /** `openings_categories()`. */
 export async function categories(db: Db): Promise<string[]> {
   const p = await portals(db);
   return [
     ...BASE,
-    ...(p.recruiter ? ["jobs", "contact_requests", "applications"] : []),
-    ...(p.recruiter || p.university ? ["competitions"] : []),
+    ...(p.recruiter ? ["jobs", "contact_requests", "applications", "competitions"] : []),
     ...(p.recruiter && p.university ? ["job_fairs"] : []),
   ];
 }
@@ -71,11 +70,11 @@ export async function marketItems(db: Db, me: string, universityId: string | nul
        where a.student_id = ${me} order by a.stage_changed_at desc limit 300`;
   else if (category === "competitions")
     rows = await db<R[]>`
-      select c.id::text, case when c.host_type = 'university' then 'hackathon' else 'competition' end as kind, c.title,
-             coalesce(o.name, '$university:' || c.university_id) as host, initcap(c.status::text) || ' · prize: ' || c.prize as detail,
+      select c.id::text, 'competition' as kind, c.title,
+             o.name as host, initcap(c.status::text) || ' · prize: ' || c.prize as detail,
              '/competitions/' || c.id::text as href, c.starts_at as at
-        from market.competitions c left join market.organizations o on o.id = c.org_id
-       where c.status in ('approved', 'live', 'frozen', 'judged') and (cardinality(c.eligible_universities) = 0 or ${universityId}::uuid = any(c.eligible_universities))
+        from market.competitions c join market.organizations o on o.id = c.org_id
+       where c.host_type = 'org' and c.status in ('approved', 'live', 'frozen', 'judged') and (cardinality(c.eligible_universities) = 0 or ${universityId}::uuid = any(c.eligible_universities))
        order by c.starts_at desc limit 300`;
   else if (category === "job_fairs")
     rows = await db<R[]>`

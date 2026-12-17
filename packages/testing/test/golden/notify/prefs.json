@@ -70,7 +70,7 @@
           "allow_instant": false,
           "category": "trust",
           "channel": "off",
-          "description": "Endorsements, credential and code-check results, and your tier.",
+          "description": "Endorsements, credential results, and your tier.",
           "label": "Trust and ranking"
         },
         {
@@ -79,13 +79,6 @@
           "channel": "digest",
           "description": "Skilient staff answer or update feedback you sent.",
           "label": "Feedback replies"
-        },
-        {
-          "allow_instant": false,
-          "category": "faculty",
-          "channel": "off",
-          "description": "Supervisors, reviews and teacher updates. Teachers get one weekly digest instead of emails.",
-          "label": "Faculty supervision and reviews"
         },
         {
           "allow_instant": true,
@@ -128,13 +121,6 @@
           "channel": "digest",
           "description": "New entries on your Record, revocations, corrections and the ones you confirm as an officer.",
           "label": "Your Record"
-        },
-        {
-          "allow_instant": true,
-          "category": "growth",
-          "channel": "digest",
-          "description": "Proof tasks done or sent back, reviews asked of you, and your skill swaps.",
-          "label": "Paths, tasks and swaps"
         },
         {
           "allow_instant": true,
@@ -215,7 +201,7 @@
           "allow_instant": false,
           "category": "trust",
           "channel": "off",
-          "description": "Endorsements, credential and code-check results, and your tier.",
+          "description": "Endorsements, credential results, and your tier.",
           "label": "Trust and ranking"
         },
         {
@@ -224,13 +210,6 @@
           "channel": "digest",
           "description": "Skilient staff answer or update feedback you sent.",
           "label": "Feedback replies"
-        },
-        {
-          "allow_instant": false,
-          "category": "faculty",
-          "channel": "off",
-          "description": "Supervisors, reviews and teacher updates. Teachers get one weekly digest instead of emails.",
-          "label": "Faculty supervision and reviews"
         },
         {
           "allow_instant": true,
@@ -273,13 +252,6 @@
           "channel": "digest",
           "description": "New entries on your Record, revocations, corrections and the ones you confirm as an officer.",
           "label": "Your Record"
-        },
-        {
-          "allow_instant": true,
-          "category": "growth",
-          "channel": "digest",
-          "description": "Proof tasks done or sent back, reviews asked of you, and your skill swaps.",
-          "label": "Paths, tasks and swaps"
         },
         {
           "allow_instant": true,
@@ -381,7 +353,7 @@
           "allow_instant": false,
           "category": "trust",
           "channel": "off",
-          "description": "Endorsements, credential and code-check results, and your tier.",
+          "description": "Endorsements, credential results, and your tier.",
           "label": "Trust and ranking"
         },
         {
@@ -390,13 +362,6 @@
           "channel": "digest",
           "description": "Skilient staff answer or update feedback you sent.",
           "label": "Feedback replies"
-        },
-        {
-          "allow_instant": false,
-          "category": "faculty",
-          "channel": "off",
-          "description": "Supervisors, reviews and teacher updates. Teachers get one weekly digest instead of emails.",
-          "label": "Faculty supervision and reviews"
         },
         {
           "allow_instant": true,
@@ -439,13 +404,6 @@
           "channel": "digest",
           "description": "New entries on your Record, revocations, corrections and the ones you confirm as an officer.",
           "label": "Your Record"
-        },
-        {
-          "allow_instant": true,
-          "category": "growth",
-          "channel": "digest",
-          "description": "Proof tasks done or sent back, reviews asked of you, and your skill swaps.",
-          "label": "Paths, tasks and swaps"
         },
         {
           "allow_instant": true,

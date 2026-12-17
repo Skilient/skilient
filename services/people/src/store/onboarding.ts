@@ -188,7 +188,7 @@ export async function getOnboarding(db: Db, me: string) {
            (select row_to_json(x) from (
               select p.user_id, p.role, p.university_id, (select u.name from people.universities u where u.id = p.university_id) as university_name, p.email_domain, p.full_name, p.username, p.department,
                      p.department_id, p.programme, p.graduation_year, p.campus, p.bio, p.avatar_path, p.cover_path, p.visibility,
-                     p.recruiter_visible, p.looking_for, p.onboarding_complete, p.chat_read_receipts, p.leaderboard_opt_out, p.status, p.delete_after
+                     p.recruiter_visible, p.looking_for, p.onboarding_complete, p.chat_read_receipts, p.dm_policy, p.show_active, p.leaderboard_opt_out, p.status, p.delete_after
              ) x) as profile,
            coalesce((select json_agg(json_build_object('id', u.id, 'name', u.name, 'slug', u.slug, 'live', u.live_at is not null and u.live_at <= now()) order by u.name)
                        from people.universities u

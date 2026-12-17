@@ -28,8 +28,12 @@ const invalid = (ctx: Awaited<ReturnType<typeof actionContext>>, message = "Refr
 };
 
 /** One call to work with the action's logging, refusals and revalidation. */
-const run = <T>(ctx: Awaited<ReturnType<typeof actionContext>>, paths: string[], f: (w: Awaited<ReturnType<typeof work>>) => Promise<T>) =>
-  serviceAction(ctx, async () => f(await work()), { revalidate: paths });
+const run = <T>(
+  ctx: Awaited<ReturnType<typeof actionContext>>,
+  paths: string[],
+  f: (w: Awaited<ReturnType<typeof work>>) => Promise<T>,
+  wording?: Record<string, string>,
+) => serviceAction(ctx, async () => f(await work()), { revalidate: paths, wording });
 
 // ---------------------------------------------------------------------------
 // Create and edit
@@ -52,6 +56,7 @@ const createInput = ventureFields.extend({
     .array(z.object({ title: z.string().trim().min(2).max(60), skillIds: skillIds.max(5), slots: z.number().int().min(1).max(5) }))
     .max(6),
   questions: z.array(z.string().trim().min(3, "Each question needs at least 3 characters.").max(200)).max(3),
+  ideaId: uuid.optional(),
 });
 export type CreateVentureInput = z.input<typeof createInput>;
 
@@ -63,23 +68,32 @@ export async function createVenture(input: CreateVentureInput): Promise<ActionRe
     return fail("invalid_input", "Check the highlighted fields.", { fields: fieldErrors(parsed.error.issues) });
   }
   const v = parsed.data;
-  const result = await run(ctx, ["/ventures"], async (w) => ({
-    id: (
-      await w.createVenture({
-        type: v.type,
-        title: v.title,
-        description: v.description,
-        visibility: v.visibility,
-        stage: v.type === "startup" ? (v.stage ?? "idea") : "",
-        pitchUrl: v.type === "startup" ? v.pitchUrl || "" : "",
-        affiliation: v.type === "startup" ? v.affiliation || "" : "",
-        skillIds: v.skillIds,
-        teamSize: v.teamSize,
-        roles: v.roles.map((r) => ({ title: r.title, skillIds: r.skillIds, slots: r.slots })),
-        questions: v.questions,
-      })
-    ).ventureId,
-  }));
+  const result = await run(
+    ctx,
+    ["/ventures"],
+    async (w) => ({
+      id: (
+        await w.createVenture({
+          type: v.type,
+          title: v.title,
+          description: v.description,
+          visibility: v.visibility,
+          stage: v.type === "startup" ? (v.stage ?? "idea") : "",
+          pitchUrl: v.type === "startup" ? v.pitchUrl || "" : "",
+          affiliation: v.type === "startup" ? v.affiliation || "" : "",
+          skillIds: v.skillIds,
+          teamSize: v.teamSize,
+          roles: v.roles.map((r) => ({ title: r.title, skillIds: r.skillIds, slots: r.slots })),
+          questions: v.questions,
+          ideaId: v.ideaId ?? "",
+        })
+      ).ventureId,
+    }),
+    {
+      venture_create_rate_limited: "You can start up to 5 ventures every 24 hours. Wait 24 hours and try again.",
+      rate_limited: "You can start up to 5 ventures every 24 hours. Wait 24 hours and try again.",
+    },
+  );
   if (!result.ok) return result;
   redirect(`/ventures/${result.data.id}` as Route);
 }
@@ -171,10 +185,15 @@ export async function applyToVenture(input: z.input<typeof applyInput>): Promise
     return fail("invalid_input", "Check your application.", { fields: fieldErrors(parsed.error.issues) });
   }
   const a = parsed.data;
-  return run(ctx, [`/ventures/${a.ventureId}`, "/requests"], async (w) => {
-    await w.applyToVenture({ ventureId: a.ventureId, roleId: a.roleId ?? "", message: a.message, answers: a.answers });
-    return null;
-  });
+  return run(
+    ctx,
+    [`/ventures/${a.ventureId}`, "/requests"],
+    async (w) => {
+      await w.applyToVenture({ ventureId: a.ventureId, roleId: a.roleId ?? "", message: a.message, answers: a.answers });
+      return null;
+    },
+    { rate_limited: "You can send up to 20 applications every 24 hours. Wait 24 hours and try again." },
+  );
 }
 
 const REQUEST_PATHS = ["/requests", "/ventures"];
@@ -188,11 +207,19 @@ export async function withdrawApplication(threadId: string): Promise<ActionResul
   });
 }
 
-/** Only the owner can decide; work checks that itself (PRD 5.7). */
-export async function decideApplication(threadId: string, accept: boolean): Promise<ActionResult> {
+/** Only the owner can decide; work checks that itself (PRD 5.7). Optional decline note posts before declining (UX-071). */
+export async function decideApplication(threadId: string, accept: boolean, note?: string): Promise<ActionResult> {
   const ctx = await actionContext("ventures.decide");
   if (!uuid.safeParse(threadId).success) return invalid(ctx);
+  const trimmedNote = typeof note === "string" ? note.trim() : "";
+  if (!accept && trimmedNote.length > 1000) {
+    ctx.done("refused", { error_code: "invalid_input" });
+    return fail("invalid_input", "Keep the note under 1,000 characters.");
+  }
   return run(ctx, REQUEST_PATHS, async (w) => {
+    if (!accept && trimmedNote) {
+      await w.addApplicationMessage({ applicationId: threadId, body: trimmedNote });
+    }
     await w.decideApplication({ applicationId: threadId, accept });
     return null;
   });

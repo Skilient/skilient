@@ -11,7 +11,7 @@ const QUEUES = ["reports", "evidence", "organisations", "appeals", "feedback"] a
 const QUEUE_LABELS: Record<(typeof QUEUES)[number], string> = {
   reports: "Reports",
   evidence: "Evidence",
-  organisations: "Orgs, claims, teachers",
+  organisations: "Orgs and claims",
   appeals: "Appeals",
   feedback: "Feedback",
 };
@@ -72,14 +72,13 @@ export default async function OpsMetricsPage() {
         <ChartCard
           title="Signups"
           subtitle="Last 90 days, by account type"
-          table={{ head: ["Day", "Students", "Faculty", "Recruiters", "Officials"], rows: m.signups.map((d) => [d.day, d.student, d.faculty, d.recruiter, d.official]) }}
+          table={{ head: ["Day", "Students", "Recruiters", "Officials"], rows: m.signups.map((d) => [d.day, d.student, d.recruiter, d.official]) }}
         >
           <TrendChart
             data={signups}
             x="label"
             series={[
               { key: "student", label: "Students" },
-              { key: "faculty", label: "Faculty" },
               { key: "recruiter", label: "Recruiters" },
               { key: "official", label: "Officials" },
             ]}

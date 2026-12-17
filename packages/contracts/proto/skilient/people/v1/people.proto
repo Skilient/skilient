@@ -74,6 +74,8 @@ service PeopleService {
   rpc SetProfileImage(SetProfileImageRequest) returns (SetProfileImageResponse);
   // SetReadReceipts turns chat read receipts on or off.
   rpc SetReadReceipts(SetReadReceiptsRequest) returns (SetReadReceiptsResponse);
+  // SetChatPrefs updates DM policy (everyone | university | friends), show_active presence switch, and read_receipts (part 5).
+  rpc SetChatPrefs(SetChatPrefsRequest) returns (SetChatPrefsResponse);
   // SetLeaderboardOptOut hides or shows the user on leaderboards.
   rpc SetLeaderboardOptOut(SetLeaderboardOptOutRequest) returns (SetLeaderboardOptOutResponse);
 
@@ -357,6 +359,10 @@ message GetMyProfileResponse {
   bool leaderboard_opt_out = 20;
   string status = 21;
   string delete_after = 22;
+  // Who may send a DM request: everyone | university | friends (default university; part 5, Ahmed Q33).
+  string dm_policy = 23;
+  // Whether to show online / "active N min ago" presence (default true; part 5).
+  bool show_active = 24;
 }
 
 message GetProfileRequest {
@@ -386,6 +392,8 @@ message GetProfileResponse {
     string full_name = 3;
     string department = 4;
     int32 graduation_year = 5;
+    // The profile's visibility setting ("friends" or "university") so the restricted card explains why it is hidden (UX-052).
+    string visibility = 6;
   }
   oneof result {
     Full full = 1;
@@ -503,6 +511,14 @@ message SetReadReceiptsRequest {
 }
 
 message SetReadReceiptsResponse {}
+
+message SetChatPrefsRequest {
+  // everyone | university | friends (empty leaves unchanged).
+  string dm_policy = 1;
+  optional bool show_active = 2;
+  optional bool read_receipts = 3;
+}
+message SetChatPrefsResponse {}
 
 message SetLeaderboardOptOutRequest {
   bool out = 1;

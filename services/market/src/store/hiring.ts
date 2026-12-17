@@ -3,6 +3,7 @@ import { refused, refusedWith } from "../refusals";
 import { emitOrgEvent } from "./api";
 import { limit, limitOf, orgLog, publish, type Db, type Row, type Tx } from "./db";
 import { notice } from "./notices";
+import { orgStatusChanged } from "./orgs";
 import { TIERS } from "./talent";
 import { access } from "./talent";
 
@@ -410,9 +411,11 @@ export async function updateCompanyPage(tx: Tx, orgId: string, p: { about?: stri
   if (linkedin && !/^https:\/\/([a-z]{2,3}\.)?linkedin\.com\/\S+$/.test(linkedin)) throw refused("enter_a_linkedin_page_address_starting");
   const industry = (p.industry ?? "").trim();
   if (len(industry) < 2 || len(industry) > 60 || !["1-10", "11-50", "51-200", "201-1000", "1000+"].includes(p.size ?? "")) throw refused("enter_the_industry_and_company_size");
-  await tx`
+  const [updated] = await tx<{ id: string; name: string; slug: string; status: string; verified_at: Date | null }[]>`
     update market.organizations set about = ${about}, locations = ${locations}::text[], linkedin_url = ${linkedin}, industry = ${industry}, size = ${p.size!}, updated_at = now()
-     where id = ${orgId}`;
+     where id = ${orgId}
+    returning id::text, name, slug, status::text as status, verified_at`;
+  if (updated) await publish(tx, [orgStatusChanged(updated)]);
 }
 
 /** `close_expired_jobs()` (daily). */

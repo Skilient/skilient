@@ -1,5 +1,4 @@
 import { blockedWith, type Db } from "./db";
-import { pathSteps } from "./paths";
 
 /**
  * OpeningItems (market, W11): the Openings items work owns for one student, as `openings_items(user, category)`
@@ -38,28 +37,6 @@ export async function openingItems(db: Db, user: string, categories: readonly st
     for (const r of rows)
       out.push({ category: "venture_roles", id: r.id, kind: "venture_role", title: r.title, host: r.venture, detail: r.open + (r.skills ? ` · ${r.skills}` : ""), href: `/ventures/${r.venture_id}#roles`, deadline: "", created_at: iso(r.created_at), matched: r.matched });
   }
-  if (categories.includes("paths")) {
-    const follows = await db<{ role: string; name: string; created_at: Date }[]>`
-      select f.role, p.name, f.created_at from work.path_follows f join work.paths p on p.role = f.role where f.user_id = ${user} order by f.created_at desc`;
-    for (const f of follows) {
-      const next = (await pathSteps(db, user, f.role)).filter((s) => s.state === "next").sort((a, b) => a.pos - b.pos)[0];
-      if (next)
-        out.push({ category: "paths", id: "", kind: "path_square", title: next.name, host: f.name, detail: "Next on your path", href: `/me/paths?role=${f.role}&skill=${next.skill_id}`, deadline: "", created_at: iso(f.created_at), matched: true });
-    }
-  }
-  if (categories.includes("swaps")) {
-    const rows = await db<{ teacher: string; skill_id: string; name: string; level: number; created_at: Date }[]>`
-      select o.user_id::text as teacher, k.id as skill_id, k.name, us.level, o.created_at
-        from work.swap_wants w
-        join work.swap_offers o on o.skill_id = w.skill_id and o.user_id <> ${user}
-        join work.user_skills us on us.user_id = o.user_id and us.skill_id = o.skill_id and us.level >= 2
-        join work.members tp on tp.user_id = o.user_id and tp.university_id = ${uni}::uuid and tp.role = 'student' and tp.status <> 'deleting'
-        join work.skills k on k.id = w.skill_id
-       where w.user_id = ${user} and not ${blockedWith(db, user, "o.user_id")}
-       order by o.created_at desc limit 300`;
-    for (const r of rows)
-      out.push({ category: "swaps", id: "", kind: "swap_teacher", title: r.name, host: `$name:${r.teacher}`, detail: `L${r.level}`, href: `/swaps?skill=${r.skill_id}`, deadline: "", created_at: iso(r.created_at), matched: true });
-  }
   if (categories.includes("new_ventures") && uni) {
     const rows = await db<{ id: string; title: string; created_at: Date }[]>`
       select id::text, title, created_at from work.ventures
@@ -67,11 +44,28 @@ export async function openingItems(db: Db, user: string, categories: readonly st
        order by created_at desc limit 10`;
     for (const r of rows) out.push({ category: "new_ventures", id: r.id, kind: "venture", title: r.title, host: "", detail: "", href: `/ventures/${r.id}`, deadline: "", created_at: iso(r.created_at), matched: false });
   }
+  if (categories.includes("ideas")) {
+    // Openings never orders by votes (scope §6 & §11): newest open non-removed ideas across all universities.
+    const rows = await db<{ id: string; title: string; author_id: string; team_size: number; skills: string | null; created_at: Date; matched: boolean }[]>`
+      select i.id::text, i.title, i.author_id::text, i.team_size,
+             (select string_agg(k.name, ', ' order by k.name) from work.skills k where k.id = any(i.skill_ids)) as skills,
+             i.created_at, i.skill_ids && ${l2}::text[] as matched
+        from work.ideas i
+       where i.status = 'open' and i.removed_at is null and not ${blockedWith(db, user, "i.author_id")}
+       order by i.created_at desc limit 300`;
+    for (const r of rows)
+      out.push({
+        category: "ideas",
+        id: r.id,
+        kind: "idea",
+        title: r.title,
+        host: `$name:${r.author_id}`,
+        detail: `Team of ${r.team_size}${r.skills ? ` · ${r.skills}` : ""}`,
+        href: `/ideas/${r.id}`,
+        deadline: "",
+        created_at: iso(r.created_at),
+        matched: r.matched,
+      });
+  }
   return out;
-}
-
-/** Passed code checks per student and skill (market's talent index, W11). */
-export async function passedChecks(db: Db, userIds: readonly string[]): Promise<Set<string>> {
-  const rows = await db<{ k: string }[]>`select distinct user_id::text || ':' || skill_id as k from work.code_checks where user_id = any(${[...userIds]}::uuid[]) and status = 'passed'`;
-  return new Set(rows.map((r) => r.k));
 }

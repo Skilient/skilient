@@ -36,7 +36,7 @@ export default async function OpsSocietiesPage({ searchParams }: PageProps<"/ops
               <Link
                 href={(t.key === "open" ? "/ops/societies" : `/ops/societies?tab=${t.key}`) as Route}
                 aria-current={tab === t.key ? "page" : undefined}
-                className={cn("inline-flex h-11 items-center border-b-2 px-3 text-body font-semibold", tab === t.key ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary")}
+                className={cn("inline-flex h-[44px] items-center border-b-2 px-3 text-body font-semibold", tab === t.key ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary")}
               >
                 {t.label}
               </Link>

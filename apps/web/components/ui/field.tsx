@@ -1,19 +1,17 @@
 import { WarningCircle } from "@phosphor-icons/react/dist/ssr";
-import { forwardRef, type InputHTMLAttributes, type LabelHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
+import type { LabelHTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { controlBase } from "./field-styles";
+import { Input, Textarea } from "./field-controls";
 import { Seal } from "./seal";
+
+export { controlBase, Input, Textarea };
 
 /**
  * Inputs are inset wells on the surface (the brief §3): label above, four distinct states.
  * Default; Focus is the 2 px synergy ring; Error is the red ring plus an icon, a plain message and
  * the time; Verified is the seal plus mono metadata. /ops (.classic) draws a PRD 9 hairline instead.
  */
-export const controlBase =
-  "w-full rounded-md border border-[var(--control-border)] bg-bg-surface px-4 text-body text-text-primary shadow-[var(--control-shadow)] " +
-  "placeholder:text-text-secondary transition-[box-shadow,outline-color] duration-[140ms] ease-out " +
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring " +
-  "disabled:cursor-not-allowed disabled:bg-bg-muted disabled:text-text-disabled disabled:shadow-none " +
-  "aria-[invalid=true]:outline-2 aria-[invalid=true]:outline-offset-2 aria-[invalid=true]:outline-error aria-[invalid=true]:focus-visible:outline-focus-ring";
 
 export function Label({ className, ...props }: LabelHTMLAttributes<HTMLLabelElement>) {
   return <label className={cn("block text-body-sm font-semibold text-text-primary", className)} {...props} />;
@@ -49,17 +47,6 @@ export function FieldVerified({ id, children, className }: { id?: string; childr
     </p>
   );
 }
-
-export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...props }, ref) {
-  return <input ref={ref} className={cn(controlBase, "h-12", className)} {...props} />;
-});
-
-export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea(
-  { className, rows = 4, ...props },
-  ref,
-) {
-  return <textarea ref={ref} rows={rows} className={cn(controlBase, "min-h-24 py-3", className)} {...props} />;
-});
 
 /** Label + control + helper/error/verified, wired with ids for assistive tech. */
 export function Field({

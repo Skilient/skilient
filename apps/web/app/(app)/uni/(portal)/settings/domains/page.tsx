@@ -8,7 +8,7 @@ import { dayLabel } from "@/lib/format/time";
 
 export const metadata: Metadata = { title: "Email domains" };
 
-const KIND = { student: "Students", faculty: "Staff and faculty", both: "Everyone" } as Record<string, string>;
+const KIND = { student: "Students", faculty: "University staff", both: "Everyone" } as Record<string, string>;
 
 /** /uni/settings/domains (PRD 5.23): domains that sign people up; extra ones are approved by Skilient. */
 export default async function DomainsPage() {
@@ -21,7 +21,7 @@ export default async function DomainsPage() {
       <Section title="Ask for another domain" id="r-h">
         <RpcForm testId="domain-request" action={requestDomain as FormAction} after="reset" submitLabel="Send to Skilient" fields={[
           { name: "domain", label: "Domain", type: "text", required: true, placeholder: "students.example.edu.pk" },
-          { name: "kind", label: "Who uses it", type: "select", options: [{ value: "both", label: "Everyone" }, { value: "student", label: "Students" }, { value: "faculty", label: "Staff and faculty" }] },
+          { name: "kind", label: "Who uses it", type: "select", options: [{ value: "both", label: "Everyone" }, { value: "student", label: "Students" }, { value: "faculty", label: "University staff" }] },
           { name: "reason", label: "Reason", type: "text", required: true },
         ]} />
         <DataTable head={["Domain", "Status", "Asked", "Note"]} empty="No requests."

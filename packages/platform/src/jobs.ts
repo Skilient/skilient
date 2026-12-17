@@ -156,7 +156,7 @@ export function nextSlot(cron: string, after: Date): Date {
 }
 
 export interface Scheduler {
-  /** Upserts this service's schedules (a changed cron resets the next slot). */
+  /** Upserts this service's schedules (a changed cron resets the next slot) and deletes its schedules no longer listed. */
   register(): Promise<void>;
   /** Enqueues one job for each due schedule; returns how many slots it started. */
   tick(): Promise<number>;
@@ -178,6 +178,8 @@ export function createScheduler(options: { sql: postgres.Sql; schedules: readonl
           set cron = excluded.cron,
               next_run_at = case when platform.schedules.cron = excluded.cron then platform.schedules.next_run_at else excluded.next_run_at end`;
     }
+    // A schedule the service no longer has would otherwise sit there and show as missed to the watchdog.
+    await sql`delete from platform.schedules where owner = current_user and name <> all(${schedules.map((s) => s.name)}::text[])`;
   }
 
   async function tick(): Promise<number> {

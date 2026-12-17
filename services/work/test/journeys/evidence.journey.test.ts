@@ -1,5 +1,6 @@
 /**
- * Journeys: apps/web/tests/e2e/levels.spec.ts, endorsements.spec.ts, credentials.spec.ts and code-checks.spec.ts,
+ * Journeys: apps/web/tests/e2e/levels.spec.ts, endorsements.spec.ts and credentials.spec.ts (plus the L4 a code
+ * check passed before checks were retired keeps),
  * through the contracts on both transports. Staff act as Trust reviewers on two-factor (people's student helper
  * with staff roles). GitHub is the fake (test/contract/fake-github.ts). Web-only parts are `it.todo` for W13,
  * file storage for W9.
@@ -8,8 +9,7 @@ import { WorkService } from "@skilient/contracts/work/v1/work_pb";
 import { refusalReason } from "@skilient/platform";
 import { describeTransports } from "@skilient/testing";
 import { afterAll, describe, expect, it } from "vitest";
-import { patchOf } from "../contract/fake-github";
-import { drainCopies, runJobs, stopWorlds, student, workWorld, type WorkWorld } from "../contract/world";
+import { drainCopies, stopWorlds, student, workWorld, type WorkWorld } from "../contract/world";
 
 const worlds: WorkWorld[] = [];
 let w: WorkWorld;
@@ -113,38 +113,16 @@ describeTransports(
 
     });
 
-    describe("code-checks.spec: request from the drawer, answer, graded in /ops, L4", () => {
-      it("a check is prepared from the student's own commit, served, answered, claimed and passed", async () => {
-        const s = await onboarded("Check Student");
-        const reviewer = await onboarded("Check Reviewer", ["trust_reviewer"]);
-        const repo = { id: 7101, full_name: "checkdev/svc", owner_id: 9101, languages: { Python: 1000 } };
-        w.github.account("code-check", { id: 9101, login: "checkdev", installation: 5101, repos: [repo] });
-        const lines = Array.from({ length: 60 }, (_, i) => `total_${i} = add(${i}, ${i + 1})`);
-        for (const [i, day] of ["2026-11-01", "2026-11-03", "2026-11-05"].entries())
-          w.github.commit(repo.id, {
-            sha: `${"c".repeat(39)}${i}`,
-            authorId: 9101,
-            authorLogin: "checkdev",
-            date: `${day}T10:00:00Z`,
-            files: [{ filename: `src/calc_${i}.py`, additions: 60, patch: patchOf(lines), content: lines.join("\n") }],
-          });
-        await work().connectGithub({ code: "code-check", installationId: 5101n }, as(s.token));
-        await runJobs(w);
-        expect(await level(s.token, "python")).toBe(2);
-        const { checkId } = await work().requestCodeCheck({ skillId: "python" }, as(s.token));
-        await runJobs(w);
-        expect((await work().codeCheckState({ skillId: "python" }, read(s.token))).status).toBe("ready");
-        await work().startCodeCheck({ checkId }, as(s.token));
-        const snippet = await work().codeCheckSnippet({ checkId }, read(s.token));
-        expect(snippet.lines.length).toBeGreaterThanOrEqual(20);
-        await work().saveCodeCheck({ checkId, answers: { what: "Adds numbers", why: "Totals", change: "Use sum()" }, submit: true }, as(s.token));
-        await work().opsClaimCodeCheck({ id: checkId, claim: true }, as(reviewer.token));
-        const rubric = Object.fromEntries(["behaviour", "design", "change", "accuracy"].map((k) => [k, { pass: true, comment: "" }]));
-        expect((await work().opsGradeCodeCheck({ checkId, rubricJson: JSON.stringify(rubric), feedback: "Clear answers" }, as(reviewer.token))).ok).toBe(true);
+    describe("code checks retired (December 2026): a check passed before keeps its L4", () => {
+      it("a kept pass still makes L4 when the levels are recomputed, and shows in the drawer", async () => {
+        const s = await onboarded("Kept Check");
+        const reviewer = await onboarded("Kept Reviewer", ["trust_reviewer"]);
+        await w.work`insert into work.code_check_passes (user_id, skill_id, passed_at) values (${s.id}, 'python', now() - interval '40 days')`;
+        await work().opsRecomputeSkills({ userId: s.id, reason: "kept code-check pass" }, as(reviewer.token));
         expect(await level(s.token, "python")).toBe(4);
-        await expect(work().requestCodeCheck({ skillId: "python" }, as(s.token))).rejects.toSatisfy((e) => refusalReason(e) === "check_passed");
+        const drawer = await work().skillEvidence({ skillId: "python" }, read(s.token));
+        expect(drawer.proofs.map((p) => [p.kind, p.level])).toEqual([["code_check", 4]]);
       });
-
     });
   },
   workWorld((x) => (w = x), worlds),

@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { CommunityService } from "@skilient/contracts/community/v1/community_pb";
 import { PDFParse } from "pdf-parse";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { client, createStudent, hasBackend, serviceSql, signInWithPassword, uniqueEmail, watchConsole, type TestStudent } from "./support";
+import { client, createStudent, hasBackend, serviceSql, signInWithPassword, type TestStudent, uniqueEmail, pickScheme, watchConsole } from "./support";
 import { eventually, sealed, studentWithEmail, verifiedSociety } from "./proof-helpers";
 
 /** The formatted code ("ABCDE-12345"), as the pages show it. */
@@ -31,13 +31,13 @@ test.describe("The Record @slice-c", () => {
 
   async function axeBothThemes(page: Page, label: string) {
     for (const scheme of ["light", "dark"] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
+      await pickScheme(page, scheme);
       await page.reload();
       await expect(page.locator("html")).toHaveClass(new RegExp(scheme));
       const results = await new AxeBuilder({ page }).withTags(RULES).analyze();
       expect(results.violations.map((v) => `${label} (${scheme}) ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
     }
-    await page.emulateMedia({ colorScheme: "light" });
+    await pickScheme(page, "light");
   }
 
   async function pageFor(browser: Browser, who: TestStudent): Promise<Page> {
@@ -81,6 +81,7 @@ test.describe("The Record @slice-c", () => {
     const officerPage = await pageFor(browser, officer);
     await officerPage.goto(`/events/${eventId}/manage?tab=closeout`);
     await officerPage.getByTestId("issue-entries").click();
+    await officerPage.getByTestId("confirm-dialog-confirm").click();
     await expect(officerPage.getByText(/Issued /)).toBeVisible();
 
     // No officer issues to themselves alone: the officer's own entry waits for a second officer.
@@ -173,7 +174,7 @@ test.describe("The Record @slice-c", () => {
 
     // The formula v2 note on the score page.
     await page.goto("/me/score");
-    await expect(page.getByTestId("formula-v2")).toContainText("Attendance and paid tickets never add rank");
+    await expect(page.getByTestId("formula-v2")).toContainText("verified-host event certificates (5 points each)");
     expect(problems).toEqual([]);
   });
 
@@ -208,17 +209,17 @@ test.describe("The Record @slice-c", () => {
     await expect(otherPage.getByRole("heading", { name: /Welcome to Skilient/ })).toBeAttached();
     await expect(otherPage.getByTestId("claim-card")).toHaveCount(0);
 
-    // The walk-in signs up with the same (verified) address: "1 entry waiting" → Claim.
+    // The walk-in signs up with the same (verified) address: "1 certificate waiting" → Claim.
     // The walk-in signs up with the same address (confirmed by its emailed code).
     const walker = await studentWithEmail(walkIn, `Walk In ${tag}`);
     const page = await pageFor(browser, walker);
     await page.goto("/onboarding/done");
     // The welcome film reveals the card near its end; skip to the end state.
     await page.keyboard.press("Escape"); // any key ends the film
-    await expect(page.getByTestId("claim-card")).toContainText("1 entry waiting");
+    await expect(page.getByTestId("claim-card")).toContainText("1 certificate waiting");
     await axeBothThemes(page, "/onboarding/done (claim)");
     await page.getByTestId("claim-entries").click();
-    await expect(page.getByTestId("claim-card")).toContainText("1 entry added to your Record");
+    await expect(page.getByTestId("claim-card")).toContainText("1 certificate added to your Record");
     await sealed([walker.id]);
     await page.goto("/me/record");
     await expect(page.getByTestId("record-entry").filter({ hasText: `Careers talk ${tag}` })).toContainText("Sealed");

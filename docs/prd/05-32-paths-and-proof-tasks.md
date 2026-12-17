@@ -1,3 +1,5 @@
+> **Removed 2026-12-14 (December rework, part 1; `docs/scope-2026-12-rework.md` section 3), see decisions.md.** Kept for history; nothing here is built.
+
 ### 5.32 Paths, proof tasks and the skill swap (decided 2026-11-02)
 
 The pain students voice most is "what do I even learn?". Skilient answers it from its own evidence:

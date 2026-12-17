@@ -19,7 +19,7 @@ async function seatsAt(deps: ApiDeps, ctx: HandlerContext, roles: string[]): Pro
   return r.map((x) => x.u);
 }
 
-/** Announcements, hides, university events, fairs, hackathons, student records and the dashboard. */
+/** Announcements, hides, university events, fairs, student records and the dashboard. */
 export function campusApi(deps: ApiDeps): Impl {
   const { sql } = deps;
   return {
@@ -279,32 +279,24 @@ export function campusApi(deps: ApiDeps): Impl {
       const seat = await uni(deps, ctx, ["owner", "admin", "career"]);
       return create(M.UniFairsResponseSchema, { json: JSON.stringify(await F.uniFairs(sql, seat)) });
     },
-    async saveHackathon(req, ctx) {
-      const seat = await uni(deps, ctx, ["owner", "admin", "career"]);
-      const cid = optId(req.competitionId);
-      const p = obj<F.HackathonInput>(req.json);
-      return write(deps, ctx, M.SaveHackathonRequestSchema, M.SaveHackathonResponseSchema, req, async (tx) => ({ competitionId: await F.saveHackathon(tx, seat, cid, p) }));
+    // Hackathons are now community events (December 2026 rework, part 3.5); university hackathons and judging are retired.
+    async saveHackathon() {
+      throw refused("portal_closed");
     },
-    async uniHackathons(_req, ctx) {
-      const seat = await uni(deps, ctx, ["owner", "admin", "career"]);
-      return create(M.UniHackathonsResponseSchema, { json: await doc(deps, ctx, await F.uniHackathons(sql, seat)) });
+    async uniHackathons() {
+      throw refused("portal_closed");
     },
-    async finishHackathon(req, ctx) {
-      const seat = await uni(deps, ctx, ["owner", "admin", "career"]);
-      const cid = id(req.competitionId);
-      return write(deps, ctx, M.FinishHackathonRequestSchema, M.FinishHackathonResponseSchema, req, async (tx) => (await F.finishHackathon(tx, seat, cid), {}));
+    async finishHackathon() {
+      throw refused("portal_closed");
     },
-    async judgeScoreTeam(req, ctx) {
-      const user = me(ctx);
-      const teamId = id(req.teamId);
-      const scores = obj(req.scoresJson);
-      return write(deps, ctx, M.JudgeScoreTeamRequestSchema, M.JudgeScoreTeamResponseSchema, req, async (tx) => (await F.judgeScore(tx, user, teamId, scores, req.feedback), {}));
+    async judgeScoreTeam() {
+      throw refused("portal_closed");
     },
-    async myJudging(_req, ctx) {
-      return create(M.MyJudgingResponseSchema, { json: JSON.stringify(await F.myJudging(sql, me(ctx))) });
+    async myJudging() {
+      throw refused("portal_closed");
     },
-    async judgeHackathon(req, ctx) {
-      return create(M.JudgeHackathonResponseSchema, { json: JSON.stringify(await F.judgeHackathon(sql, me(ctx), id(req.competitionId))) });
+    async judgeHackathon() {
+      throw refused("portal_closed");
     },
 
     // ---- Student records and the dashboard ----

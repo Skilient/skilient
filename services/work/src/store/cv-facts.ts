@@ -48,6 +48,12 @@ export async function cvFacts(db: Db, userId: string): Promise<Record<string, un
     verified as (select ve.venture_id, count(*)::integer as n from ve group by ve.venture_id),
     mine as (
       select v.id, v.title, v.type, v.status, v.completed_at, v.description, v.skill_ids, v.repo_id, v.repo_full_name, v.owner_id = ${userId} as is_owner,
+             (m.joined_at is not null
+               and m.joined_at <= v.created_at + interval '1 second'
+               and (v.owner_id = ${userId}
+                    or not exists (select 1 from work.venture_members o
+                                    where o.venture_id = v.id and o.user_id = v.owner_id
+                                      and o.joined_at <= v.created_at + interval '1 second'))) as is_creator,
              m.team_role, coalesce(m.joined_at, (select min(c.created_at) from work.contributions c where c.venture_id = v.id and c.user_id = ${userId})) as started_at,
              m.user_id is null as former, coalesce(vf.n, 0) as verified_entries
         from work.ventures v
@@ -90,6 +96,7 @@ export async function cvFacts(db: Db, userId: string): Promise<Record<string, un
                  'id', mine.id, 'title', mine.title, 'type', mine.type, 'status', mine.status,
                  'role', case when mine.former then 'former_member' else mine.team_role::text end,
                  'owner', mine.is_owner,
+                 'creator', mine.is_creator,
                  'started', to_char(mine.started_at at time zone 'Asia/Karachi', 'YYYY-MM'),
                  'completed', to_char(mine.completed_at at time zone 'Asia/Karachi', 'YYYY-MM'),
                  'team_size', (select count(*)::integer from work.venture_members t where t.venture_id = mine.id),

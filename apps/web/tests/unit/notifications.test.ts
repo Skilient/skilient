@@ -12,8 +12,6 @@ describe("describeNotification", () => {
       "venture_completed", "venture_abandoned", "comment_received", "comment_reply", "comment_mention", "chat_message",
       "content_removed", "moderation_warning", "cv_refreshed", "cv_revoked",
       "feedback_update", "deletion_requested", "deletion_cancelled",
-      "teacher_decided", "supervision_requested", "supervision_answered", "supervisor_comment",
-      "supervisor_confirmed", "review_requested", "review_reminder", "review_received", "review_expired",
       "contact_request", "contact_accepted", "contact_declined", "saved_search_matches", "org_decided", "org_member_joined",
       "org_spam_review", "job_application_received", "application_stage", "job_invite", "hire_outcome_due",
       "competition_decided", "team_invite", "competition_result",
@@ -77,13 +75,6 @@ describe("describeNotification", () => {
     expect(no.href).toBe("/me/credentials");
     expect(no.text).not.toContain("Amna"); // never who reviewed it
     expect(describeNotification({ ...base, type: "credential_expired", actorName: null, data: { title: "CCNA" } }).text).toContain("expired");
-  });
-
-  it("links code-check notifications to the check", () => {
-    const ready = describeNotification({ ...base, type: "code_check_ready", actorName: null, entityId: "cc1", data: { skill: "Python" } });
-    expect(ready).toMatchObject({ href: "/me/code-checks/cc1", subject: "Your Python code check is ready" });
-    const pass = describeNotification({ ...base, type: "code_check_graded", actorName: null, entityId: "cc1", data: { skill: "Python", passed: true } });
-    expect(pass.text).toBe("You passed your Python code check. Python is now L4.");
   });
 
   it("tells an account about sanctions and appeals without naming staff, and links to /appeals", () => {
@@ -177,8 +168,60 @@ describe("phase 16 notifications (The Record)", () => {
     }
   });
 
-  it("tells the student a new entry arrived", () => {
-    const d = describeNotification({ actorName: null, type: "record_entry", entityType: "record_entry", entityId: "r1", data: { title: "Build with React", issuer: "CS Society", date: "12 Nov 2026" } });
-    expect(d.text).toBe("New on your Record: Build with React · CS Society · 12 Nov 2026.");
+  it("tells the student a new entry arrived and names the Record entry kind so same-event entries differ (UX-109)", () => {
+    const plain = describeNotification({ actorName: null, type: "record_entry", entityType: "record_entry", entityId: "r1", data: { title: "Build with React", issuer: "CS Society", date: "12 Nov 2026" } });
+    expect(plain.text).toBe("New on your Record: Build with React · CS Society · 12 Nov 2026.");
+
+    const attended = describeNotification({
+      actorName: null,
+      type: "record_entry",
+      entityType: "record_entry",
+      entityId: "r2",
+      data: { kind: "attended", title: "Speed coding contest", issuer: "CS Society", date: "12 Nov 2026" },
+    });
+    const result = describeNotification({
+      actorName: null,
+      type: "record_entry",
+      entityType: "record_entry",
+      entityId: "r3",
+      data: { kind: "result", title: "Speed coding contest", issuer: "CS Society", date: "12 Nov 2026" },
+    });
+    expect(attended.text).toBe("New on your Record: Attended · Speed coding contest · CS Society · 12 Nov 2026.");
+    expect(result.text).toBe("New on your Record: Result · Speed coding contest · CS Society · 12 Nov 2026.");
+    expect(attended.text).not.toBe(result.text);
+    expect(attended.subject).toBe("New on your Record (Attended)");
+    expect(result.subject).toBe("New on your Record (Result)");
+  });
+
+  it("words shortlisted induction decisions and society request decisions cleanly (UX-082, UX-083)", () => {
+    const shortlisted = describeNotification({
+      actorName: "Amna Khan",
+      type: "induction_decided",
+      entityType: "induction_round",
+      entityId: "round-1",
+      data: { society: "CS Society", slug: "cs-society", round: "Fall 2026", accepted: false, shortlisted: true },
+    });
+    expect(shortlisted.text).toBe("CS Society shortlisted you in Fall 2026.");
+    expect(shortlisted.href).toBe("/societies/cs-society/inductions/round-1");
+    expect(shortlisted.subject).toBe("You're shortlisted");
+
+    const moreInfo = describeNotification({
+      actorName: null,
+      type: "society_decided",
+      entityType: "society",
+      entityId: "soc-1",
+      data: { society: "Robotics Club", slug: "robotics", status: "more_info", reason: "Add faculty advisor letter." },
+    });
+    expect(moreInfo.text).toBe("Skilient needs more information about Robotics Club: Add faculty advisor letter.");
+    expect(moreInfo.href).toBe("/societies/robotics");
+
+    const noReason = describeNotification({
+      actorName: null,
+      type: "society_decided",
+      entityType: "society",
+      entityId: "soc-1",
+      data: { society: "Robotics Club", slug: "robotics", status: "rejected", reason: null },
+    });
+    expect(noReason.text).toBe("Robotics Club wasn't approved.");
   });
 });

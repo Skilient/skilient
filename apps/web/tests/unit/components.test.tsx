@@ -1,10 +1,15 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
-import { FieldError } from "@/components/ui/field";
+import { FieldError, Input, Textarea } from "@/components/ui/field";
+import { Ladder } from "@/components/ui/ladder";
 import { SkillChip } from "@/components/ui/skill-chip";
 import { TierBadge } from "@/components/ui/tier-badge";
 import { initials } from "@/components/ui/avatar";
@@ -59,5 +64,85 @@ describe("ui primitives", () => {
     // A DM whose other member deleted their account has no name (the /chat crash, 2026-11-15).
     expect(initials(null)).toBe("?");
     expect(initials(undefined)).toBe("?");
+  });
+
+  it("Input and Textarea keep values typed before hydration across later re-renders (UX-014)", async () => {
+    function Form() {
+      const [name, setName] = useState("");
+      const [bio, setBio] = useState("");
+      const [tick, setTick] = useState(0);
+      return (
+        <div>
+          <Input aria-label="Full name" value={name} onChange={(e) => setName(e.target.value)} />
+          <Textarea aria-label="Bio" value={bio} onChange={(e) => setBio(e.target.value)} />
+          <button type="button" onClick={() => setTick((t) => t + 1)}>
+            Re-render {tick}
+          </button>
+          <output data-testid="mirror">
+            {name}|{bio}
+          </output>
+        </div>
+      );
+    }
+
+    const container = document.createElement("div");
+    const parsed = new DOMParser().parseFromString(renderToString(<Form />), "text/html");
+    container.replaceChildren(...parsed.body.childNodes);
+    document.body.appendChild(container);
+    // Simulate typing into SSR HTML before React hydrates.
+    const input = container.querySelector("input")!;
+    const area = container.querySelector("textarea")!;
+    input.value = "Ali Raza";
+    area.value = "Building tools";
+
+    let root: ReturnType<typeof hydrateRoot> | null = null;
+    await act(async () => {
+      root = hydrateRoot(container, <Form />);
+    });
+
+    // Trigger an unrelated re-render (like /api/domains or agreement checkbox).
+    fireEvent.click(container.querySelector("button")!);
+    expect(input.value).toBe("Ali Raza");
+    expect(area.value).toBe("Building tools");
+    expect(container.querySelector('[data-testid="mirror"]')?.textContent).toBe("Ali Raza|Building tools");
+
+    await act(async () => {
+      root?.unmount();
+    });
+    container.remove();
+  });
+
+  it("Ladder counts the current tier when includeCurrent is set, without affecting in-progress paths (UX-003)", () => {
+    const steps = [
+      { key: "raw", label: "Raw", state: "done" as const },
+      { key: "spark", label: "Spark", state: "current" as const },
+      { key: "flare", label: "Flare", state: "next" as const },
+      { key: "shine", label: "Shine", state: "later" as const },
+    ];
+    const { rerender } = render(<Ladder steps={steps} label="tiers reached" includeCurrent />);
+    expect(screen.getByText("2 of 4 tiers reached")).toBeInTheDocument();
+    rerender(<Ladder steps={steps} label="proved" />);
+    expect(screen.getByText("1 of 4 proved")).toBeInTheDocument();
+  });
+
+  it("ConfirmDialog renders an accessible confirmation dialog without native confirm() (UX-001)", () => {
+    const onConfirm = vi.fn();
+    const onOpenChange = vi.fn();
+    render(
+      <ConfirmDialog
+        open
+        onOpenChange={onOpenChange}
+        title="Delete this comment?"
+        description="It cannot be restored."
+        confirmLabel="Delete comment"
+        danger
+        onConfirm={onConfirm}
+      />,
+    );
+    expect(screen.getByRole("dialog")).toHaveTextContent("Delete this comment?");
+    fireEvent.click(screen.getByRole("button", { name: "Delete comment" }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });

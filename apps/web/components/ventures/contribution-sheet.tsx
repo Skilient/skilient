@@ -159,7 +159,7 @@ export function ContributionSheet({
               aria-describedby={describedBy("hours")}
             />
           </Field>
-          <Button type="submit" loading={pending} className="self-start">
+          <Button type="submit" loading={pending} loadingText={correcting ? "Saving…" : "Logging…"} className="self-start">
             {correcting ? "Save correction" : "Log contribution"}
           </Button>
         </form>

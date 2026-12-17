@@ -46,7 +46,7 @@ export async function addUniDomain(input: Record<string, unknown>): Promise<Acti
   });
 }
 
-// Closed beta (decisions 2026-10-02): students and faculty sign up only at live universities.
+// Closed beta (decisions 2026-10-02): students sign up only at live universities.
 const liveSchema = z.object({ university: uuid, live: z.boolean(), reason });
 export async function setUniversityLive(input: Record<string, unknown>): Promise<ActionResult> {
   return rpcAction({

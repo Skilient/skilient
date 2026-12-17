@@ -19,6 +19,7 @@ export function AccountActions({ syncing }: { syncing: boolean }) {
         <Button
           variant="secondary"
           loading={resyncing}
+          loadingText="Syncing…"
           disabled={syncing}
           onClick={() =>
             startResync(async () => {
@@ -36,7 +37,7 @@ export function AccountActions({ syncing }: { syncing: boolean }) {
           </DialogTrigger>
           <DialogContent
             title="Disconnect GitHub?"
-            description="Skilient's access is revoked on GitHub and your repository and commit data is deleted. Skills confirmed by teammates, teachers or code checks stay on your profile."
+            description="Skilient's access is revoked on GitHub and your repository and commit data is deleted. Skills confirmed by teammates stay on your profile."
           >
             <DialogFooter>
               <DialogClose asChild>
@@ -47,6 +48,7 @@ export function AccountActions({ syncing }: { syncing: boolean }) {
               <Button
                 variant="danger"
                 loading={disconnecting}
+                loadingText="Disconnecting…"
                 onClick={() =>
                   startDisconnect(async () => {
                     setError(null);

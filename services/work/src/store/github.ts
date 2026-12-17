@@ -18,7 +18,6 @@ export type Stage =
   | { stage: "classify"; user_id: string; job_id: number; repo_id: number }
   | { stage: "harvest"; user_id: string; job_id?: number; repo_id: number }
   | { stage: "extract"; user_id: string; job_id?: number; repo_id: number; shas: string[]; pushed_at?: string }
-  | { stage: "code_check"; check_id: string }
   | { stage: "prs"; user_id: string }
   | { stage: "pr"; user_id: string; repo: string; number: number }
   | { stage: "webhook"; delivery_id: string }
@@ -590,12 +589,54 @@ export async function purgeGithubData(tx: Tx): Promise<number> {
 export async function githubState(db: Db, me: string) {
   const [account] = await db<{ login: string; connected_at: Date; revoked_at: Date | null }[]>`
     select login, connected_at, revoked_at from work.github_accounts where user_id = ${me}`;
-  const [sync] = await db<{ status: string; stage: string | null; repos_total: number; repos_done: number; commits_analysed: number; skills_found: number; created_at: Date; finished_at: Date | null }[]>`
+  const [latestSync] = await db<{ status: string; stage: string | null; repos_total: number; repos_done: number; commits_analysed: number; skills_found: number; created_at: Date; finished_at: Date | null }[]>`
     select status, stage, repos_total, repos_done, commits_analysed, skills_found, created_at, finished_at from work.github_sync_jobs
      where user_id = ${me} order by created_at desc, id desc limit 1`;
   const repos = await db<{ repo_id: string; full_name: string; private: boolean; kind: string | null; excluded: boolean; harvested_at: Date | null }[]>`
     select ur.repo_id::text, g.full_name, g.private, ur.kind, ur.excluded, ur.harvested_at
       from work.github_user_repos ur join work.github_repos g on g.repo_id = ur.repo_id where ur.user_id = ${me} order by lower(g.full_name)`;
+  const [totals] = await db<{ commits: number; skills: number; last_at: Date | null }[]>`
+    select
+      (select count(*)::int
+         from work.github_commits c
+         join work.github_user_repos ur on ur.user_id = c.user_id and ur.repo_id = c.repo_id
+        where c.user_id = ${me} and not ur.excluded and c.extracted_at is not null) as commits,
+      (select count(*)::int from work.user_skills where user_id = ${me} and level >= 1) as skills,
+      greatest(
+        (select max(c.extracted_at)
+           from work.github_commits c
+           join work.github_user_repos ur on ur.user_id = c.user_id and ur.repo_id = c.repo_id
+          where c.user_id = ${me} and not ur.excluded and c.extracted_at is not null),
+        (select max(ur.harvested_at) from work.github_user_repos ur where ur.user_id = ${me} and not ur.excluded)
+      ) as last_at`;
+  const activeRepos = repos.filter((r) => !r.excluded).length;
+  const commitsTotal = totals?.commits ?? 0;
+  const skillsTotal = totals?.skills ?? 0;
+  const lastAt = totals?.last_at ?? null;
+  let sync = latestSync;
+  if (sync?.status === "done") {
+    // Report canonical totals across active shared repositories instead of only newly extracted commits in the latest resync (UX-059).
+    sync = {
+      ...sync,
+      repos_total: activeRepos,
+      repos_done: activeRepos,
+      commits_analysed: commitsTotal,
+      skills_found: skillsTotal,
+    };
+  } else if (!sync && account && !account.revoked_at && (commitsTotal > 0 || lastAt !== null)) {
+    // Evidence already exists for connected repositories without a sync job row: never claim "Not synced yet." (UX-003).
+    const at = lastAt ?? account.connected_at;
+    sync = {
+      status: "done",
+      stage: "done",
+      repos_total: activeRepos,
+      repos_done: activeRepos,
+      commits_analysed: commitsTotal,
+      skills_found: skillsTotal,
+      created_at: at,
+      finished_at: at,
+    };
+  }
   return { account, sync, repos };
 }
 

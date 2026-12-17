@@ -1,12 +1,14 @@
 import "server-only";
 
+import { cache } from "react";
 import type { PostCard as ProtoCard } from "@skilient/contracts/content/v1/content_pb";
 import { WorkService } from "@skilient/contracts/work/v1/work_pb";
 import type { Tier } from "@/components/ui/tier-badge";
 import { getTiers } from "@/lib/data/tiers";
 import { eventTime, futureTime, shortTime } from "@/lib/format/time";
-import { content } from "@/lib/services/content";
-import { people } from "@/lib/services/people";
+import { content, contentPublic } from "@/lib/services/content";
+import { people, peoplePublic } from "@/lib/services/people";
+import { blurDataUrl } from "@/lib/images/blur";
 import { svc } from "@/lib/services/server";
 import { publicImageUrl } from "@/lib/storage";
 
@@ -262,6 +264,86 @@ export async function getPost(id: string): Promise<PostCardData | null> {
   const [card] = await getPostCards([id]);
   return card ?? null;
 }
+
+const PUBLIC_POST_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export interface PublicComment {
+  id: string;
+  body: string;
+  createdAt: string;
+  timeLabel: string;
+  author: { name: string; avatarUrl: string | null };
+}
+
+/** A university-only post as a signed-out visitor sees it (scope 10): who, when, the first line and a blur. */
+export interface PublicTeaser {
+  id: string;
+  type: PostType;
+  createdAt: string;
+  timeLabel: string;
+  author: { name: string; avatarUrl: string | null };
+  universityName: string | null;
+  firstLine: string;
+  imageCount: number;
+  /** A 24 px wide copy of the first image as a data URL (made on the server), or null when there is none. */
+  blur: { dataUrl: string | null; width: number; height: number } | null;
+  commentCount: number;
+}
+
+export type PublicPostView = { kind: "post"; post: PostCardData; comments: PublicComment[] } | { kind: "teaser"; teaser: PublicTeaser };
+
+/**
+ * A post for a signed-out visitor (/post/[id], its photo page and its Open Graph card): a global post in full with its
+ * first three comments, a university-only post as a teaser, or null (the caller answers 404). Deduplicated per request.
+ */
+export const getPublicPost = cache(async (id: string): Promise<PublicPostView | null> => {
+  if (!PUBLIC_POST_UUID.test(id)) return null;
+  const r = await (await contentPublic()).publicPost({ postId: id });
+  const now = Date.now();
+  if (r.teaser) {
+    const t = r.teaser;
+    const [universityName, dataUrl] = await Promise.all([
+      t.universityId ? universityNameOf(t.universityId) : Promise.resolve(null),
+      t.imagePath ? blurDataUrl(publicImageUrl("post-media", t.imagePath)) : Promise.resolve(null),
+    ]);
+    return {
+      kind: "teaser",
+      teaser: {
+        id: t.id,
+        type: t.type as PostType,
+        createdAt: t.createdAt,
+        timeLabel: shortTime(t.createdAt, new Date(now)),
+        author: { name: t.authorName, avatarUrl: publicImageUrl("avatars", t.authorAvatarPath || null) },
+        universityName,
+        firstLine: t.firstLine,
+        imageCount: t.imageCount,
+        blur: t.imagePath ? { dataUrl, width: t.imageWidth, height: t.imageHeight } : null,
+        commentCount: t.commentCount,
+      },
+    };
+  }
+  if (!r.card) return null;
+  const post = mapCard(r.card, now);
+  post.publicLine = r.publicLine
+    .filter((l) => l.dimension === "informative" || l.dimension === "interesting")
+    .map((l) => ({ phrase: l.phrase, count: l.count }));
+  return {
+    kind: "post",
+    post,
+    comments: r.comments.map((c) => ({
+      id: c.id,
+      body: c.body,
+      createdAt: c.createdAt,
+      timeLabel: shortTime(c.createdAt, new Date(now)),
+      author: { name: c.authorName, avatarUrl: publicImageUrl("avatars", c.authorAvatarPath || null) },
+    })),
+  };
+});
+
+const universityNameOf = async (id: string): Promise<string | null> => {
+  const r = await (await peoplePublic()).listUniversities({ domain: "" }).catch(() => null);
+  return r?.universities.find((u) => u.id === id)?.name ?? null;
+};
 
 /** Ventures the caller owns that can take an invite post (work's list of the caller's own ventures). */
 export async function getInvitableVentures(userId: string): Promise<{ id: string; title: string; visibility: string }[]> {

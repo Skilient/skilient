@@ -28,6 +28,24 @@ export function useNavBadges(): NavBadges {
   return useSyncExternalStore(subscribe, () => current, () => NO_BADGES);
 }
 
+/** Update a single badge immediately from a page or action that holds the authoritative count. */
+export function setNavBadge(key: keyof NavBadges, count: number) {
+  const next = Math.max(0, count);
+  if (current[key] !== next) publish({ ...current, [key]: next });
+}
+
+export function decrementNavBadge(key: keyof NavBadges) {
+  if (current[key] > 0) publish({ ...current, [key]: current[key] - 1 });
+}
+
+/** Keeps the nav badge aligned with a server-rendered page's authoritative count (UX-003). */
+export function SyncNavBadge({ badge, count }: { badge: keyof NavBadges; count: number }) {
+  useEffect(() => {
+    setNavBadge(badge, count);
+  }, [badge, count]);
+  return null;
+}
+
 /** One shell read (/api/shell/badges), refreshed on each navigation and on focus, and live over the realtime socket. */
 export function NavBadgesSync({ userId }: { userId: string }) {
   const pathname = usePathname();

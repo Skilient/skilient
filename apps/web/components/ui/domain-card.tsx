@@ -1,18 +1,19 @@
+import { ArrowUpRight } from "@phosphor-icons/react/dist/ssr";
 import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-/** The band colours a domain may take: steps of the one palette, never a second accent hue. */
+/** Vibrant domain band tones mapped to energetic spectrum hues. */
 export type DomainTone = "signal" | "jute" | "mustard" | "tint" | "ink" | "concrete";
 
-const band: Record<DomainTone, string> = {
-  signal: "bg-[var(--signal)]",
-  jute: "bg-[var(--jute)]",
-  mustard: "bg-[var(--mustard)]",
-  tint: "bg-[var(--signal-tint)]",
-  ink: "bg-[var(--ink)]",
-  concrete: "bg-[var(--concrete)]",
+export const DOMAIN_TONE_BAND: Record<DomainTone, string> = {
+  signal: "bg-[var(--accent-fill)]",
+  jute: "bg-[var(--synergy)]",
+  mustard: "bg-amber-500",
+  tint: "bg-rose-500",
+  ink: "bg-cyan-500",
+  concrete: "bg-indigo-500",
 };
 
 export interface DomainMeta {
@@ -49,14 +50,20 @@ export function DomainCard({
 }) {
   const Heading = `h${headingLevel}` as "h2" | "h3" | "h4";
   return (
-    <article className={cn("neu-tile relative flex flex-col overflow-hidden", className)}>
-      <span aria-hidden className={cn("h-2 w-full", band[tone])} />
-      <div className="flex flex-1 flex-col gap-3 p-5">
-        <div className="flex items-center gap-3">
+    <article
+      className={cn(
+        "neu-tile relative flex min-w-0 flex-col overflow-hidden",
+        href && "glass-interactive group",
+        className,
+      )}
+    >
+      <span aria-hidden className={cn("h-2 w-full", DOMAIN_TONE_BAND[tone])} />
+      <div className="flex min-w-0 flex-1 flex-col gap-3 p-5">
+        <div className="flex min-w-0 items-center gap-3">
           <span aria-hidden className="neu-icon-btn size-12 text-[var(--signal-ink)]">
             {pictogram}
           </span>
-          <Heading className="min-w-0 text-h4 text-text-primary">
+          <Heading className="min-w-0 flex-1 text-h4 break-words text-text-primary">
             {href ? (
               <Link href={href as Route} className="after:absolute after:inset-0 after:rounded-[inherit] after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-focus-ring">
                 {name}
@@ -65,6 +72,14 @@ export function DomainCard({
               name
             )}
           </Heading>
+          {href ? (
+            <span
+              aria-hidden
+              className="ml-auto inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-[var(--glass-border)] bg-[var(--unselected-bg)] text-text-secondary transition-colors group-hover:border-[var(--glass-border-hover)] group-hover:text-[var(--signal-ink)]"
+            >
+              <ArrowUpRight weight="bold" className="size-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+            </span>
+          ) : null}
         </div>
         {children}
         {meta.length || updated ? (

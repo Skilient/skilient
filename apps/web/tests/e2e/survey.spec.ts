@@ -39,49 +39,63 @@ test.describe("Micro-survey", () => {
 
     await signInWithPassword(page, author.email, author.password);
     await page.goto("/feed");
-    await page.getByTestId("composer").getByLabel("What's on your mind?").fill(text);
-    await page.getByTestId("composer").getByRole("button", { name: "Post", exact: true }).click();
+    await page.getByTestId("composer").click();
+    await page.getByTestId("composer-form").getByLabel("What's on your mind?").fill(text);
+    await page.getByTestId("composer-form").getByRole("button", { name: "Post", exact: true }).click();
     const own = page.getByTestId("post").filter({ hasText: text });
     await expect(own).toBeVisible();
     await expect(own.getByTestId("survey-strip")).toHaveCount(0);
 
-    // A reader sees the strip: a question, Yes and No, nothing to dismiss or skip.
+    // A reader sees the question in the post's footer, unboxed, once the post has been read (60% on screen for
+    // 1.5 s): a question, Yes and No, nothing to dismiss or skip.
     const rPage = await (await browser.newContext()).newPage();
     await signInWithPassword(rPage, reader.email, reader.password);
     await rPage.goto("/feed");
     const card = rPage.getByTestId("post").filter({ hasText: text });
-    const strip = card.getByTestId("survey-strip");
+    const strip = card.locator("footer").getByTestId("survey-strip");
+    // The feed can re-render as other tests' posts arrive, so bring the card on screen until the question shows.
+    await expect(async () => {
+      await card.scrollIntoViewIfNeeded({ timeout: 2_000 });
+      await expect(strip).toHaveAttribute("data-shown", "true", { timeout: 3_000 });
+    }).toPass({ timeout: 30_000 });
     await expect(strip).toBeVisible();
     const question = (await strip.locator("p").first().textContent())!.trim();
     expect(question.endsWith("?")).toBe(true);
     await expect(strip.getByRole("button")).toHaveCount(2);
-    await expect(strip.getByRole("button", { name: "Yes", exact: true })).toBeVisible();
-    await expect(strip.getByRole("button", { name: "No", exact: true })).toBeVisible();
+    await expect(strip.getByRole("button", { name: `Yes: ${question}`, exact: true })).toBeVisible();
+    await expect(strip.getByRole("button", { name: `No: ${question}`, exact: true })).toBeVisible();
     await expect(card.getByRole("button", { name: /dismiss|skip|close|hide survey/i })).toHaveCount(0);
     await axe(rPage, "feed with survey strip");
 
-    // The question never changes, even after reloads.
+    const postId = (await serviceSql("content")<{ id: string }[]>`select id::text from content.posts where body = ${text}`)[0]!.id;
+
+    // The question never changes, even after reloads. Use the post's own page so recording a view
+    // (feed.diversity.seen = 0.3) can't push the post onto page 2 of /feed behind sibling tests' unseen posts.
+    await rPage.goto(`/post/${postId}`);
     for (let i = 0; i < 2; i++) {
       await rPage.reload();
       await expect(rPage.getByTestId("post").filter({ hasText: text }).getByTestId("survey-strip").locator("p").first()).toHaveText(question);
     }
 
-    // Answer once the post has been on screen for 1.5 s; then change it. (The feed is ranked,
-    // so other tests' posts can push this one below the fold: bring it on screen first.)
-    await rPage.getByTestId("post").filter({ hasText: text }).scrollIntoViewIfNeeded();
-    await rPage.waitForTimeout(1_800);
-    await rPage.getByTestId("post").filter({ hasText: text }).getByRole("button", { name: "Yes", exact: true }).click();
+    // Answer once the post has been on screen for 1.5 s; then change it.
+    // The question appears at the qualified view; an answer faster than 0.8 s after that is refused.
+    await expect(async () => {
+      await rPage.getByTestId("post").filter({ hasText: text }).scrollIntoViewIfNeeded({ timeout: 2_000 });
+      await expect(rPage.getByTestId("post").filter({ hasText: text }).getByTestId("survey-strip")).toHaveAttribute("data-shown", "true", { timeout: 3_000 });
+    }).toPass({ timeout: 30_000 });
+    await rPage.waitForTimeout(1_000);
+    await rPage.getByTestId("post").filter({ hasText: text }).getByRole("button", { name: `Yes: ${question}`, exact: true }).click();
     const answered = rPage.getByTestId("post").filter({ hasText: text }).getByTestId("survey-answered");
-    await expect(answered).toContainText("Answered");
+    await expect(answered).toContainText("You said Yes");
+    await expect(answered.getByTestId("survey-window-note")).toHaveText("Answers are final after 10 minutes");
     await expect(answered.getByTestId("public-line")).toHaveCount(0); // under 3 ticks
     await answered.getByRole("button", { name: "Change" }).click();
-    await rPage.getByTestId("post").filter({ hasText: text }).getByRole("button", { name: "No", exact: true }).click();
+    await rPage.getByTestId("post").filter({ hasText: text }).getByRole("button", { name: `No: ${question}`, exact: true }).click();
     await expect(rPage.getByTestId("post").filter({ hasText: text }).getByTestId("survey-answered")).toBeVisible();
     await rPage.reload();
-    await expect(rPage.getByTestId("post").filter({ hasText: text }).getByTestId("survey-answered")).toContainText("Answered");
+    await expect(rPage.getByTestId("post").filter({ hasText: text }).getByTestId("survey-answered")).toContainText("You said No");
 
     // Over the API: an answer before any view is refused.
-    const postId = (await serviceSql("content")<{ id: string }[]>`select id::text from content.posts where body = ${text}`)[0]!.id;
     const lateApi = client(ContentService, late.token);
     await lateApi.surveyForPosts({ postIds: [postId] });
     expect(await reasonOf(lateApi.answerSurvey({ postId, answer: true, latencyMs: 5000 }))).toBe("read_first");

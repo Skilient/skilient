@@ -12,7 +12,6 @@ const text = (min: number, max: number, label: string) =>
   z.string().trim().min(min, `${label}: at least ${min} characters.`).max(max, `${label}: at most ${max} characters.`);
 const filtersSchema = z.object({
   skills: z.array(z.object({ skill: skillId, min_level: z.number().int().min(1).max(4) })).max(10).optional(),
-  code_check: z.boolean().optional(),
   universities: z.array(uuid).max(50).optional(),
   departments: z.array(z.string().max(80)).max(30).optional(),
   batch_from: z.number().int().min(1980).max(2100).optional(),

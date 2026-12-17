@@ -41,7 +41,6 @@ export const FULL_SNAPSHOT: CvSnapshotV1 = {
     name,
     category: SAMPLE_CATEGORIES[name] ?? "tool",
     level: i < 2 ? 4 : i < 6 ? 3 : 2,
-    ai_assisted: name === "Docker" || name === "Node.js",
     evidence: { repos: 8 - (i % 8), active_days: 40 - i, pull_requests: i % 3, entries: i % 4, endorsements: i % 5 },
   })),
   projects: [
@@ -67,7 +66,6 @@ export const FULL_SNAPSHOT: CvSnapshotV1 = {
     repository: repository as string | null,
     description: SAMPLE_DESCRIPTIONS[i] ?? "",
     highlights: SAMPLE_HIGHLIGHTS[i] ?? [],
-    ai_assisted: i === 1,
   })),
   open_source: [
     { repository: "vercel/next.js", number: 71234, merged: "2026-09-12", skills: ["TypeScript"] },

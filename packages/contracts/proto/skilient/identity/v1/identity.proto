@@ -58,6 +58,10 @@ service IdentityService {
   rpc ListAuthenticators(ListAuthenticatorsRequest) returns (ListAuthenticatorsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // ListSessions lists the signed-in user's active sessions, marking the current device (Settings → Security, UX-089).
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // GetSignupDetails gives people what a new account entered at sign-up (its name), for user.created.
   // Event payloads never carry names, so people reads them here, in one batch call.
   rpc GetSignupDetails(GetSignupDetailsRequest) returns (GetSignupDetailsResponse) {
@@ -79,6 +83,12 @@ service IdentityService {
   rpc EmailsOf(EmailsOfRequest) returns (EmailsOfResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // SendAddressCode emails a 6-digit code to an address with no account behind it, proving whoever enters it holds
+  // the address (December 2026 rework, part 3.2): community's guests registering for an event. 15 minutes, 5 tries,
+  // 5 an hour per address; a new code replaces the open one. Community only.
+  rpc SendAddressCode(SendAddressCodeRequest) returns (SendAddressCodeResponse);
+  // CheckAddressCode checks a code SendAddressCode sent: ok uses it up; a wrong code counts a try. Community only.
+  rpc CheckAddressCode(CheckAddressCodeRequest) returns (CheckAddressCodeResponse);
 
   // ---- Sign-up and sign-in ----
 
@@ -171,7 +181,9 @@ enum StaffRole {
 message Portals {
   bool recruiter = 1;
   bool university = 2;
-  bool faculty = 3;
+  // The faculty portal was removed (December 2026 rework, part 1).
+  reserved 3;
+  reserved "faculty";
 }
 
 // A signed-in session. The access token lives 10 minutes; the refresh token rotates on every use.
@@ -311,6 +323,19 @@ message ListAuthenticatorsResponse {
   repeated Authenticator authenticators = 1;
 }
 
+message ListSessionsRequest {}
+
+message ListSessionsResponse {
+  message ActiveSession {
+    string session_id = 1;
+    string user_agent = 2;
+    string created_at = 3;
+    string last_seen_at = 4;
+    bool current = 5;
+  }
+  repeated ActiveSession sessions = 1;
+}
+
 message GetSignupDetailsRequest {
   repeated string user_ids = 1;
 }
@@ -372,6 +397,28 @@ message EmailsOfResponse {
     bool two_factor = 5;
   }
   repeated Entry users = 1;
+}
+
+message SendAddressCodeRequest {
+  string email = 1;
+  // event_guest
+  string purpose = 2;
+  // What the code is for, shown in the email (the event's title).
+  string about = 3;
+}
+message SendAddressCodeResponse {
+  string challenge_id = 1;
+}
+
+message CheckAddressCodeRequest {
+  string challenge_id = 1;
+  string email = 2;
+  string purpose = 3;
+  string code = 4;
+}
+message CheckAddressCodeResponse {
+  // ok | wrong | expired
+  string result = 1;
 }
 
 message SignUpRequest {

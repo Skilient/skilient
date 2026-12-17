@@ -40,7 +40,7 @@ describeTransports(
         await j.messaging().toggleReaction({ messageId: r, emoji: "🎉" }, j.as(b.token));
         const after = await j.messaging().threadMessages({ threadId, before: "", limit: 0 }, j.read(a.token));
         expect(after.messages.find((m) => m.id === r)!.reactions.map((x) => [x.emoji, x.count, x.mine])).toEqual([["🎉", 1, false]]);
-        await expect(j.messaging().toggleReaction({ messageId: r, emoji: "👎" }, j.as(b.token))).rejects.toSatisfy((e) => refusalReason(e) === "reaction_choice");
+        await expect(j.messaging().toggleReaction({ messageId: r, emoji: "not-emoji" }, j.as(b.token))).rejects.toSatisfy((e) => refusalReason(e) === "reaction_choice");
 
         // Read receipts: shown while both have them on; off for one, gone for both.
         await j.messaging().markThreadRead({ threadId }, j.as(b.token));

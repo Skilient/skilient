@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { createStudent, hasBackend, signInWithPassword, watchConsole } from "./support";
+import { createStudent, hasBackend, openComposer, signInWithPassword, watchConsole } from "./support";
 
 /**
  * Phase 3 slice 4 (PRD 5.28): comments with one level of replies, @mentions that notify,
@@ -30,8 +30,9 @@ test.describe("Comments, hide and mute", () => {
 
     await signInWithPassword(page, author.email, author.password);
     await page.goto("/feed");
-    await page.getByTestId("composer").getByLabel("What's on your mind?").fill(text);
-    await page.getByTestId("composer").getByRole("button", { name: "Post", exact: true }).click();
+    const form = await openComposer(page);
+    await form.getByLabel("What's on your mind?").fill(text);
+    await form.getByRole("button", { name: "Post", exact: true }).click();
     const card = page.getByTestId("post").filter({ hasText: text });
     await expect(card.getByRole("link", { name: "Comment" })).toBeVisible();
     const postPath = new URL(await card.getByRole("link", { name: "Comment" }).getAttribute("href") as string, "http://x").pathname;
@@ -75,6 +76,7 @@ test.describe("Comments, hide and mute", () => {
     // B deletes her comment: it stays as a placeholder so the reply keeps its context.
     await bPage.reload();
     await bPage.getByTestId("comment").filter({ hasText: "are you coming?" }).getByRole("button", { name: "Delete" }).click();
+    await bPage.getByTestId("confirm-dialog-confirm").click();
     await expect(bPage.getByTestId("comment-deleted")).toBeVisible();
     await expect(bPage.getByTestId("comment").filter({ hasText: "See you there." })).toBeVisible();
 
@@ -83,14 +85,14 @@ test.describe("Comments, hide and mute", () => {
     const bCard = bPage.getByTestId("post").filter({ hasText: text });
     // Not for me, Mute and Report sit in the post's ⋯ menu (phase 14).
     await bCard.getByRole("button", { name: "More for this post" }).click();
-    await bCard.getByRole("button", { name: "Not for me" }).click();
+    await bCard.getByRole("menuitem", { name: "Not for me" }).click();
     await expect(bPage.getByText("Hidden. You'll see fewer posts like this.")).toBeVisible();
     await bPage.getByRole("button", { name: "Undo" }).click();
     await expect(bPage.getByTestId("post").filter({ hasText: text })).toBeVisible();
 
     // Mute takes A's posts out of B's feed, and is undone from Friends → Blocked.
     await bPage.getByTestId("post").filter({ hasText: text }).getByRole("button", { name: "More for this post" }).click();
-    await bPage.getByTestId("post").filter({ hasText: text }).getByRole("button", { name: "Mute Asma" }).click();
+    await bPage.getByTestId("post").filter({ hasText: text }).getByRole("menuitem", { name: "Mute Asma" }).click();
     await expect(bPage.getByText(`You muted ${author.fullName}.`)).toBeVisible();
     await bPage.reload();
     await expect(bPage.getByTestId("post").filter({ hasText: text })).toHaveCount(0);

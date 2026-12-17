@@ -1,4 +1,4 @@
-import { Certificate, ChatCentered, ClipboardText, Handshake, Rocket, SealCheck } from "@phosphor-icons/react/dist/ssr";
+import { Certificate, ClipboardText, Handshake, Rocket, SealCheck } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -19,13 +19,12 @@ export const metadata: Metadata = { title: "My work" };
 const TABS = [
   { key: "ventures", label: "Ventures" },
   { key: "contributions", label: "Contributions" },
-  { key: "reviews", label: "Reviews" },
   { key: "endorsements", label: "Endorsements" },
   { key: "credentials", label: "Credentials" },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
-/** /me/work (PRD 5.25, screen spec "My work"): ventures, contributions, reviews, endorsements given and received, credentials. */
+/** /me/work (PRD 5.25, screen spec "My work"): ventures, contributions, endorsements given and received, credentials. */
 export default async function MyWorkPage({ searchParams }: PageProps<"/me/work">) {
   const user = await getCurrentUser();
   if (!user) redirect("/signin?next=/me/work");
@@ -55,7 +54,6 @@ export default async function MyWorkPage({ searchParams }: PageProps<"/me/work">
       </nav>
       {tab === "ventures" ? <Ventures userId={user.id} /> : null}
       {tab === "contributions" ? <Contributions userId={user.id} /> : null}
-      {tab === "reviews" ? <Reviews /> : null}
       {tab === "endorsements" ? <Endorsements userId={user.id} username={user.username ?? ""} /> : null}
       {tab === "credentials" ? <Credentials userId={user.id} /> : null}
     </main>
@@ -134,21 +132,6 @@ async function Contributions({ userId }: { userId: string }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-function Reviews() {
-  return (
-    <EmptyState
-      icon={<ChatCentered aria-hidden className="size-8" />}
-      title="No reviews yet"
-      description="When a teacher reviews a venture you belong to, their review appears here and on your CV. You can invite a teacher from a venture's page."
-      action={
-        <Button asChild variant="secondary">
-          <Link href="/ventures">Go to your ventures</Link>
-        </Button>
-      }
-    />
   );
 }
 

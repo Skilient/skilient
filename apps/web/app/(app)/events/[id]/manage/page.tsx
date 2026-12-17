@@ -2,15 +2,21 @@ import { ArrowLeft, Copy, DownloadSimple, PencilSimple, QrCode } from "@phosphor
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CancelEventPanel } from "@/components/events/cancel-event-panel";
 import { CloseoutPanel } from "@/components/events/closeout-panel";
+import { EventMessageForm } from "@/components/events/event-message-form";
 import { PaymentsReview } from "@/components/events/payments-review";
+import { PayoutAccountForm } from "@/components/events/payout-account-form";
+import { PayoutStatement } from "@/components/events/payout-statement";
 import { ActionButton } from "@/components/societies/action-button";
 import { DataTable } from "@/components/uni/page-parts";
 import { RpcForm } from "@/components/uni/rpc-form";
 import { Badge, buttonClass, StatTile } from "@/components/ui";
-import { addEventStaff, cancelSocietyEvent, decideRegistration, messageRegistrants, publishEvent, removeEventStaff } from "@/lib/actions/events";
+import { addEventStaff, decideRegistration, publishEvent, removeEventStaff } from "@/lib/actions/events";
 import { getCloseout, getEventManage, getPaymentsReview, type ManageData } from "@/lib/data/events";
+import { getEventPayoutStatement, getHostPayoutAccount } from "@/lib/data/ticket-payments";
 import { isRefusal } from "@/lib/data/service-errors";
+import { viewerId } from "@/lib/services/server";
 import { cn } from "@/lib/cn";
 import { EVENT_STATUS, REGISTRATION_STATUS } from "@/lib/societies/constants";
 
@@ -27,6 +33,11 @@ const TABS = [
   { key: "feedback", label: "Feedback" },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
+
+/** Who a decision is about: a student by user id, a guest by their registration (part 3.2). */
+function decideBy(r: { userId: string | null; registrationId: string | null }): { userId: string } | { registrationId: string } {
+  return r.userId ? { userId: r.userId } : { registrationId: r.registrationId ?? "" };
+}
 
 function answerText(a: unknown): string {
   if (typeof a !== "string") return "";
@@ -57,12 +68,19 @@ export default async function ManageEventPage({ params, searchParams }: PageProp
     if (isRefusal(err, "not_found", "forbidden")) notFound();
     throw err;
   }
-  const [payments, closeout] = await Promise.all([
+  const me = await viewerId();
+  const hostType: "user" | "society" | "org" = m.society ? "society" : "user";
+  const hostId = m.society?.id ?? m.hostUser?.id ?? me ?? "";
+  const [payments, closeout, payoutAccount, payoutStatement] = await Promise.all([
     tab === "payments" ? getPaymentsReview(id) : Promise.resolve([]),
     tab === "closeout" ? getCloseout(id) : Promise.resolve(null),
+    tab === "payments" && hostId ? getHostPayoutAccount(hostType, hostId).catch(() => ({ account: null, ready: false })) : Promise.resolve({ account: null, ready: false }),
+    tab === "payments" && hostId ? getEventPayoutStatement(id, hostType, hostId).catch(() => null) : Promise.resolve(null),
   ]);
   const status = EVENT_STATUS[m.status];
-  const slug = m.society?.slug ?? "";
+  // A society's event is edited from the society's pages; a student's from /events/new, by the student alone.
+  const form = m.society ? `/societies/${m.society.slug}/events/new` : "/events/new";
+  const mayEdit = m.society !== null || m.hostUser?.id === me;
   const active = m.status !== "cancelled" && m.status !== "ended";
   const regs = tab === "waitlist" ? m.registrations.filter((r) => r.status === "waitlisted") : m.registrations.filter((r) => r.status !== "waitlisted");
 
@@ -74,7 +92,7 @@ export default async function ManageEventPage({ params, searchParams }: PageProp
       </Link>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <p className="text-caption font-semibold text-text-secondary">{m.society?.name}</p>
+          <p className="text-caption font-semibold text-text-secondary">{m.society?.name ?? (m.hostUser ? `Hosted by ${m.hostUser.name}` : "")}</p>
           <h1 className="font-display text-h1">{m.title}</h1>
           <p className="flex flex-wrap items-center gap-2 text-body-sm text-text-secondary">
             {status ? <Badge tone={status.tone}>{status.label}</Badge> : null}
@@ -87,18 +105,20 @@ export default async function ManageEventPage({ params, searchParams }: PageProp
               Publish
             </ActionButton>
           ) : null}
-          {active ? (
-            <Link href={`/societies/${slug}/events/new?edit=${m.id}` as Route} className={buttonClass("secondary", "md")}>
+          {active && mayEdit ? (
+            <Link href={`${form}?edit=${m.id}` as Route} className={buttonClass("secondary", "md")}>
               <PencilSimple aria-hidden weight="bold" className="size-4" />
               Edit
             </Link>
           ) : null}
-          <Link href={`/societies/${slug}/events/new?from=${m.id}` as Route} className={buttonClass("secondary", "md")}>
-            <Copy aria-hidden weight="bold" className="size-4" />
-            Duplicate
-          </Link>
+          {mayEdit ? (
+            <Link href={`${form}?from=${m.id}` as Route} className={buttonClass("secondary", "md")}>
+              <Copy aria-hidden weight="bold" className="size-4" />
+              Duplicate
+            </Link>
+          ) : null}
           {m.status !== "draft" && m.status !== "cancelled" ? (
-            <Link href={`/events/${m.id}/check-in` as Route} className={buttonClass("accent", "md")} data-testid="open-check-in">
+            <Link href={`/events/${m.id}/check-in` as Route} className={buttonClass("primary", "md")} data-testid="open-check-in">
               <QrCode aria-hidden weight="bold" className="size-4" />
               Check-in
             </Link>
@@ -138,10 +158,15 @@ export default async function ManageEventPage({ params, searchParams }: PageProp
             head={["Name", "Ticket", "Status", ...(m.team ? ["Team"] : []), ...m.questions, ""]}
             rows={regs.map((r) => [
               <span key="n" className="flex flex-col">
-                <span className="font-semibold">{r.name}</span>
-                <span className="text-caption text-text-secondary">
-                  {[r.department, r.batch].filter(Boolean).join(" · ")}
+                <span className="font-semibold">
+                  {r.name}
+                  {r.guest ? (
+                    <Badge tone="neutral" className="ms-2" data-testid="guest-badge">
+                      Guest
+                    </Badge>
+                  ) : null}
                 </span>
+                <span className="break-all text-caption text-text-secondary">{r.guest ? r.email : [r.department, r.batch].filter(Boolean).join(" · ")}</span>
               </span>,
               r.ticket ?? "",
               <Badge key="s" tone={REGISTRATION_STATUS[r.status]?.tone ?? "neutral"}>
@@ -151,10 +176,10 @@ export default async function ManageEventPage({ params, searchParams }: PageProp
               ...m.questions.map((_, i) => answerText(r.answers[i])),
               r.status === "pending" ? (
                 <span key="a" className="flex gap-2">
-                  <ActionButton action={decideRegistration} args={{ eventId: m.id, userId: r.userId, accept: true }} variant="primary" testId="approve-registration">
+                  <ActionButton action={decideRegistration} args={{ eventId: m.id, ...decideBy(r), accept: true }} variant="primary" testId="approve-registration">
                     Approve
                   </ActionButton>
-                  <ActionButton action={decideRegistration} args={{ eventId: m.id, userId: r.userId, accept: false }} variant="ghost">
+                  <ActionButton action={decideRegistration} args={{ eventId: m.id, ...decideBy(r), accept: false }} variant="ghost">
                     Decline
                   </ActionButton>
                 </span>
@@ -164,7 +189,13 @@ export default async function ManageEventPage({ params, searchParams }: PageProp
         </section>
       ) : null}
 
-      {tab === "payments" ? <PaymentsReview rows={payments} /> : null}
+      {tab === "payments" ? (
+        <div className="flex flex-col gap-6">
+          {hostId && me ? <PayoutAccountForm hostType={hostType} hostId={hostId} account={payoutAccount.account} viewerId={me} /> : null}
+          {payoutStatement ? <PayoutStatement statement={payoutStatement} eventTitle={m.title} /> : null}
+          <PaymentsReview rows={payments} />
+        </div>
+      ) : null}
 
       {tab === "staff" ? (
         <section className="flex flex-col gap-4">
@@ -189,14 +220,7 @@ export default async function ManageEventPage({ params, searchParams }: PageProp
       {tab === "messages" ? (
         <section className="flex flex-col gap-4">
           <div className="neu-card max-w-xl p-5">
-            <RpcForm
-              action={messageRegistrants}
-              extra={{ eventId: m.id }}
-              submitLabel="Send to everyone registered"
-              after="reset"
-              testId="message-form"
-              fields={[{ name: "body", label: "Message", type: "textarea", rows: 4, help: "Goes to everyone confirmed, waiting or on the waitlist, as a notification." }]}
-            />
+            <EventMessageForm eventId={m.id} />
           </div>
           <ul className="flex flex-col gap-2">
             {m.messages.map((x, i) => (
@@ -207,18 +231,13 @@ export default async function ManageEventPage({ params, searchParams }: PageProp
             ))}
           </ul>
           {active ? (
-            <details className="neu-card max-w-xl p-5">
-              <summary className="cursor-pointer font-semibold text-text-error">Cancel the event</summary>
-              <div className="mt-3">
-                <RpcForm
-                  action={cancelSocietyEvent}
-                  extra={{ eventId: m.id }}
-                  submitLabel="Cancel the event"
-                  testId="cancel-event"
-                  fields={[{ name: "reason", label: "Why (everyone registered reads this)", type: "textarea", rows: 3 }]}
-                />
-              </div>
-            </details>
+            <CancelEventPanel
+              eventId={m.id}
+              paid={m.paid}
+              paidCount={m.paidSummary.paidCount}
+              refundsPkr={m.paidSummary.refundsPkr}
+              activeRegistrations={m.paidSummary.activeRegistrations}
+            />
           ) : null}
         </section>
       ) : null}

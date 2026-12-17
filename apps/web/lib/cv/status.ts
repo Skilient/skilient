@@ -28,7 +28,7 @@ export const STATUS_TEXT: Record<VerifyStatus, { title: string; body: string }> 
   valid: { title: "Valid", body: "This CV was issued by Skilient and hasn't changed since. Every item comes from checked evidence." },
   superseded: {
     title: "Superseded",
-    body: "This CV is genuine, but the student has a newer version. Ask them for their latest link.",
+    body: "This CV is genuine, but the student has a newer version. Ask them for their latest code or link.",
   },
   outdated: {
     title: "Outdated",

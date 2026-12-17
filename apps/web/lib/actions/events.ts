@@ -8,12 +8,13 @@ import { ImageRejected, reencodeToFit } from "@/lib/images/reencode";
 import { serviceAction } from "@/lib/services/action";
 import { community } from "@/lib/services/community";
 import { uploadFile } from "@/lib/services/media";
+import { viewerId } from "@/lib/services/server";
 import { EVENT_TYPES, QUESTION_KINDS } from "@/lib/societies/constants";
 
 /**
- * Society events (PRD 5.31). Zod here, everything again in community: officers only, eligibility, seat locks,
- * prices within PKR 100–10,000, the registration window, check-in rules. The user id never comes from the
- * browser.
+ * Events (PRD 5.31; December rework part 3). Zod here, everything again in community: who may host (a society's
+ * officers, or a student as themself), eligibility, seat locks, prices within PKR 100–10,000, the registration
+ * window, check-in rules. The user id never comes from the browser: a null `societyId` means "as me".
  */
 
 const uuid = z.uuid();
@@ -26,7 +27,8 @@ const https = z
 
 const eventSchema = z
   .object({
-    societyId: uuid,
+    societyId: uuid.nullable(),
+    orgId: uuid.nullable().optional().default(null),
     id: uuid.optional(),
     type: z.enum(EVENT_TYPES.map((t) => t.value) as [string, ...string[]]),
     title: z.string().trim().min(3, "Give the event a title.").max(120, "Keep the title under 120 characters."),
@@ -53,9 +55,10 @@ const eventSchema = z
       .min(1, "Add a ticket type.")
       .max(5, "Up to 5 ticket types."),
     eligibility: z.object({
-      scope: z.enum(["university", "all", "groups"]),
+      scope: z.enum(["university", "all", "groups", "universities", "public"]),
       departments: z.array(z.string().trim().min(1).max(80)).max(30).default([]),
       batches: z.array(z.number().int().min(2000).max(2100)).max(10).default([]),
+      universities: z.array(uuid).max(20, "Up to 20 universities.").default([]),
     }),
     team: z.object({ min: z.number().int().min(2).max(6), max: z.number().int().min(2).max(6) }).nullable().default(null),
     approvalMode: z.enum(["automatic", "manual"]),
@@ -71,12 +74,18 @@ const eventSchema = z
         }),
       )
       .max(8, "Up to 8 questions."),
-    recordKinds: z.array(z.enum(["attended", "completed", "result"])).min(1, "Pick at least one Record entry.").max(3),
+    recordKinds: z.array(z.enum(["attended", "completed", "result"])).max(3).default([]),
     completedMin: z.number().int().min(1).max(20).nullable().default(null),
     volunteerHours: z.boolean().default(false),
     refundPolicy: z.enum(["none", "until"]),
     refundDays: z.number().int().min(1).max(60).nullable().default(null),
     cohosts: z.array(z.string().trim().min(1).max(80)).max(3).default([]),
+    cohostUsernames: z.array(z.string().trim().min(1).max(40)).max(3, "Up to 3 co-hosts.").default([]),
+  })
+  .refine((v) => (v.societyId === null && !v.orgId) || v.recordKinds.length > 0, { message: "Pick at least one Record entry.", path: ["recordKinds"] })
+  .refine((v) => v.eligibility.scope !== "universities" || v.eligibility.universities.length > 0, {
+    message: "Pick at least one university.",
+    path: ["eligibility"],
   })
   .refine((v) => v.location.length >= 2 || v.link.length > 0, { message: "Add a place or a link.", path: ["location"] })
   .refine((v) => v.sessions.every((s) => new Date(s.endsAt) > new Date(s.startsAt)), { message: "Each session ends after it starts.", path: ["sessions"] })
@@ -97,7 +106,9 @@ export async function saveSocietyEvent(input: unknown) {
     run: async (v) =>
       (
         await (await community()).saveSocietyEvent({
-          societyId: v.societyId,
+          societyId: v.societyId ?? "",
+          orgId: v.orgId ?? "",
+          asMe: v.societyId === null && !v.orgId,
           eventId: v.id ?? "",
           type: v.type,
           title: v.title,
@@ -107,7 +118,12 @@ export async function saveSocietyEvent(input: unknown) {
           link: v.link,
           sessions: v.sessions.map((s) => ({ title: s.title, startsAt: s.startsAt, endsAt: s.endsAt })),
           ticketTypes: v.ticketTypes.map((t) => ({ name: t.name, capacity: t.capacity, pricePkr: t.pricePkr ?? 0 })),
-          eligibility: { scope: v.eligibility.scope, departments: v.eligibility.departments, batches: v.eligibility.batches },
+          eligibility: {
+            scope: v.eligibility.scope,
+            departments: v.eligibility.departments,
+            batches: v.eligibility.batches,
+            universities: v.eligibility.scope === "universities" ? v.eligibility.universities : [],
+          },
           teamMin: v.team?.min ?? 0,
           teamMax: v.team?.max ?? 0,
           approvalMode: v.approvalMode,
@@ -120,17 +136,23 @@ export async function saveSocietyEvent(input: unknown) {
           refundPolicy: v.refundPolicy,
           refundDays: v.refundPolicy === "until" ? (v.refundDays ?? 0) : 0,
           cohosts: v.cohosts,
+          cohostUsernames: v.cohostUsernames,
         })
       ).eventId,
   });
 }
 
-/** A cover image, re-encoded and stored in the society's folder through media; the stepper saves its path with the event. */
+/**
+ * A cover image, re-encoded and stored through media in the society's folder, or in the student host's own folder
+ * (their id from the session); the form saves its path with the event and community checks the folder is the host's.
+ */
 export async function uploadEventCover(form: FormData): Promise<ActionResult<{ path: string }>> {
   const ctx = await actionContext("events.cover");
-  const societyId = uuid.safeParse(form.get("societyId"));
+  const raw = form.get("societyId") ?? form.get("orgId");
+  const hostFolder = raw ? uuid.safeParse(raw) : null;
+  const folder = hostFolder ? (hostFolder.success ? hostFolder.data : null) : await viewerId();
   const file = form.get("cover");
-  if (!societyId.success || !(file instanceof File) || file.size === 0 || file.size > 5 * 1024 * 1024) {
+  if (!folder || !(file instanceof File) || file.size === 0 || file.size > 5 * 1024 * 1024) {
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "Choose an image up to 5 MB.");
   }
@@ -143,8 +165,8 @@ export async function uploadEventCover(form: FormData): Promise<ActionResult<{ p
   }
   return serviceAction(
     ctx,
-    async () => ({ path: await uploadFile("society-media", image, "image/webp", societyId.data) }),
-    { wording: { forbidden: "Only the society's officers add covers." } },
+    async () => ({ path: await uploadFile("society-media", image, "image/webp", folder) }),
+    { wording: { forbidden: "Only the event's host adds a cover." } },
   );
 }
 
@@ -177,10 +199,10 @@ export async function cancelSocietyEvent(input: unknown) {
 export async function answerCohost(input: unknown) {
   return proofAction({
     name: "events.answer_cohost",
-    schema: z.object({ eventId: uuid, societyId: uuid, accept: z.boolean() }),
+    schema: z.object({ eventId: uuid, societyId: uuid.nullable().default(null), accept: z.boolean() }),
     input,
     run: async (v) => {
-      await (await community()).answerCohost({ eventId: v.eventId, societyId: v.societyId, accept: v.accept });
+      await (await community()).answerCohost({ eventId: v.eventId, societyId: v.societyId ?? "", accept: v.accept });
       return null;
     },
   });
@@ -226,10 +248,16 @@ export async function cancelRegistration(input: unknown) {
 export async function decideRegistration(input: unknown) {
   return proofAction({
     name: "events.decide_registration",
-    schema: z.object({ eventId: uuid, userId: uuid, accept: z.boolean() }),
+    // A student by user id; a guest, who has none, by their registration (December 2026 rework, part 3.2).
+    schema: z.union([z.object({ eventId: uuid, userId: uuid, accept: z.boolean() }), z.object({ eventId: uuid, registrationId: uuid, accept: z.boolean() })]),
     input,
     run: async (v) => {
-      await (await community()).decideRegistration({ eventId: v.eventId, userId: v.userId, accept: v.accept });
+      await (await community()).decideRegistration({
+        eventId: v.eventId,
+        userId: "userId" in v ? v.userId : "",
+        registrationId: "registrationId" in v ? v.registrationId : "",
+        accept: v.accept,
+      });
       return null;
     },
   });
@@ -259,14 +287,16 @@ export async function removeEventStaff(input: unknown) {
   });
 }
 
+const messageRegistrantsSchema = z.object({ eventId: uuid, body: z.string().trim().min(5, "Write the message.").max(1000, "Keep it under 1,000 characters.") });
+
 export async function messageRegistrants(input: unknown) {
-  return proofAction({
+  return proofAction<typeof messageRegistrantsSchema, { sent: number }>({
     name: "events.message",
-    schema: z.object({ eventId: uuid, body: z.string().trim().min(5, "Write the message.").max(1000, "Keep it under 1,000 characters.") }),
+    schema: messageRegistrantsSchema,
     input,
     run: async (v) => {
-      await (await community()).messageRegistrants({ eventId: v.eventId, body: v.body });
-      return null;
+      const res = await (await community()).messageRegistrants({ eventId: v.eventId, body: v.body });
+      return { sent: res.sent };
     },
   });
 }
@@ -301,7 +331,7 @@ export async function checkInScan(input: unknown) {
 export async function checkInSearch(input: unknown) {
   return proofAction<
     z.ZodObject<{ eventId: typeof uuid; query: z.ZodString }>,
-    { user_id: string; name: string; username: string | null; status: string; checked_in: boolean }[]
+    { user_id: string | null; guest?: boolean; email?: string; name: string; username: string | null; status: string; checked_in: boolean }[]
   >({
     name: "events.check_in_search",
     schema: z.object({ eventId: uuid, query: z.string().trim().max(80) }),

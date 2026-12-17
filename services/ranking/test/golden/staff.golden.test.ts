@@ -141,7 +141,7 @@ describe("flags.json", () => {
 
   const rapidWorld = async (tx: Tx) => {
     await seed(tx);
-    await tx`update ranking.ranking_scores set formula_version = 2, total = ${F.RAPID_PREVIOUS.total}, components = '{"work": {"points": 0, "ventures": []}}'::jsonb
+    await tx`update ranking.ranking_scores set formula_version = 3, total = ${F.RAPID_PREVIOUS.total}, components = '{"work": {"points": 0, "ventures": []}}'::jsonb
               where user_id = ${F.RAPID_PREVIOUS.user}`;
     await runAll(tx, F.AS_OF);
     return ((await tx<{ id: string }[]>`select id::text from ranking.anti_gaming_flags where kind = 'rapid_gain' and user_id = ${F.R(1)}`)[0]!).id;
@@ -176,6 +176,7 @@ describe("flags.json", () => {
       out["uphold"] = await review(tx, F.STAFF, T, id, true, "Gain not earned");
       out["adjustments"] = await adjustments(tx, [F.R(1)]);
       out["audit"] = await audit(tx, F.STAFF);
+      await tx`update ranking.ranking_adjustments set created_at = ${F.AS_OF}::timestamptz where flag_id = ${id}`;
       await runAll(tx, NEXT_DAY);
       out["after"] = await scores(tx, [F.R(1)]);
       out["flags_after"] = await flags(tx);

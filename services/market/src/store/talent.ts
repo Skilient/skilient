@@ -17,7 +17,6 @@ import { sqlAccess, throttleCheck } from "./orgs";
 // ---------------------------------------------------------------------------
 export interface Filters {
   skills?: { skill: string; min_level?: number | string }[];
-  code_check?: boolean;
   universities?: string[];
   departments?: string[];
   batch_from?: number | string;
@@ -28,7 +27,7 @@ export interface Filters {
   city?: string;
   remote?: boolean;
 }
-const KEYS = ["skills", "code_check", "universities", "departments", "batch_from", "batch_to", "min_tier", "active_days", "availability", "city", "remote"];
+const KEYS = ["skills", "universities", "departments", "batch_from", "batch_to", "min_tier", "active_days", "availability", "city", "remote"];
 export const TIERS = ["raw", "spark", "flare", "shine", "radiant", "luminary"] as const;
 const text = (v: unknown) => (v === null || v === undefined ? "" : typeof v === "string" ? v : JSON.stringify(v));
 
@@ -54,7 +53,7 @@ export function checkFilters(f: unknown): Filters {
   if ("departments" in x && (!Array.isArray(x["departments"]) || (x["departments"] as unknown[]).length > 30)) throw refused("pick_departments_from_the_list");
   if (("batch_from" in x && !/^[0-9]{4}$/.test(text(x["batch_from"]))) || ("batch_to" in x && !/^[0-9]{4}$/.test(text(x["batch_to"])))) throw refused("batch_is_a_graduation_year");
   const city = "city" in x ? Array.from(text(x["city"])).length : 2;
-  if (("city" in x && (city < 2 || city > 60)) || ("code_check" in x && typeof x["code_check"] !== "boolean") || ("remote" in x && typeof x["remote"] !== "boolean"))
+  if (("city" in x && (city < 2 || city > 60)) || ("remote" in x && typeof x["remote"] !== "boolean"))
     throw refused("check_the_city_and_the_yes_no_filters");
   return x as Filters;
 }
@@ -67,7 +66,6 @@ export async function matches(db: Db, orgId: string, filters: unknown, n: number
   const f = checkFilters(filters);
   const req = (f.skills ?? []).map((e) => ({ skill: e.skill, min_level: Number(e.min_level ?? 1) }));
   const ids = req.map((r) => r.skill);
-  const code = f.code_check === true;
   const unis = f.universities ? f.universities.map(String) : null;
   const depts = f.departments ? f.departments.map((d) => String(d).toLowerCase()) : null;
   const from = f.batch_from !== undefined ? Number(f.batch_from) : null;
@@ -85,7 +83,6 @@ export async function matches(db: Db, orgId: string, filters: unknown, n: number
        where not exists (select 1 from market.company_blocks b where b.student_id = t.student_id and b.org_id = ${orgId})
          and t.skills ?& ${ids}::text[]
          and not exists (select 1 from req r where coalesce((t.skills ->> r.skill_id)::integer, 0) < r.min_level)
-         and (not ${code} or (case when cardinality(${ids}::text[]) > 0 then t.checked_skills @> ${ids}::text[] else cardinality(t.checked_skills) > 0 end))
          and (${unis}::uuid[] is null or t.university_id = any(${unis}::uuid[]))
          and (${depts}::text[] is null or lower(t.department) = any(${depts}::text[]))
          and (${from}::int is null or t.graduation_year >= ${from}::int)
@@ -97,10 +94,9 @@ export async function matches(db: Db, orgId: string, filters: unknown, n: number
          and (not ${remote} or t.remote_ok)
          and (${since}::timestamptz is null or t.first_indexed_at > ${since}::timestamptz))
     select b.student_id::text, count(*) over ()::int as total, b.match_score as score, b.university_id::text, b.department, b.graduation_year,
-           b.tier::text as tier, b.skills, b.checked_skills, b.ai_skills, b.last_active_at,
+           b.tier::text as tier, b.skills, b.last_active_at,
            array_to_string(array_remove(array[
              (select string_agg('L' || (b.skills ->> r.skill_id) || ' ' || s.name, ', ' order by s.name) from req r join market.skills s on s.id = r.skill_id),
-             case when exists (select 1 from req r where r.skill_id = any(b.checked_skills)) then 'code check passed' end,
              case when b.last_active_at >= now() - interval '7 days' then 'active this week' when b.last_active_at >= now() - interval '30 days' then 'active this month' end,
              case when b.tier is not null then initcap(b.tier::text) || ' tier' end], null), ' · ') as why
       from base b
@@ -120,15 +116,14 @@ async function results(db: Db, orgId: string, rows: Row[], full: boolean): Promi
              ${full ? db`jsonb_build_object('id', m.student_id, 'name', '$name:' || m.student_id, 'username', '$username:' || m.student_id, 'avatar_path', '$avatar:' || m.student_id) ||` : db``}
              jsonb_build_object(
                'tier', m.tier,
-               'skills', (select coalesce(jsonb_agg(jsonb_build_object('name', s.name, 'level', (m.skills ->> s.id)::integer, 'code_check', s.id = any(m.checked_skills),
-                                                                       'ai_assisted', s.id = any(m.ai_skills)) order by (m.skills ->> s.id)::integer desc, s.name), '[]'::jsonb)
+               'skills', (select coalesce(jsonb_agg(jsonb_build_object('name', s.name, 'level', (m.skills ->> s.id)::integer) order by (m.skills ->> s.id)::integer desc, s.name), '[]'::jsonb)
                             from (select s2.* from market.skills s2 where m.skills ? s2.id order by (m.skills ->> s2.id)::integer desc, s2.name limit 6) s),
                'university', '$university:' || m.university_id, 'department', m.department, 'batch', m.graduation_year,
                'activity', ${activityBand(db)}, 'why', m.why)
              ${full ? db`|| jsonb_build_object('contacted', exists (select 1 from market.contact_requests c where c.org_id = ${orgId} and c.student_id = m.student_id and c.created_at > now() - interval '90 days'))` : db``}
              order by m.rn), '[]'::jsonb) as v
       from jsonb_to_recordset(${JSON.stringify(rows.map((x, i) => ({ ...x, rn: i })))}::text::jsonb)
-           as m(rn int, student_id uuid, university_id uuid, department text, graduation_year int, tier text, skills jsonb, checked_skills text[], ai_skills text[], last_active_at timestamptz, why text)`;
+           as m(rn int, student_id uuid, university_id uuid, department text, graduation_year int, tier text, skills jsonb, last_active_at timestamptz, why text)`;
   return r!.v;
 }
 
@@ -580,7 +575,7 @@ export interface IndexFacts {
   /** Identity's bans (cv_eligible's other half). */
   banned: Set<string>;
   /** Work's skills (L1+) with passed code checks and AI-assisted flags. */
-  skills: Map<string, { skill: string; level: number; checked: boolean; ai: boolean }[]>;
+  skills: Map<string, { skill: string; level: number }[]>;
   tiers: Map<string, string>;
   lastActive: Map<string, Date>;
 }
@@ -605,23 +600,21 @@ export async function writeIndex(tx: Tx, ids: readonly string[], f: IndexFacts):
         department: f.cards.get(id)!.department || null,
         tier: f.tiers.get(id) ?? null,
         skills: Object.fromEntries(s.filter((x) => x.level >= 1).map((x) => [x.skill, x.level])),
-        checked: s.filter((x) => x.checked).map((x) => x.skill),
-        ai: s.filter((x) => x.ai).map((x) => x.skill),
         last_active_at: f.lastActive.get(id)?.toISOString() ?? null,
       };
     });
   if (rows.length === 0) return [];
   await tx`
-    insert into market.talent_index as t (student_id, university_id, department, graduation_year, tier, skills, checked_skills, ai_skills, last_active_at, looking_for, availability, city, remote_ok)
-    select r.student_id, m.university_id, r.department, m.graduation_year, r.tier::market.ranking_tier, r.skills, r.checked, r.ai, r.last_active_at,
+    insert into market.talent_index as t (student_id, university_id, department, graduation_year, tier, skills, last_active_at, looking_for, availability, city, remote_ok)
+    select r.student_id, m.university_id, r.department, m.graduation_year, r.tier::market.ranking_tier, r.skills, r.last_active_at,
            m.looking_for, coalesce(pr.availability, '{}'), pr.city, coalesce(pr.remote_ok, false)
       from jsonb_to_recordset(${JSON.stringify(rows)}::text::jsonb)
-           as r(student_id uuid, department text, tier text, skills jsonb, checked text[], ai text[], last_active_at timestamptz)
+           as r(student_id uuid, department text, tier text, skills jsonb, last_active_at timestamptz)
       join market.members m on m.user_id = r.student_id
       left join market.recruiter_prefs pr on pr.user_id = r.student_id
     on conflict (student_id) do update
        set university_id = excluded.university_id, department = excluded.department, graduation_year = excluded.graduation_year, tier = excluded.tier,
-           skills = excluded.skills, checked_skills = excluded.checked_skills, ai_skills = excluded.ai_skills, last_active_at = excluded.last_active_at,
+           skills = excluded.skills, last_active_at = excluded.last_active_at,
            looking_for = excluded.looking_for, availability = excluded.availability, city = excluded.city, remote_ok = excluded.remote_ok, refreshed_at = now()`;
   return rows.map((r) => r.student_id);
 }

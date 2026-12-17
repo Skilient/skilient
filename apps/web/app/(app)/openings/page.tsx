@@ -29,7 +29,7 @@ export default async function OpeningsPage() {
   const cards = overview ? gridOrder(overview.cards) : [];
 
   return (
-    <main className="mx-auto flex w-full max-w-page flex-col gap-6 px-[var(--page-gutter)] py-8" data-testid="openings-page">
+    <main className="mx-auto flex w-full max-w-page min-w-0 flex-col gap-5 px-[var(--page-gutter)] py-6 sm:py-8" data-testid="openings-page">
       <header className="flex flex-col gap-1">
         <h1 className="text-h1">Openings</h1>
         <p className="max-w-prose text-body text-text-secondary">
@@ -38,13 +38,13 @@ export default async function OpeningsPage() {
       </header>
       <FirstVisitTip id="opportunities" />
       {overview && overview.cards.every((c) => c.count === 0) ? (
-        <p className="neu-well p-4 text-body-sm text-text-secondary" data-testid="openings-all-empty">
+        <p className="glass-panel p-5 text-body-sm text-text-secondary" data-testid="openings-all-empty">
           Nothing is open right now. Each card below says what would show up there and one thing you can do meanwhile.
         </p>
       ) : null}
       {/* Sized by the grid's own width, not the window's: the sidebar takes 284 px of it (2026-11-15). */}
       <div className="@container">
-        <ul className="grid grid-cols-1 gap-4 @xl:grid-cols-2 @4xl:grid-cols-3" aria-label="Opening categories" data-testid="openings-grid">
+        <ul className="grid grid-cols-1 gap-5 @xl:grid-cols-2 @4xl:grid-cols-3" aria-label="Opening categories" data-testid="openings-grid">
           {failed
             ? categories.map((category, i) => (
                 <li key={category} className={cardSpan(i, categories.length)}>

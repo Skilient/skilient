@@ -7,7 +7,7 @@
  * layout, and its full content is covered by the feature spec that creates the data (each watches the console
  * for CSP errors too).
  */
-export type SweepRole = "visitor" | "student" | "faculty" | "recruiter" | "official" | "staff";
+export type SweepRole = "visitor" | "student" | "recruiter" | "official" | "staff";
 
 export interface SweepFixtures {
   username: string;
@@ -30,45 +30,47 @@ const r = (role: SweepRole, routes: string[]): SweepRoute[] => routes.map((route
 
 export const SWEEP: SweepRoute[] = [
   ...r("visitor", [
-    "/", "/about", "/faculty", "/features", "/privacy", "/recruiters", "/terms", "/universities", "/verify", "/verify/[code]",
+    "/", "/about", "/features", "/host", "/privacy", "/recruiters", "/terms", "/universities", "/verify", "/verify/[code]",
     "/request-university", "/request-university/confirm", "/request-university/unsubscribe", "/signin", "/signin/code",
-    "/signin/mfa", "/signup", "/signup/recruiter", "/signup/verify", "/forgot-password", "/reset-password", "/auth/confirmed",
+    "/signin/mfa", "/signup", "/signup/organiser", "/signup/recruiter", "/signup/verify", "/forgot-password", "/reset-password", "/auth/confirmed",
     "/auth/link", "/auth/not-me", "/ui", "/cv/[username]", "/record/[username]", "/verify/transcript/[id]",
   ]),
   ...r("student", [
     "/feed", "/explore", "/friends", "/chat", "/chat/[threadId]", "/notifications", "/leaderboard", "/me", "/me/credentials",
-    "/me/cv", "/me/score", "/me/skills", "/me/work", "/me/code-checks/[id]", "/openings", "/openings/applications/[id]",
+    "/me/cv", "/me/score", "/me/skills", "/me/work", "/openings", "/openings/applications/[id]",
     "/openings/contact-requests/[id]", "/openings/jobs/[id]", "/ventures", "/ventures/new", "/requests", "/feedback",
     "/appeals", "/events", "/events/[id]", "/events/[id]/attend", "/events/[id]/check-in", "/fairs/invite", "/fairs/[id]",
-    "/competitions/[id]", "/ideas/[id]", "/moderation/[id]", "/billing/checkout/[session]", "/billing/return/[session]",
+    "/competitions/[id]", "/ideas", "/ideas/[id]", "/moderation/[id]", "/billing/checkout/[session]", "/billing/return/[session]",
+    "/billing/ticket-checkout/[id]", "/billing/ticket-return/[id]",
     "/settings", "/settings/account/delete", "/settings/billing", "/settings/chat", "/settings/github",
     "/settings/notifications", "/settings/privacy", "/settings/profile", "/settings/security", "/agreement", "/onboarding",
     "/onboarding/[step]", "/onboarding/done", "/societies", "/societies/new", "/societies/[slug]", "/societies/[slug]/manage",
     "/societies/[slug]/manage/payments", "/societies/[slug]/inductions/new", "/societies/[slug]/inductions/[id]",
-    "/societies/[slug]/events/new", "/events/[id]/ticket", "/events/[id]/manage", "/me/tickets", "/me/record", "/me/paths", "/me/tasks/[id]", "/me/tasks/reviews/[id]",
-    "/swaps", "/swaps/[id]",
+    "/societies/[slug]/events/new", "/events/new", "/events/[id]/ticket", "/events/[id]/manage", "/me/tickets", "/me/record",
   ]),
-  ...["venture-roles", "inductions", "events", "ideas", "paths", "swaps", "this-week"].map(
+  ...["venture-roles", "inductions", "events", "ideas", "this-week"].map(
     (category): SweepRoute => ({ route: "/openings/[category]", role: "student", params: { category: `=${category}` } }),
   ),
   ...["/profile/[username]", "/profile/[username]/activity", "/profile/[username]/skills", "/profile/[username]/ventures"].map(
     (route): SweepRoute => ({ route, role: "student", params: { username: "username" } }),
   ),
-  ...["", "/team", "/updates", "/contributions", "/deliverables", "/chat", "/reviews", "/manage"].map(
+  ...["", "/team", "/updates", "/contributions", "/deliverables", "/chat", "/manage"].map(
     (tail): SweepRoute => ({ route: `/ventures/[id]${tail}`, role: "student", params: { id: "venture" } }),
   ),
   { route: "/post/[id]", role: "student", params: { id: "post" } },
+  // Signed out: the sweep's post is for one university, so a visitor gets the teaser and the sign-up bar.
+  { route: "/post/[id]", role: "visitor", params: { id: "post" } },
+  // The photo viewer's own page (opened from a link or a reload; from the feed it opens as a modal over it).
+  { route: "/post/[id]/photo/[n]", role: "student", params: { id: "post", n: "=1" } },
   { route: "/u/[slug]/[[...page]]", role: "student", params: { slug: "uniSlug" } },
-  ...r("faculty", [
-    "/teach", "/teach/apply", "/teach/code-checks", "/teach/code-checks/[id]", "/teach/ideas", "/teach/ideas/new",
-    "/teach/ideas/[id]", "/teach/judging", "/teach/judging/[id]", "/teach/reviews", "/teach/reviews/[requestId]",
-    "/teach/settings", "/teach/ventures/[id]",
-  ]),
+  // Signed out (December 2026 rework, part 3.2): an event's public page or teaser, and a guest's ticket page. The
+  // made-up ids render the not-found states; tests/e2e/event-guests.spec.ts covers the full pages and watches CSP.
+  ...r("visitor", ["/events/[id]", "/events/[id]/guest"]),
   ...r("recruiter", [
     "/recruit", "/recruit/analytics", "/recruit/candidates/[id]", "/recruit/competitions", "/recruit/competitions/new",
     "/recruit/competitions/[id]", "/recruit/contacts", "/recruit/jobs", "/recruit/jobs/new", "/recruit/jobs/[id]",
     "/recruit/jobs/[id]/applicants", "/recruit/search", "/recruit/shortlists", "/recruit/shortlists/[id]", "/org/billing",
-    "/org/join", "/org/members", "/org/plan", "/org/settings", "/org/settings/api",
+    "/org/join", "/org/members", "/org/plan", "/org/settings", "/org/settings/api", "/org/events", "/org/events/new",
   ]),
   { route: "/companies/[slug]", role: "recruiter", params: { slug: "orgSlug" } },
   ...r("official", [
@@ -77,16 +79,16 @@ export const SWEEP: SweepRoute[] = [
     "/uni/settings/branding", "/uni/settings/calendar", "/uni/settings/domains", "/uni/settings/ecosphere", "/uni/sponsorship",
     "/uni/students", "/uni/students/[id]",
   ]),
-  ...["adoption", "activity", "skills", "tiers", "outcomes", "faculty", "benchmark"].map(
+  ...["adoption", "activity", "skills", "tiers", "outcomes", "benchmark"].map(
     (area): SweepRoute => ({ route: "/uni/dashboard/[area]", role: "official", params: { area: `=${area}` } }),
   ),
   ...r("staff", [
     "/ops", "/ops/appeals", "/ops/appeals/[id]", "/ops/audit", "/ops/billing", "/ops/billing/[type]/[id]", "/ops/config",
-    "/ops/config/plans", "/ops/config/skills", "/ops/evidence", "/ops/evidence/code-checks/[id]", "/ops/evidence/credentials/[id]",
+    "/ops/config/plans", "/ops/config/skills", "/ops/evidence", "/ops/evidence/credentials/[id]",
     "/ops/evidence/flags/[id]", "/ops/evidence/ranking/[id]", "/ops/exam-periods", "/ops/feedback", "/ops/feedback/[id]",
     "/ops/graduation", "/ops/leads", "/ops/metrics", "/ops/orgs", "/ops/orgs/competitions", "/ops/orgs/spam", "/ops/reports",
-    "/ops/reports/[id]", "/ops/sanctions", "/ops/societies", "/ops/societies/[id]", "/ops/staff", "/ops/teachers", "/ops/universities",
-    "/ops/universities/claims/[id]", "/ops/users", "/ops/record", "/ops/config/tasks",
+    "/ops/reports/[id]", "/ops/sanctions", "/ops/societies", "/ops/societies/[id]", "/ops/staff", "/ops/universities",
+    "/ops/universities/claims/[id]", "/ops/users", "/ops/record",
   ]),
   { route: "/ops/config/[key]", role: "staff", params: { key: "=alerts.limits" } },
   { route: "/ops/users/[id]", role: "staff", params: { id: "studentId" } },

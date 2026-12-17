@@ -7,14 +7,6 @@
     "job": "6b7e9629-d97f-4b87-98a9-e1360f286902",
     "prompt": "Vintage two-colour risograph poster print, flat 2D illustration, NOT a photograph. Bold flat shapes of only two inks: black and vermillion red-orange, printed on cream paper with coarse halftone dots, grain and slightly misaligned colour layers, like a screenprint. Subject: a stack of certificates with a big round vermillion seal stamp, a magnifying glass on top, a lanyard. Lots of empty cream paper. No text, no letters."
   },
-  "faculty": {
-    "width": 960,
-    "height": 1280,
-    "alt": "A screenprint of a marked-up page with vermillion marks in its margin and a fountain pen across it.",
-    "model": "z_image",
-    "job": "92d639f2-dafa-41ad-95b2-1bb399c67986",
-    "prompt": "Mid-century screenprint illustration in exactly two flat inks, black and vermillion red-orange, on cream paper, coarse halftone texture, misregistered colour layers, flat graphic shapes, not a photo. Subject: a sheet of paper covered only in plain horizontal black bars of different lengths (no writing at all), with bold vermillion tick marks and circles in the margin, a fountain pen lying diagonally across it. Empty cream margins. Absolutely no text, no letters, no numbers, no characters."
-  },
   "universities": {
     "width": 960,
     "height": 1280,

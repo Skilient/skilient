@@ -74,6 +74,9 @@ describe("token contrast (WCAG 2.2, both themes)", () => {
     expect(contrast(t("--text-on-primary"), t("--interactive-primary")), "ink on signal").toBeGreaterThanOrEqual(4.5);
     expect(contrast(t("--text-on-primary"), t("--interactive-primary-hover")), "ink on signal hover").toBeGreaterThanOrEqual(4.5);
     expect(contrast(t("--text-on-accent"), t("--interactive-accent")), "on-ink on ink").toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t("--text-on-primary"), t("--accent-fill")), "white on solid electric-blue primary button").toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t("--text-on-primary"), t("--accent-hover")), "white on solid electric-blue hover button").toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t("--selected-text"), t("--selected-solid")), "selected text on solid electric-blue selector").toBeGreaterThanOrEqual(4.5);
     expect(contrast(t("--text-on-verified"), t("--verified")), "on-ink on the seal").toBeGreaterThanOrEqual(4.5);
     expect(contrast(t("--text-primary"), t("--interactive-primary-subtle")), "ink on the signal wash").toBeGreaterThanOrEqual(4.5);
     expect(contrast(t("--ink-accent"), t("--ink")), "orange on the ink card").toBeGreaterThanOrEqual(4.5);
@@ -97,9 +100,9 @@ describe("token contrast (WCAG 2.2, both themes)", () => {
   });
 
   it.each(THEMES)("keeps tier finishes legible under ink text (%s)", () => {
-    // The tier badge prints ink (#1b1b19) on its finish in both themes.
-    for (const finish of ["#c6a16a", "#eaab93", "#e1592b", "#d6a21e", "#e9a35f", "#b48ad8"]) {
-      expect(contrast("#1b1b19", finish), finish).toBeGreaterThanOrEqual(4.5);
+    // The tier badge prints ink (#0d1018) on its finish in both themes.
+    for (const finish of ["#94a3b8", "#60a5fa", "#ff5c7c", "#facc15", "#f472b6", "#c084fc"]) {
+      expect(contrast("#0d1018", finish), finish).toBeGreaterThanOrEqual(4.5);
     }
   });
 });

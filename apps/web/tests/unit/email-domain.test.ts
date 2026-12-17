@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectionMessage, detectUniversity, emailDomain, type DomainDirectory } from "@/lib/auth/email-domain";
+import { closestUniversityDomain, detectionMessage, detectUniversity, emailDomain, levenshtein, type DomainDirectory } from "@/lib/auth/email-domain";
 
 const directory: DomainDirectory = {
   domains: {
@@ -67,5 +67,26 @@ describe("detectUniversity", () => {
   it("is quiet while the field is empty", () => {
     expect(detectUniversity("  ", directory)).toEqual({ kind: "empty" });
     expect(detectionMessage({ kind: "empty" })).toBeNull();
+  });
+});
+
+describe("closestUniversityDomain (UX-053)", () => {
+  it("computes Levenshtein edit distance accurately", () => {
+    expect(levenshtein("nutech.edu.pk", "nutech.edu.pk")).toBe(0);
+    expect(levenshtein("nutec.edu.pk", "nutech.edu.pk")).toBe(1);
+    expect(levenshtein("nutech.edu.kp", "nutech.edu.pk")).toBe(2);
+  });
+
+  it("suggests the closest live domain within edit distance 2 or missing .pk", () => {
+    expect(closestUniversityDomain("nutec.edu.pk", directory)).toBe("nutech.edu.pk");
+    expect(closestUniversityDomain("nutech.edu.kp", directory)).toBe("nutech.edu.pk");
+    expect(closestUniversityDomain("nutech.edu", directory)).toBe("nutech.edu.pk");
+  });
+
+  it("ignores non-live domains by default and distant domains", () => {
+    expect(closestUniversityDomain("nu.edu.kp", directory)).toBeNull();
+    expect(closestUniversityDomain("nu.edu.kp", directory, { requireLive: false })).toBe("nu.edu.pk");
+    expect(closestUniversityDomain("example.org", directory)).toBeNull();
+    expect(closestUniversityDomain("nutech.edu.pk", directory)).toBeNull();
   });
 });

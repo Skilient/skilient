@@ -8,7 +8,6 @@ import { countLabel } from "@/lib/uni/constants";
 export const metadata: Metadata = { title: "Home" };
 
 const TODOS: { key: string; label: (n: number) => string; href: string }[] = [
-  { key: "teacher_requests", label: (n) => `${n} teacher request${n === 1 ? "" : "s"} to review`, href: "/uni/people" },
   { key: "open_cases", label: (n) => `${n} hidden post${n === 1 ? "" : "s"} waiting for Skilient`, href: "/uni/moderation" },
   { key: "pending_invites", label: (n) => `${n} admin invite${n === 1 ? "" : "s"} not accepted yet`, href: "/uni/settings/admins" },
   { key: "upcoming_events", label: (n) => `${n} upcoming event${n === 1 ? "" : "s"}`, href: "/uni/events" },

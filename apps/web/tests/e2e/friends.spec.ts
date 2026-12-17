@@ -75,8 +75,9 @@ test.describe("Friends and blocks", () => {
     await expect(classmatePage.getByTestId("restricted-card")).toBeVisible();
     await expect(classmatePage.getByRole("button", { name: "Add friend" })).toBeVisible();
 
-    // Unfriend from the profile: back to strangers, the profile closes again.
-    await page.getByRole("button", { name: "Unfriend" }).click();
+    // Unfriend from the profile overflow menu (UX-035): back to strangers, the profile closes again.
+    await page.getByTestId("friend-overflow-trigger").click();
+    await page.getByRole("menuitem", { name: "Unfriend" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Unfriend" }).click();
     await expect(page.getByTestId("restricted-card")).toBeVisible();
     await expect(page.getByRole("button", { name: "Add friend" })).toBeVisible();
@@ -92,7 +93,8 @@ test.describe("Friends and blocks", () => {
     await signInWithPassword(page, blocker.email, blocker.password);
     await page.goto(`/profile/${blocked.username}`);
     await expect(page.getByRole("heading", { level: 1, name: blocked.fullName })).toBeVisible();
-    await page.getByRole("button", { name: "Block" }).click();
+    await page.getByTestId("friend-overflow-trigger").click();
+    await page.getByRole("menuitem", { name: "Block" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toContainText("isn't told");
     await axe(page, "block dialog");

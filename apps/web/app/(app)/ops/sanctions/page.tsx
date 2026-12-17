@@ -61,7 +61,7 @@ export default async function OpsSanctionsPage({ searchParams }: PageProps<"/ops
                 href={(t === "active" ? "/ops/sanctions" : "/ops/sanctions?tab=recent") as Route}
                 aria-current={tab === t ? "page" : undefined}
                 className={cn(
-                  "inline-flex h-11 items-center border-b-2 px-3 text-body font-semibold",
+                  "inline-flex h-[44px] items-center border-b-2 px-3 text-body font-semibold",
                   tab === t ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary",
                 )}
               >

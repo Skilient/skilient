@@ -80,11 +80,11 @@ export function FeedList({
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <ul className="flex flex-col gap-4" aria-busy={pending || undefined}>
-        {posts.map((p) => (
-          <li key={p.id}>
-            <PostCard post={p} />
+    <div className="flex min-w-0 flex-col gap-4">
+      <ul className="flex min-w-0 flex-col gap-4" aria-busy={pending || undefined}>
+        {posts.map((p, i) => (
+          <li key={p.id} className="min-w-0">
+            <PostCard post={p} priority={i === 0} />
           </li>
         ))}
       </ul>

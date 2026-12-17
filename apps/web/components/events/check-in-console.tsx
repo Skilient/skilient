@@ -48,7 +48,7 @@ export function CheckInConsole({
   const [code, setCode] = useState("");
   const [query, setQuery] = useState("");
   const [email, setEmail] = useState("");
-  const [found, setFound] = useState<{ user_id: string; name: string; status: string; checked_in: boolean }[] | null>(null);
+  const [found, setFound] = useState<{ user_id: string | null; guest?: boolean; email?: string; name: string; status: string; checked_in: boolean }[] | null>(null);
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -152,7 +152,7 @@ export function CheckInConsole({
   const tone = result?.result === "green" ? "border-success" : result?.result === "amber" ? "border-warning" : "border-error";
 
   return (
-    <div className="flex flex-col gap-6" data-testid="check-in-console">
+    <div className="flex flex-col gap-4 sm:gap-6" data-testid="check-in-console">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${id}-session`}>Session</Label>
@@ -178,27 +178,29 @@ export function CheckInConsole({
         </p>
       </div>
 
-      <div role="status" aria-live="assertive" className="min-h-16">
-        {result ? (
-          <div className={cn("neu-card flex items-center gap-3 border-2 p-4", tone)} data-testid="check-in-result" data-result={result.result}>
-            {result.result === "green" ? (
-              <CheckCircle aria-hidden weight="fill" className="size-8 text-success" />
-            ) : result.result === "amber" ? (
-              <WarningCircle aria-hidden weight="fill" className="size-8 text-warning" />
-            ) : (
-              <XCircle aria-hidden weight="fill" className="size-8 text-error" />
-            )}
-            <p className="text-body">
-              <span className="font-semibold">{result.result === "green" ? "Checked in" : result.result === "amber" ? "Already checked in" : "Not checked in"}</span>
-              {result.name ? `: ${result.name}` : ""}
-              {result.message ? `. ${result.message}` : ""}
-              {result.claim ? " They'll be able to claim it when they join Skilient." : ""}
-            </p>
-          </div>
-        ) : null}
-      </div>
+      {/* UX-142: keep the live region mounted for screen readers without reserving empty vertical space on phones. */}
+      <div>
+        <div role="status" aria-live="assertive" className={result ? "mb-4" : "sr-only"} data-testid="check-in-status-region">
+          {result ? (
+            <div className={cn("neu-card flex items-center gap-3 border-2 p-4", tone)} data-testid="check-in-result" data-result={result.result}>
+              {result.result === "green" ? (
+                <CheckCircle aria-hidden weight="fill" className="size-8 text-success" />
+              ) : result.result === "amber" ? (
+                <WarningCircle aria-hidden weight="fill" className="size-8 text-warning" />
+              ) : (
+                <XCircle aria-hidden weight="fill" className="size-8 text-error" />
+              )}
+              <p className="text-body">
+                <span className="font-semibold">{result.result === "green" ? "Checked in" : result.result === "amber" ? "Already checked in" : "Not checked in"}</span>
+                {result.name ? `: ${result.name}` : ""}
+                {result.message ? `. ${result.message}` : ""}
+                {result.claim ? " They'll be able to claim it when they join Skilient." : ""}
+              </p>
+            </div>
+          ) : null}
+        </div>
 
-      <section aria-labelledby={`${id}-scan-h`} className="neu-card flex flex-col gap-3 p-5">
+        <section aria-labelledby={`${id}-scan-h`} className="neu-card flex flex-col gap-3 p-5">
         <h2 id={`${id}-scan-h`} className="text-h4">
           Scan a ticket
         </h2>
@@ -228,15 +230,24 @@ export function CheckInConsole({
             });
           }}
         >
-          <div className="flex min-w-64 flex-1 flex-col gap-1.5">
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:min-w-64">
             <Label htmlFor={`${id}-code`}>Ticket code</Label>
-            <Input id={`${id}-code`} value={code} onChange={(e) => setCode(e.target.value)} className="font-mono" autoComplete="off" data-testid="ticket-code" />
+            <Input
+              id={`${id}-code`}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              placeholder="Scan QR or enter 8-character code"
+              className="font-mono"
+              autoComplete="off"
+              data-testid="ticket-code"
+            />
           </div>
           <Button type="submit" variant="secondary" loading={pending}>
             Check in
           </Button>
         </form>
-      </section>
+        </section>
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section aria-labelledby={`${id}-search-h`} className="neu-card flex flex-col gap-3 p-5">
@@ -266,8 +277,9 @@ export function CheckInConsole({
             found.length ? (
               <ul className="flex flex-col gap-2">
                 {found.map((f) => (
-                  <li key={f.user_id} className="flex items-center justify-between gap-2 text-body-sm">
+                  <li key={f.user_id ?? `guest:${f.email}`} className="flex items-center justify-between gap-2 text-body-sm" data-testid={f.guest ? "check-in-guest" : undefined}>
                     <span>
+                      {f.guest ? <span className="text-text-secondary">Guest · </span> : null}
                       {f.name} <span className="text-text-secondary">· {f.status}</span>
                     </span>
                     <Button
@@ -276,7 +288,8 @@ export function CheckInConsole({
                       variant={f.checked_in ? "ghost" : "primary"}
                       onClick={() =>
                         startTransition(async () => {
-                          show(await checkInPerson({ eventId, sessionId, userId: f.user_id }));
+                          // A guest has no account: they check in by the address they registered with (part 3.2).
+                          show(f.user_id ? await checkInPerson({ eventId, sessionId, userId: f.user_id }) : await checkInEmail({ eventId, sessionId, email: f.email ?? "" }));
                         })
                       }
                     >

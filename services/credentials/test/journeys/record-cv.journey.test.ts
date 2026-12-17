@@ -13,9 +13,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { helpers } from "../../../community/test/contract/helpers";
 import { endEvent, tick } from "../../../community/test/contract/world";
 import { publishTier } from "../../../ranking/test/contract/world";
-import { giveSkill, pastSwapSession } from "../../../work/test/contract/world";
 import { setConfirmedEmail } from "../../../identity/test/contract/world";
-import { usernameOf } from "../../../people/test/contract/world";
 import { check, cvEnvelopeOf, recordEnvelopeOf } from "../../src/signing/sign";
 import { exportMac, sha256Hex } from "../../src/store/cv";
 import { credentialsWorld, drain, jobs, stopWorlds, type CredentialsWorld } from "../contract/world";
@@ -169,10 +167,15 @@ describeTransports(
         expect((await cr().openSharedCv({ token: link.token, viewerKey: viewer }, h.as(s.token))).code).toBe(again.code);
       });
 
-      it("share links open at Spark; PDF export is Pro; the render job's PDF verifies and a changed byte doesn't", async () => {
+      it("Raw gets 1 expiring share link and Spark+ gets up to 10; PDF export is Pro; the render job's PDF verifies and a changed byte doesn't", async () => {
         const s = await h.onboarded("Pdf Journey");
         const { code } = await cr().issueCv({ action: "ensure" }, h.as(s.token));
-        expect(await reason(cr().createCvShareLink({ label: "", days: 7 }, h.as(s.token)))).toBe("share_spark");
+        expect(await reason(cr().createCvShareLink({ label: "", days: 0 }, h.as(s.token)))).toBe("share_spark");
+        const rawLink = await cr().createCvShareLink({ label: "First", days: 7 }, h.as(s.token));
+        expect(rawLink.token).not.toBe("");
+        expect(await reason(cr().createCvShareLink({ label: "Second", days: 7 }, h.as(s.token)))).toBe("share_spark");
+        await cr().revokeCvShareLink({ linkId: rawLink.linkId }, h.as(s.token));
+        expect((await cr().createCvShareLink({ label: "Replacement", days: 30 }, h.as(s.token))).token).not.toBe("");
         expect((await cr().cvExportRights({}, h.read(s.token))).pdfExport).toBe(false);
         const record = json<{ records: { id: string }[] }>(await cr().myCv({}, h.read(s.token))).records[0]!;
         expect(await reason(cr().requestPdf({ kind: "cv", recordId: record.id, entryId: "", template: "standard", paper: "a4" }, h.as(s.token)))).toBe("pdf_pro");
@@ -198,31 +201,62 @@ describeTransports(
         ).toBe("pdf_missing");
       });
 
-      it.todo("W15: move CV and Record PDF rendering from web into credentials' render job (deferred from W14)");
-    });
-
-    describe("hand-offs left for W8", () => {
-      it("work: the Taught entry is issued on the teacher's Record from swap.closed", async () => {
+      it("abandoning an in-progress venture re-issues affected CVs without it and supersedes the old version (UX-004)", async () => {
         const work = () => env().client(WorkService);
-        const teacher = await h.onboarded("Tara Teacher");
-        const learner = await h.onboarded("Lalo Learner");
-        await giveSkill(w, teacher.id, "typescript", 2);
-        await work().saveSwapOffer({ skillId: "typescript", note: "Happy to teach", on: true }, h.as(teacher.token));
-        const { swapId } = await work().requestSwap(
-          { teacherUsername: await usernameOf(w, teacher.id), skillId: "typescript", note: "Please", preferredTimes: "Evenings", offeredSkillId: "" },
-          h.as(learner.token),
+        const founder = await h.onboarded("Abandoned Founder");
+        const teammate = await h.onboarded("Abandoned Teammate");
+        const { ventureId } = await work().createVenture(
+          {
+            type: "project",
+            title: "Evil Genie",
+            description: "Campus experiment",
+            visibility: "university",
+            stage: "",
+            pitchUrl: "",
+            affiliation: "",
+            skillIds: ["typescript"],
+            teamSize: 4,
+            roles: [{ title: "Developer", skillIds: [], slots: 2 }],
+            questions: [],
+          },
+          h.as(founder.token),
         );
-        await work().respondSwap({ swapId, accept: true }, h.as(teacher.token));
-        const { sessionId } = await work().proposeSwapSession({ swapId, startsAt: new Date(Date.now() + 86_400_000).toISOString(), minutes: 90, place: "Library" }, h.as(teacher.token));
-        await work().respondSwapSession({ sessionId, accept: true }, h.as(learner.token));
-        await pastSwapSession(w, sessionId);
-        await work().confirmSwapSession({ sessionId, happened: true, minutes: 90, reason: "", note: "" }, h.as(learner.token));
-        await work().endSwap({ swapId }, h.as(learner.token));
+        const { applicationId } = await work().applyToVenture(
+          { ventureId, roleId: "", message: "Happy to build", answers: [] },
+          h.as(teammate.token),
+        );
+        await work().decideApplication({ applicationId, accept: true }, h.as(founder.token));
+        await work().transitionVenture({ ventureId, to: "in_progress" }, h.as(founder.token));
+        const { contributionId } = await work().logContribution(
+          { ventureId, kind: "code", description: "Built prototype API", evidenceUrl: "", hours: 4, skillIds: ["typescript"] },
+          h.as(founder.token),
+        );
+        await work().confirmContribution({ contributionId }, h.as(teammate.token));
+        await settle();
+
+        // Issue CV while in_progress: the venture appears on the signed CV.
+        const first = await cr().issueCv({ action: "ensure" }, h.as(founder.token));
+        const snap1 = JSON.parse((await cr().verifyCv({ code: first.code, pdfHash: "" }, env().call())).snapshotJson) as {
+          projects: { id: string; title: string; status: string }[];
+        };
+        expect(snap1.projects.map((p) => [p.id, p.status])).toEqual([[ventureId, "in_progress"]]);
+
+        // Abandon the venture: credentials consumes venture.updated, queues cv-issue, re-issues without it.
+        await work().transitionVenture({ ventureId, to: "abandoned" }, h.as(founder.token));
         await settle();
         await run();
-        const entries = (await cr().myEntries({ entryIds: [], sourceIds: [swapId] }, h.read(teacher.token))).entries;
-        expect(entries.map((e) => [e.kind, e.title, e.line, e.status, e.code.length])).toEqual([["taught", "Taught TypeScript to Lalo", "1 session · 1.5 h", "sealed", 10]]);
+        await settle();
+
+        const my = json<{ records: { code: string; version: number; snapshot: { projects: { id: string }[] } }[] }>(
+          await cr().myCv({}, h.read(founder.token)),
+        );
+        expect(my.records[0]!.version).toBe(2);
+        expect(my.records[0]!.code).not.toBe(first.code);
+        expect(my.records[0]!.snapshot.projects).toEqual([]);
+        expect((await cr().verifyCv({ code: first.code, pdfHash: "" }, env().call())).supersededAt).not.toBe("");
       });
+
+      it.todo("W15: move CV and Record PDF rendering from web into credentials' render job (deferred from W14)");
     });
   },
   credentialsWorld((x) => (w = x), worlds),

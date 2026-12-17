@@ -62,11 +62,11 @@ describe("CV document", () => {
     expect(renderToStaticMarkup(<CvDocument {...at(s)} />)).toBe(html);
   });
 
-  it("puts AI-assisted on the project, and confirmed notes as bullets", () => {
-    const html = cvDocumentHtml(at(FULL_SNAPSHOT));
-    expect(text(html)).toContain("Developer · Startup · Team of 4 · AI-assisted");
+  it("puts confirmed notes as bullets, and no AI-assisted label (retired December 2026)", () => {
+    const html = cvDocumentHtml(at({ ...FULL_SNAPSHOT, projects: FULL_SNAPSHOT.projects.map((p) => ({ ...p, ai_assisted: true })) }));
+    expect(text(html)).toContain("Developer · Startup · Team of 4");
     expect(text(html)).toContain("Creator, Team lead · Project · Team of 3 A timetable planner");
-    expect(html.match(/AI-assisted/g)).toHaveLength(1);
+    expect(html).not.toMatch(/AI-assisted/);
     expect(html).toContain('<ul class="cv-points"><li>Built the timetable parser');
     expect(html).toContain('<p class="cv-dates">Jun 2026 – Sep 2026</p>');
     expect(html).toContain('<p class="cv-dates">Aug 2026 – Present</p>');
@@ -104,5 +104,43 @@ describe("CV document", () => {
     expect(cvDate("2026-09-05")).toBe("5 Sep 2026");
     expect(cvDate(null)).toBe("");
     for (const t of CV_TEMPLATES) expect(cvCss(t)).toContain("font-variant-ligatures: none");
+  });
+
+  it("UX-026: hides tier below Spark (raw / unranked) on header and summary while showing Spark+", () => {
+    const rawSnap = structuredClone(FULL_SNAPSHOT);
+    rawSnap.standing = { tier: "raw", top_percent: null };
+    rawSnap.summary = "Computer Science student at NUST, class of 2027. Raw tier on Skilient.";
+    const rawHtml = cvDocumentHtml(at(rawSnap));
+    expect(rawHtml).not.toContain("cv-standing");
+    expect(text(rawHtml)).not.toContain("Raw tier on Skilient");
+    expect(text(rawHtml)).toContain("Computer Science student at NUST, class of 2027.");
+    expect(renderToStaticMarkup(<CvDocument {...at(rawSnap)} />)).toBe(rawHtml);
+
+    for (const tier of ["spark", "flare", "shine", "radiant", "luminary"] as const) {
+      const s = structuredClone(FULL_SNAPSHOT);
+      s.standing = { tier, top_percent: null };
+      const html = cvDocumentHtml(at(s));
+      expect(html).toContain("cv-standing");
+      expect(text(html)).toContain(`${tier[0].toUpperCase()}${tier.slice(1)} tier on Skilient`);
+    }
+  });
+
+  it("UX-101: shows Creator/Founder only for original creator and Owner for transferred ownership", () => {
+    const s = structuredClone(FULL_SNAPSHOT);
+    s.projects = [
+      { ...s.projects[0], id: "p-orig", title: "Original Project", type: "project", owner: true, creator: true, role: "lead" },
+      { ...s.projects[0], id: "p-xfer", title: "Transferred Project", type: "project", owner: true, creator: false, role: "lead" },
+      { ...s.projects[0], id: "s-xfer", title: "Transferred Startup", type: "startup", owner: true, creator: false, role: "developer" },
+      { ...s.projects[0], id: "s-founder", title: "Founded Startup", type: "startup", owner: false, creator: true, role: "developer" },
+    ];
+    const html = cvDocumentHtml(at(s));
+    const plain = text(html);
+    expect(plain).toContain("Original Project");
+    expect(plain).toContain("Creator, Team lead · Project");
+    expect(plain).toContain("Owner, Team lead · Project");
+    expect(plain).toContain("Owner, Developer · Startup");
+    expect(plain).toContain("Founder, Developer · Startup");
+    expect(plain).not.toContain("Creator, Developer · Startup");
+    expect(renderToStaticMarkup(<CvDocument {...at(s)} />)).toBe(html);
   });
 });

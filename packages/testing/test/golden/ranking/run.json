@@ -31,7 +31,7 @@
     ],
     "flags": [],
     "run": {
-      "formula_version": 2,
+      "formula_version": 3,
       "held": 0,
       "run_on": "2026-12-09",
       "stage": "done"
@@ -183,7 +183,7 @@
             ]
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "114.00",
@@ -303,16 +303,16 @@
                 {
                   "merged_at": "<time>",
                   "number": 1,
-                  "repo": "org/two"
-                },
-                {
-                  "merged_at": "<time>",
-                  "number": 2,
                   "repo": "org/one"
                 },
                 {
                   "merged_at": "<time>",
                   "number": 1,
+                  "repo": "org/two"
+                },
+                {
+                  "merged_at": "<time>",
+                  "number": 2,
                   "repo": "org/one"
                 }
               ],
@@ -332,7 +332,7 @@
             ]
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "52.00",
@@ -449,7 +449,7 @@
             ]
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "8.80",
@@ -550,7 +550,7 @@
             ]
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "0.00",
@@ -708,7 +708,7 @@
             ]
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "166.98",
@@ -832,6 +832,31 @@
               "items": [
                 {
                   "merged_at": "<time>",
+                  "number": 1,
+                  "repo": "org/six"
+                },
+                {
+                  "merged_at": "<time>",
+                  "number": 10,
+                  "repo": "org/six"
+                },
+                {
+                  "merged_at": "<time>",
+                  "number": 11,
+                  "repo": "org/six"
+                },
+                {
+                  "merged_at": "<time>",
+                  "number": 12,
+                  "repo": "org/six"
+                },
+                {
+                  "merged_at": "<time>",
+                  "number": 13,
+                  "repo": "org/six"
+                },
+                {
+                  "merged_at": "<time>",
                   "number": 14,
                   "repo": "org/six"
                 },
@@ -862,6 +887,11 @@
                 },
                 {
                   "merged_at": "<time>",
+                  "number": 2,
+                  "repo": "org/six"
+                },
+                {
+                  "merged_at": "<time>",
                   "number": 20,
                   "repo": "org/six"
                 },
@@ -888,21 +918,6 @@
                 {
                   "merged_at": "<time>",
                   "number": 25,
-                  "repo": "org/six"
-                },
-                {
-                  "merged_at": "<time>",
-                  "number": 1,
-                  "repo": "org/six"
-                },
-                {
-                  "merged_at": "<time>",
-                  "number": 13,
-                  "repo": "org/six"
-                },
-                {
-                  "merged_at": "<time>",
-                  "number": 2,
                   "repo": "org/six"
                 },
                 {
@@ -939,21 +954,6 @@
                   "merged_at": "<time>",
                   "number": 9,
                   "repo": "org/six"
-                },
-                {
-                  "merged_at": "<time>",
-                  "number": 10,
-                  "repo": "org/six"
-                },
-                {
-                  "merged_at": "<time>",
-                  "number": 11,
-                  "repo": "org/six"
-                },
-                {
-                  "merged_at": "<time>",
-                  "number": 12,
-                  "repo": "org/six"
                 }
               ],
               "points": 200
@@ -972,7 +972,7 @@
             ]
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "23.92",
@@ -1078,7 +1078,7 @@
             "ventures": []
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "88.00",
@@ -1214,7 +1214,7 @@
             "ventures": []
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "375.00",
@@ -1320,7 +1320,7 @@
             "ventures": []
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "10.00",
@@ -1717,7 +1717,7 @@
             "ventures": []
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "0.00",
@@ -1784,7 +1784,7 @@
             "points": 0,
             "raw": 0
           },
-          "proof": 85,
+          "proof": 90,
           "record": {
             "items": [
               {
@@ -1803,27 +1803,34 @@
               },
               {
                 "id": "<uuid:74>",
+                "kind": "attended",
+                "points": 5,
+                "society_id": "<uuid:75>",
+                "year": 2026
+              },
+              {
+                "id": "<uuid:76>",
                 "kind": "result",
                 "points": 15,
                 "society_id": "<uuid:75>",
                 "year": 2026
               },
               {
-                "id": "<uuid:76>",
+                "id": "<uuid:77>",
                 "kind": "volunteer",
                 "points": 12,
                 "society_id": "<uuid:75>",
                 "year": 2026
               },
               {
-                "id": "<uuid:77>",
+                "id": "<uuid:78>",
                 "kind": "volunteer",
                 "points": 8,
                 "society_id": "<uuid:75>",
                 "year": 2026
               }
             ],
-            "points": 85,
+            "points": 90,
             "societies": [
               {
                 "points": 50,
@@ -1831,8 +1838,8 @@
                 "society_id": "<uuid:72>"
               },
               {
-                "points": 35,
-                "raw": 35,
+                "points": 40,
+                "raw": 40,
                 "society_id": "<uuid:75>"
               }
             ]
@@ -1843,7 +1850,7 @@
             "items": [],
             "points": 0
           },
-          "total": 85,
+          "total": 90,
           "work": {
             "points": 0,
             "prs": {
@@ -1854,18 +1861,18 @@
             "ventures": []
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "0.00",
         "momentum_peak": "0.00",
         "percentile": null,
-        "proof": "85.00",
+        "proof": "90.00",
         "ranked": false,
         "tier": null,
         "tier_met": null,
-        "total": "85.00",
-        "user_id": "<uuid:78>"
+        "total": "90.00",
+        "user_id": "<uuid:79>"
       },
       {
         "adjustments": "0.00",
@@ -1925,38 +1932,38 @@
           "record": {
             "items": [
               {
-                "id": "<uuid:79>",
+                "id": "<uuid:80>",
                 "kind": "office_bearer",
                 "points": 35,
                 "society_id": "<uuid:72>",
                 "year": 2025
               },
               {
-                "id": "<uuid:80>",
+                "id": "<uuid:81>",
                 "kind": "office_bearer",
                 "points": 25,
                 "society_id": "<uuid:72>",
                 "year": 2026
               },
               {
-                "id": "<uuid:81>",
+                "id": "<uuid:82>",
                 "kind": "office_bearer",
                 "points": 35,
                 "society_id": "<uuid:75>",
                 "year": 2025
               },
               {
-                "id": "<uuid:82>",
+                "id": "<uuid:83>",
                 "kind": "result",
                 "points": 30,
                 "society_id": "<uuid:75>",
                 "year": 2026
               },
               {
-                "id": "<uuid:83>",
+                "id": "<uuid:84>",
                 "kind": "result",
                 "points": 10,
-                "society_id": "<uuid:84>",
+                "society_id": "<uuid:85>",
                 "year": 2026
               }
             ],
@@ -1975,7 +1982,7 @@
               {
                 "points": 10,
                 "raw": 10,
-                "society_id": "<uuid:84>"
+                "society_id": "<uuid:85>"
               }
             ]
           },
@@ -1996,7 +2003,7 @@
             "ventures": []
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "0.00",
@@ -2007,7 +2014,7 @@
         "tier": null,
         "tier_met": null,
         "total": "100.00",
-        "user_id": "<uuid:85>"
+        "user_id": "<uuid:86>"
       },
       {
         "adjustments": "0.00",
@@ -2063,19 +2070,45 @@
             "points": 0,
             "raw": 0
           },
-          "proof": 6,
+          "proof": 21,
           "record": {
             "items": [
               {
-                "id": "<uuid:86>",
+                "id": "<uuid:87>",
+                "kind": "attended",
+                "points": 5,
+                "society_id": "<uuid:72>",
+                "year": 2026
+              },
+              {
+                "id": "<uuid:88>",
+                "kind": "attended",
+                "points": 5,
+                "society_id": "<uuid:72>",
+                "year": 2026
+              },
+              {
+                "id": "<uuid:89>",
+                "kind": "completed",
+                "points": 5,
+                "society_id": "<uuid:72>",
+                "year": 2026
+              },
+              {
+                "id": "<uuid:90>",
                 "kind": "volunteer",
                 "points": 6,
                 "society_id": "<uuid:75>",
                 "year": 2026
               }
             ],
-            "points": 6,
+            "points": 21,
             "societies": [
+              {
+                "points": 15,
+                "raw": 15,
+                "society_id": "<uuid:72>"
+              },
               {
                 "points": 6,
                 "raw": 6,
@@ -2089,7 +2122,7 @@
             "items": [],
             "points": 0
           },
-          "total": 6,
+          "total": 21,
           "work": {
             "points": 0,
             "prs": {
@@ -2100,18 +2133,18 @@
             "ventures": []
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "0.00",
         "momentum_peak": "0.00",
         "percentile": null,
-        "proof": "6.00",
+        "proof": "21.00",
         "ranked": false,
         "tier": null,
         "tier_met": null,
-        "total": "6.00",
-        "user_id": "<uuid:87>"
+        "total": "21.00",
+        "user_id": "<uuid:91>"
       },
       {
         "adjustments": "0.00",
@@ -2190,7 +2223,7 @@
             "ventures": []
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "0.00",
@@ -2280,7 +2313,7 @@
             "ventures": []
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "0.00",
@@ -2370,7 +2403,7 @@
             "ventures": []
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "0.00",
@@ -2460,7 +2493,7 @@
             "ventures": []
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "0.00",
@@ -2550,7 +2583,7 @@
             "ventures": []
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "0.00",
@@ -2640,7 +2673,7 @@
             "ventures": []
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "0.00",
@@ -2730,7 +2763,7 @@
             "ventures": []
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "0.00",
@@ -2820,7 +2853,7 @@
             "ventures": []
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "0.00",
@@ -2910,7 +2943,7 @@
             "ventures": []
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "0.00",
@@ -3000,7 +3033,7 @@
             "ventures": []
           }
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "held": false,
         "held_total": null,
         "momentum": "0.00",
@@ -3125,7 +3158,7 @@
         "percentile": null,
         "tier": null,
         "tier_met": null,
-        "total": "85.00",
+        "total": "90.00",
         "user_id": "<uuid:11>"
       },
       {
@@ -3145,7 +3178,7 @@
         "percentile": null,
         "tier": null,
         "tier_met": null,
-        "total": "6.00",
+        "total": "21.00",
         "user_id": "<uuid:13>"
       },
       {
@@ -3262,7 +3295,7 @@
           "total": 514,
           "work": 204.75
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "percentile": 0.714285714285714,
         "ranked": true,
         "tier": "shine",
@@ -3281,7 +3314,7 @@
           "total": 285.25,
           "work": 187.5
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "percentile": 0.428571428571429,
         "ranked": true,
         "tier": "spark",
@@ -3300,7 +3333,7 @@
           "total": 91.93,
           "work": 118.13
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "percentile": 0.142857142857143,
         "ranked": true,
         "tier": "raw",
@@ -3319,7 +3352,7 @@
           "total": 39.38,
           "work": 39.38
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "percentile": null,
         "ranked": false,
         "tier": null,
@@ -3338,7 +3371,7 @@
           "total": 588.36,
           "work": 209.63
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "percentile": 0.857142857142857,
         "ranked": true,
         "tier": "flare",
@@ -3357,7 +3390,7 @@
           "total": 496.42,
           "work": 361.25
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "percentile": 0.571428571428571,
         "ranked": true,
         "tier": "radiant",
@@ -3376,7 +3409,7 @@
           "total": 118,
           "work": 0
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "percentile": 0.285714285714286,
         "ranked": true,
         "tier": "spark",
@@ -3395,7 +3428,7 @@
           "total": 385.5,
           "work": 0
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "percentile": null,
         "ranked": false,
         "tier": null,
@@ -3414,7 +3447,7 @@
           "total": 0,
           "work": 0
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "percentile": 0,
         "ranked": true,
         "tier": "raw",
@@ -3433,7 +3466,7 @@
           "total": 650,
           "work": 0
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "percentile": 1,
         "ranked": true,
         "tier": "spark",
@@ -3447,16 +3480,16 @@
           "credentials": 0,
           "endorsements": 0,
           "momentum": 0,
-          "record": 85,
+          "record": 90,
           "skills": 0,
-          "total": 85,
+          "total": 90,
           "work": 0
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "percentile": null,
         "ranked": false,
         "tier": null,
-        "total": "85.00",
+        "total": "90.00",
         "user_id": "<uuid:11>",
         "week": "2026-12-13"
       },
@@ -3471,7 +3504,7 @@
           "total": 100,
           "work": 0
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "percentile": null,
         "ranked": false,
         "tier": null,
@@ -3485,16 +3518,16 @@
           "credentials": 0,
           "endorsements": 0,
           "momentum": 0,
-          "record": 6,
+          "record": 21,
           "skills": 0,
-          "total": 6,
+          "total": 21,
           "work": 0
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "percentile": null,
         "ranked": false,
         "tier": null,
-        "total": "6.00",
+        "total": "21.00",
         "user_id": "<uuid:13>",
         "week": "2026-12-13"
       },
@@ -3509,7 +3542,7 @@
           "total": 0,
           "work": 0
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "percentile": null,
         "ranked": false,
         "tier": null,
@@ -3528,7 +3561,7 @@
           "total": 0,
           "work": 0
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "percentile": null,
         "ranked": false,
         "tier": null,
@@ -3547,7 +3580,7 @@
           "total": 0,
           "work": 0
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "percentile": null,
         "ranked": false,
         "tier": null,
@@ -3566,7 +3599,7 @@
           "total": 0,
           "work": 0
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "percentile": null,
         "ranked": false,
         "tier": null,
@@ -3585,7 +3618,7 @@
           "total": 0,
           "work": 0
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "percentile": null,
         "ranked": false,
         "tier": null,
@@ -3604,7 +3637,7 @@
           "total": 0,
           "work": 0
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "percentile": null,
         "ranked": false,
         "tier": null,
@@ -3623,7 +3656,7 @@
           "total": 0,
           "work": 0
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "percentile": null,
         "ranked": false,
         "tier": null,
@@ -3642,7 +3675,7 @@
           "total": 0,
           "work": 0
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "percentile": null,
         "ranked": false,
         "tier": null,
@@ -3661,7 +3694,7 @@
           "total": 0,
           "work": 0
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "percentile": null,
         "ranked": false,
         "tier": null,
@@ -3680,7 +3713,7 @@
           "total": 0,
           "work": 0
         },
-        "formula_version": 2,
+        "formula_version": 3,
         "percentile": null,
         "ranked": false,
         "tier": null,

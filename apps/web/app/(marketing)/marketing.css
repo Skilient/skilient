@@ -46,6 +46,9 @@ html:has(.neu)::-webkit-scrollbar {
   z-index: -1;
   pointer-events: none;
   background-image: var(--weave);
+  background-position: 0 0;
+  background-size: 24px 24px;
+  background-repeat: repeat;
   -webkit-mask-image: linear-gradient(
     90deg,
     #000 0,
@@ -72,17 +75,88 @@ html:has(.neu)::-webkit-scrollbar {
 .neu-ink .neu-weave {
   background-image: var(--weave-on-ink);
 }
-/* The hero's one orange gradient, with the weave fading out around the phone. */
+.dark .neu-ink .neu-weave {
+  background-image: var(--weave);
+}
+/* The hero's energetic crimson-red and electric-blue radial glow, with the weave fading out around the orbit. */
 .hero-backdrop {
   background-image:
-    radial-gradient(circle at 22% 58%, color-mix(in srgb, var(--signal) 34%, transparent), color-mix(in srgb, var(--signal-tint) 14%, transparent) 32%, transparent 52%),
+    radial-gradient(circle at 22% 58%, color-mix(in srgb, var(--signal) 34%, transparent), transparent 48%),
+    radial-gradient(circle at 76% 38%, color-mix(in srgb, var(--synergy) 30%, transparent), transparent 52%),
     var(--weave);
   background-size:
     100% 100%,
+    100% 100%,
     24px 24px;
-  background-repeat: no-repeat, repeat;
-  -webkit-mask-image: radial-gradient(ellipse 70% 65% at 50% 50%, #000 45%, transparent 80%);
-  mask-image: radial-gradient(ellipse 70% 65% at 50% 50%, #000 45%, transparent 80%);
+  background-repeat: no-repeat, no-repeat, repeat;
+  -webkit-mask-image: radial-gradient(ellipse 72% 68% at 50% 50%, #000 45%, transparent 82%);
+  mask-image: radial-gradient(ellipse 72% 68% at 50% 50%, #000 45%, transparent 82%);
+}
+/* Continuous 1x charpayi weave behind the landing hero (#join + orbit), tile-aligned with .neu::before and masked to its exact center cutout. */
+.hero-weave-backdrop {
+  position: absolute;
+  inset: -5rem calc(50% - 50vw) 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: var(--weave);
+  background-attachment: fixed;
+  background-position: 0 0;
+  background-size: 24px 24px;
+  background-repeat: repeat;
+  -webkit-mask-image:
+    linear-gradient(
+      90deg,
+      transparent 0,
+      transparent calc(50% - 680px),
+      #000 calc(50% - 600px),
+      #000 calc(50% + 600px),
+      transparent calc(50% + 680px),
+      transparent 100%
+    ),
+    linear-gradient(180deg, #000 0%, #000 74%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(
+      90deg,
+      transparent 0,
+      transparent calc(50% - 680px),
+      #000 calc(50% - 600px),
+      #000 calc(50% + 600px),
+      transparent calc(50% + 680px),
+      transparent 100%
+    ),
+    linear-gradient(180deg, #000 0%, #000 74%, transparent 100%);
+  mask-composite: intersect;
+}
+/* Avoid doubling or misaligning the 24px weave when the landing hero renders its own continuous weave backdrop. */
+.hero-home .hero-backdrop {
+  background-image:
+    radial-gradient(circle at 22% 58%, color-mix(in srgb, var(--signal) 28%, transparent), transparent 48%),
+    radial-gradient(circle at 76% 38%, color-mix(in srgb, var(--synergy) 28%, transparent), transparent 52%);
+  background-size:
+    100% 100%,
+    100% 100%;
+  background-repeat: no-repeat, no-repeat;
+}
+/* Landing #join: genuinely translucent Liquid Glass card over the charpayi weave, so the weave reads through while copy stays WCAG AA crisp. */
+#join.hero-join {
+  position: relative;
+  z-index: 1;
+  border-radius: var(--r-card);
+  background: rgb(255 255 255 / 0.3);
+  -webkit-backdrop-filter: blur(2.5px) saturate(135%);
+  backdrop-filter: blur(2.5px) saturate(135%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), var(--glass-specular);
+}
+.dark #join.hero-join {
+  background: rgb(14 17 28 / 0.24);
+  -webkit-backdrop-filter: blur(2.5px) saturate(135%);
+  backdrop-filter: blur(2.5px) saturate(135%);
+}
+/* Keep the two-line desktop hero measure inside #join's card padding at 1280px. */
+#join.hero-join .text-hero {
+  font-size: clamp(2.125rem, 1.05rem + 2.35vw, 2.55rem);
 }
 /* Focus: a 2 px synergy ring, offset 2 px, never the error colour. */
 .neu :focus-visible {
@@ -90,22 +164,32 @@ html:has(.neu)::-webkit-scrollbar {
   outline-offset: 2px;
 }
 
-/* The shared ui Button's primary variant (forms on the marketing pages) gets the same object. */
-.neu button.bg-primary {
+/* The shared ui Button's primary variant (forms on the marketing pages) uses solid electric blue with hover glow. */
+.neu :is(button, a).bg-primary:not(:disabled):not([aria-disabled="true"]) {
   border-radius: 999px;
-  background: var(--signal);
+  background: var(--accent-fill);
   color: var(--text-on-primary);
-  box-shadow: var(--raised-signal);
+  box-shadow:
+    var(--accent-glow),
+    inset 0 1px 0 rgb(255 255 255 / 0.25);
   transition:
-    box-shadow 140ms ease-out,
-    background-color 140ms ease-out;
+    background-color 160ms ease-out,
+    box-shadow 160ms ease-out,
+    transform 160ms ease-out,
+    filter 160ms ease-out;
 }
-.neu button.bg-primary:hover {
-  background: var(--interactive-primary-hover);
+.neu :is(button, a).bg-primary:not(:disabled):not([aria-disabled="true"]):hover {
+  background: var(--accent-hover, var(--accent-fill));
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow:
+    var(--accent-glow),
+    0 6px 26px color-mix(in srgb, var(--accent-fill) 42%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 0.32);
 }
-.neu button.bg-primary:active {
-  background: var(--signal-pressed);
-  box-shadow: var(--pressed-signal);
+.neu :is(button, a).bg-primary:not(:disabled):not([aria-disabled="true"]):active {
+  filter: brightness(0.96);
+  transform: scale(0.985);
 }
 /* The shared ui Button's secondary and ghost variants, inside the marketing scope. */
 .neu button.border-border-default {
@@ -252,31 +336,80 @@ html:has(.neu)::-webkit-scrollbar {
 .cta-arrow {
   transition: transform 120ms var(--motion-ease-standard);
 }
-a:hover > .cta-arrow,
+a:hover .cta-arrow,
 .org-row:hover .cta-arrow {
   transform: translateX(4px);
 }
-.org-row:hover > span:nth-child(2) {
+.org-row:hover .org-row-label {
   text-decoration: underline;
   text-underline-offset: 6px;
   text-decoration-thickness: 2px;
 }
 
 /* ------------------------------------------------------------------------- */
-/* FAQ: 250 ms height, CSS only (instant under reduced motion)               */
+/* FAQ: Liquid Glass interactive cards, native details/summary (always openable) */
 /* ------------------------------------------------------------------------- */
 .faq-item {
-  interpolate-size: allow-keywords;
-}
-.faq-item::details-content {
-  height: 0;
-  overflow: clip;
+  border-radius: var(--r-tile);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), var(--glass-specular);
   transition:
-    height 250ms var(--motion-ease-standard),
-    content-visibility 250ms allow-discrete;
+    border-color 160ms var(--motion-ease-standard),
+    background 160ms var(--motion-ease-standard),
+    transform 160ms var(--motion-ease-standard),
+    box-shadow 160ms var(--motion-ease-standard);
 }
-.faq-item[open]::details-content {
-  height: auto;
+.faq-item:hover {
+  transform: translateY(-2px);
+  border-color: var(--glass-border-hover);
+  background: var(--glass-bg-elevated);
+}
+.faq-item[open] {
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
+  box-shadow: var(--glass-shadow), var(--glass-specular);
+}
+.faq-item[open]:hover {
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
+}
+.faq-badge {
+  border: 1px solid var(--selected-border);
+  background: var(--selected-bg);
+  color: var(--signal-ink);
+  transition:
+    background 160ms var(--motion-ease-standard),
+    border-color 160ms var(--motion-ease-standard),
+    color 160ms var(--motion-ease-standard);
+}
+.faq-item[open] .faq-badge {
+  background: var(--selected-solid);
+  border-color: var(--selected-border);
+  color: var(--selected-text);
+}
+.faq-caret-btn {
+  background: var(--unselected-bg);
+  border: 1px solid var(--glass-border);
+  color: var(--unselected-text);
+  transition:
+    background 160ms var(--motion-ease-standard),
+    border-color 160ms var(--motion-ease-standard),
+    color 160ms var(--motion-ease-standard),
+    box-shadow 160ms var(--motion-ease-standard);
+}
+.faq-item:hover .faq-caret-btn {
+  border-color: var(--selected-border);
+  color: var(--text-primary);
+  box-shadow: var(--accent-glow);
+}
+.faq-item[open] .faq-caret-btn {
+  background: var(--selected-solid);
+  border-color: var(--selected-border);
+  color: var(--selected-text);
+  box-shadow: var(--accent-glow);
 }
 .faq-caret {
   transition: transform 200ms var(--motion-ease-standard);
@@ -284,9 +417,19 @@ a:hover > .cta-arrow,
 .faq-item[open] .faq-caret {
   transform: rotate(180deg);
 }
+@media (prefers-reduced-transparency: reduce) {
+  .faq-item,
+  #join.hero-join,
+  .dark #join.hero-join {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--surface-hi);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .faq-item::details-content,
   .faq-caret,
+  .faq-caret-btn,
+  .faq-badge,
   .cta-arrow,
   .neu-btn,
   .neu-btn-2,
@@ -294,16 +437,5 @@ a:hover > .cta-arrow,
   .faq-item {
     transition: none;
   }
-}
-
-/* FAQ items are raised tiles; an open one is pressed in. */
-.faq-item {
-  border-radius: var(--r-tile);
-  background: var(--surface);
-  box-shadow: var(--raised-s);
-  transition: box-shadow 140ms ease-out;
-}
-.faq-item[open] {
-  box-shadow: var(--pressed);
 }
 

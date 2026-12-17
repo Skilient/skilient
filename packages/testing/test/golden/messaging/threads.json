@@ -116,7 +116,7 @@
     },
     "not_friends": {
       "code": "42501",
-      "message": "you can message friends, or the people on an application or skill swap you share",
+      "message": "this person only accepts messages from friends or their university",
       "ok": false
     },
     "other_side_same_thread": {

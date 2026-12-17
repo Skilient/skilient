@@ -31,6 +31,10 @@ Status values: **ticked** (evidence exists), **partial** (part ticked, the rest 
 
 - Q4 (pending Ahmed): Azure's SPF check wants skilient.com's SPF to end in `-all`; it ends in `~all` (Zoho's). Hardening it affects every sender of skilient.com mail, including production's Brevo until the cutover. Recommendation: switch to `-all` after the cutover, when Brevo is off, or now if Brevo's sends are DKIM-aligned (they pass DMARC without our SPF). Until SPF verifies, the domain isn't linked to `skilient-comms` and no Azure email can go out.
 
+## December rework, part 3.2 (2026-12-14): guest emails
+
+Email kind `guest_event` (migration `0005`): status, reminders, host messages, changes and cancellation for guests, built from `event.*` by `guestEmails` and sent with names and addresses read through community's `GuestContacts` at send time. Emails off skips reminders, messages and changes. Covered in `test/journeys/email.journey.test.ts`.
+
 ## Left for later workstreams
 
 - W10 trust: publish `config.changed` (notify starts the formula notice from it) and call `QueueOpsAlert` from the watchdog with `alerts.recipients`; email delivery signals (`record_brevo_email_signal`, now from Azure); the account and moderation notices (content_removed, moderation_warning, account_restricted, restriction_lifted, appeal_decided, account_viewed, mfa_reset, deletion_requested and cancelled, content_hidden_by_university, content_restored, feedback_update) from trust's and identity's events.

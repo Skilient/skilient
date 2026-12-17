@@ -70,7 +70,7 @@ export default async function OpsUniversityPage({ params, searchParams }: PagePr
                 href={(t.id === "overview" ? `/ops/universities/${id}` : `/ops/universities/${id}?tab=${t.id}`) as Route}
                 aria-current={tab === t.id ? "page" : undefined}
                 className={cn(
-                  "inline-flex h-11 items-center border-b-2 px-3 text-body font-semibold whitespace-nowrap",
+                  "inline-flex h-[44px] items-center border-b-2 px-3 text-body font-semibold whitespace-nowrap",
                   tab === t.id ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary",
                 )}
               >
@@ -123,8 +123,8 @@ export default async function OpsUniversityPage({ params, searchParams }: PagePr
             </h2>
             <p className="text-body-sm text-text-secondary">
               {isLive
-                ? `Open since ${dayLabel(liveAt!)}: students and faculty can sign up.`
-                : "Closed: students and faculty see \u201cRequest it\u201d on the landing page. University officials can still sign up and claim the portal."}{" "}
+                ? `Open since ${dayLabel(liveAt!)}: students can sign up.`
+                : "Closed: students see \u201cRequest it\u201d on the landing page. University officials can still sign up and claim the portal."}{" "}
               Opening it emails everyone who asked for this university.
             </p>
             <RpcForm
@@ -160,7 +160,7 @@ export default async function OpsUniversityPage({ params, searchParams }: PagePr
                     options: [
                       { value: "both", label: "Students and staff" },
                       { value: "student", label: "Students" },
-                      { value: "faculty", label: "Faculty and staff" },
+                      { value: "faculty", label: "University staff" },
                     ],
                   },
                   { name: "reason", label: "Reason", type: "text", required: true },

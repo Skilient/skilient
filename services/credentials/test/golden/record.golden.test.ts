@@ -19,11 +19,11 @@ const task = (tx: Tx, line: string) =>
   tx<{ d: string }[]>`select current_date::text as d`.then(([d]) =>
     issueEntry(tx, {
       userId: F.SAMI,
-      draft: { kind: "proof_task", title: F.TASK_TITLE, evidence: { line }, occurredOn: d!.d },
+      draft: { kind: "venture_completed", title: F.TASK_TITLE, evidence: { line }, occurredOn: d!.d },
       issuerType: "skilient",
       issuerId: null,
       issuerName: "Skilient",
-      source: "task",
+      source: "venture",
       sourceId: F.ATTEMPT,
       issuedBy: null,
     }),

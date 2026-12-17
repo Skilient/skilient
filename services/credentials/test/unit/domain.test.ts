@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eligible, joinNames, sectionsValid, summary, topPercent } from "../../src/domain/cv";
+import { eligible, joinNames, sectionsValid, shareLinkAllowance, summary, topPercent, validateShareLinkRequest, visibleCvTier } from "../../src/domain/cv";
 import * as R from "../../src/domain/record";
 
 describe("the CV's rules", () => {
@@ -37,6 +37,53 @@ describe("the CV's rules", () => {
     );
     expect(summary({ ...base, projects: 1, completed: 1 })).toContain("across 1 completed team project.");
   });
+
+  it("UX-026: hides tier below Spark (raw / unranked) on CV standing and summary", () => {
+    expect(visibleCvTier(null)).toBeNull();
+    expect(visibleCvTier(undefined)).toBeNull();
+    expect(visibleCvTier("raw")).toBeNull();
+    expect(visibleCvTier("Raw")).toBeNull();
+    for (const t of ["spark", "flare", "shine", "radiant", "luminary"]) {
+      expect(visibleCvTier(t)).toBe(t);
+    }
+    const rawSummary = summary({
+      department: "Computer Science",
+      university: "NUST",
+      year: 2027,
+      topSkills: ["TypeScript"],
+      projects: 1,
+      completed: 0,
+      pullRequests: 0,
+      tier: "raw",
+      top: null,
+    });
+    expect(rawSummary).not.toContain("Raw tier");
+    expect(rawSummary).toBe("Computer Science student at NUST, class of 2027, with verified work in TypeScript across 1 team project.");
+  });
+
+  it("UX-005: allows 1 active expiring share link at Raw tier and up to 10 (including no-expiry) at Spark+", () => {
+    expect(shareLinkAllowance(false)).toEqual({ maxActive: 1, allowNoExpiry: false });
+    expect(shareLinkAllowance(true)).toEqual({ maxActive: 10, allowNoExpiry: true });
+
+    const base = { eligible: true, validHash: true };
+    // Raw: 1 active expiring link allowed
+    expect(validateShareLinkRequest({ ...base, spark: false, days: 7, activeCount: 0 })).toBeNull();
+    expect(validateShareLinkRequest({ ...base, spark: false, days: 30, activeCount: 0 })).toBeNull();
+    expect(validateShareLinkRequest({ ...base, spark: false, days: 90, activeCount: 0 })).toBeNull();
+    // Raw: no-expiry refused
+    expect(validateShareLinkRequest({ ...base, spark: false, days: null, activeCount: 0 })).toBe("share_spark");
+    // Raw: 2nd active link refused
+    expect(validateShareLinkRequest({ ...base, spark: false, days: 30, activeCount: 1 })).toBe("share_spark");
+    // Ineligible refused regardless of tier
+    expect(validateShareLinkRequest({ ...base, eligible: false, spark: false, days: 30, activeCount: 0 })).toBe("cv_students_only");
+    // Bad days or hash refused
+    expect(validateShareLinkRequest({ ...base, spark: false, days: 14, activeCount: 0 })).toBe("invalid_share_link");
+    expect(validateShareLinkRequest({ ...base, validHash: false, spark: true, days: 30, activeCount: 0 })).toBe("invalid_share_link");
+    // Spark+: up to 10 links including no-expiry
+    expect(validateShareLinkRequest({ ...base, spark: true, days: null, activeCount: 0 })).toBeNull();
+    expect(validateShareLinkRequest({ ...base, spark: true, days: 30, activeCount: 9 })).toBeNull();
+    expect(validateShareLinkRequest({ ...base, spark: true, days: 30, activeCount: 10 })).toBe("cv_links_max");
+  });
 });
 
 describe("the Record's wording", () => {
@@ -56,9 +103,6 @@ describe("the Record's wording", () => {
     expect(R.volunteer("T", 210, "2026-11-01").evidence).toEqual({ line: "3.5 h · T", minutes: 210 });
     expect(R.volunteer("T", 180, "2026-11-01").evidence["line"]).toBe("3 h · T");
     expect(R.officeBearer("President", "president", "2025-09-01", "2026-08-31").evidence["line"]).toBe("President · Sep 2025 – Aug 2026");
-    expect(R.taught("android", "Android", "Nida", 2, 90, "2026-11-01")).toMatchObject({ title: "Taught Android to Nida", evidence: { line: "2 sessions · 1.5 h" } });
-    expect(R.swapHoursLabel(60)).toBe("1 h");
-    expect(R.swapHoursLabel(100)).toBe("1.7 h");
     expect(R.decimal(2.25, 1)).toBe("2.3");
   });
 

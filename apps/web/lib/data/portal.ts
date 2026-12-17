@@ -29,7 +29,7 @@ const orNull = (e: unknown) => {
   return null;
 };
 
-export const getTourState = cache(async (tour: "student" | "faculty" | "recruiter" | "uni_admin"): Promise<TourState> => {
+export const getTourState = cache(async (tour: "student" | "recruiter" | "uni_admin"): Promise<TourState> => {
   const t = (await learnState(tour).catch(orNull))?.tour;
   return { started: t?.started === true, step: t?.step ?? 0, completed: t?.completed === true, skipped: t?.skipped === true };
 });
@@ -77,6 +77,12 @@ export interface ProgressCard {
 }
 
 const NO_TODO: TodoCounts = { total: 0, requests: 0, applications: 0, invites: 0, confirm: 0, endorse: 0 };
+
+export const getNextBestAction = cache(async (): Promise<NextAction | null> => {
+  const a = await (await people()).nextBestAction({}).catch(orNull);
+  if (!a || !a.title) return null;
+  return { key: a.key, title: a.title, body: a.body, href: a.href };
+});
 
 export const getProgressCard = cache(async (userId: string): Promise<ProgressCard> => {
   void userId;

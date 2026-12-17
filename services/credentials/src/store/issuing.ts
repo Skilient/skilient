@@ -5,8 +5,8 @@ import { officersOf, publish, recordLimit, type Tx } from "./db";
 
 /**
  * Issuing Record entries: `issue_record_entry` and the events that replace the stack's triggers and callers
- * (event close-out, confirmed office-bearer terms, venture completions, proof tasks, swaps). What an event can't
- * carry (titles, labels, walk-ins' addresses, society names, the learner's name) is read once per batch by the
+ * (event close-out, confirmed office-bearer terms, venture completions). What an event can't carry (titles,
+ * labels, walk-ins' addresses, society names) is read once per batch by the
  * consumer's `prepare` (`IssuingFacts`). Pending entries get a record-sign job in the same transaction; awaiting
  * ones tell the society's other officers (record.awaiting, for notify).
  */
@@ -20,8 +20,6 @@ export interface IssuingFacts {
   /** Address → the confirmed account holding it (identity's ResolveEmails). */
   accounts: Map<string, string | null>;
   ventures: Map<string, string>;
-  /** User id → full name (people's ProfileCards), for the Taught entry's learner. */
-  names: Map<string, string>;
 }
 
 export const emptyFacts = (): IssuingFacts => ({
@@ -32,17 +30,16 @@ export const emptyFacts = (): IssuingFacts => ({
   societies: new Map(),
   accounts: new Map(),
   ventures: new Map(),
-  names: new Map(),
 });
 
 export interface Issue {
   userId: string | null;
   emailHash?: string | null;
   draft: R.Draft;
-  issuerType: "society" | "skilient";
+  issuerType: "society" | "org" | "skilient";
   issuerId: string | null;
   issuerName: string;
-  source: "event" | "session" | "term" | "venture" | "swap" | "task";
+  source: "event" | "session" | "term" | "venture";
   sourceId: string;
   issuedBy: string | null;
   self?: boolean;
@@ -103,8 +100,10 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const S = {
   closed: z.object({
     event_id: id,
-    society_id: id,
-    society_verified: z.boolean(),
+    society_id: nid,
+    org_id: nid,
+    society_verified: z.boolean().optional().default(false),
+    org_verified: z.boolean().optional().default(false),
     issued_by: nid,
     ends_on: date,
     sessions: z.number().int(),
@@ -134,27 +133,32 @@ export const S = {
       members: z.array(z.object({ user_id: id, github_days: z.number().int(), verified_entries: z.number().int() })).max(500),
     }),
   }),
-  task: z.object({ user_id: id, attempt_id: id, skill_id: z.string().max(80), skill_label: z.string().max(120), task_title: z.string().max(200), verified_by: z.string().max(20) }),
-  swap: z.object({
-    swap_id: id,
-    teacher_id: id,
-    learner_id: id,
-    skill_id: z.string().max(80),
-    skill_label: z.string().max(120).optional(),
-    sessions: z.number().int(),
-    minutes: z.number().int(),
-    last_session_on: date.nullable(),
-  }),
 };
 
-/** `issue_event_record` from event.closed: attended, completed, results, volunteer hours and walk-ins. */
+/** `issue_event_record` from event.closed: attended, completed, results, volunteer hours and walk-ins (verified societies and verified organisations). */
 export async function eventClosed(tx: Tx, p: z.infer<typeof S.closed>, f: IssuingFacts): Promise<number> {
-  const society = f.societies.get(p.society_id);
-  if (!p.society_verified || !society) return 0;
+  let issuerType: "society" | "org";
+  let issuerId: string;
+  let issuerName: string;
+  if (p.society_id) {
+    const society = f.societies.get(p.society_id);
+    if (!p.society_verified || !society) return 0;
+    issuerType = "society";
+    issuerId = p.society_id;
+    issuerName = society.name;
+  } else if (p.org_id && p.org_verified) {
+    const [org] = await tx<{ name: string; status: string }[]>`select name, status from credentials.organizations where org_id = ${p.org_id}`;
+    if (!org || org.status !== "verified") return 0;
+    issuerType = "org";
+    issuerId = p.org_id;
+    issuerName = org.name;
+  } else {
+    return 0;
+  }
   const title = f.events.get(p.event_id)?.title;
   if (!title) return 0;
   const by = p.issued_by ?? null;
-  const base = { issuerType: "society" as const, issuerId: p.society_id, issuerName: society.name, source: "event" as const, sourceId: p.event_id, issuedBy: by };
+  const base = { issuerType, issuerId, issuerName, source: "event" as const, sourceId: p.event_id, issuedBy: by };
   let n = 0;
   const count = (x: string | null) => (n += x ? 1 : 0);
   for (const a of p.attended) count(await issueEntry(tx, { ...base, userId: a.user_id, draft: R.attended(title, a.first_at, p.ends_on), self: a.user_id === by || a.self_added }));
@@ -217,28 +221,16 @@ export async function ventureCompleted(tx: Tx, p: z.infer<typeof S.venture>, f: 
   return n;
 }
 
-/** complete_task's entry from task.completed. */
-export const taskCompleted = (tx: Tx, p: z.infer<typeof S.task>, at: string) =>
-  issueEntry(tx, { ...skilient, userId: p.user_id, draft: R.proofTask(p.task_title, p.skill_id, p.skill_label, p.verified_by, at), source: "task", sourceId: p.attempt_id });
-
-/** close_swap's Taught entry from swap.closed, when a session was confirmed. */
-export async function swapClosed(tx: Tx, p: z.infer<typeof S.swap>, f: IssuingFacts): Promise<string | null> {
-  if (p.sessions <= 0 || !p.last_session_on) return null;
-  const learner = f.names.get(p.learner_id)?.split(" ")[0] || null;
-  const draft = R.taught(p.skill_id, p.skill_label ?? p.skill_id, learner, p.sessions, p.minutes, p.last_session_on);
-  return issueEntry(tx, { ...skilient, userId: p.teacher_id, draft, source: "swap", sourceId: p.swap_id });
-}
-
 /** What one batch of issuing events needs from other services (the consumer's prepare reads it). */
 export function wantedFacts(events: readonly Pick<LoggedEvent, "type" | "payload">[]) {
-  const w = { eventIds: new Set<string>(), termIds: new Set<string>(), attendeeIds: new Set<string>(), societyIds: new Set<string>(), ventureIds: new Set<string>(), learnerIds: new Set<string>() };
+  const w = { eventIds: new Set<string>(), termIds: new Set<string>(), attendeeIds: new Set<string>(), societyIds: new Set<string>(), ventureIds: new Set<string>() };
   for (const e of events) {
     const p = e.payload as Record<string, unknown>;
     if (e.type === "event.closed") {
       const r = S.closed.safeParse(p);
       if (!r.success) continue;
       w.eventIds.add(r.data.event_id);
-      w.societyIds.add(r.data.society_id);
+      if (r.data.society_id) w.societyIds.add(r.data.society_id);
       for (const x of r.data.walk_ins) w.attendeeIds.add(x.attendee_id);
     } else if (e.type === "society.term_changed") {
       const r = S.term.safeParse(p);
@@ -248,9 +240,6 @@ export function wantedFacts(events: readonly Pick<LoggedEvent, "type" | "payload
     } else if (e.type === "venture.completed") {
       const r = S.venture.safeParse(p);
       if (r.success) w.ventureIds.add(r.data.venture_id);
-    } else if (e.type === "swap.closed") {
-      const r = S.swap.safeParse(p);
-      if (r.success && r.data.sessions > 0) w.learnerIds.add(r.data.learner_id);
     }
   }
   return w;

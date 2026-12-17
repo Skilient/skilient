@@ -1,13 +1,15 @@
 import type { Metadata, Route } from "next";
 import Link from "next/link";
+import { ClaimAnotherEmail } from "@/components/record/claim-another-email";
 import { ClaimCard } from "@/components/record/claim-card";
 import { EntryActions } from "@/components/record/entry-actions";
 import { RecordShare } from "@/components/record/record-share";
+import { SigningRefresher } from "@/components/record/signing-refresher";
 import { buttonClass, EmptyState, RecordEntry, StatTile } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { siteUrl } from "@/lib/cv/site";
 import { getMyRecord, groupByYear, type RecordEntry as Entry } from "@/lib/data/record";
-import { KIND_LABELS, revokeCategoryLabel } from "@/lib/record/constants";
+import { KIND_LABELS, recordEntryTitle, revokeCategoryLabel } from "@/lib/record/constants";
 import type { RecordKind } from "@/lib/record/types";
 import { formatCode } from "@/lib/cv/signing/sign.ts";
 
@@ -37,15 +39,21 @@ export default async function MyRecordPage({ searchParams }: PageProps<"/me/reco
   const kinds = [...new Set(r.entries.map((e) => e.kind))];
 
   return (
-    <main className="mx-auto flex w-full max-w-page flex-col gap-6 px-[var(--page-gutter)] py-6" data-testid="my-record">
+    <main className="mx-auto flex w-full max-w-page min-w-0 flex-col gap-6 px-[var(--page-gutter)] py-6" data-testid="my-record">
       <div className="flex flex-col gap-1">
         <h1 className="font-serif text-h1">Your Record</h1>
         <p className="max-w-prose text-body text-text-secondary">
-          Every event, office, result and hour a verified society or Skilient signed for you. Anyone can check an entry by its code at /verify.
+          Verified societies and Skilient sign your events, offices and results here. Sealed entries are
+          cryptographically signed and checkable at /verify.
+        </p>
+        <p className="max-w-prose text-caption text-text-secondary" data-testid="record-terms-note">
+          Sealed: cryptographically signed on your Record.
         </p>
       </div>
 
       <ClaimCard waiting={r.waiting} />
+      <ClaimAnotherEmail />
+      <SigningRefresher active={r.entries.some((e) => e.status === "pending")} />
 
       {r.entries.length === 0 ? (
         <EmptyState
@@ -79,7 +87,10 @@ export default async function MyRecordPage({ searchParams }: PageProps<"/me/reco
                   key={f.href}
                   href={f.href as Route}
                   aria-current={f.active ? "page" : undefined}
-                  className={cn(buttonClass(f.active ? "primary" : "secondary", "sm"))}
+                  className={cn(
+                    "inline-flex min-h-10 items-center rounded-full px-4 py-1.5 text-body-sm font-semibold whitespace-nowrap transition-shadow duration-[140ms] ease-out",
+                    f.active ? "bg-bg-surface text-text-primary shadow-[var(--pressed-s)]" : "text-text-secondary shadow-[var(--raised-s)] hover:text-text-primary",
+                  )}
                 >
                   {f.label}
                 </Link>
@@ -97,7 +108,7 @@ export default async function MyRecordPage({ searchParams }: PageProps<"/me/reco
                     <RecordEntry
                       key={e.id}
                       issuer={e.issuerName}
-                      title={`${KIND_LABELS[e.kind]}: ${e.title}`}
+                      title={recordEntryTitle(e.kind, e.title)}
                       date={e.dateLabel}
                       status={rowStatus(e)}
                       code={e.code ? formatCode(e.code) : undefined}
@@ -133,7 +144,7 @@ export default async function MyRecordPage({ searchParams }: PageProps<"/me/reco
                   <RecordEntry
                     key={e.id}
                     issuer={e.issuerName}
-                    title={`${KIND_LABELS[e.kind]}: ${e.title}`}
+                    title={recordEntryTitle(e.kind, e.title)}
                     date={e.dateLabel}
                     status="superseded"
                     code={e.code ? formatCode(e.code) : undefined}

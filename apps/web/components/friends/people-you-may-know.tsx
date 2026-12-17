@@ -3,10 +3,12 @@
 import { X } from "@phosphor-icons/react";
 import type { Route } from "next";
 import Link from "next/link";
-import { useState, useTransition } from "react";
-import { AddFriendButton } from "@/components/explore/add-friend-button";
-import { Avatar } from "@/components/ui";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AddFriendButton } from "@/components/friends/add-friend-button";
+import { Avatar, useOptionalToast } from "@/components/ui";
 import { dismissSuggestion } from "@/lib/actions/community";
+import { safeAction } from "@/lib/actions/safe-call";
 
 export interface SuggestionView {
   username: string;
@@ -16,14 +18,74 @@ export interface SuggestionView {
   reason: string;
 }
 
+const EMPTY_USERNAMES: readonly string[] = [];
+
 /**
  * People you may know (PRD 5.34, screen spec 3.14): cards with the reason they're suggested, Add friend
  * and Dismiss. A dismissed person never comes back. Empty: one line, nothing else.
  */
-export function PeopleYouMayKnow({ initial, headingLevel = 2 }: { initial: SuggestionView[]; headingLevel?: 2 | 3 }) {
-  const [people, setPeople] = useState(initial);
+export function PeopleYouMayKnow({
+  initial,
+  pendingUsernames = EMPTY_USERNAMES,
+  headingLevel = 2,
+}: {
+  initial: SuggestionView[];
+  /** Usernames with a pending friend request in either direction, excluded from suggestions (UX-032). */
+  pendingUsernames?: readonly string[];
+  headingLevel?: 2 | 3;
+}) {
+  const router = useRouter();
+  const pendingKey = pendingUsernames.map((u) => u.toLowerCase()).sort().join("\u0000");
+  const pendingSet = useMemo(() => new Set(pendingKey ? pendingKey.split("\u0000") : []), [pendingKey]);
+  const [dismissed, setDismissed] = useState<readonly string[]>([]);
+  const people = useMemo(
+    () => initial.filter((p) => !pendingSet.has(p.username.toLowerCase()) && !dismissed.includes(p.username)),
+    [initial, pendingSet, dismissed],
+  );
   const [error, setError] = useState<string | null>(null);
-  const [, startTransition] = useTransition();
+  const toast = useOptionalToast();
+  const pendingTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+
+  useEffect(() => {
+    const timers = pendingTimers.current;
+    return () => {
+      for (const [username, timer] of timers.entries()) {
+        clearTimeout(timer);
+        void safeAction(() => dismissSuggestion({ username }));
+      }
+      timers.clear();
+    };
+  }, []);
+
+  const dismiss = (person: SuggestionView) => {
+    setError(null);
+    setDismissed((list) => (list.includes(person.username) ? list : [...list, person.username]));
+    const timer = setTimeout(async () => {
+      pendingTimers.current.delete(person.username);
+      const r = await safeAction(() => dismissSuggestion({ username: person.username }));
+      if (!r.ok) {
+        setError(r.message);
+        setDismissed((list) => list.filter((u) => u !== person.username));
+      }
+    }, 5000);
+    pendingTimers.current.set(person.username, timer);
+    toast({
+      title: `Dismissed ${person.name}`,
+      tone: "info",
+      duration: 5000,
+      undo: {
+        label: "Undo",
+        onUndo: () => {
+          const active = pendingTimers.current.get(person.username);
+          if (active) {
+            clearTimeout(active);
+            pendingTimers.current.delete(person.username);
+          }
+          setDismissed((list) => list.filter((u) => u !== person.username));
+        },
+      },
+    });
+  };
   const Heading = headingLevel === 2 ? "h2" : "h3";
   return (
     <section aria-labelledby="pymk-h" className="flex flex-col gap-3" data-testid="pymk">
@@ -48,22 +110,15 @@ export function PeopleYouMayKnow({ initial, headingLevel = 2 }: { initial: Sugge
                   {p.reason}
                 </p>
                 <div className="mt-1">
-                  <AddFriendButton username={p.username} name={p.name} />
+                  <AddFriendButton username={p.username} fullName={p.name} onSent={() => router.refresh()} />
                 </div>
               </div>
               <button
                 type="button"
-                className="neu-icon-btn size-11 shrink-0 text-text-secondary hover:text-text-primary"
+                className="neu-icon-btn size-[44px] shrink-0 text-text-secondary hover:text-text-primary"
                 aria-label={`Dismiss ${p.name}`}
                 data-testid="pymk-dismiss"
-                onClick={() =>
-                  startTransition(async () => {
-                    setError(null);
-                    const r = await dismissSuggestion({ username: p.username });
-                    if (r.ok) setPeople((list) => list.filter((x) => x.username !== p.username));
-                    else setError(r.message);
-                  })
-                }
+                onClick={() => dismiss(p)}
               >
                 <X aria-hidden weight="bold" className="size-4" />
               </button>

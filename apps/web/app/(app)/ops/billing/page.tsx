@@ -1,12 +1,14 @@
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { OpsTicketPayoutsPanel } from "@/components/ops/ticket-payouts-panel";
 import { Badge } from "@/components/ui";
 import { Card, DataTable, PageTitle, Section } from "@/components/uni/page-parts";
 import { RpcForm, type FormAction } from "@/components/uni/rpc-form";
 import { opsCloseTask, opsIssueLicence, opsResolveHireFee, opsSetTaxRate } from "@/lib/actions/ops/billing";
 import { money, PROVINCES } from "@/lib/billing/constants";
 import { opsBillingSearch, opsBillingTasks, opsGatewayReadiness, opsRevenue } from "@/lib/data/billing";
+import { getOpsTicketPayouts } from "@/lib/data/ticket-payments";
 import { staffRoles } from "@/lib/data/ops-trust";
 import { cn } from "@/lib/cn";
 import { dayLabel, eventTime } from "@/lib/format/time";
@@ -15,6 +17,7 @@ export const metadata: Metadata = { title: "Billing" };
 
 const TABS = [
   { id: "accounts", label: "Accounts and tasks" },
+  { id: "payouts", label: "Ticket payouts" },
   { id: "revenue", label: "Revenue" },
   { id: "gateways", label: "Gateways and tax" },
 ] as const;
@@ -45,7 +48,7 @@ export default async function OpsBillingPage({ searchParams }: PageProps<"/ops/b
               <Link
                 href={(t.id === "accounts" ? "/ops/billing" : `/ops/billing?tab=${t.id}`) as Route}
                 aria-current={tab === t.id ? "page" : undefined}
-                className={cn("inline-flex h-11 items-center border-b-2 px-3 text-body font-semibold whitespace-nowrap", tab === t.id ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary")}
+                className={cn("inline-flex h-[44px] items-center border-b-2 px-3 text-body font-semibold whitespace-nowrap", tab === t.id ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary")}
               >
                 {t.label}
               </Link>
@@ -53,7 +56,7 @@ export default async function OpsBillingPage({ searchParams }: PageProps<"/ops/b
           ))}
         </ul>
       </nav>
-      {tab === "accounts" ? <Accounts q={q} /> : tab === "revenue" ? <Revenue /> : <Gateways />}
+      {tab === "accounts" ? <Accounts q={q} /> : tab === "payouts" ? <TicketPayoutsTab /> : tab === "revenue" ? <Revenue /> : <Gateways />}
     </main>
   );
 }
@@ -66,9 +69,9 @@ async function Accounts({ q }: { q: string }) {
         <form method="get" action="/ops/billing" className="flex flex-wrap items-end gap-2" role="search">
           <label className="flex flex-col gap-1 text-body-sm font-semibold">
             Name, username, domain or id
-            <input name="q" defaultValue={q} className="h-11 rounded-md border border-border-default bg-bg-surface px-3 text-body font-normal" data-testid="billing-search" />
+            <input name="q" defaultValue={q} className="h-[44px] rounded-md border border-border-default bg-bg-surface px-3 text-body font-normal" data-testid="billing-search" />
           </label>
-          <button type="submit" className="h-11 rounded-md bg-primary px-4 font-semibold text-text-on-primary">Search</button>
+          <button type="submit" className="h-[44px] rounded-md bg-primary px-4 font-semibold text-text-on-primary">Search</button>
         </form>
         {q ? (
           <DataTable
@@ -174,5 +177,17 @@ async function Gateways() {
         ]} />
       </Section>
     </>
+  );
+}
+
+async function TicketPayoutsTab() {
+  const data = await getOpsTicketPayouts("all");
+  return (
+    <Section title="Event ticket payouts" id="ticket-payouts-h">
+      <p className="text-body-sm text-text-secondary">
+        First payouts for new hosts wait for staff review. Every approval, release or pause is logged before and after in the audit log.
+      </p>
+      <OpsTicketPayoutsPanel data={data} />
+    </Section>
   );
 }

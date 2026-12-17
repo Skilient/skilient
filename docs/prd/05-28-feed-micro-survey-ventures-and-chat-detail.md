@@ -50,16 +50,16 @@ Twelve dimensions, each with one to three wordings (about 25 questions at launch
 
 **How it works for a reader**
 
-- The strip is always rendered under every surveyable post the reader sees, in both feeds and on the post page. There is no dismiss, skip or close control and no daily cap.
+- The question appears on every surveyable post the reader sees, in both feeds and on the post page, once the reader's view has qualified (60% on screen for 1.5 s; December rework, `docs/scope-2026-12-rework.md` section 8). There is no dismiss, skip or close control and no daily cap.
 - **Each reader answers exactly one question per post.** The question is assigned the first time the post is shown to that reader and stays the same after refreshes or on other devices, so readers can't cycle questions.
-- After a tick or cross, the strip settles into the public line with a small "Answered" mark.
+- After a tick or cross, it settles into the public line, "You said Yes · Change" and the note "Answers are final after 10 minutes".
 - A reader can change their tick or cross within 10 minutes; after that it's final.
 - Not shown on the reader's own posts (the author sees the public line only, or insights on a paid plan).
 - Answering stays open for as long as the post exists; answers after the post leaves the ranked feed (7 days) still count toward its stats and the author's Content quality.
 
 **Which question:** each post has target shares of answers — Informative 25%, Interesting 25%, and the remaining 50% split equally across the other dimensions eligible for its type. A new reader is assigned the dimension furthest below its target share on that post, so every post builds a balanced picture from one answer per reader. Ties go to Credible and Appropriate first (safety signals), then at random. The wording within a dimension is random. Target shares live in `platform_config` (`survey.shares`).
 
-**How it looks:** a slim strip directly under the post body: question on the left, a tick and a cross on the right (44 px touch targets, keyboard reachable, labelled "Yes"/"No" for screen readers). No counts are shown until the reader answers.
+**How it looks** (December rework, Ahmed: the boxed strip pulled focus from the post): no box. The question sits in the post's footer row after Comment and Share, in secondary text, with a quiet tick and cross (44 px touch targets, no border until hover or focus, keyboard reachable, labelled "Yes"/"No" with the question for screen readers); on phones it takes its own line in the footer. It fades in (150 ms, none with reduced motion) at the qualified view, in space held from the start, so nothing moves. The answer's latency counts from that moment. No counts are shown until the reader answers.
 
 **Public line:** each part shows only when at least 3 people answered positively on that dimension ("5 people find this informative"). Counts are raw people, not weighted, and not clickable. Nothing shows before that.
 

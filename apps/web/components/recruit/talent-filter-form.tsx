@@ -20,7 +20,7 @@ import {
 const ANY = "any";
 
 /**
- * The talent filters (PRD 5.20): skill with a minimum level, code check, university, department,
+ * The talent filters (PRD 5.20): skill with a minimum level, university, department,
  * batch, tier, activity, availability, city and remote. There is nothing here to filter or sort by
  * gender, age, religion, ethnicity or photo, and the database refuses those keys too.
  */
@@ -29,7 +29,6 @@ export function TalentFilterForm({ facets, initial }: { facets: TalentFacets; in
   const [skills, setSkills] = useState<{ skill: string; min_level: number }[]>(initial.skills ?? []);
   const [pick, setPick] = useState("");
   const [pickLevel, setPickLevel] = useState("2");
-  const [codeCheck, setCodeCheck] = useState(initial.code_check === true);
   const [uni, setUni] = useState(initial.universities?.[0] ?? ANY);
   const [dept, setDept] = useState(initial.departments?.[0] ?? ANY);
   const [from, setFrom] = useState(initial.batch_from?.toString() ?? "");
@@ -51,7 +50,6 @@ export function TalentFilterForm({ facets, initial }: { facets: TalentFacets; in
     event.preventDefault();
     const f: TalentFilters = {};
     if (skills.length) f.skills = skills;
-    if (codeCheck) f.code_check = true;
     if (uni !== ANY) f.universities = [uni];
     if (dept !== ANY) f.departments = [dept];
     if (from) f.batch_from = Number(from);
@@ -110,10 +108,6 @@ export function TalentFilterForm({ facets, initial }: { facets: TalentFacets; in
           </Select>
           <Button type="button" variant="secondary" onClick={addSkill} data-testid="add-skill">Add</Button>
         </div>
-        <label className="flex items-center gap-2 text-body-sm">
-          <input type="checkbox" className="size-4" checked={codeCheck} onChange={(e) => setCodeCheck(e.target.checked)} />
-          Has passed a code check
-        </label>
       </fieldset>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">

@@ -14,7 +14,10 @@ const EventType = z.enum(["talk", "workshop", "hackathon", "competition", "other
 const Instant = z.union([z.literal(""), z.iso.datetime({ offset: true })]);
 
 const EventInput = z.object({
-  societyId: z.uuid(),
+  // The host: society, student (asMe), or outside organisation (orgId; part 3.4).
+  societyId: z.union([z.literal(""), z.uuid()]),
+  asMe: z.boolean(),
+  orgId: z.union([z.literal(""), z.uuid()]).optional().default(""),
   eventId: z.union([z.literal(""), z.uuid()]),
   type: EventType,
   title: Text(300),
@@ -24,7 +27,14 @@ const EventInput = z.object({
   link: Text(600),
   sessions: z.array(z.object({ title: Text(200), startsAt: Instant, endsAt: Instant })).max(30),
   ticketTypes: z.array(z.object({ name: Text(100), capacity: z.number().int().min(1).max(20000), pricePkr: z.number().int().min(0).max(1_000_000) })).max(10),
-  eligibility: z.object({ scope: Text(20), departments: z.array(Text(200)).max(50), batches: z.array(z.number().int().min(1900).max(2200)).max(20) }).optional(),
+  eligibility: z
+    .object({
+      scope: Text(20),
+      departments: z.array(Text(200)).max(50),
+      batches: z.array(z.number().int().min(1900).max(2200)).max(20),
+      universities: z.array(z.uuid()).max(20),
+    })
+    .optional(),
   teamMin: z.number().int().min(0).max(6),
   teamMax: z.number().int().min(0).max(6),
   approvalMode: z.enum(["", "automatic", "manual"]),
@@ -38,7 +48,11 @@ const EventInput = z.object({
   volunteerHours: z.boolean(),
   refundPolicy: z.enum(["", "none", "until"]),
   refundDays: z.number().int().min(0).max(60),
+  feeBearer: z.enum(["", "buyer", "host"]).optional().default(""),
   cohosts: z.array(Text(80)).max(10),
+  cohostUsernames: z.array(Text(40)).max(10),
+}).refine((p) => Number(p.asMe) + Number(p.societyId !== "") + Number(p.orgId !== "") === 1, {
+  message: "choose exactly one host: society, as_me, or org_id",
 });
 
 /** Society events: create, publish, cancel, pages; registrations and tickets; check-in; manage and close-out. */
@@ -47,11 +61,13 @@ export function eventsApi(deps: ApiDeps): Partial<ServiceImpl<typeof C.Community
   return {
     async saveSocietyEvent(req, ctx) {
       const p = parse(EventInput, req);
+      // Students asked to co-host, by username (people's batch read, once, before the transaction).
+      const named = p.cohostUsernames.length ? await deps.ports.resolve(p.cohostUsernames, onward(ctx)) : new Map<string, string>();
       return write(deps, ctx, C.SaveSocietyEventRequestSchema, C.SaveSocietyEventResponseSchema, req, async (tx) => {
         const eventId = await E.saveEvent(
           tx,
           meOf(ctx),
-          p.societyId,
+          p.asMe ? { type: "user" } : p.orgId ? { type: "org", id: p.orgId } : { type: "society", id: p.societyId },
           {
             id: opt(p.eventId),
             type: p.type,
@@ -62,7 +78,12 @@ export function eventsApi(deps: ApiDeps): Partial<ServiceImpl<typeof C.Community
             link: p.link,
             sessions: p.sessions.map((s) => ({ title: s.title, starts_at: s.startsAt, ends_at: s.endsAt })),
             ticket_types: p.ticketTypes.map((t) => ({ name: t.name, capacity: t.capacity, price_pkr: t.pricePkr || null })),
-            eligibility: { scope: p.eligibility?.scope || "university", departments: p.eligibility?.departments ?? [], batches: p.eligibility?.batches ?? [] },
+            eligibility: {
+              scope: p.eligibility?.scope || "university",
+              departments: p.eligibility?.departments ?? [],
+              batches: p.eligibility?.batches ?? [],
+              universities: p.eligibility?.universities ?? [],
+            },
             team: p.teamMin || p.teamMax ? { min: p.teamMin, max: p.teamMax } : null,
             approval_mode: p.approvalMode || "automatic",
             registration_opens_at: opt(p.registrationOpensAt),
@@ -73,7 +94,9 @@ export function eventsApi(deps: ApiDeps): Partial<ServiceImpl<typeof C.Community
             volunteer_hours: p.volunteerHours,
             refund_policy: p.refundPolicy || "none",
             refund_days: p.refundDays || null,
+            fee_bearer: p.feeBearer || "buyer",
             cohosts: p.cohosts,
+            cohost_users: [...named.values()],
           },
           deps.files,
           deps.tickets.seal,
@@ -85,8 +108,14 @@ export function eventsApi(deps: ApiDeps): Partial<ServiceImpl<typeof C.Community
       const eventId = id(req.eventId);
       const me = meOf(ctx);
       // The checks first, then the event post (content, as the officer; idempotent per event), then the publish.
-      const { event, body } = await E.publishChecks(sql, me, eventId);
-      const postId = await deps.ports.eventPost({ eventId, societyId: event.society_id, body, startsAt: event.starts_at, place: event.location, url: event.link }, onward(ctx));
+      const checkPayoutReady = deps.ports.billing
+        ? (hostType: "user" | "society" | "org", hostId: string) => deps.ports.billing!.hostPayoutReady(hostType, hostId, onward(ctx))
+        : undefined;
+      const { event, body, audience } = await E.publishChecks(sql, me, eventId, checkPayoutReady);
+      const postId = await deps.ports.eventPost(
+        { eventId, societyId: event.society_id, audience: event.society_id ? "university" : audience, body, startsAt: event.starts_at, place: event.location, url: event.link },
+        onward(ctx),
+      );
       return write(deps, ctx, C.PublishEventRequestSchema, C.PublishEventResponseSchema, req, async (tx) => {
         await E.markPublished(tx, me, eventId, postId);
         return { postId };
@@ -94,30 +123,49 @@ export function eventsApi(deps: ApiDeps): Partial<ServiceImpl<typeof C.Community
     },
     async cancelSocietyEvent(req, ctx) {
       const p = parse(z.object({ eventId: z.uuid(), reason: Text(500) }), req);
-      return write(deps, ctx, C.CancelSocietyEventRequestSchema, C.CancelSocietyEventResponseSchema, req, async (tx) => {
+      const gatewayRegs = deps.ports.billing ? await R.gatewayPaidRegistrationsForEvent(sql, p.eventId) : [];
+      const reply = await write(deps, ctx, C.CancelSocietyEventRequestSchema, C.CancelSocietyEventResponseSchema, req, async (tx) => {
         await E.cancelEvent(tx, meOf(ctx), p.eventId, opt(p.reason), cancelledRefunds);
         return {};
       });
+      if (gatewayRegs.length && deps.ports.billing) {
+        await deps.ports.billing.refundTicketsBatch(
+          { eventId: p.eventId, registrationIds: gatewayRegs, cancelledBy: "host", reason: opt(p.reason) ?? "Event cancelled by host" },
+          onward(ctx),
+        );
+      }
+      return reply;
     },
     async eventEditPayload(req, ctx) {
-      return { json: json(await E.editPayload(sql, meOf(ctx), id(req.eventId))) };
+      return { json: json(await E.editPayload(sql, meOf(ctx), id(req.eventId), filler(deps, ctx))) };
     },
     async answerCohost(req, ctx) {
-      const p = parse(z.object({ eventId: z.uuid(), societyId: z.uuid() }), req);
+      const p = parse(z.object({ eventId: z.uuid(), societyId: z.union([z.literal(""), z.uuid()]) }), req);
       return write(deps, ctx, C.AnswerCohostRequestSchema, C.AnswerCohostResponseSchema, req, async (tx) => {
-        await E.answerCohost(tx, meOf(ctx), p.eventId, p.societyId, req.accept);
+        await E.answerCohost(tx, meOf(ctx), p.eventId, opt(p.societyId), req.accept);
         return {};
       });
     },
     async societyEvents(req, ctx) {
       const p = parse(z.object({ when: Text(20), type: Text(40) }), req);
-      return { json: json(await filler(deps, ctx)(await E.societyEvents(sql, meOf(ctx), p.when || "upcoming", opt(p.type)))) };
+      const me = meOf(ctx);
+      const list = await E.societyEvents(sql, me, p.when || "upcoming", opt(p.type));
+      const meta = await E.eventCardMeta(sql, me, list.map((c) => String(c.id)));
+      const enriched = list.map((c) => ({ ...c, ...(meta.get(String(c.id)) ?? {}) }));
+      return { json: json(await filler(deps, ctx)(enriched)) };
+    },
+    async orgEvents(req, ctx) {
+      return { json: json(await E.orgEvents(sql, meOf(ctx), id(req.orgId), filler(deps, ctx))) };
     },
     async eventPage(req, ctx) {
       return { json: json(await E.eventPage(sql, meOf(ctx), id(req.eventId), filler(deps, ctx))) };
     },
     async societyEventList(req, ctx) {
-      return { json: json(await filler(deps, ctx)(await E.societyEventList(sql, meOf(ctx), id(req.societyId), staffCheck(deps, ctx)))) };
+      const me = meOf(ctx);
+      const list = await E.societyEventList(sql, me, id(req.societyId), staffCheck(deps, ctx));
+      const meta = await E.eventCardMeta(sql, me, list.map((c) => String(c.id)));
+      const enriched = list.map((c) => ({ ...c, ...(meta.get(String(c.id)) ?? {}) }));
+      return { json: json(await filler(deps, ctx)(enriched)) };
     },
 
     async registerEvent(req, ctx) {
@@ -138,27 +186,61 @@ export function eventsApi(deps: ApiDeps): Partial<ServiceImpl<typeof C.Community
     },
     async cancelRegistration(req, ctx) {
       const eventId = id(req.eventId);
-      return write(deps, ctx, C.CancelRegistrationRequestSchema, C.CancelRegistrationResponseSchema, req, async (tx) => {
-        await R.cancelRegistration(tx, meOf(ctx), eventId);
+      const me = meOf(ctx);
+      const gatewayRefundId = deps.ports.billing ? await R.gatewayBuyerRefundTarget(sql, me, eventId) : null;
+      const reply = await write(deps, ctx, C.CancelRegistrationRequestSchema, C.CancelRegistrationResponseSchema, req, async (tx) => {
+        await R.cancelRegistration(tx, me, eventId);
         return {};
       });
+      if (gatewayRefundId && deps.ports.billing) {
+        await deps.ports.billing.refundTicketsBatch(
+          { eventId, registrationIds: [gatewayRefundId], cancelledBy: "buyer", reason: "Cancelled by attendee within refund policy" },
+          onward(ctx),
+        );
+      }
+      return reply;
+    },
+    async startPaidTicketCheckout(req, ctx) {
+      const p = parse(z.object({ registrationId: z.uuid(), origin: Text(200) }), req);
+      if (!deps.ports.billing) throw refused("ticket_checkout_unavailable");
+      const facts = await sql.begin((tx) => R.prepareTicketCheckout(tx, meOf(ctx), p.registrationId));
+      const out = await deps.ports.billing.createTicketCheckout({ ...facts, origin: p.origin }, onward(ctx));
+      await R.saveGatewayCheckoutId(sql, facts.registrationId, out.checkoutId);
+      return {
+        checkoutId: out.checkoutId,
+        redirectUrl: out.redirectUrl,
+        totalPkr: out.totalPkr,
+        skilientFeePkr: out.skilientFeePkr,
+        gatewayFeePkr: out.gatewayFeePkr,
+        expiresAt: out.expiresAt,
+      };
     },
     async decideRegistration(req, ctx) {
-      const p = parse(z.object({ eventId: z.uuid(), userId: z.uuid() }), req);
+      // A student's registration by user id; a guest's (no account) by registration id (part 3.2).
+      const p = parse(
+        z.object({ eventId: z.uuid(), userId: z.union([z.literal(""), z.uuid()]), registrationId: z.union([z.literal(""), z.uuid()]) }).refine((x) => (x.userId === "") !== (x.registrationId === "")),
+        { eventId: req.eventId, userId: req.userId, registrationId: req.registrationId },
+      );
+      const who = p.userId ? { user: p.userId } : { registration: p.registrationId };
       return write(deps, ctx, C.DecideRegistrationRequestSchema, C.DecideRegistrationResponseSchema, req, async (tx) => ({
-        status: await R.decideRegistration(tx, meOf(ctx), p.eventId, p.userId, req.accept),
+        status: await R.decideRegistration(tx, meOf(ctx), p.eventId, who, req.accept),
       }));
     },
     async myTickets(_req, ctx) {
       return { json: json(await R.myTickets(sql, meOf(ctx), filler(deps, ctx))) };
     },
     async eventTicket(req, ctx) {
-      return { json: json(await R.eventTicket(sql, meOf(ctx), id(req.eventId), deps.tickets, filler(deps, ctx))) };
+      const eventId = id(req.eventId);
+      const me = meOf(ctx);
+      const doc = await R.eventTicket(sql, me, eventId, deps.tickets, filler(deps, ctx));
+      return { json: json({ ...doc, ...(await R.eventTicketMeta(sql, eventId, me)) }) };
     },
 
     async eventManage(req, ctx) {
-      const doc = await Co.eventManage(sql, meOf(ctx), id(req.eventId), filler(deps, ctx));
-      return { json: json(doc), tiers: await deps.ports.tiers(userIdsIn(doc["registrations"]), onward(ctx)) };
+      const eventId = id(req.eventId);
+      const doc = await Co.eventManage(sql, meOf(ctx), eventId, filler(deps, ctx));
+      const [tiers, paidSummary] = await Promise.all([deps.ports.tiers(userIdsIn(doc["registrations"]), onward(ctx)), Co.eventPaidSummary(sql, eventId)]);
+      return { json: json({ ...doc, paid_summary: paidSummary }), tiers };
     },
     async addEventStaff(req, ctx) {
       const p = parse(z.object({ eventId: z.uuid(), username: Text(60) }), req);

@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { roleSession } from "./sweep-fixtures";
 import { SWEEP, sweepPath, type SweepFixtures, type SweepRole } from "./sweep-routes";
-import { hasBackend } from "./support";
+import { hasBackend, pickScheme } from "./support";
 
 /**
  * Design gates, the automated part (screen-spec §1, Gate B craft floor; phase 13, docs/design-gates.md).
@@ -31,6 +31,7 @@ async function gate(page: Page, path: string, theme: "light" | "dark", width: nu
   const out: string[] = [];
   const where = `${path} (${width}px ${theme})`;
   await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+  await pickScheme(page, theme);
   await page.goto(path, { waitUntil: "load" });
   await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => undefined);
 
@@ -87,14 +88,13 @@ async function gate(page: Page, path: string, theme: "light" | "dark", width: nu
 test.describe("Design gates", () => {
   test.skip(!hasBackend, "needs the local Supabase stack");
 
-  const roles: SweepRole[] = ["visitor", "student", "faculty", "recruiter", "official", "staff"];
+  const roles: SweepRole[] = ["visitor", "student", "recruiter", "official", "staff"];
   for (const role of roles) {
     const entries = SWEEP.filter((s) => s.role === role);
     const portals = role === "recruiter" || role === "official";
     for (let i = 0; i < entries.length; i += CHUNK) {
       const chunk = entries.slice(i, i + CHUNK);
       test(`${role} ${i / CHUNK + 1}: ${chunk[0].route} …`, portals ? { tag: "@portals" } : {}, async ({ browser }, info) => {
-        test.skip(role === "faculty", "the faculty portal waits (decision 11 of 2026-11-22)");
         test.setTimeout(420_000);
         const width = info.project.name === "phone" ? 390 : 1280;
         const viewport = info.project.name === "phone" ? { width: 390, height: 844 } : { width: 1280, height: 800 };

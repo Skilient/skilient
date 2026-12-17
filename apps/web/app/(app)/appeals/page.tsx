@@ -1,7 +1,8 @@
 import { Scales } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { AppealButton } from "@/components/appeals/appeal-button";
-import { Badge, EmptyState } from "@/components/ui";
+import { Badge, buttonClass, EmptyState } from "@/components/ui";
 import { getMyAppealable, getMyAppeals, getMyRestriction } from "@/lib/data/sanctions";
 import { APPEAL_STATUS_LABELS, decisionReason, decisionTitle } from "@/lib/ops/appeals";
 
@@ -14,11 +15,11 @@ export const metadata: Metadata = { title: "Appeals" };
 export default async function AppealsPage() {
   const [restriction, appealable, appeals] = await Promise.all([getMyRestriction(), getMyAppealable(), getMyAppeals()]);
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-[var(--page-gutter)] py-8">
+    <main className="mx-auto flex w-full max-w-2xl min-w-0 flex-col gap-6 px-[var(--page-gutter)] py-8">
       <header className="flex flex-col gap-2">
         <h1 className="font-display text-h1">Appeals</h1>
         <p className="text-body text-text-secondary">
-          If you think a Skilient decision about you is wrong, appeal it within 30 days. A different staff member reviews it; you can appeal each
+          Think a Skilient decision about you is wrong? Appeal it within 30 days. A different reviewer checks each
           decision once, and that review is final.
         </p>
         {restriction ? (
@@ -53,7 +54,16 @@ export default async function AppealsPage() {
             })}
           </ul>
         ) : (
-          <EmptyState icon={<Scales aria-hidden className="size-8" />} title="Nothing to appeal" description="Decisions about your account or content appear here for 30 days." />
+          <EmptyState
+            icon={<Scales aria-hidden className="size-8" />}
+            title="Nothing to appeal"
+            description="Your account is in good standing. Moderation or review decisions appear here for 30 days if you ever need to appeal."
+            action={
+              <Link href="/settings/privacy" className={buttonClass("secondary", "sm")}>
+                Review privacy settings
+              </Link>
+            }
+          />
         )}
       </section>
 

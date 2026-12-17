@@ -12,13 +12,10 @@ import {
   type CompiledTaxonomy,
   type TaxonomySkill,
 } from "../gh/detectors";
-import { addedRuns, pickWindow } from "../gh/snippet";
 import type { Fetch, GithubConfig } from "../gh/types";
-import * as CC from "../store/code-checks";
 import type { Tx } from "../store/db";
 import * as G from "../store/github";
 import { recomputeUserSkills, recordPullRequest } from "../store/skills";
-import { taskGithubCheck } from "../store/tasks";
 
 /**
  * The `harvest` job (docs/azure/prd.md, "Jobs"; the `github-worker` Edge Function today, PRD 5.5 "Import
@@ -255,7 +252,6 @@ async function upstreamBlobs(ctx: Ctx, token: string, fullName: string): Promise
 
 const afterEvidence = async (ctx: Ctx, userId: string) => {
   await recomputeUserSkills(ctx.tx, [userId]);
-  await taskGithubCheck(ctx.tx, userId);
 };
 
 const STAGES: { [S in G.Stage["stage"]]: (ctx: Ctx, msg: Extract<G.Stage, { stage: S }>) => Promise<void> } = {
@@ -432,33 +428,6 @@ const STAGES: { [S in G.Stage["stage"]]: (ctx: Ctx, msg: Extract<G.Stage, { stag
     }
     await afterEvidence(ctx, msg.user_id);
     await G.advance(tx, msg.job_id, [], recorded);
-  },
-
-  /** A code check's snippet: a run of the student's own added lines in one of their counted commits for the skill. */
-  async code_check(ctx, msg) {
-    const { tx, github } = ctx;
-    const random = ctx.random ?? Math.random;
-    const limits = await CC.codeCheckLimits(tx);
-    const candidates = await CC.codeCheckCandidates(tx, msg.check_id);
-    for (const c of candidates) {
-      const token = await github.installationToken(Number(c.installation_id));
-      github.ensureBudget(token);
-      let commit: CommitDetail;
-      try {
-        ({ data: commit } = await github.request<CommitDetail>(token, `/repositories/${c.repo_id}/commits/${c.sha}`));
-      } catch (error) {
-        if (error instanceof GitHubError && [403, 404, 409, 422].includes(error.status)) continue;
-        throw error;
-      }
-      const files = changedFiles(commit.files).filter((f) => c.paths.includes(f.path) && f.patch);
-      for (const file of files.sort(() => random() - 0.5)) {
-        const window = pickWindow(addedRuns(file.patch), limits.min_lines, limits.max_lines, random);
-        if (!window) continue;
-        await CC.codeCheckPrepared(tx, msg.check_id, Number(c.repo_id), c.sha, file.path, window.start, window.end);
-        return;
-      }
-    }
-    await CC.codeCheckUnavailable(tx, msg.check_id, "none of your commits for this skill has a long enough run of your own code yet");
   },
 
   /** The student's merged pull requests (for L3): one search, then one `pr` stage per pull request not seen before. */

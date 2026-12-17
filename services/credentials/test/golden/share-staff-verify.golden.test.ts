@@ -25,7 +25,8 @@ describe("credentials goldens replayed: share links", () => {
       const out: Record<string, unknown> = {};
       const create = (u: string, hash: string, label: string | null, days: number | null) => (sp: Tx) => Cv.createShareLink(sp, u, eligibleNow(u), SPARK(u), hash, label, days);
       const open = (hash: string, viewer: string | null) => (sp: Tx) => Cv.openShared(sp, hash, viewer, owner);
-      out["no_tier"] = await call(tx, create(F.NIDA, F.LINK_HASH, "Mine", 30));
+      // UX-005 allows Raw tier 1 expiring link; non-expiring links still require Spark (`share_spark`).
+      out["no_tier"] = await call(tx, create(F.NIDA, F.LINK_HASH, "Mine", null));
       out["bad_days"] = await call(tx, create(F.SAMI, F.LINK_HASH, "Mine", 14));
       out["bad_hash"] = await call(tx, create(F.SAMI, "xyz", "Mine", 30));
       out["create"] = await step(tx, create(F.SAMI, F.LINK_HASH, "  Recruiters  ", 30));

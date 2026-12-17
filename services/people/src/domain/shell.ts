@@ -51,16 +51,6 @@ export const FACT_SCHEMAS = {
     owner: "svc_ranking",
     schema: z.object({ l2: z.number().nullable(), venture: z.number().nullable(), endorsement: z.number().nullable() }),
   },
-  // work's next square on the first path the user follows.
-  "paths.next": {
-    owner: "svc_work",
-    schema: z.object({
-      role: z.string().regex(/^[a-z0-9_-]{1,40}$/),
-      path_label: z.string().min(1).max(80),
-      skill_id: z.string().regex(/^[a-z0-9_.+#-]{1,80}$/),
-      skill_label: z.string().min(1).max(80),
-    }),
-  },
 } as const;
 export type FactKey = keyof typeof FACT_SCHEMAS;
 export type Facts = { [K in FactKey]?: z.infer<(typeof FACT_SCHEMAS)[K]["schema"]> };
@@ -144,23 +134,26 @@ export const UNRANKED = { next: "raw" as const, needs: [{ key: "peer_verified_en
 
 const initcap = (s: string) => s.toLowerCase().replace(/(^|[^a-z0-9])([a-z])/g, (_m, p: string, c: string) => p + c.toUpperCase());
 
-/** `next_best_action` (the paths step first, then `next_best_action_base`). */
+/** Direct actionable destination when the next requirement is generic (points / keep building / top tier; UX-084). */
+function actionableStep(i: ShellInputs, pending: number): { href: string; body: string } {
+  if (pending > 0) return { href: "/requests", body: "Clear your pending requests, confirmations and endorsements." };
+  if (!i.milestones.has("github.connected")) return { href: "/settings/github", body: "Connect GitHub to verify your skills and earn points." };
+  if (!i.milestones.has("venture.member")) return { href: "/ventures", body: "Join or start a venture — verified team work adds the most points." };
+  if (!i.milestones.has("contribution.logged")) return { href: "/ventures", body: "Log a contribution on your venture and ask a teammate to confirm it." };
+  if (!i.milestones.has("endorsement.received")) return { href: "/me/work?tab=endorsements", body: "Ask a teammate to endorse your skills from your venture's Team tab." };
+  if (!i.milestones.has("skills.l2")) return { href: "/me/skills", body: "Push your own code to a connected repository to reach L2." };
+  return { href: "/ventures", body: "Log verified work on a venture or ship a completed project." };
+}
+
+/** `next_best_action` (`next_best_action_base`; the paths step went with paths, December 2026). */
 export function nextBestAction(i: ShellInputs): Action {
-  const path = i.facts["paths.next"];
-  if (path)
-    return {
-      key: "path_next",
-      title: `Next on your ${path.path_label} path: ${path.skill_label}`,
-      body: "Start a proof task for it, or ask a senior through a skill swap.",
-      href: `/me/paths?role=${path.role}&skill=${path.skill_id}`,
-    };
   const r = i.facts["tier.next"] ?? UNRANKED;
   const next = r.next;
   const first = r.needs[0];
   const target = next == null ? "" : next === "raw" ? "get ranked" : `reach ${initcap(next)}`;
   const pending = todoCounts(i).total;
   if (next == null)
-    return { key: "top", title: "You're at the top tier", body: "Keep your momentum up: posting, helping your teams and staying active.", href: "/me/score" };
+    return { key: "top", title: "You're at the top tier", body: "Keep your momentum up: posting, helping your teams and staying active.", href: actionableStep(i, pending).href };
   if (!first) return { key: "waiting", title: `You meet every requirement to ${target}`, body: "It shows after tonight's ranking run.", href: "/me/score" };
   switch (first.key) {
     case "peer_verified_entries":
@@ -169,8 +162,10 @@ export function nextBestAction(i: ShellInputs): Action {
       if (!i.milestones.has("contribution.logged"))
         return { key: "log_contribution", title: "Log your first contribution", body: "Write what you did on your venture, then ask a teammate to confirm it.", href: "/ventures" };
       return { key: "get_confirmed", title: `Get 1 teammate to confirm a contribution to ${target}`, body: "A teammate's confirmation turns your entry into verified work.", href: "/ventures" };
-    case "points":
-      return { key: "points", title: `Earn ${Math.ceil(first.need - first.have)} more points to ${target}`, body: "See where your points come from and what would add the most.", href: "/me/score" };
+    case "points": {
+      const step = actionableStep(i, pending);
+      return { key: "points", title: `Earn ${Math.ceil(first.need - first.have)} more points to ${target}`, body: step.body, href: step.href };
+    }
     case "active_ventures":
       return { key: "active_ventures", title: `Get a confirmed contribution in ${first.need} ventures`, body: "Log work on each venture and ask a teammate to confirm it.", href: "/ventures" };
     case "counting_endorsements":
@@ -182,6 +177,9 @@ export function nextBestAction(i: ShellInputs): Action {
     default:
       if (pending > 0)
         return { key: "todo", title: `You have ${pending} thing${pending === 1 ? "" : "s"} waiting`, body: "Requests, contributions to confirm and endorsements.", href: "/requests" };
-      return { key: "keep_going", title: `Keep building toward ${initcap(next)}`, body: "Your score page shows exactly what is left.", href: "/me/score" };
+      {
+        const step = actionableStep(i, pending);
+        return { key: "keep_going", title: `Keep building toward ${initcap(next)}`, body: step.body, href: step.href };
+      }
   }
 }

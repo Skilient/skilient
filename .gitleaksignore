@@ -16,3 +16,6 @@ a0c22d981ac8676f23635e529353c6ac348f94aa:tests/fixtures/billing/safepay/payment.
 8809cd617840a31c0b7b8551fe976af11cb4a101:tools/cutover/scripts/local-rehearsal.ts:generic-api-key:7
 ad617b948fe9a2f233e16a3b3a2b273739efbdea:.gitleaksignore:generic-api-key:14
 ad617b948fe9a2f233e16a3b3a2b273739efbdea:docs/decisions.md:generic-api-key:2658
+# False positive (decisions.md 2026-12-14): the same Azure built-in role id (Key Vault Secrets User) in the preview
+# foundation template. It is a public GUID, not a credential.
+cc03536d6bd8b08b8873a3c695299657709b212c:deploy/preview/foundation.bicep:generic-api-key:253

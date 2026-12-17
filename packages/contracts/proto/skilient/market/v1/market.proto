@@ -300,7 +300,9 @@ message PortalsStateRequest {}
 message PortalsStateResponse {
   bool recruiter = 1;
   bool university = 2;
-  bool faculty = 3;
+  // The faculty portal was removed (December 2026 rework, part 1).
+  reserved 3;
+  reserved "faculty";
 }
 
 // ---- Recruiter organisations: setup, members, invites (web; recruiter accounts with two-factor) ----

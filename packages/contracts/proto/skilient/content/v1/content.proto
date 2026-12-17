@@ -28,6 +28,11 @@ service ContentService {
   rpc PostCards(PostCardsRequest) returns (PostCardsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // PublicPost returns a post for a signed-out share preview: a global post in full with its first three comments, a
+  // university-only post as a teaser, or nothing when it is hidden or missing.
+  rpc PublicPost(PublicPostRequest) returns (PublicPostResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // ListPosts is the newest-first list for a profile's Activity tab (scope author) or a chronological feed.
   rpc ListPosts(ListPostsRequest) returns (ListPostsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -243,6 +248,48 @@ message PostCard {
 
 message PostCardsResponse {
   repeated PostCard cards = 1;
+}
+
+message PublicPostRequest {
+  string post_id = 1;
+}
+
+message PublicPostResponse {
+  // A university-only post, for a signed-out teaser: never its full text or its images' paths reach the browser.
+  message Teaser {
+    string id = 1;
+    string type = 2;
+    string created_at = 3;
+    string author_name = 4;
+    // Empty unless the author's profile is visible to everyone.
+    string author_avatar_path = 5;
+    string university_id = 6;
+    // The body's first line, at most 140 characters.
+    string first_line = 7;
+    // The first image, for web to blur on the server; never sent to the browser. Empty when the post has none.
+    string image_path = 8;
+    int32 image_width = 9;
+    int32 image_height = 10;
+    int32 image_count = 11;
+    int32 comment_count = 12;
+  }
+  message Comment {
+    string id = 1;
+    string body = 2;
+    string created_at = 3;
+    string author_name = 4;
+    // Empty unless the commenter's profile is visible to everyone.
+    string author_avatar_path = 5;
+  }
+  // A global post, sanitized for a signed-out visitor. Absent for a university-only post (see teaser), and when the
+  // post does not exist or can't be previewed.
+  PostCard card = 1;
+  // Public micro-survey summary lines (3+ positive ticks), if any (global posts only).
+  repeated SurveyForPostsResponse.PublicPart public_line = 2;
+  // Set instead of card for a university-only post.
+  Teaser teaser = 3;
+  // A global post's first three top-level comments (pinned first, then oldest), read-only.
+  repeated Comment comments = 4;
 }
 
 message ListPostsRequest {

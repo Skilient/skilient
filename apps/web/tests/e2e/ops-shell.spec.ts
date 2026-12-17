@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { TrustService } from "@skilient/contracts/trust/v1/trust_pb";
-import { client, createStudent, hasBackend, watchConsole } from "./support";
+import { client, createStudent, hasBackend, pickScheme, watchConsole } from "./support";
 import { auditOf, staffSession, twoFactorPage } from "./staff-helpers";
 
 /**
@@ -20,7 +20,7 @@ test.describe("Ops shell @slice-d", () => {
 
   async function axeBothThemes(page: Page, label: string) {
     for (const scheme of ["light", "dark"] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
+      await pickScheme(page, scheme);
       await page.reload();
       await expect(page).toHaveTitle(/\S/);
       await expect(page.locator("html")).toHaveClass(new RegExp(scheme));
@@ -130,7 +130,6 @@ test.describe("Ops shell @slice-d", () => {
       "/ops/feedback",
       "/ops/societies",
       "/ops/record",
-      "/ops/teachers",
       "/ops/orgs",
       "/ops/universities",
       "/ops/leads",

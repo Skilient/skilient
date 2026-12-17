@@ -4,21 +4,30 @@ import { refusalOf } from "./social-helpers";
 import { client, createStudent, currentAgreementVersion, hasBackend, PASSWORD, signInWithPassword } from "./support";
 
 /**
- * Phase 14 (decisions 2026-11-02, "Portals"): the recruiter and university portals are off by
- * config `portals.enabled`. Their routes answer 404 for everyone, organisation signup and
- * claim routes go to "Talk to us", identity's signup gate refuses recruiter and official accounts, and
- * student pages hide the recruiter parts. The @portals test runs in the second pass with the flag
- * switched on (tests/e2e/portals-setup.ts) and checks that everything comes back.
+ * Phase 14 (decisions 2026-11-02, "Portals") + December 2026 rework part 3.4 (scope 4.3 & 4.3.1):
+ * the recruiter and university portals are off by config `portals.enabled`. Recruiting routes
+ * (/recruit, /openings/jobs, /fairs) and university portal routes (/uni) answer 404 for everyone,
+ * closed-portal signup and claim routes go to "Talk to us", identity's signup gate refuses
+ * official and removed faculty accounts, and student pages hide the recruiter parts. Outside
+ * organisation hosts reuse role = "recruiter" and the /org & /companies workspace, which stay open
+ * for event hosting even while recruiting is off. The @portals test runs in the second pass with
+ * the flag switched on (tests/e2e/portals-setup.ts) and checks that everything comes back.
  */
-const CLOSED = ["/recruit", "/recruit/search", "/org/settings", "/companies/acme", "/uni", "/uni/people", "/fairs/00000000-0000-4000-8000-000000000000", "/fairs/invite"];
+const CLOSED = ["/recruit", "/recruit/search", "/uni", "/uni/people", "/fairs/00000000-0000-4000-8000-000000000000", "/fairs/invite"];
+const ORG_HOST_ROUTES = ["/org/settings", "/companies/acme"];
 
 test.describe("Portals off", () => {
   test.skip(!hasBackend, "needs the E2E stack");
 
-  test("portal routes answer 404 signed out, and organisation signups go to Talk to us", async ({ page, request }) => {
+  test("portal routes answer 404 signed out, org host routes stay open behind sign-in, and closed signups go to Talk to us", async ({ page, request }) => {
     for (const path of CLOSED) {
       const res = await request.get(path, { maxRedirects: 0 });
       expect(res.status(), path).toBe(404);
+    }
+    for (const path of ORG_HOST_ROUTES) {
+      const res = await request.get(path, { maxRedirects: 0 });
+      expect(res.status(), path).toBe(303);
+      expect(res.headers()["location"], path).toMatch(/\/signin\?next=/);
     }
     for (const [from, to] of [
       ["/signup/recruiter", "/recruiters#talk"],
@@ -32,20 +41,39 @@ test.describe("Portals off", () => {
     await expect(page.getByTestId("talk-form")).toBeVisible();
   });
 
-  test("the signup gate refuses recruiter and official accounts", async () => {
+  test("the signup gate refuses official and faculty accounts while allowing work-email organiser accounts", async () => {
     const id = client(IdentityService);
     const version = await currentAgreementVersion();
     const tag = Math.random().toString(36).slice(2, 8);
+    // Outside organisation hosts reuse role = recruiter (scope 4.3): work email allowed; personal/uni refused.
+    const host = await id.signUp({
+      email: `host-${tag}@acme-${tag}.com`,
+      password: PASSWORD,
+      role: AccountRole.RECRUITER,
+      fullName: "Hina Host",
+      agreementVersion: version,
+    });
+    expect(host.userId).toBeTruthy();
     expect(
       await refusalOf(
-        id.signUp({ email: `rita-${tag}@acme-${tag}.com`, password: PASSWORD, role: AccountRole.RECRUITER, fullName: "Rita Recruiter", agreementVersion: version }),
+        id.signUp({ email: `host-${tag}@gmail.com`, password: PASSWORD, role: AccountRole.RECRUITER, fullName: "Hina Personal", agreementVersion: version }),
       ),
-    ).toBe("recruiter_portal_closed");
+    ).toBe("personal_email");
+    expect(
+      await refusalOf(
+        id.signUp({ email: `host-${tag}@nutech.edu.pk`, password: PASSWORD, role: AccountRole.RECRUITER, fullName: "Hina Uni", agreementVersion: version }),
+      ),
+    ).toBe("university_email");
     expect(
       await refusalOf(
         id.signUp({ email: `off-${tag}@nutech.edu.pk`, password: PASSWORD, role: AccountRole.UNIVERSITY_ADMIN, fullName: "Uni Official", agreementVersion: version }),
       ),
     ).toBe("university_portal_closed");
+    expect(
+      await refusalOf(
+        id.signUp({ email: `prof-${tag}@nutech.edu.pk`, password: PASSWORD, role: AccountRole.FACULTY, fullName: "Uni Faculty", agreementVersion: version }),
+      ),
+    ).toBe("faculty_portal_closed");
   });
 
   test("a student sees 404s and no recruiter parts", async ({ page }, info) => {

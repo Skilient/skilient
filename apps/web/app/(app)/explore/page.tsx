@@ -5,14 +5,15 @@ import { Suspense } from "react";
 import { AddFriendButton } from "@/components/explore/add-friend-button";
 import { ExploreControls } from "@/components/explore/explore-controls";
 import { PeopleYouMayKnow } from "@/components/friends/people-you-may-know";
+import { IdeaCard } from "@/components/ideas/idea-card";
 import { VentureCard } from "@/components/ventures/venture-card";
 import { Avatar, EmptyState, Skeleton, SkillChip, TierBadge } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { EXPLORE_PAGE, listUniversities, searchPeople, searchVentures, type ExploreFilters, type PersonResult } from "@/lib/data/explore";
 import { getPeopleYouMayKnow } from "@/lib/data/friends";
 import { listTaxonomy } from "@/lib/data/skills";
-import { getIdeas } from "@/lib/data/teach";
-import { DIFFICULTY_LABELS } from "@/lib/teach/constants";
+import { getIdeas } from "@/lib/data/ideas";
+import { viewerId } from "@/lib/services/server";
 import { exploreHref, type ExploreState } from "@/lib/explore/href";
 
 export const metadata: Metadata = { title: "Explore" };
@@ -42,22 +43,23 @@ export default async function ExplorePage({ searchParams }: PageProps<"/explore"
   const from = Math.min(Math.max(Number.parseInt(one("from"), 10) || 0, 0), 200);
   const [universities, skills] = await Promise.all([listUniversities(), listTaxonomy()]);
 
+  const hasPeopleFilters = Boolean(state.department || state.batch || state.skill || state.university);
   return (
-    <main className="mx-auto flex max-w-[760px] flex-col gap-6 px-[var(--page-gutter)] py-8">
+    <main className="mx-auto flex w-full max-w-[760px] min-w-0 flex-col gap-6 px-[var(--page-gutter)] py-8">
       <div>
         <h1 className="font-display text-h1">Explore</h1>
         <p className="mt-1 text-body text-text-secondary">Find students, projects and startups across Pakistan&apos;s universities.</p>
       </div>
       <ExploreControls state={state} universities={universities} skills={skills.map((s) => ({ id: s.id, name: s.name }))} />
-      <nav aria-label="Result type" className="border-b border-border-default">
-        <ul className="-mb-px flex gap-1">
+      <nav aria-label="Result type" className="max-w-full border-b border-border-default">
+        <ul className="-mb-px flex flex-wrap gap-1">
           {TABS.map((t) => (
             <li key={t.value}>
               <Link
                 href={exploreHref(state, { tab: t.value })}
                 aria-current={tab === t.value ? "page" : undefined}
                 className={cn(
-                  "inline-flex h-11 items-center border-b-2 px-3 text-body font-semibold",
+                  "inline-flex min-h-[44px] items-center border-b-2 px-3 py-2 text-body font-semibold whitespace-nowrap",
                   tab === t.value ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary",
                 )}
               >
@@ -67,7 +69,7 @@ export default async function ExplorePage({ searchParams }: PageProps<"/explore"
           ))}
         </ul>
       </nav>
-      {tab === "people" && !state.q && from === 0 ? (
+      {tab === "people" && !state.q && !hasPeopleFilters && from === 0 ? (
         <Suspense fallback={<Skeleton className="h-32 w-full" />}>
           <Suggestions />
         </Suspense>
@@ -84,51 +86,53 @@ async function Suggestions() {
   return <PeopleYouMayKnow initial={await getPeopleYouMayKnow(4)} />;
 }
 
-/** Project ideas from teachers (PRD 5.21): open ones at the viewer's university and global ones, newest first. */
+/** Project ideas (any student posts one from part 4, scope section 6), global across every university. */
 async function IdeasResults({ state }: { state: ExploreState }) {
-  const q = state.q.trim().toLowerCase();
-  const all = await getIdeas({ skill: state.skill || undefined });
-  const ideas = q ? all.filter((i) => `${i.title} ${i.brief} ${i.courseLabel ?? ""}`.toLowerCase().includes(q)) : all;
+  const [ideas, me] = await Promise.all([
+    getIdeas({ sort: "top_week", skill: state.skill || undefined, q: state.q.trim() || undefined }),
+    viewerId(),
+  ]);
   if (!ideas.length) {
     return (
-      <EmptyState
-        icon={<MagnifyingGlass aria-hidden className="size-8" />}
-        title="No project ideas"
-        description="Teachers at your university post ideas here. Start a venture from one and its teacher is invited to supervise."
-      />
+      <div className="flex flex-col items-center gap-3">
+        <EmptyState
+          icon={<MagnifyingGlass aria-hidden className="size-8" />}
+          title="No project ideas"
+          description="Project ideas from students at every university show here. Start a venture from one you like, or post your own."
+        />
+        <Link href="/ideas" className="text-body-sm font-semibold underline underline-offset-4">
+          Open Project ideas
+        </Link>
+      </div>
     );
   }
   return (
-    <ul className="flex flex-col gap-3" data-testid="idea-results">
-      {ideas.map((i) => (
-        <li key={i.id}>
-          <Link href={`/ideas/${i.id}` as Route} className="flex flex-col gap-2 rounded-lg border border-border-default bg-bg-surface p-4 hover:bg-bg-subtle">
-            <span className="text-h4">{i.title}</span>
-            <span className="text-body-sm text-text-secondary">
-              {i.teacherName} · {i.teacherLine}
-              {i.formerFaculty ? " (former faculty)" : ""} · {DIFFICULTY_LABELS[i.difficulty]} · teams of {i.teamSize} · {i.durationWeeks} weeks
-              {i.deadlineLabel ? ` · until ${i.deadlineLabel}` : ""}
-            </span>
-            <span className="flex flex-wrap gap-1">
-              {i.skills.map((s) => (
-                <SkillChip key={s.id} name={s.name} />
-              ))}
-            </span>
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <div className="flex flex-col gap-3">
+      <div className="flex justify-end">
+        <Link href="/ideas" className="text-body-sm font-semibold underline underline-offset-4">
+          Browse all &amp; post an idea
+        </Link>
+      </div>
+      <ul className="flex flex-col gap-3" data-testid="idea-results">
+        {ideas.map((i) => (
+          <li key={i.id}>
+            <IdeaCard idea={i} viewerId={me} />
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
 async function Results({ state, filters }: { state: ExploreState; filters: ExploreFilters }) {
   if (state.tab === "ideas") return <IdeasResults state={state} />;
-  if (state.tab === "people" && filters.q.trim().length < 2) {
+  const filtered = Boolean(state.department || state.batch || state.skill || state.university);
+  if (state.tab === "people" && filters.q.trim().length < 2 && !filtered) {
     return (
       <EmptyState
         icon={<MagnifyingGlass aria-hidden className="size-8" />}
         title="Search for someone"
-        description="Type at least 2 letters of a name, username or department."
+        description="Type at least 2 letters of a name, or pick a department, batch, skill or university filter."
       />
     );
   }
@@ -143,7 +147,6 @@ async function Results({ state, filters }: { state: ExploreState; filters: Explo
       </p>
     );
   }
-  const filtered = Boolean(state.department || state.batch || state.skill || state.university);
   if (!outcome.rows.length) {
     return (
       <EmptyState
@@ -189,9 +192,9 @@ async function Results({ state, filters }: { state: ExploreState; filters: Explo
 }
 
 function PersonRow({ person: p }: { person: PersonResult }) {
-  const meta = [p.department, p.batch ? `Batch ${p.batch}` : null, p.university].filter(Boolean).join(" · ");
+  const meta = [p.department, p.batch ? `Batch of ${p.batch}` : null, p.university].filter(Boolean).join(" · ");
   return (
-    <li className="flex items-center gap-3 px-4 py-3" data-testid="person-result">
+    <li className="flex flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap" data-testid="person-result">
       <Avatar name={p.name} src={p.avatarUrl} size="md" />
       <div className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">

@@ -25,7 +25,7 @@ describeTransports(
       const correction = crypto.randomUUID();
       await w.credentials`
         insert into credentials.record_entries (id, user_id, kind, issuer_type, issuer_name, source, source_id, title, occurred_on, status, revoked_at, revoked_by, revoked_category, revoked_reason, evidence)
-        values (${entry}, ${user}, 'attended', 'skilient', 'Skilient', 'task', ${crypto.randomUUID()}, 'Plover Census', '2026-12-05', 'revoked', now(), ${user}, 'other', ' Wrong event. ', '{}')`;
+        values (${entry}, ${user}, 'attended', 'skilient', 'Skilient', 'venture', ${crypto.randomUUID()}, 'Plover Census', '2026-12-05', 'revoked', now(), ${user}, 'other', ' Wrong event. ', '{}')`;
       await w.credentials`
         insert into credentials.record_corrections (id, entry_id, user_id, note, status, decision_note, decided_at)
         values (${correction}, ${entry}, ${user}, 'The date on this entry is wrong.', 'declined', 'Checked the sign-in sheet.', now())`;

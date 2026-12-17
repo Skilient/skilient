@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type BrowserContext, type Page } from "@playwright/test";
 import { createHmac } from "node:crypto";
 import { currentAgreementVersion as agreementVersion, hasStack, type TestAccount } from "@skilient/e2e-stack/fixtures";
 
@@ -80,6 +80,24 @@ export async function signInWithPassword(page: Page, email: string, password: st
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForURL((url) => url.pathname !== "/signin");
+}
+
+/**
+ * Picks the light or dark theme. Since PR #151 the app is dark until a person chooses (next-themes
+ * `defaultTheme="dark"`), so the device setting alone no longer switches it: the stored choice does.
+ * Takes effect on the next navigation or reload.
+ */
+export async function pickScheme(target: Page | BrowserContext, scheme: "light" | "dark") {
+  if ("emulateMedia" in target) await target.emulateMedia({ colorScheme: scheme });
+  await target.addInitScript((s) => localStorage.setItem("theme", s), scheme);
+}
+
+/** Opens the feed's composer (a button that opens the "Create a post" dialog since PR #151) and returns its form. */
+export async function openComposer(page: Page) {
+  await page.getByTestId("composer").click();
+  const form = page.getByTestId("composer-form");
+  await expect(form).toBeVisible();
+  return form;
 }
 
 /** Collects CSP violations and page errors so a test can assert there were none. */

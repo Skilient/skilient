@@ -5,7 +5,7 @@ import manifest from "@/content/art.json";
  * (docs/marketing-design-plan.md B8). Two-colour risograph prints from Higgsfield z_image; each
  * file carries its prompt in EXIF and in content/art.json. Never used for the product itself.
  */
-export type ArtName = "recruiters" | "faculty" | "universities" | "about-corridor" | "about-desk" | "og-plate";
+export type ArtName = "recruiters" | "universities" | "about-corridor" | "about-desk" | "og-plate";
 
 export interface ArtFile {
   width: number;

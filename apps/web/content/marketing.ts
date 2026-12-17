@@ -15,7 +15,7 @@ export interface NavLink {
  * Marketing pages that exist so far. Phase 12 ships in slices and main deploys to production,
  * so nav and footer links to a page appear only once it is built (each slice adds its pages).
  */
-export const BUILT_PAGES: ReadonlySet<string> = new Set(["/verify", "/recruiters", "/universities", "/faculty", "/features", "/about", "/terms", "/privacy"]);
+export const BUILT_PAGES: ReadonlySet<string> = new Set(["/verify", "/recruiters", "/universities", "/features", "/about", "/terms", "/privacy"]);
 /** Built but kept out of search. Empty: the legal pages are public so Google can read the privacy notice. */
 export const NOINDEX_PAGES: ReadonlySet<string> = new Set<string>();
 export const isBuilt = (href: string) => BUILT_PAGES.has(href);
@@ -24,7 +24,6 @@ export const nav: { links: NavLink[]; signIn: NavLink; join: NavLink; open: stri
   links: [
     { label: "For recruiters", href: "/recruiters" as Route },
     { label: "For universities", href: "/universities" as Route },
-    { label: "For faculty", href: "/faculty" as Route },
     { label: "Features", href: "/features" as Route },
     { label: "Verify a CV", href: "/verify" as Route },
   ],
@@ -100,7 +99,6 @@ export const footer = {
       links: [
         { label: "For recruiters", href: "/recruiters" as Route },
         { label: "For universities", href: "/universities" as Route },
-        { label: "For faculty", href: "/faculty" as Route },
       ],
     },
     {
@@ -215,7 +213,7 @@ export const story = {
       id: "day-one",
       kicker: "Day one",
       title: "Ayesha signs up with her university email.",
-      body: "Only students and faculty with a university email get in, so everyone here is who they say they are. Her record opens at Raw: identity verified, nothing claimed yet.",
+      body: "Only students with a university email get in, so everyone here is who they say they are. Her record opens at Raw: identity verified, nothing claimed yet.",
       proof: "Checked · university domain",
     },
     {
@@ -235,8 +233,8 @@ export const story = {
     {
       id: "proof",
       kicker: "Proof",
-      title: "Her teammates confirm the work. Faculty can too.",
-      body: "Bilal confirms the parser she built and endorses her React: “Built the whole parser in a week.” Faculty can review a project and confirm contributions as well. Confirmed work and endorsements make her Flare, in the top 18% of students.",
+      title: "Her teammates confirm the work.",
+      body: "Bilal confirms the parser she built and endorses her React: “Built the whole parser in a week.” Confirmed work and endorsements make her Flare, in the top 18% of students.",
       proof: "Endorsed · React, by Bilal Ahmed",
     },
   ],
@@ -328,7 +326,6 @@ export const forOrgs = {
   rows: [
     { label: "Recruiters", text: "Search verified skills and contact students who choose to be found.", page: "/recruiters" as Route, fallback: "/recruiters#talk" as Route },
     { label: "Universities", text: "Run your campus on Skilient: dashboards, fairs, hackathons and sponsored Pro.", page: "/universities" as Route, fallback: "/universities#talk" as Route },
-    { label: "Faculty", text: "Supervise ventures and confirm your students’ work. Free for faculty.", page: "/faculty" as Route, fallback: "/signup?role=faculty" as Route },
   ],
 };
 
@@ -348,7 +345,7 @@ export const faq = {
   items: [
     {
       q: "Who can join?",
-      a: "Students and faculty with an email address from a university on Skilient. Recruiters and university staff can’t sign up yet.",
+      a: "Students with an email address from a university on Skilient. Recruiters and university staff can’t sign up yet.",
     },
     {
       q: "Is it free?",
@@ -360,7 +357,7 @@ export const faq = {
     },
     {
       q: "Can my university see my activity?",
-      a: "No. University staff can’t sign up to Skilient yet, so nobody at your university sees your activity through Skilient. Officers of a society you belong to see the Record entries their society issued you, and faculty who supervise your venture see its work.",
+      a: "No. University staff can’t sign up to Skilient yet, so nobody at your university sees your activity through Skilient. Officers of a society you belong to see the Record entries their society issued you.",
     },
     {
       q: "What happens when I graduate?",
@@ -389,14 +386,14 @@ export const recruitersPage = {
   title: "For recruiters",
   description: "Search Pakistani university students by verified skills, see the evidence behind each one, and contact the ones who choose to be found.",
   headline: "Hire on evidence you can check.",
-  intro: "Every skill on Skilient comes with its proof: the code a student wrote, the teammates who confirmed it, the faculty who reviewed the work. Search by what students have done, not what they claim.",
+  intro: "Every skill on Skilient comes with its proof: the code a student wrote and the teammates who confirmed it. Search by what students have done, not what they claim.",
   cta: { label: "Talk to us", href: "#talk" },
   signedIn: "Open dashboard",
   see: {
     heading: "What you see",
     items: [
-      { title: "Verified skills with their evidence", text: "Each skill shows its level and what proves it: commits and merged pull requests, teammate confirmations, code checks, credentials." },
-      { title: "Ventures reviewed by faculty", text: "Projects list the team, each person’s role, and a “Reviewed by faculty” badge when a teacher has scored the work." },
+      { title: "Verified skills with their evidence", text: "Each skill shows its level and what proves it: commits and merged pull requests, teammate confirmations and credentials." },
+      { title: "Ventures with their teams", text: "Projects list the team, each person’s role and the contributions their teammates confirmed." },
       { title: "A CV that verifies itself", text: "Every CV is signed. Enter its code at skilient.com/verify to see exactly what we checked, and when." },
     ],
     ventureAlt: "A venture’s team (sample content): four members, each with their role, and two open roles.",
@@ -453,7 +450,7 @@ export const recruitersPage = {
       id: "evidence",
       kicker: "Evidence",
       title: "Open a skill and see the work behind it.",
-      body: "Each skill opens on its proof: commits and merged pull requests, teammate confirmations, code checks and credentials. Ventures list the team, each person’s role, and a “Reviewed by faculty” badge when a teacher has scored the work.",
+      body: "Each skill opens on its proof: commits and merged pull requests, teammate confirmations and credentials. Ventures list the team and each person’s role.",
       proof: "React · 8 repositories, 40 active days",
     },
     {
@@ -496,7 +493,7 @@ export const universitiesPage = {
   title: "For universities",
   description: "Run your campus on Skilient: a customisable ecosphere, dashboards, job fairs, hackathons and Student Pro for your students.",
   headline: "Your campus, with proof of what students can do.",
-  intro: "Every university on Skilient gets its own ecosphere for free: a university feed, announcements, rankings, faculty and exam calendars. A licence adds dashboards, student records, fairs, hackathons and Student Pro for your students.",
+  intro: "Every university on Skilient gets its own ecosphere for free: a university feed, announcements, rankings and exam calendars. A licence adds dashboards, student records, fairs, hackathons and Student Pro for your students.",
   cta: { label: "Talk to us", href: "#talk" },
   sections: [
     {
@@ -549,7 +546,7 @@ export const universitiesPage = {
   stage: {
     sample: "Sample",
     name: "National University of Technology",
-    modules: ["University feed", "Announcements", "Rankings", "Faculty", "Exam periods"],
+    modules: ["University feed", "Announcements", "Rankings", "Exam periods"],
     dashboard: { heading: "Proven skills · Computer Science", rows: [{ skill: "React", students: 41 }, { skill: "Python", students: 36 }, { skill: "PostgreSQL", students: 22 }, { skill: "Figma", students: 9 }], hidden: "Groups under 5 are not shown" },
     record: { person: "Ayesha Khan", viewer: "Career Services", when: "2 Nov 2026 · 10:14 PKT", note: "View logged" },
     fair: { heading: "Autumn job fair", booths: [{ name: "Indus Softworks", queue: "3 ahead" }, { name: "Booth 11", queue: "Slot 14:30" }, { name: "Booth 07", queue: "You’re next" }] },
@@ -570,68 +567,24 @@ export const universitiesPage = {
   },
 };
 
-/** /faculty (PRD 5.1, 5.21). */
-export const facultyPage = {
-  title: "For faculty",
-  description: "Supervise ventures, confirm your students’ work, post project ideas and grade code checks. Free for faculty.",
-  headline: "Your judgement, on the record.",
-  intro: "Faculty add the most trusted signal to a student’s proof. What you confirm and review shows on their verified CV, with your name on it. Skilient is free for faculty, and you are never ranked.",
-  cta: { label: "Join as faculty", href: "/signup?role=faculty" as Route },
-  free: "Free for faculty",
-  features: [
-    { icon: "ideas", title: "Post project ideas", text: "Write a brief with the skills, team size and deliverables. Students start ventures from it, and the idea closes when its teams are full." },
-    { icon: "supervise", title: "Supervise ventures", text: "Follow a team’s contributions and deliverables and comment in a supervisor thread that is separate from the team’s chat." },
-    { icon: "confirm", title: "Confirm contributions", text: "Contributions you confirm are marked faculty-confirmed and show on the student’s CV." },
-    { icon: "review", title: "Review the work", text: "Score a venture on five criteria with a comment on each. The project then carries a “Reviewed by faculty” badge." },
-    { icon: "endorse", title: "Endorse skills", text: "Endorse members of ventures you reviewed or supervised, on the skills they used there." },
-    { icon: "grade", title: "Grade code checks", text: "Opt in, choose your skills and a weekly limit, and grade short explanations of real code from your own university." },
-  ] as const,
-  join: {
-    heading: "How you join",
-    text: "Sign up with your university email and ask for the faculty role with your department and title. Your university approves it, or we check your university’s public faculty page.",
-  },
-  /** The story (decisions 2026-11-01): the reader teaches at Ayesha's university and posts the idea behind Library Seat Finder (a sample venture on her CV). */
-  orbitAlt: "Proof objects around the headline: a fountain pen, a glowing light bulb for project ideas, a page of code marked up in orange and the verified seal.",
-  chapters: [
-    { id: "ideas", feature: "ideas", kicker: "Ideas", title: "Post an idea. Teams form around it.", proof: "Library Seat Finder · team of 5" },
-    { id: "supervise", feature: "supervise", kicker: "Supervise", title: "Follow the work in its own thread.", proof: "Separate from the team’s chat" },
-    { id: "confirm", feature: "confirm", kicker: "Confirm", title: "Confirm what each student did.", proof: "Faculty-confirmed · on her CV" },
-    { id: "review", feature: "review", kicker: "Review", title: "Score the work on five criteria.", proof: "Reviewed by faculty" },
-    { id: "endorse", feature: "endorse", kicker: "Endorse and grade", title: "Endorse the skills you saw. Grade real code.", proof: "Never ranked yourself" },
-  ] as const,
-  stage: {
-    sample: "Sample",
-    idea: { title: "Library Seat Finder", skills: ["React", "Figma"], team: "Teams of 3 to 5", deliverables: "3 deliverables" },
-    thread: [
-      { who: "You", text: "Does the seat map update when someone leaves?" },
-      { who: "Ayesha Khan", text: "Every 30 seconds. The sensor feed is in the repo." },
-    ],
-    confirm: { line: "Designed the seat map", who: "Ayesha Khan", action: "Confirm", done: "Faculty-confirmed" },
-    rubric: ["Problem and scope", "Technical quality", "Collaboration", "Documentation", "Outcome"],
-    endorse: { line: "You endorsed Ayesha’s Figma", meta: "Library Seat Finder" },
-    grade: { line: "Code check · React", meta: "Explain this hook · graded" },
-  },
-};
-
 /**
- * /features (phase 14, decisions 2026-11-02): what students, Student Pro, faculty and organisations
+ * /features (phase 14, decisions 2026-11-02): what students, Student Pro and organisations
  * get, with no prices. /pricing redirects here.
  */
 export const featuresPage = {
   title: "Features",
-  description: "What Skilient gives students, faculty and organisations. Proof is free for every student, and money never buys rank.",
+  description: "What Skilient gives students and organisations. Proof is free for every student, and money never buys rank.",
   headline: "Proof is free. Everything else is a convenience.",
   intro: "Every student gets verified skills, rank, tiers and a signed CV for free, always. Student Pro adds conveniences and never touches rank or visibility.",
   audiences: [
     { id: "students", label: "Students" },
     { id: "pro", label: "Student Pro" },
-    { id: "faculty", label: "Faculty" },
     { id: "organisations", label: "Organisations" },
   ],
   students: {
     heading: "For every student, free",
     items: [
-      { title: "Skills proved by your work", text: "Connect GitHub and your commits and merged pull requests level each skill. Teammates and faculty confirm the rest.", proof: "GitHub · teammates · faculty" },
+      { title: "Skills proved by your work", text: "Connect GitHub and your commits and merged pull requests level each skill. Teammates confirm the rest.", proof: "GitHub · teammates" },
       { title: "Ventures with classmates", text: "Start a project or a startup, recruit a team by role, and finish it together. Completed work stays on your record.", proof: "Roles · team · completion" },
       { title: "Rank, tiers and leaderboards", text: "Six tiers from Raw to Luminary, earned only by verified work. Leaderboards for your university, department and batch.", proof: "Raw → Luminary" },
       { title: "A CV that verifies itself", text: "Your CV is signed and refreshed every month. Anyone can check its code at skilient.com/verify.", proof: "Signed · Ed25519" },
@@ -645,11 +598,6 @@ export const featuresPage = {
     items: ["PDF export of your verified CV", "More CV layouts", "See who viewed your CV, and when", "Insights on your posts"],
     note: "Start Student Pro from Settings → Billing once you have an account. Some universities sponsor it for their students.",
   },
-  faculty: {
-    heading: "For faculty, free",
-    items: ["Supervise ventures and review the work", "Confirm what each student contributed", "Grade code checks", "Post project ideas students can start from", "Endorse the skills you have seen"],
-    cta: { label: "Join as faculty", href: "/signup?role=faculty" as Route },
-  },
   organisations: {
     heading: "For organisations",
     text: "Recruiter and university accounts aren’t open yet. Tell us what you need and we’ll reply by email.",
@@ -662,7 +610,7 @@ export const featuresPage = {
   faq: [
     { q: "Does paying change my rank?", a: "No. Rank, tiers, leaderboards and search never use payment. Student Pro adds conveniences such as PDF export, more CV layouts and seeing who viewed your CV." },
     { q: "Is Skilient free for students?", a: "Yes. Verification, rank, tiers, leaderboards, ventures and your verified CV are free for every student, always." },
-    { q: "Who can join?", a: "Students and faculty at a Pakistani university that is live on Skilient, with their university email." },
+    { q: "Who can join?", a: "Students at a Pakistani university that is live on Skilient, with their university email." },
   ],
 };
 
@@ -673,7 +621,7 @@ export const aboutPage = {
   headline: "A CV should show the work behind it.",
   story: [
     "In Pakistan, thousands of students graduate every year with CVs that look the same. A recruiter can’t tell who has built something and who has only listed it, so good students are passed over and companies hire on guesswork.",
-    "Skilient is a place where students build with classmates and prove what they can do with real work. Code, teammates and faculty confirm each skill, and the proof travels with the student as a signed CV anyone can check.",
+    "Skilient is a place where students build with classmates and prove what they can do with real work. Code and teammates confirm each skill, and the proof travels with the student as a signed CV anyone can check.",
   ],
   team: {
     heading: "The team",

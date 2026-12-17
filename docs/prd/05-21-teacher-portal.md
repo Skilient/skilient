@@ -1,3 +1,5 @@
+> **Removed 2026-12-14 (December rework, part 1; `docs/scope-2026-12-rework.md` section 3), see decisions.md.** Kept for history; nothing here is built.
+
 ### 5.21 Teacher portal (decided 2026-09-25)
 
 Teachers add the most trusted human signal to the proof chain. They post project ideas, supervise and review ventures, endorse students at 1.5 weight and grade L4 code checks. They are never ranked and never appear in recruiter search.

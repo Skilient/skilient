@@ -19,9 +19,8 @@
       }
     },
     "confirm_a_correction": {
-      "code": "22023",
-      "message": "confirm the entry, not a correction",
-      "ok": false
+      "ok": true,
+      "value": true
     },
     "confirm_again": {
       "changes": {},

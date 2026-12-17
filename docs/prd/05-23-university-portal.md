@@ -54,7 +54,7 @@ Universities run their own customised ecosphere on Skilient, manage faculty and 
 | Skills gap (recruiter search demand vs. students' L2+ skills) | No | Yes | Yes |
 | Tiers and platform percentile by department | Summary | Full | Full |
 | Outcomes (contacts, applications, hires, 90-day outcomes, totals) | No | Yes | Yes |
-| Faculty engagement panel | No | Yes | Yes |
+| ~~Faculty engagement panel~~ (removed 2026-12-14 with the faculty portal) | No | No | No |
 | Benchmark vs. anonymised platform average | No | No | Yes |
 | Individual student records | No | Yes | Yes |
 | CSV/PDF exports | No | Yes | Yes |

@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { finalYearOf, graduatedYear, karachiDate } from "../../src/domain/graduation";
 import { nextStep, readyToComplete } from "../../src/domain/onboarding";
-import { canViewProfile, departmentKey, normaliseUsername, validUsername } from "../../src/domain/profile";
+import { canViewProfile, DEFAULT_DM_POLICY, departmentKey, DM_POLICIES, normaliseUsername, parseChatPrefs, validDmPolicy, validUsername } from "../../src/domain/profile";
 import { containsPattern, prefixQuery } from "../../src/domain/search";
 import { gettingStarted, navBadges, nextBestAction, todoCounts, type ShellInputs } from "../../src/domain/shell";
 
@@ -27,6 +27,23 @@ describe("profile rules", () => {
     expect(canViewProfile(null, { ...t, visibility: "global" }, rel)).toBe(true);
     expect(canViewProfile(null, t, rel)).toBe(false);
     expect(departmentKey("  CS ")).toBe("cs");
+  });
+
+  it("chat preferences: dm_policy defaults to university, accepts everyone/university/friends or empty, rejects others", () => {
+    expect(DEFAULT_DM_POLICY).toBe("university");
+    expect(DM_POLICIES).toEqual(["everyone", "university", "friends"]);
+    expect([validDmPolicy("everyone"), validDmPolicy("university"), validDmPolicy("friends")]).toEqual([true, true, true]);
+    expect([validDmPolicy(""), validDmPolicy("nobody"), validDmPolicy("global"), validDmPolicy("UNIVERSITY")]).toEqual([false, false, false, false]);
+
+    expect(parseChatPrefs({ dmPolicy: "", showActive: undefined, readReceipts: undefined })).toEqual({});
+    expect(parseChatPrefs({ dmPolicy: "friends" })).toEqual({ dm_policy: "friends" });
+    expect(parseChatPrefs({ dmPolicy: "", showActive: false, readReceipts: true })).toEqual({ show_active: false, chat_read_receipts: true });
+    expect(parseChatPrefs({ dmPolicy: "everyone", showActive: true, readReceipts: false })).toEqual({
+      dm_policy: "everyone",
+      show_active: true,
+      chat_read_receipts: false,
+    });
+    expect(parseChatPrefs({ dmPolicy: "invalid" })).toBeNull();
   });
 });
 
@@ -67,13 +84,16 @@ describe("shell rules", () => {
     const g = gettingStarted({ ...base, profileFinished: true, milestones: new Set(["cv.built"] as const), facts: { "tier.points": { l2: 15, venture: 150, endorsement: 15 } } });
     expect([g.done, g.items.find((x) => x.key === "venture")?.points]).toEqual([2, 150]);
   });
-  it("the next step: the path first, then ranking's first need, then the to-dos", () => {
-    expect(nextBestAction({ ...base, facts: { "paths.next": { role: "frontend", path_label: "Frontend", skill_id: "react", skill_label: "React" } } }).title).toBe("Next on your Frontend path: React");
+  it("the next step: ranking's first need, then the to-dos", () => {
     expect(nextBestAction(base).key).toBe("join_venture");
     expect(nextBestAction({ ...base, milestones: new Set(["venture.member"] as const) }).key).toBe("log_contribution");
     expect(nextBestAction({ ...base, facts: { "tier.next": { next: "flare", needs: [{ key: "points", need: 100, have: 40.5 }] } } }).title).toBe("Earn 60 more points to reach Flare");
+    expect(nextBestAction({ ...base, facts: { "tier.next": { next: "flare", needs: [{ key: "points", need: 100, have: 40.5 }] } } }).href).toBe("/settings/github");
+    expect(nextBestAction({ ...base, milestones: new Set(["github.connected"] as const), facts: { "tier.next": { next: "flare", needs: [{ key: "points", need: 100, have: 40.5 }] } } }).href).toBe("/ventures");
     expect(nextBestAction({ ...base, facts: { "tier.next": { next: null, needs: [] } } }).key).toBe("top");
+    expect(nextBestAction({ ...base, facts: { "tier.next": { next: null, needs: [] } } }).href).not.toBe("/me/score");
     expect(nextBestAction({ ...base, facts: { "tier.next": { next: "spark", needs: [] } } }).key).toBe("waiting");
     expect(nextBestAction({ ...base, friendRequests: 1, facts: { "tier.next": { next: "spark", needs: [{ key: "other", need: 1, have: 0 }] } } }).title).toBe("You have 1 thing waiting");
+    expect(nextBestAction({ ...base, facts: { "tier.next": { next: "spark", needs: [{ key: "other", need: 1, have: 0 }] } } }).href).not.toBe("/me/score");
   });
 });

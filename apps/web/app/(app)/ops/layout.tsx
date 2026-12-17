@@ -1,9 +1,10 @@
 import { Desktop, ShieldCheck } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { OpsSidebar } from "@/components/ops/ops-sidebar";
-import { getStorageUsage, staffRoles } from "@/lib/data/ops-trust";
+import { getStorageUsage, heldStaffRoles, staffRoles } from "@/lib/data/ops-trust";
 import { ROLE_LABELS, STAFF_ROLES } from "@/lib/ops/nav";
+import { viewerClaims } from "@/lib/services/server";
 
 export const metadata: Metadata = { title: { template: "%s · Ops", default: "Ops" }, robots: { index: false, follow: false } };
 
@@ -17,12 +18,18 @@ const MB = 1024 ** 2;
  * pages still work.
  */
 export default async function OpsLayout({ children }: LayoutProps<"/ops">) {
+  // UX-022: return 404 for non-staff BEFORE checking two-factor so students never see the 2FA gate for /ops.
+  const claims = await viewerClaims();
+  if (!claims) notFound();
+  const held = await heldStaffRoles();
+  if (!held.size) notFound();
+  if (claims.aal !== "aal2") redirect("/settings/security?required=1");
   const roles = await staffRoles();
   if (!roles.size) notFound();
   const usage = await getStorageUsage();
   const share = usage ? usage.total / usage.quota : 0;
-  const held = STAFF_ROLES.filter((r) => roles.has(r));
-  const shown = held.includes("super_admin") ? (["super_admin"] as const) : held;
+  const heldNames = STAFF_ROLES.filter((r) => roles.has(r));
+  const shown = heldNames.includes("super_admin") ? (["super_admin"] as const) : heldNames;
   // /ops keeps the dense PRD 9 Editorial look (phase 14, decision 15): `.classic` re-points the tokens.
   return (
     <div className="classic flex min-h-dvh w-full flex-col">

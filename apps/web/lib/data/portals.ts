@@ -13,7 +13,7 @@ import { svc } from "@/lib/services/server";
 export const getPortals = cache(async (): Promise<Portals> => {
   try {
     const r = await (await svc(MarketService)).portalsState({});
-    return { recruiter: r.recruiter, university: r.university, faculty: r.faculty };
+    return { recruiter: r.recruiter, university: r.university };
   } catch {
     return DEFAULT_PORTALS;
   }

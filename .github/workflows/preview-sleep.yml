@@ -1,0 +1,74 @@
+# Keeps the preview database's bill near its storage (docs/azure/preview-envs.md).
+# Hourly: stops skilprev-pg three hours after the last preview deploy. 01:00 in Pakistan (20:00 UTC): stops it
+# whatever happened. Azure starts a stopped server again after seven days; the next run stops it again.
+# Weekly: deletes preview images older than 14 days. By hand: wake or sleep.
+name: Preview sleep
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+    - cron: "30 3 * * 0"
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "wake or sleep the preview database"
+        type: choice
+        options: [wake, sleep]
+        default: wake
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+
+concurrency:
+  group: preview-sleep
+  cancel-in-progress: false
+
+env:
+  RG: skilient-preview-rg
+  SERVER: skilprev-pg
+  IDLE_SECONDS: "10800"
+
+jobs:
+  database:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 * * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_PREVIEW_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Wake or sleep
+        env:
+          ACTION: ${{ inputs.action }}
+        run: |
+          state=$(az postgres flexible-server show -g "$RG" -n "$SERVER" --query state -o tsv)
+          id=$(az postgres flexible-server show -g "$RG" -n "$SERVER" --query id -o tsv)
+          last=$(az tag list --resource-id "$id" --query "properties.tags.lastActive" -o tsv 2>/dev/null || true)
+          now=$(date -u +%s); idle=$(( now - ${last:-0} ))
+          if [ "$ACTION" = "wake" ]; then
+            [ "$state" = "Stopped" ] && az postgres flexible-server start -g "$RG" -n "$SERVER" -o none
+            az tag update --resource-id "$id" --operation merge --tags lastActive="$now" -o none
+            echo "awake"; exit 0
+          fi
+          nightly=$([ "$(date -u +%H)" = "20" ] && echo yes || echo no)
+          if [ "$state" = "Ready" ] && { [ "$ACTION" = "sleep" ] || [ "$nightly" = yes ] || [ "$idle" -gt "$IDLE_SECONDS" ]; }; then
+            az postgres flexible-server stop -g "$RG" -n "$SERVER" -o none
+            echo "stopped (state was $state, idle ${idle}s, nightly $nightly)"
+          else
+            echo "left $state (idle ${idle}s)"
+          fi
+
+  images:
+    if: github.event.schedule == '30 3 * * 0'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Delete preview images older than 14 days
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: deploy/preview/scripts/ghcr-prune.sh older 14

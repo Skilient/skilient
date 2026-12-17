@@ -94,7 +94,7 @@ export function ContactPanel() {
 export function HirePanel() {
   return (
     <div className="panel">
-      <PanelHead title="Opportunities · Jobs" />
+      <PanelHead title="Openings · Jobs" />
       <div className="panel-capture neu-well">
         <CaptureImage file={captures.sections.jobs} alt={opportunities.cells.jobs.alt} />
       </div>

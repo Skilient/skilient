@@ -11,7 +11,7 @@ import { trust } from "@/lib/services/trust";
  * cooldown and the attached-message rules are all checked by trust (`SubmitReport`).
  */
 
-const TARGETS = ["post", "comment", "message", "profile", "venture", "society", "event", "record_entry", "swap"] as const;
+const TARGETS = ["post", "comment", "message", "profile", "venture", "society", "event", "record_entry", "idea"] as const;
 const REPORT_REASONS = ["spam", "harassment", "inappropriate", "misinformation", "impersonation", "other"] as const;
 
 export async function submitReport(input: {

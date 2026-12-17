@@ -9,7 +9,6 @@ export const SLA: Record<string, { hours: number; claimable: boolean }> = {
   reports: { hours: 24, claimable: true },
   credentials: { hours: 72, claimable: true },
   github_flags: { hours: 72, claimable: true },
-  code_checks: { hours: 48, claimable: true },
   ranking_flags: { hours: 72, claimable: true },
   feedback: { hours: 168, claimable: true },
   appeals: { hours: 72, claimable: true },

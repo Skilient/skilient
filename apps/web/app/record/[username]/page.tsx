@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { PublicFrame } from "@/components/cv/public-frame";
 import { EmptyState, RecordEntry } from "@/components/ui";
 import { getSharedRecord, groupByYear } from "@/lib/data/record";
-import { KIND_LABELS } from "@/lib/record/constants";
+import { recordEntryTitle } from "@/lib/record/constants";
 import { formatCode } from "@/lib/cv/signing/sign.ts";
 
 export const metadata: Metadata = { title: "The Record", robots: { index: false, follow: false } };
@@ -57,7 +57,7 @@ export default async function SharedRecordPage({ params, searchParams }: PagePro
                 <RecordEntry
                   key={e.code}
                   issuer={e.issuerName}
-                  title={`${KIND_LABELS[e.kind]}: ${e.title}`}
+                  title={recordEntryTitle(e.kind, e.title)}
                   date={e.dateLabel}
                   evidence={e.line ? <span>{e.line}</span> : null}
                   action={

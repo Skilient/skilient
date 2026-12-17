@@ -7,6 +7,7 @@ import { PeopleYouMayKnow } from "@/components/friends/people-you-may-know";
 import { FriendRow, personMeta } from "@/components/friends/friend-row";
 import { ConfirmAction } from "@/components/ventures/confirm-action";
 import { EmptyState } from "@/components/ui";
+import { openDm } from "@/lib/actions/chat";
 import { cancelFriendRequest, respondFriendRequest, unblockUser, unfriend } from "@/lib/actions/friends";
 import { muteUser } from "@/lib/actions/posts";
 import { getCurrentUser } from "@/lib/auth/current-user";
@@ -49,7 +50,9 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
 
       <AddByUsername />
 
-      {tab === "friends" ? <PeopleYouMayKnow initial={suggestions} /> : null}
+      {tab === "friends" ? (
+        <PeopleYouMayKnow initial={suggestions} pendingUsernames={requests.map((r) => r.username)} />
+      ) : null}
 
       <nav aria-label="Friends" className="border-b border-border-default">
         <ul className="-mb-px flex gap-1 overflow-x-auto">
@@ -59,7 +62,7 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
                 href={(t.key === "friends" ? "/friends" : `/friends?tab=${t.key}`) as Route}
                 aria-current={tab === t.key ? "page" : undefined}
                 className={cn(
-                  "inline-flex h-11 items-center gap-2 border-b-2 px-3 text-body font-semibold whitespace-nowrap",
+                  "inline-flex h-[44px] items-center gap-2 border-b-2 px-3 text-body font-semibold whitespace-nowrap",
                   tab === t.key ? "border-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary",
                 )}
               >
@@ -84,15 +87,24 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
                 avatarUrl={f.avatarUrl}
                 meta={personMeta(f.department, f.graduationYear)}
                 actions={
-                  <ConfirmAction
-                    action={unfriend.bind(null, f.username)}
-                    label="Unfriend"
-                    ariaLabel={`Unfriend ${f.fullName}`}
-                    confirm={{
-                      title: `Unfriend ${f.fullName}?`,
-                      description: "You'll go back to being strangers. Either of you can send a new request later.",
-                    }}
-                  />
+                  <>
+                    <ConfirmAction
+                      action={openDm.bind(null, f.username)}
+                      label="Message"
+                      pendingLabel="Opening…"
+                      variant="secondary"
+                      ariaLabel={`Message ${f.fullName}`}
+                    />
+                    <ConfirmAction
+                      action={unfriend.bind(null, f.username)}
+                      label="Unfriend"
+                      ariaLabel={`Unfriend ${f.fullName}`}
+                      confirm={{
+                        title: `Unfriend ${f.fullName}?`,
+                        description: "You'll go back to being strangers. Either of you can send a new request later.",
+                      }}
+                    />
+                  </>
                 }
               />
             ))}

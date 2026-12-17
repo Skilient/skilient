@@ -48,7 +48,7 @@ export async function getUniRecord(id: string): Promise<UniRecord | null> {
   }
 }
 
-/** Whether students and faculty can sign up at a university now (universities.live_at, phase 12). */
+/** Whether students can sign up at a university now (universities.live_at, phase 12). */
 export async function getUniSignup(id: string): Promise<{ liveAt: string | null; live: boolean }> {
   // People owns the flag; its domain directory lists every university with its domains and whether sign-up is open.
   const d = await (await people()).domainDirectory({});

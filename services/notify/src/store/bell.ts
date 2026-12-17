@@ -143,5 +143,6 @@ export async function deleteUser(tx: Tx, userId: string): Promise<void> {
   await tx`delete from notify.blocks where blocker_id = ${userId} or blocked_id = ${userId}`;
   await tx`update notify.email_sends set user_id = null where user_id = ${userId}`;
   await tx`delete from notify.email_queue where payload ->> 'user_id' = ${userId}`;
+  await tx`delete from notify.push_queue where payload ->> 'user_id' = ${userId}`;
 }
 

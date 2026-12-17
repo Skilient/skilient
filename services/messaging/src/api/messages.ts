@@ -133,7 +133,14 @@ export function messagesApi(deps: ApiDeps): Partial<ServiceImpl<typeof Messaging
         hits: rows.map((x) => ({
           messageId: x.message_id,
           threadId: x.thread_id,
-          threadTitle: x.thread_type === "group" ? (titles.get(x.venture_id!) ?? "Venture chat") : (people.get(x.other_id ?? "")?.fullName ?? ""),
+          threadTitle:
+            x.thread_type === "group"
+              ? (titles.get(x.venture_id!) ?? "Venture chat")
+              : x.thread_type === "event"
+                ? (x.thread_title ?? "Event chat")
+                : x.thread_type === "society"
+                  ? (x.thread_title ?? "Society chat")
+                  : (people.get(x.other_id ?? "")?.fullName ?? ""),
           senderName: x.sender_id === me ? "You" : (people.get(x.sender_id)?.fullName ?? ""),
           excerpt: x.excerpt,
           createdAt: iso(x.created_at),

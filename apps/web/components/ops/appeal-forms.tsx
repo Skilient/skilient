@@ -91,7 +91,6 @@ const TYPE_LABELS: Record<(typeof APPEAL_TYPES)[number], string> = {
   report_case: "Moderation decision (report case)",
   cv_revocation: "Verified CV revocation",
   credential: "Credential rejection",
-  code_check: "Code-check grade",
   record_revocation: "Record entry revocation",
 };
 

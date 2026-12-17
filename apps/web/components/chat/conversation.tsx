@@ -5,10 +5,12 @@ import {
   ArrowClockwise,
   BellSimple,
   BellSlash,
+  CalendarBlank,
   ImageSquare,
   MagnifyingGlass,
   PaperPlaneRight,
   PushPin,
+  SignOut,
   Smiley,
   UsersThree,
   WifiSlash,
@@ -17,35 +19,41 @@ import {
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useRef, useState, useTransition } from "react";
-import { Avatar, Button, FieldError, Input, Textarea } from "@/components/ui";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { Avatar, Button, FieldError, Input, Textarea, useOptionalToast } from "@/components/ui";
 import {
   deleteMessage,
   editMessage,
+  leaveThread,
   loadLatestMessages,
   loadPins,
   loadReactions,
   loadReceipt,
+  markThreadDelivered,
   markThreadRead,
+  moderateThread,
   muteThread,
   pinMessage,
+  respondDmRequest,
   searchChats,
   sendMessage,
   signImages,
   toggleReaction,
   type ChatSearchHit,
 } from "@/lib/actions/chat";
-import { REACTIONS } from "@/lib/chat/constants";
+import { EXTENDED_REACTIONS, isSingleEmoji } from "@/lib/chat/constants";
 import type { ChatLink, ChatMessage, ChatPerson, ChatPin, Reaction, ThreadRow } from "@/lib/data/chat";
 import { prepareImages } from "@/lib/images/downscale";
 import { linkify } from "@/lib/format/linkify";
 import { clockTime } from "@/lib/format/time";
 import { ReportButton, type EarlierMessage } from "@/components/reports/report-button";
 import { SharedPostCard } from "@/components/chat/shared-post-card";
+import { IosInstallPrompt } from "@/components/pwa/ios-install-prompt";
 import { PushOffer } from "@/components/pwa/push-offer";
 import { loadSharedPreviews } from "@/lib/actions/community";
-import { signal, subscribe } from "@/lib/realtime/client";
+import { requestPresence, signal, subscribe, subscribePresence, type PresenceEntry } from "@/lib/realtime/client";
 import { cn } from "@/lib/cn";
+import { ImageLightbox } from "@/components/posts/photo-viewer";
 
 type Status = "sent" | "sending" | "failed";
 type ReplyTarget = NonNullable<ChatMessage["replyTo"]>;
@@ -76,9 +84,42 @@ interface Row {
 const TYPING_SHOWN_MS = 4_000;
 const TYPING_EVERY_MS = 3_000;
 
+function subscribeOnline(listener: () => void) {
+  window.addEventListener("online", listener);
+  window.addEventListener("offline", listener);
+  return () => {
+    window.removeEventListener("online", listener);
+    window.removeEventListener("offline", listener);
+  };
+}
+
+const getOnlineSnapshot = () => (typeof navigator === "undefined" ? true : navigator.onLine);
+const getOnlineServerSnapshot = () => true;
+
 function excerptOf(m: Pick<ChatMessage, "body" | "deleted"> & { shared?: ChatMessage["shared"] }): string {
   if (m.deleted) return "Message deleted";
   return m.body ? m.body.slice(0, 140) : m.shared ? "Shared a post" : "Image";
+}
+
+function dateKey(iso: string): string {
+  return iso.slice(0, 10);
+}
+
+function dateSeparatorLabel(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("en-PK", { weekday: "short", month: "short", day: "numeric" });
+}
+
+function presenceLabel(p: PresenceEntry | null): string | null {
+  if (!p) return null;
+  if (p.online) return "Online";
+  if (!p.last_active_at) return null;
+  const mins = Math.max(1, Math.floor((Date.now() - new Date(p.last_active_at).getTime()) / 60_000));
+  if (mins < 60) return `Active ${mins} min ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `Active ${hrs}h ago`;
+  return null;
 }
 
 /**
@@ -109,21 +150,34 @@ export function Conversation({
   canPin: boolean;
 }) {
   const router = useRouter();
+  const toast = useOptionalToast();
   const [items, setItems] = useState<Item[]>(() => initial.map((m) => ({ ...m, status: "sent" as const })));
-  const [online, setOnline] = useState(true);
+  const online = useSyncExternalStore(subscribeOnline, getOnlineSnapshot, getOnlineServerSnapshot);
   const [muted, setMuted] = useState(thread.muted);
+  const [mutePending, startMuteTransition] = useTransition();
+  const [leavePending, startLeaveTransition] = useTransition();
+  const [requestPending, startRequestTransition] = useTransition();
+  const [requestState, setRequestState] = useState(thread.requestState);
+  const [requestIncoming, setRequestIncoming] = useState(thread.requestIncoming);
   const [pins, setPins] = useState(initialPins);
   const [receipt, setReceipt] = useState(initialReceipt);
+  const [deliveredAt, setDeliveredAt] = useState<string | null>(thread.otherDeliveredAt);
+  const [presenceText, setPresenceText] = useState<string | null>(null);
   const [typing, setTyping] = useState<Record<string, number>>({});
   const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null);
   const [searching, setSearching] = useState(false);
   const [highlight, setHighlight] = useState<string | null>(null);
+  const [initialUnread] = useState(thread.unread);
   const listRef = useRef<HTMLOListElement>(null);
   const pingRef = useRef<(() => void) | null>(null);
   const lastTypingSent = useRef(0);
   const byId = new Map(people.map((p) => [p.userId, p]));
   // A DM whose other member deleted their account: only the caller is left in it.
   const partnerGone = thread.type === "dm" && !people.some((p) => !p.isMe);
+  const eventReadOnly = thread.readOnly;
+  const isRoom = thread.type !== "dm";
+  const pendingOutgoing = thread.type === "dm" && requestState === "pending" && !requestIncoming;
+  const firstUnreadIndex = initialUnread > 0 && items.length >= initialUnread ? items.length - initialUnread : -1;
 
   const scrollDown = useCallback(() => {
     requestAnimationFrame(() => listRef.current?.lastElementChild?.scrollIntoView({ block: "end" }));
@@ -131,13 +185,14 @@ export function Conversation({
 
   const ping = useCallback((event: "typing") => { void event; pingRef.current?.(); }, []);
 
-  // Read marks: on open, on focus, and when a message arrives while the tab is visible.
-  // With receipts on, the other side is pinged to re-read our mark (never the mark itself).
+  // Read + delivered marks: on open, on focus, and when a message arrives while the tab is visible.
+  // Pending incoming requests never expose read receipts until accepted.
   const markRead = useCallback(() => {
     if (document.visibilityState !== "visible") return;
-    // Messaging tells the other side's tab to re-read the receipt (only where both have receipts on).
-    void markThreadRead(thread.id);
-  }, [thread.id]);
+    if (!requestIncoming) {
+      void markThreadRead(thread.id);
+    }
+  }, [thread.id, requestIncoming]);
   useEffect(() => {
     markRead();
     scrollDown();
@@ -145,15 +200,26 @@ export function Conversation({
     return () => window.removeEventListener("focus", markRead);
   }, [markRead, scrollDown]);
 
+  // Live presence for DMs (respects show_active privacy switch on the realtime hub).
+  useEffect(() => {
+    if (thread.type !== "dm" || !thread.otherId) return;
+    const otherId = thread.otherId;
+    const stopPresence = subscribePresence((users) => {
+      if (otherId in users) setPresenceText(presenceLabel(users[otherId] ?? null));
+    });
+    requestPresence([otherId]);
+    const iv = setInterval(() => requestPresence([otherId]), 30_000);
+    return () => {
+      clearInterval(iv);
+      stopPresence();
+    };
+  }, [thread.type, thread.otherId]);
+
   // Realtime: messaging publishes on the thread's topic (checked by realtime: members only): `message.sent`,
   // `message.edited`, `message.deleted` (blanked), `message.removed` (an undone share), `reaction.changed`,
   // `pins.changed` and `read`; the socket itself carries the typing signal. Every ping that holds no data
   // makes this tab re-read through messaging, which applies blocks and receipt settings.
   useEffect(() => {
-    const onOffline = () => setOnline(false);
-    const onOnline = () => setOnline(true);
-    window.addEventListener("offline", onOffline);
-    window.addEventListener("online", onOnline);
     const topic = `thread:${thread.id}`;
     pingRef.current = () => signal(topic, "typing");
     const stop = subscribe(topic, async (m) => {
@@ -216,7 +282,16 @@ export function Conversation({
         });
         setTyping((t) => Object.fromEntries(Object.entries(t).filter(([k]) => k !== row.sender_id)));
         scrollDown();
-        if (row.sender_id !== meId) markRead();
+        if (row.sender_id !== meId) {
+          void markThreadDelivered(thread.id);
+          markRead();
+        }
+      } else if (m.event === "delivered") {
+        const at = typeof p["at"] === "string" ? p["at"] : new Date().toISOString();
+        setDeliveredAt(at);
+      } else if (m.event === "request.accepted") {
+        setRequestState("accepted");
+        setRequestIncoming(false);
       } else if (m.event === "message.edited") {
         const id = typeof p["id"] === "string" ? p["id"] : null;
         if (id) setItems((prev) => prev.map((x) => (x.id === id ? { ...x, body: typeof p["body"] === "string" ? p["body"] : x.body, edited: true } : x)));
@@ -251,8 +326,6 @@ export function Conversation({
     });
     return () => {
       pingRef.current = null;
-      window.removeEventListener("offline", onOffline);
-      window.removeEventListener("online", onOnline);
       stop();
     };
   }, [thread.id, meId, markRead, scrollDown]);
@@ -280,7 +353,8 @@ export function Conversation({
         imageWidth: null,
         imageHeight: null,
         createdAt: now,
-        timeLabel: clockTime(now),
+        // No delivered timestamp until the server confirms (UX-079).
+        timeLabel: "",
         edited: false,
         deleted: false,
         replyTo: quoted,
@@ -297,7 +371,8 @@ export function Conversation({
     form.set("body", body);
     if (quoted) form.set("replyTo", quoted.id);
     if (image) form.set("image", image);
-    const result = await sendMessage(form).catch(() => null);
+    const result =
+      typeof navigator !== "undefined" && !navigator.onLine ? null : await sendMessage(form).catch(() => null);
     if (result?.ok) setSentOne(true);
     setItems((prev) => {
       if (!result?.ok) {
@@ -309,7 +384,15 @@ export function Conversation({
         ? prev.filter((m) => m.clientId !== clientId)
         : prev.map((m) =>
             m.clientId === clientId
-              ? { ...m, id: result.data.id, clientId: undefined, status: "sent" as const, createdAt: result.data.createdAt, imageUrl: result.data.imageUrl ?? m.imageUrl }
+              ? {
+                  ...m,
+                  id: result.data.id,
+                  clientId: undefined,
+                  status: "sent" as const,
+                  createdAt: result.data.createdAt,
+                  timeLabel: clockTime(result.data.createdAt),
+                  imageUrl: result.data.imageUrl ?? m.imageUrl,
+                }
               : m,
           );
     });
@@ -341,14 +424,24 @@ export function Conversation({
   const title =
     thread.type === "group" ? (
       thread.ventureId ? (
-        <Link href={`/ventures/${thread.ventureId}` as Route} className="underline-offset-4 hover:underline">
+        <Link href={`/ventures/${thread.ventureId}` as Route} className="inline-flex min-h-7 items-center underline-offset-4 hover:underline">
           {thread.title}
         </Link>
       ) : (
         thread.title
       )
+    ) : thread.type === "event" ? (
+      thread.eventId ? (
+        <Link href={`/events/${thread.eventId}` as Route} className="inline-flex min-h-7 items-center underline-offset-4 hover:underline">
+          {thread.title}
+        </Link>
+      ) : (
+        thread.title
+      )
+    ) : thread.type === "society" ? (
+      thread.title
     ) : thread.username ? (
-      <Link href={`/profile/${thread.username}` as Route} className="underline-offset-4 hover:underline">
+      <Link href={`/profile/${thread.username}` as Route} className="inline-flex min-h-7 items-center underline-offset-4 hover:underline">
         {thread.title}
       </Link>
     ) : (
@@ -361,18 +454,31 @@ export function Conversation({
     .map((p) => p.name.split(" ")[0]);
   const lastMine = [...items].reverse().find((m) => m.senderId === meId && m.status === "sent" && !m.deleted);
   const seenId = thread.type === "dm" && receipt && lastMine && receipt >= lastMine.createdAt ? lastMine.id : null;
+  const deliveredId =
+    thread.type === "dm" && !seenId && deliveredAt && lastMine && deliveredAt >= lastMine.createdAt ? lastMine.id : null;
 
   return (
-    <section className="neu-card flex h-[calc(100dvh-9rem)] min-h-[420px] flex-col overflow-hidden" aria-labelledby="thread-title">
-      <header className="flex items-center justify-between gap-3 border-b border-border-muted px-4 py-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <Link href="/chat" className="text-body-sm text-text-secondary underline-offset-4 hover:underline md:hidden">
+    <section className="neu-card flex h-[100dvh] min-h-[400px] min-w-0 flex-col overflow-hidden rounded-none md:h-[calc(100dvh-9rem)] md:min-h-[420px] md:rounded-[var(--radius-card)]" aria-labelledby="thread-title">
+      <header className="flex items-center justify-between gap-2 border-b border-border-muted px-3 py-3 sm:gap-3 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <Link href="/chat" className="inline-flex min-h-8 shrink-0 items-center text-body-sm text-text-secondary underline-offset-4 hover:underline md:hidden">
             All chats
           </Link>
-          {thread.type === "group" ? <UsersThree aria-hidden weight="bold" className="size-5 shrink-0 text-text-secondary" /> : null}
-          <h2 id="thread-title" className="truncate text-h4">
-            {title}
-          </h2>
+          {thread.type === "event" ? (
+            <CalendarBlank aria-hidden weight="bold" className="size-5 shrink-0 text-text-secondary" />
+          ) : isRoom ? (
+            <UsersThree aria-hidden weight="bold" className="size-5 shrink-0 text-text-secondary" />
+          ) : null}
+          <div className="min-w-0">
+            <h2 id="thread-title" className="truncate text-h4">
+              {title}
+            </h2>
+            {presenceText ? (
+              <p className="text-caption text-text-secondary" data-testid="presence-status">
+                {presenceText}
+              </p>
+            ) : null}
+          </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <Button variant="ghost" size="sm" aria-pressed={searching} aria-label="Search this chat" onClick={() => setSearching((v) => !v)}>
@@ -381,23 +487,126 @@ export function Conversation({
           <Button
             variant="ghost"
             size="sm"
+            loading={mutePending}
             aria-pressed={muted}
-            onClick={async () => {
-              const result = await muteThread(thread.id, muted ? 0 : 8760);
-              if (result.ok) {
-                setMuted(!muted);
-                router.refresh();
-              }
-            }}
+            onClick={() =>
+              startMuteTransition(async () => {
+                const nextMuted = !muted;
+                const result = await muteThread(thread.id, nextMuted ? 8760 : 0);
+                if (result.ok) {
+                  setMuted(nextMuted);
+                  toast({
+                    title: nextMuted
+                      ? "Muted. You won't be notified about this chat. Unmute any time."
+                      : "Unmuted. You'll be notified about new messages in this chat.",
+                    tone: "info",
+                  });
+                  router.refresh();
+                } else {
+                  toast({ title: result.message, tone: "error" });
+                }
+              })
+            }
           >
             {muted ? <BellSlash aria-hidden weight="bold" className="size-4" /> : <BellSimple aria-hidden weight="bold" className="size-4" />}
-            {muted ? "Unmute" : "Mute"}
+            {mutePending ? (muted ? "Unmuting…" : "Muting…") : muted ? "Unmute" : "Mute"}
           </Button>
+          {thread.type === "event" ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              loading={leavePending}
+              data-testid="leave-event-chat"
+              onClick={() =>
+                startLeaveTransition(async () => {
+                  const res = await leaveThread(thread.id);
+                  if (res.ok) {
+                    toast({ title: "Left event chat. Your registration stays active.", tone: "info" });
+                    router.push("/chat");
+                    router.refresh();
+                  } else {
+                    toast({ title: res.message, tone: "error" });
+                  }
+                })
+              }
+            >
+              <SignOut aria-hidden weight="bold" className="size-4" />
+              Leave
+            </Button>
+          ) : null}
         </div>
       </header>
       {sentOne ? (
-        <div className="border-b border-border-muted p-3">
+        <div className="flex flex-col gap-2 border-b border-border-muted p-3">
           <PushOffer reason="Get new messages on your phone even when Skilient isn't open." />
+          <IosInstallPrompt />
+        </div>
+      ) : null}
+
+      {requestIncoming ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-default bg-bg-subtle px-4 py-3 text-body-sm" data-testid="dm-request-banner">
+          <p className="min-w-0 flex-1">
+            <strong>Message request</strong> — {thread.title} wants to message you. They can&apos;t see if you&apos;ve read this or send images until you accept.
+          </p>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              loading={requestPending}
+              onClick={() =>
+                startRequestTransition(async () => {
+                  const res = await respondDmRequest(thread.id, true);
+                  if (res.ok) {
+                    setRequestState("accepted");
+                    setRequestIncoming(false);
+                    toast({ title: "Message request accepted.", tone: "success" });
+                    router.refresh();
+                  } else {
+                    toast({ title: res.message, tone: "error" });
+                  }
+                })
+              }
+            >
+              Accept
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              loading={requestPending}
+              onClick={() =>
+                startRequestTransition(async () => {
+                  const res = await respondDmRequest(thread.id, false);
+                  if (res.ok) {
+                    toast({ title: "Message request declined.", tone: "info" });
+                    router.push("/chat");
+                    router.refresh();
+                  } else {
+                    toast({ title: res.message, tone: "error" });
+                  }
+                })
+              }
+            >
+              Decline
+            </Button>
+          </div>
+        </div>
+      ) : pendingOutgoing ? (
+        <p className="border-b border-border-muted bg-bg-subtle px-4 py-2 text-caption text-text-secondary" data-testid="dm-request-outgoing">
+          Message request pending: you can send one text message until {thread.title} accepts.
+        </p>
+      ) : null}
+
+      {firstUnreadIndex >= 0 && items[firstUnreadIndex] ? (
+        <div className="flex items-center justify-between border-b border-border-muted bg-primary-subtle/40 px-4 py-1.5 text-caption">
+          <span>{initialUnread} new {initialUnread === 1 ? "message" : "messages"}</span>
+          <button
+            type="button"
+            onClick={() => jumpTo(items[firstUnreadIndex]!.id)}
+            className="font-semibold underline underline-offset-4"
+          >
+            Jump to first unread
+          </button>
         </div>
       ) : null}
 
@@ -410,7 +619,7 @@ export function Conversation({
               key={p.messageId}
               type="button"
               onClick={() => jumpTo(p.messageId)}
-              className="flex min-h-6 items-center gap-2 text-left text-body-sm underline-offset-4 hover:underline"
+              className="flex min-h-7 items-center gap-2 text-left text-body-sm underline-offset-4 hover:underline"
             >
               <PushPin aria-hidden weight="fill" className="size-3.5 shrink-0 text-primary" />
               <span className="truncate">
@@ -437,53 +646,84 @@ export function Conversation({
         {items.map((m, i) => {
           const mine = m.senderId === meId;
           const person = byId.get(m.senderId);
-          const showName = thread.type === "group" && !mine && items[i - 1]?.senderId !== m.senderId;
+          const prev = items[i - 1];
+          const newDay = !prev || dateKey(prev.createdAt) !== dateKey(m.createdAt);
+          const grouped = !newDay && prev?.senderId === m.senderId;
+          const showName = isRoom && !mine && !grouped;
           const quotedName = m.replyTo ? (m.replyTo.senderId === meId ? "You" : (byId.get(m.replyTo.senderId ?? "")?.name ?? "Someone")) : null;
           return (
             <li
               key={m.clientId ?? m.id}
               id={`m-${m.id}`}
               className={cn(
-                "flex max-w-[85%] flex-col gap-0.5 rounded-lg transition-shadow",
-                mine ? "self-end items-end" : "self-start items-start",
-                highlight === m.id && "ring-2 ring-focus-ring ring-offset-2 ring-offset-bg-surface",
+                "flex w-full min-w-0 flex-col gap-0.5",
+                grouped ? "mt-0" : "mt-1.5",
               )}
-              data-testid="message"
-              data-status={m.status}
             >
-              {showName ? (
-                <span className="flex items-center gap-1.5 text-caption text-text-secondary">
-                  {person && !person.blocked ? <Avatar name={person.name} src={person.avatarUrl} size="sm" className="size-5" /> : null}
-                  {person ? person.name : "Former member"}
-                </span>
+              {newDay ? (
+                <div className="my-2 flex items-center justify-center">
+                  <span className="rounded-full bg-bg-subtle px-3 py-0.5 text-caption text-text-secondary" data-testid="date-separator">
+                    {dateSeparatorLabel(m.createdAt)}
+                  </span>
+                </div>
               ) : null}
-              <MessageBubble
-                item={m}
-                mine={mine}
-                quotedName={quotedName}
-                seen={seenId === m.id}
-                canPin={canPin && thread.type === "group"}
-                onJump={jumpTo}
-                onRetry={() => m.retry && void send(m.retry.body, m.retry.image, m.retry.replyTo, m.clientId)}
-                onReply={() => setReplyTo({ id: m.id, senderId: m.senderId, excerpt: excerptOf(m) })}
-                onReacted={(reactions) => {
-                  setItems((prev) => prev.map((x) => (x.id === m.id ? { ...x, reactions } : x)));
-                }}
-                earlier={
-                  mine
-                    ? []
-                    : items
-                        .slice(Math.max(0, i - 10), i)
-                        .filter((x) => x.status === "sent" && !x.deleted)
-                        .map((x) => ({ id: x.id, sender: x.senderId === meId ? "You" : (byId.get(x.senderId)?.name ?? "Former member"), excerpt: excerptOf(x) }))
-                }
-                onPinned={(next) => {
-                  setPins(next);
-                  const pinned = new Set(next.map((p) => p.messageId));
-                  setItems((prev) => prev.map((x) => ({ ...x, pinned: pinned.has(x.id) })));
-                }}
-                threadId={thread.id}
-              />
+              {i === firstUnreadIndex ? (
+                <div className="my-1 flex items-center gap-2 text-caption font-semibold text-primary" data-testid="unread-divider">
+                  <span className="h-px flex-1 bg-primary/40" />
+                  <span>{initialUnread} new {initialUnread === 1 ? "message" : "messages"}</span>
+                  <span className="h-px flex-1 bg-primary/40" />
+                </div>
+              ) : null}
+              <div
+                className={cn(
+                  "flex max-w-[85%] min-w-0 flex-col gap-0.5 rounded-lg transition-shadow",
+                  mine ? "self-end items-end" : "self-start items-start",
+                  highlight === m.id && "ring-2 ring-focus-ring ring-offset-2 ring-offset-bg-surface",
+                )}
+                data-testid="message"
+                data-status={m.status}
+              >
+                {showName ? (
+                  <span className="flex items-center gap-1.5 text-caption text-text-secondary">
+                    {person && !person.blocked ? <Avatar name={person.name} src={person.avatarUrl} size="sm" className="size-5" /> : null}
+                    {person ? person.name : "Former member"}
+                  </span>
+                ) : null}
+                <MessageBubble
+                  item={m}
+                  mine={mine}
+                  quotedName={quotedName}
+                  seen={seenId === m.id}
+                  delivered={deliveredId === m.id}
+                  isLastMine={lastMine?.id === m.id}
+                  canPin={canPin && isRoom}
+                  canModerate={thread.canModerate && isRoom}
+                  onJump={jumpTo}
+                  onRetry={() => m.retry && void send(m.retry.body, m.retry.image, m.retry.replyTo, m.clientId)}
+                  onDiscard={() => {
+                    if (m.imageUrl?.startsWith("blob:")) URL.revokeObjectURL(m.imageUrl);
+                    setItems((prev) => prev.filter((x) => (x.clientId ?? x.id) !== (m.clientId ?? m.id)));
+                  }}
+                  onReply={() => setReplyTo({ id: m.id, senderId: m.senderId, excerpt: excerptOf(m) })}
+                  onReacted={(reactions) => {
+                    setItems((prev) => prev.map((x) => (x.id === m.id ? { ...x, reactions } : x)));
+                  }}
+                  earlier={
+                    mine
+                      ? []
+                      : items
+                          .slice(Math.max(0, i - 10), i)
+                          .filter((x) => x.status === "sent" && !x.deleted)
+                          .map((x) => ({ id: x.id, sender: x.senderId === meId ? "You" : (byId.get(x.senderId)?.name ?? "Former member"), excerpt: excerptOf(x) }))
+                  }
+                  onPinned={(next) => {
+                    setPins(next);
+                    const pinned = new Set(next.map((p) => p.messageId));
+                    setItems((prev) => prev.map((x) => ({ ...x, pinned: pinned.has(x.id) })));
+                  }}
+                  threadId={thread.id}
+                />
+              </div>
             </li>
           );
         })}
@@ -498,8 +738,14 @@ export function Conversation({
         <p className="neu-well m-4 p-3 text-body-sm text-text-secondary" data-testid="chat-closed">
           This account was deleted. You can still read the conversation, but new messages can&apos;t be sent.
         </p>
+      ) : eventReadOnly ? (
+        <p className="neu-well m-4 p-3 text-body-sm text-text-secondary" data-testid="chat-read-only">
+          This event chat became read-only 7 days after the event ended. Past messages stay readable.
+        </p>
       ) : (
         <Composer
+          threadId={thread.id}
+          allowImage={!pendingOutgoing}
           onSend={(body, image) => {
             const quoted = replyTo;
             setReplyTo(null);
@@ -581,10 +827,14 @@ function MessageBubble({
   mine,
   quotedName,
   seen,
+  delivered,
+  isLastMine,
   canPin,
+  canModerate,
   threadId,
   onJump,
   onRetry,
+  onDiscard,
   onReply,
   onReacted,
   onPinned,
@@ -594,22 +844,42 @@ function MessageBubble({
   mine: boolean;
   quotedName: string | null;
   seen: boolean;
+  delivered: boolean;
+  isLastMine: boolean;
   canPin: boolean;
+  canModerate: boolean;
   threadId: string;
   onJump: (id: string) => boolean;
   onRetry: () => void;
+  onDiscard: () => void;
   onReply: () => void;
   onReacted: (reactions: Reaction[]) => void;
   onPinned: (pins: ChatPin[]) => void;
   earlier: EarlierMessage[];
 }) {
+  const toast = useOptionalToast();
   const [editing, setEditing] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [customEmoji, setCustomEmoji] = useState("");
   const [text, setText] = useState(m.body);
+  const [pendingDelete, setPendingDelete] = useState(false);
+  const deleteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const touchStartX = useRef<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  if (m.deleted) {
+  useEffect(() => {
+    const id = m.id;
+    return () => {
+      if (deleteTimer.current) {
+        clearTimeout(deleteTimer.current);
+        deleteTimer.current = null;
+        void deleteMessage(id);
+      }
+    };
+  }, [m.id]);
+
+  if (m.deleted || pendingDelete) {
     return <p className="rounded-lg bg-bg-subtle px-3 py-2 text-body-sm text-text-secondary italic">Message deleted</p>;
   }
   const react = (emoji: string) =>
@@ -622,12 +892,28 @@ function MessageBubble({
   const sent = m.status === "sent";
   return (
     <>
-      <div className={cn("rounded-[18px] px-3.5 py-2.5", mine ? "rounded-br-md bg-primary-subtle shadow-[var(--raised-s)]" : "rounded-bl-md bg-bg-surface shadow-[var(--raised-s)]", m.status === "failed" && "border border-error")}>
+      <div
+        onDoubleClick={() => {
+          if (sent && !editing) react("❤️");
+        }}
+        onTouchStart={(e) => {
+          touchStartX.current = e.touches[0]?.clientX ?? null;
+        }}
+        onTouchEnd={(e) => {
+          const start = touchStartX.current;
+          touchStartX.current = null;
+          const end = e.changedTouches[0]?.clientX ?? null;
+          if (sent && start !== null && end !== null && Math.abs(end - start) > 48) {
+            onReply();
+          }
+        }}
+        className={cn("max-w-full min-w-0 rounded-[18px] px-3.5 py-2.5", mine ? "rounded-br-md bg-primary-subtle shadow-[var(--raised-s)]" : "rounded-bl-md bg-bg-surface shadow-[var(--raised-s)]", m.status === "failed" && "border border-error")}
+      >
         {m.replyTo ? (
           <button
             type="button"
             onClick={() => onJump(m.replyTo!.id)}
-            className="mb-1 flex w-full flex-col border-l-2 border-border-strong pl-2 text-left text-caption text-text-secondary"
+            className="mb-1 flex min-h-7 w-full flex-col justify-center border-l-2 border-border-strong pl-2 text-left text-caption text-text-secondary"
             data-testid="reply-quote"
           >
             <span className="font-semibold">{quotedName}</span>
@@ -635,8 +921,10 @@ function MessageBubble({
           </button>
         ) : null}
         {m.imageUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element -- signed URL from our private bucket, already sized
-          <img src={m.imageUrl} alt="" width={m.imageWidth ?? undefined} height={m.imageHeight ?? undefined} className="mb-1 max-h-72 w-auto rounded-md object-contain" />
+          <ImageLightbox images={[{ url: m.imageUrl, width: m.imageWidth ?? 0, height: m.imageHeight ?? 0 }]} title="Photo in this chat" className="mb-1 w-fit">
+            {/* eslint-disable-next-line @next/next/no-img-element -- signed URL from our private bucket, already sized */}
+            <img src={m.imageUrl} alt="" width={m.imageWidth ?? undefined} height={m.imageHeight ?? undefined} className="max-h-72 max-w-full w-auto rounded-md object-contain" />
+          </ImageLightbox>
         ) : null}
         {editing ? (
           <form method="post"
@@ -656,15 +944,15 @@ function MessageBubble({
                 Cancel
               </Button>
               <Button type="submit" size="sm" loading={pending}>
-                Save
+                {pending ? "Saving…" : "Save"}
               </Button>
             </div>
           </form>
         ) : m.body ? (
-          <p className="text-body-sm break-words whitespace-pre-wrap">
+          <p className="text-body-sm break-words [overflow-wrap:anywhere] whitespace-pre-wrap">
             {linkify(m.body).map((part, i) =>
               part.kind === "link" ? (
-                <a key={i} href={part.href} target="_blank" rel="noopener noreferrer nofollow ugc" className="underline underline-offset-4">
+                <a key={i} href={part.href} target="_blank" rel="noopener noreferrer nofollow ugc" className="break-all underline underline-offset-4">
                   {part.value}
                 </a>
               ) : (
@@ -686,7 +974,7 @@ function MessageBubble({
                 aria-label={`${r.emoji} ${r.count}${r.mine ? ", including you" : ""}`}
                 onClick={() => react(r.emoji)}
                 className={cn(
-                  "inline-flex min-h-6 items-center gap-1 rounded-full border px-2 text-caption",
+                  "inline-flex min-h-7 min-w-7 items-center justify-center gap-1 rounded-full border px-2 text-caption",
                   r.mine ? "border-primary bg-primary-subtle" : "border-border-default bg-bg-surface",
                 )}
               >
@@ -698,49 +986,125 @@ function MessageBubble({
         </ul>
       ) : null}
       {picking ? (
-        <div role="group" aria-label="Pick a reaction" className="flex gap-1 rounded-full bg-bg-surface p-1 shadow-[var(--raised-m)]">
-          {REACTIONS.map((emoji) => (
+        <div role="group" aria-label="Pick any emoji reaction" className="flex max-w-[280px] flex-wrap items-center gap-1 rounded-xl bg-bg-surface p-1.5 shadow-[var(--raised-m)]">
+          {EXTENDED_REACTIONS.map((emoji) => (
             <button key={emoji} type="button" aria-label={`React ${emoji}`} onClick={() => react(emoji)} className="inline-flex size-8 items-center justify-center rounded-full hover:bg-bg-subtle">
               <span aria-hidden>{emoji}</span>
             </button>
           ))}
+          <form
+            method="post"
+            className="flex w-full items-center gap-1 border-t border-border-muted pt-1"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const val = customEmoji.trim();
+              if (isSingleEmoji(val)) {
+                setCustomEmoji("");
+                react(val);
+              } else {
+                setError("Enter any single emoji.");
+              }
+            }}
+          >
+            <Input
+              aria-label="Custom emoji"
+              value={customEmoji}
+              onChange={(e) => setCustomEmoji(e.target.value)}
+              placeholder="Any emoji…"
+              maxLength={16}
+              className="h-8 flex-1 text-caption"
+            />
+            <Button type="submit" size="sm" variant="ghost">
+              Add
+            </Button>
+          </form>
         </div>
       ) : null}
-      <span className="flex flex-wrap items-center gap-x-2 text-caption text-text-secondary">
-        <time dateTime={m.createdAt}>{m.timeLabel}</time>
-        {m.edited ? <span>· edited</span> : null}
-        {m.pinned ? (
-          <span className="inline-flex items-center gap-0.5">
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-1 text-caption text-text-secondary">
+        {sent ? (
+          <time dateTime={m.createdAt} className="inline-flex min-h-7 items-center px-1">
+            {m.timeLabel}
+          </time>
+        ) : null}
+        {sent && m.edited ? <span className="inline-flex min-h-7 items-center">· edited</span> : null}
+        {sent && m.pinned ? (
+          <span className="inline-flex min-h-7 items-center gap-0.5">
             · <PushPin aria-hidden weight="fill" className="size-3" /> pinned
           </span>
         ) : null}
-        {seen ? <span data-testid="seen">· Seen</span> : null}
-        {m.status === "sending" ? <span>· sending</span> : null}
+        {sent && seen ? (
+          <span className="inline-flex min-h-7 items-center" data-testid="seen">
+            · Seen
+          </span>
+        ) : sent && delivered ? (
+          <span className="inline-flex min-h-7 items-center" data-testid="delivered">
+            · Delivered
+          </span>
+        ) : sent && mine && isLastMine ? (
+          <span className="inline-flex min-h-7 items-center" data-testid="sent">
+            · Sent
+          </span>
+        ) : null}
+        {m.status === "sending" ? (
+          <span role="status" data-testid="message-status" className="inline-flex min-h-7 items-center px-1">
+            Sending…
+          </span>
+        ) : null}
         {m.status === "failed" ? (
           <>
-            <span className="text-text-error">· not sent</span>
-            <button type="button" onClick={onRetry} className="inline-flex min-h-6 items-center gap-1 underline underline-offset-4">
+            <span role="status" data-testid="message-status" className="inline-flex min-h-7 items-center px-1 text-text-error">
+              Not sent yet
+            </span>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="inline-flex min-h-7 min-w-7 items-center justify-center gap-1 rounded-md px-2 font-medium text-text-primary underline underline-offset-4 hover:bg-bg-subtle"
+            >
               <ArrowClockwise aria-hidden weight="bold" className="size-3.5" /> Retry
+            </button>
+            <button
+              type="button"
+              onClick={onDiscard}
+              className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md px-2 text-text-secondary underline-offset-4 hover:bg-bg-subtle hover:text-text-primary hover:underline"
+            >
+              Discard
             </button>
           </>
         ) : null}
         {sent && !editing ? (
           <>
-            <button type="button" className="inline-flex min-h-6 items-center gap-0.5 underline-offset-4 hover:underline" onClick={onReply}>
+            <button
+              type="button"
+              className="inline-flex min-h-7 min-w-7 items-center justify-center gap-1 rounded-md px-2 hover:bg-bg-subtle hover:text-text-primary"
+              onClick={onReply}
+            >
               <ArrowBendUpLeft aria-hidden weight="bold" className="size-3" /> Reply
             </button>
             <button
               type="button"
               aria-expanded={picking}
-              className="inline-flex min-h-6 items-center gap-0.5 underline-offset-4 hover:underline"
+              className="inline-flex min-h-7 min-w-7 items-center justify-center gap-1 rounded-md px-2 hover:bg-bg-subtle hover:text-text-primary"
               onClick={() => setPicking((v) => !v)}
             >
               <Smiley aria-hidden weight="bold" className="size-3" /> React
             </button>
+            {m.body ? (
+              <button
+                type="button"
+                className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md px-2 hover:bg-bg-subtle hover:text-text-primary"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(m.body);
+                  toast({ title: "Copied message.", tone: "info" });
+                }}
+              >
+                Copy
+              </button>
+            ) : null}
             {canPin ? (
               <button
                 type="button"
-                className="min-h-6 underline-offset-4 hover:underline"
+                disabled={pending}
+                className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md px-2 hover:bg-bg-subtle hover:text-text-primary disabled:opacity-50"
                 onClick={() =>
                   startTransition(async () => {
                     const result = await pinMessage(threadId, m.id, !m.pinned);
@@ -754,29 +1118,98 @@ function MessageBubble({
             ) : null}
           </>
         ) : null}
-        {!mine && sent && !editing ? <ReportButton targetType="message" targetId={m.id} earlier={earlier} compact /> : null}
+        {!mine && sent && !editing ? (
+          <>
+            <ReportButton
+              targetType="message"
+              targetId={m.id}
+              earlier={earlier}
+              compact
+              className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md px-2 hover:bg-bg-subtle hover:text-text-primary"
+            />
+            {canModerate ? (
+              <>
+                <button
+                  type="button"
+                  disabled={pending}
+                  className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md px-2 hover:bg-bg-subtle hover:text-text-error disabled:opacity-50"
+                  onClick={() =>
+                    startTransition(async () => {
+                      const res = await moderateThread(threadId, "remove_message", { messageId: m.id });
+                      if (res.ok) toast({ title: "Message removed.", tone: "info" });
+                      else setError(res.message);
+                    })
+                  }
+                >
+                  Remove
+                </button>
+                <button
+                  type="button"
+                  disabled={pending}
+                  className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md px-2 hover:bg-bg-subtle hover:text-text-primary disabled:opacity-50"
+                  onClick={() =>
+                    startTransition(async () => {
+                      const res = await moderateThread(threadId, "mute_member", { userId: m.senderId, hours: 24 });
+                      if (res.ok) toast({ title: "Member muted in this chat for 24 hours.", tone: "info" });
+                      else setError(res.message);
+                    })
+                  }
+                >
+                  Mute 24h
+                </button>
+              </>
+            ) : null}
+          </>
+        ) : null}
         {mine && sent && !editing ? (
           <>
             {m.body ? (
-              <button type="button" className="min-h-6 underline-offset-4 hover:underline" onClick={() => setEditing(true)}>
+              <button
+                type="button"
+                className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md px-2 hover:bg-bg-subtle hover:text-text-primary"
+                onClick={() => setEditing(true)}
+              >
                 Edit
               </button>
             ) : null}
             <button
               type="button"
-              className="min-h-6 underline-offset-4 hover:underline"
-              onClick={() =>
-                startTransition(async () => {
-                  const result = await deleteMessage(m.id);
-                  if (!result.ok) setError(result.message);
-                })
-              }
+              className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md px-2 hover:bg-bg-subtle hover:text-text-primary"
+              onClick={() => {
+                setError(null);
+                setPendingDelete(true);
+                deleteTimer.current = setTimeout(() => {
+                  deleteTimer.current = null;
+                  startTransition(async () => {
+                    const result = await deleteMessage(m.id);
+                    if (!result.ok) {
+                      setPendingDelete(false);
+                      setError(result.message);
+                    }
+                  });
+                }, 4000);
+                toast({
+                  title: "Message deleted",
+                  tone: "info",
+                  duration: 4000,
+                  undo: {
+                    label: "Undo",
+                    onUndo: () => {
+                      if (deleteTimer.current) {
+                        clearTimeout(deleteTimer.current);
+                        deleteTimer.current = null;
+                      }
+                      setPendingDelete(false);
+                    },
+                  },
+                });
+              }}
             >
               Delete
             </button>
           </>
         ) : null}
-      </span>
+      </div>
       {error ? <FieldError>{error}</FieldError> : null}
     </>
   );
@@ -799,12 +1232,16 @@ function LinkPreview({ link }: { link: ChatLink }) {
 }
 
 function Composer({
+  threadId,
+  allowImage = true,
   onSend,
   onTyping,
   replyTo,
   replyName,
   onCancelReply,
 }: {
+  threadId: string;
+  allowImage?: boolean;
   onSend: (body: string, image: File | null) => Promise<unknown>;
   onTyping: () => void;
   replyTo: ReplyTarget | null;
@@ -812,9 +1249,17 @@ function Composer({
   onCancelReply: () => void;
 }) {
   const id = useId();
+  const draftKey = `skilient:draft:${threadId}`;
   const fileInput = useRef<HTMLInputElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(() => {
+    if (typeof window === "undefined") return "";
+    try {
+      return window.localStorage.getItem(draftKey) ?? "";
+    } catch {
+      return "";
+    }
+  });
   const [image, setImage] = useState<{ file: File; url: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
@@ -823,10 +1268,42 @@ function Composer({
     if (replyTo) textRef.current?.focus();
   }, [replyTo]);
 
+  // Persist per-thread draft (scope 9.1).
+  useEffect(() => {
+    try {
+      if (text) window.localStorage.setItem(draftKey, text);
+      else window.localStorage.removeItem(draftKey);
+    } catch {
+      /* ignore storage errors */
+    }
+  }, [draftKey, text]);
+
+  const attachFile = async (f: File) => {
+    if (!allowImage) {
+      setError("You can send images once your message request is accepted.");
+      return;
+    }
+    setPreparing(true);
+    try {
+      const [prepared] = await prepareImages([], [f], 1);
+      setImage({ file: prepared, url: URL.createObjectURL(prepared) });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "That image couldn't be added.");
+    } finally {
+      setPreparing(false);
+      if (fileInput.current) fileInput.current.value = "";
+    }
+  };
+
   const submit = () => {
     const body = text;
     if (!body.trim() && !image) return;
     setText("");
+    try {
+      window.localStorage.removeItem(draftKey);
+    } catch {
+      /* ignore */
+    }
     const img = image?.file ?? null;
     if (image) URL.revokeObjectURL(image.url);
     setImage(null);
@@ -837,6 +1314,17 @@ function Composer({
   return (
     <form method="post"
       className="flex flex-col gap-2 border-t border-border-muted p-3"
+      onDragOver={(e) => {
+        if (allowImage) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        if (!allowImage) return;
+        const f = e.dataTransfer.files?.[0];
+        if (f && f.type.startsWith("image/")) {
+          e.preventDefault();
+          void attachFile(f);
+        }
+      }}
       onSubmit={(e) => {
         e.preventDefault();
         submit();
@@ -848,7 +1336,7 @@ function Composer({
             <span className="font-semibold">Replying to {replyName}</span>
             <span className="line-clamp-1 text-text-secondary">{replyTo.excerpt}</span>
           </span>
-          <button type="button" aria-label="Cancel reply" onClick={onCancelReply} className="inline-flex size-6 items-center justify-center rounded-full hover:bg-bg-muted">
+          <button type="button" aria-label="Cancel reply" onClick={onCancelReply} className="inline-flex size-7 items-center justify-center rounded-full hover:bg-bg-muted">
             <X aria-hidden weight="bold" className="size-3.5" />
           </button>
         </div>
@@ -880,24 +1368,16 @@ function Composer({
           tabIndex={-1}
           aria-label="Attach an image"
           data-testid="chat-image"
-          onChange={async (e) => {
+          onChange={(e) => {
             const f = e.target.files?.[0];
-            if (!f) return;
-            setPreparing(true);
-            try {
-              const [prepared] = await prepareImages([], [f], 1);
-              setImage({ file: prepared, url: URL.createObjectURL(prepared) });
-            } catch (err) {
-              setError(err instanceof Error ? err.message : "That image couldn't be added.");
-            } finally {
-              setPreparing(false);
-              if (fileInput.current) fileInput.current.value = "";
-            }
+            if (f) void attachFile(f);
           }}
         />
-        <Button type="button" variant="ghost" size="sm" aria-label="Add an image" loading={preparing} onClick={() => fileInput.current?.click()}>
-          <ImageSquare aria-hidden weight="bold" className="size-5" />
-        </Button>
+        {allowImage ? (
+          <Button type="button" variant="ghost" size="sm" aria-label="Add an image" loading={preparing} onClick={() => fileInput.current?.click()}>
+            <ImageSquare aria-hidden weight="bold" className="size-5" />
+          </Button>
+        ) : null}
         <label htmlFor={id} className="sr-only">
           Message
         </label>
@@ -909,6 +1389,15 @@ function Composer({
             setText(e.target.value);
             if (e.target.value) onTyping();
           }}
+          onPaste={(e) => {
+            if (!allowImage) return;
+            const item = [...e.clipboardData.items].find((x) => x.type.startsWith("image/"));
+            const f = item?.getAsFile();
+            if (f) {
+              e.preventDefault();
+              void attachFile(f);
+            }
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
@@ -919,7 +1408,7 @@ function Composer({
           rows={1}
           maxLength={10000}
           placeholder="Write a message"
-          className="min-h-11 flex-1 resize-none"
+          className="min-h-[44px] flex-1 resize-none"
         />
         <Button type="submit" aria-label="Send" disabled={preparing}>
           <PaperPlaneRight aria-hidden weight="bold" className="size-5" />

@@ -26,17 +26,30 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <div className={cn("neu-well flex flex-col items-center gap-3 px-6 py-10 text-center", className)} data-empty-state="">
+    <div
+      className={cn("glass-panel relative flex flex-col items-center gap-3 overflow-hidden px-6 py-10 text-center", className)}
+      data-empty-state=""
+    >
+      <span
+        aria-hidden
+        className="pointer-events-none absolute top-4 left-1/2 h-32 w-64 -translate-x-1/2 rounded-full opacity-25 blur-2xl"
+        style={{
+          background:
+            "radial-gradient(circle at 35% 50%, var(--signal), transparent 65%), radial-gradient(circle at 65% 50%, var(--synergy), transparent 65%)",
+        }}
+      />
       {object ? (
-        <span className="block w-24 sm:w-28">
+        <span className="relative block w-24 sm:w-28">
           <ObjectImage name={object} sizes="112px" />
         </span>
       ) : (
-        <span className="neu-icon-btn size-14 text-text-secondary">{icon ?? <Tray aria-hidden className="size-7" />}</span>
+        <span className="neu-icon-btn relative size-14 border border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] text-[var(--signal-ink)]">
+          {icon ?? <Tray aria-hidden className="size-7" />}
+        </span>
       )}
-      <h3 className="text-h4 text-text-primary">{title}</h3>
-      {description ? <p className="max-w-prose text-body-sm text-text-secondary">{description}</p> : null}
-      {action ? <div className="mt-2">{action}</div> : null}
+      <h3 className="relative text-h4 text-text-primary">{title}</h3>
+      {description ? <p className="relative max-w-prose text-body-sm text-text-secondary">{description}</p> : null}
+      {action ? <div className="relative mt-2">{action}</div> : null}
     </div>
   );
 }

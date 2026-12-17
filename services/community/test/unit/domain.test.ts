@@ -2,8 +2,10 @@ import { createHmac, randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { nameKey, pktShort, referenceCode, slugBase, teamCode, ticketCode } from "../../src/domain/names";
 import { fill, wanted } from "../../src/domain/people";
-import { eventCode, newSecret, openSecret, payloadMatches, sealSecret, ticketPayload, windowOf } from "../../src/domain/ticket";
+import { eventCode, newSecret, openSecret, payloadMatches, sealSecret, shortCodeMatches, ticketPayload, ticketShortCode, windowOf } from "../../src/domain/ticket";
 import { REFUSALS, refusalText } from "../../src/refusals";
+import { narrowsAudience, postAudience } from "../../src/domain/events";
+import { inAudience } from "../../src/store/db";
 
 describe("society names (society_name_key, society_slug)", () => {
   it("treats 'CS Society', 'The CS Club' and 'cs  society!' as one name", () => {
@@ -54,6 +56,11 @@ describe("signed tickets", () => {
     expect(payloadMatches(secret, event, reg, user, payload)).toBe(true);
     expect(payloadMatches(secret, event, reg, user, `${payload.slice(0, -4)}0000`)).toBe(false);
     expect(payloadMatches(secret, event, reg, event, payload)).toBe(false);
+    const short = ticketShortCode(secret, event, reg, user);
+    expect(short).toBe(want.slice(0, 8).toUpperCase());
+    expect(shortCodeMatches(secret, event, reg, user, short)).toBe(true);
+    expect(shortCodeMatches(secret, event, reg, user, short.toLowerCase())).toBe(true);
+    expect(shortCodeMatches(secret, event, reg, user, "00000000")).toBe(false);
   });
 
   it("rotates the self check-in code every 30 seconds (private.event_code)", () => {
@@ -87,5 +94,42 @@ describe("refusals", () => {
     expect(refusalText("society_cant", ["pending"])).toBe("this society is pending and can't do that");
     expect(refusalText("ticket_prices", [100, 10000])).toBe("ticket prices are PKR 100 to 10000");
     for (const r of Object.values(REFUSALS)) expect(r.sqlstate).toMatch(/^[0-9A-Z]{5}$/);
+  });
+});
+
+describe("audiences (December 2026 rework, part 3)", () => {
+  const HOST = "00000000-0000-4000-8000-00000000000a";
+  const OTHER = "00000000-0000-4000-8000-00000000000b";
+  const THIRD = "00000000-0000-4000-8000-00000000000c";
+
+  it("inAudience: the host's university, chosen universities, everyone", () => {
+    const e = (scope: string, universities: string[] = []) => ({ university_id: HOST, eligibility: { scope, universities } });
+    expect(inAudience(e("university"), HOST)).toBe(true);
+    expect(inAudience(e("university"), OTHER)).toBe(false);
+    expect(inAudience(e("groups"), OTHER)).toBe(false);
+    expect(inAudience(e("universities", [OTHER]), OTHER)).toBe(true);
+    expect(inAudience(e("universities", [OTHER]), HOST)).toBe(false);
+    expect(inAudience(e("universities", [OTHER]), null)).toBe(false);
+    expect(inAudience(e("all"), OTHER)).toBe(true);
+    expect(inAudience(e("public"), null)).toBe(true);
+  });
+
+  it("narrowsAudience: fewer universities or a whole university narrowed to groups", () => {
+    const n = (was: { scope: string; universities?: string[] }, now: { scope: string; universities?: string[] }) =>
+      narrowsAudience(was, { scope: now.scope, universities: now.universities ?? [] }, HOST);
+    expect(n({ scope: "university" }, { scope: "all" })).toBe(false);
+    expect(n({ scope: "university" }, { scope: "universities", universities: [HOST, OTHER] })).toBe(false);
+    expect(n({ scope: "university" }, { scope: "universities", universities: [OTHER] })).toBe(true);
+    expect(n({ scope: "universities", universities: [OTHER, THIRD] }, { scope: "universities", universities: [OTHER] })).toBe(true);
+    expect(n({ scope: "universities", universities: [OTHER] }, { scope: "all" })).toBe(false);
+    expect(n({ scope: "all" }, { scope: "universities", universities: [HOST, OTHER] })).toBe(true);
+    expect(n({ scope: "public" }, { scope: "all" })).toBe(true);
+    expect(n({ scope: "all" }, { scope: "public" })).toBe(false);
+    expect(n({ scope: "university" }, { scope: "groups" })).toBe(true);
+    expect(n({ scope: "groups" }, { scope: "university" })).toBe(false);
+  });
+
+  it("postAudience: the host's university stays on campus; anything wider goes Global", () => {
+    expect(["university", "groups", "universities", "all", "public"].map(postAudience)).toEqual(["university", "university", "global", "global", "global"]);
   });
 });

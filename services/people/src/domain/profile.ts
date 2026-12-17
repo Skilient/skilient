@@ -23,7 +23,38 @@ export function validUsername(name: string | null): name is string {
 
 export type Visibility = "friends" | "university" | "global";
 export const VISIBILITIES: readonly Visibility[] = ["friends", "university", "global"];
+export type DmPolicy = "everyone" | "university" | "friends";
+export const DM_POLICIES: readonly DmPolicy[] = ["everyone", "university", "friends"];
+export const DEFAULT_DM_POLICY: DmPolicy = "university";
 export const LOOKING_FOR = ["internship", "job", "teammates", "project", "mentorship"] as const;
+
+export function validDmPolicy(value: string): value is DmPolicy {
+  return (DM_POLICIES as readonly string[]).includes(value);
+}
+
+export interface ChatPrefsInput {
+  dmPolicy?: string | undefined;
+  showActive?: boolean | undefined;
+  readReceipts?: boolean | undefined;
+}
+
+export interface ChatPrefsPatch {
+  dm_policy?: DmPolicy;
+  show_active?: boolean;
+  chat_read_receipts?: boolean;
+}
+
+/** Validates and normalises a SetChatPrefs patch; returns null if dmPolicy is invalid. */
+export function parseChatPrefs(input: ChatPrefsInput): ChatPrefsPatch | null {
+  const patch: ChatPrefsPatch = {};
+  if (input.dmPolicy !== undefined && input.dmPolicy !== "") {
+    if (!validDmPolicy(input.dmPolicy)) return null;
+    patch.dm_policy = input.dmPolicy;
+  }
+  if (input.showActive !== undefined) patch.show_active = input.showActive;
+  if (input.readReceipts !== undefined) patch.chat_read_receipts = input.readReceipts;
+  return patch;
+}
 
 export interface ViewTarget {
   userId: string;

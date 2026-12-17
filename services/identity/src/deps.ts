@@ -34,7 +34,7 @@ export interface Email {
   text: string;
   html?: string;
   /** What kind of auth email, for tests and metrics (never the code itself). */
-  kind: "signup_code" | "signin_code" | "password_reset" | "new_device" | "sign_in_alert" | "mfa_reset" | "backup_code_used";
+  kind: "signup_code" | "signin_code" | "address_code" | "password_reset" | "new_device" | "sign_in_alert" | "mfa_reset" | "backup_code_used";
 }
 
 export interface Mailer {

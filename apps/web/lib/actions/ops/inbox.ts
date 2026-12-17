@@ -15,7 +15,6 @@ const CLAIMS = {
   reports: { uuid: true, page: (id: string) => `/ops/reports/${id}` },
   credentials: { uuid: true, page: (id: string) => `/ops/evidence/credentials/${id}` },
   github_flags: { uuid: false, page: (id: string) => `/ops/evidence/flags/${id}` },
-  code_checks: { uuid: true, page: (id: string) => `/ops/evidence/code-checks/${id}` },
   ranking_flags: { uuid: true, page: (id: string) => `/ops/evidence/ranking/${id}` },
   feedback: { uuid: true, page: (id: string) => `/ops/feedback/${id}` },
   appeals: { uuid: true, page: (id: string) => `/ops/appeals/${id}` },
@@ -49,9 +48,6 @@ export async function claimInboxItem(queue: string, id: string, claim: boolean):
           break;
         case "github_flags":
           await (await work()).opsClaimReviewFlag({ id, claim });
-          break;
-        case "code_checks":
-          await (await work()).opsClaimCodeCheck({ id, claim });
           break;
         case "ranking_flags":
           await (await ranking()).claimRankingFlag({ id, claim });

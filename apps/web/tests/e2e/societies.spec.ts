@@ -3,7 +3,7 @@ import { CommunityService } from "@skilient/contracts/community/v1/community_pb"
 import { MediaService } from "@skilient/contracts/media/v1/media_pb";
 import sharp from "sharp";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { client, createStudent, hasBackend, serviceSql, signInWithPassword, watchConsole, type TestStudent } from "./support";
+import { client, createStudent, hasBackend, openComposer, serviceSql, signInWithPassword, type TestStudent, pickScheme, watchConsole } from "./support";
 import { runJob, staffPage, verifiedSociety } from "./proof-helpers";
 
 /**
@@ -28,14 +28,14 @@ test.describe("Societies and events @slice-c", () => {
 
   async function axeBothThemes(page: Page, label: string) {
     for (const scheme of ["light", "dark"] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
+      await pickScheme(page, scheme);
       await page.reload();
       await expect(page).toHaveTitle(/\S/);
       await expect(page.locator("html")).toHaveClass(new RegExp(scheme));
       const results = await new AxeBuilder({ page }).withTags(RULES).analyze();
       expect(results.violations.map((v) => `${label} (${scheme}) ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
     }
-    await page.emulateMedia({ colorScheme: "light" });
+    await pickScheme(page, "light");
   }
 
   async function pageFor(browser: Browser, who: TestStudent): Promise<Page> {
@@ -141,13 +141,14 @@ test.describe("Societies and events @slice-c", () => {
     await axeBothThemes(other, "/societies/[slug]/inductions/[id]");
     await page.reload();
     await page.getByTestId("accept-application").click();
+    await page.getByTestId("confirm-dialog-confirm").click();
     await expect(page.getByTestId("application")).toContainText("Accepted");
     const [m] = await community()<{ role: string }[]>`select role::text from community.society_members where society_id = ${row.id} and user_id = ${member.id}`;
     expect(m.role).toBe("member");
 
     // Posting as the society, and the Societies chip. Students have no Event type any more.
     await page.goto("/feed");
-    const composer = page.getByTestId("composer");
+    const composer = await openComposer(page);
     await expect(composer.getByRole("radio", { name: "Event" })).toHaveCount(0);
     await composer.getByTestId("post-as").selectOption({ label: name });
     await composer.getByLabel("What's on your mind?").fill(`Workshop sign-ups open soon ${tag}`);
@@ -179,9 +180,13 @@ test.describe("Societies and events @slice-c", () => {
     await page.goto(`/societies/${s.slug}`);
     await page.getByTestId("create-event").click();
     await expect(page.getByTestId("event-stepper")).toBeVisible();
-    await expect(page.getByTestId("stepper-left")).toHaveText("6 steps left: When and where, Tickets, Who can come, Form, Record, Review");
+    // The short form opens first; this event needs a form question, so it opens the full steps.
+    await expect(page.getByTestId("simple-event-form")).toBeVisible();
     await axeBothThemes(page, "/societies/[slug]/events/new");
-    await expect(page.getByTestId("event-stepper")).toBeVisible();
+    await page.getByRole("switch", { name: "More options" }).click();
+    await expect(page.getByTestId("stepper-left")).toHaveText("6 steps left: When and where, Tickets, Who can come, Form, Record, Review");
+    await axeBothThemes(page, "/societies/[slug]/events/new (steps)");
+    await page.getByRole("switch", { name: "More options" }).click();
     await page.getByLabel("Title", { exact: true }).fill(`Soldering basics ${tag}`);
     await page.getByRole("button", { name: "Continue" }).click();
     await page.getByLabel("Place", { exact: true }).fill("Lab 2, Block C");
@@ -264,7 +269,9 @@ test.describe("Societies and events @slice-c", () => {
     await expect(page.getByTestId("issue-preview")).toContainText("Attended1");
     await axeBothThemes(page, "/events/[id]/manage (close-out)");
     await page.getByTestId("issue-entries").click();
-    await expect(page.getByText(/Issued /)).toBeVisible();
+    await page.getByTestId("confirm-dialog-confirm").click();
+    // The dialog's own description starts with "Issued entries", so wait for the panel's status line instead.
+    await expect(page.getByText("Entries appear on attendees' Records", { exact: false })).toBeVisible();
     const [issued] = await community()<{ n: number }[]>`select count(*)::int as n from community.event_issuances where event_id = ${eventId}`;
     expect(issued.n).toBe(1);
     await page.goto(`/events/${eventId}/manage`);

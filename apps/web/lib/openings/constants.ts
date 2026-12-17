@@ -11,8 +11,6 @@ export const OPENING_CATEGORIES = [
   "inductions",
   "events",
   "ideas",
-  "paths",
-  "swaps",
   "this_week",
   "jobs",
   "contact_requests",
@@ -22,7 +20,7 @@ export const OPENING_CATEGORIES = [
 ] as const;
 export type OpeningCategory = (typeof OPENING_CATEGORIES)[number];
 
-export type Pictogram = "rocket" | "flag" | "calendar" | "bulb" | "path" | "swap" | "pulse" | "briefcase" | "envelope" | "list" | "trophy" | "booth";
+export type Pictogram = "rocket" | "flag" | "calendar" | "bulb" | "pulse" | "briefcase" | "envelope" | "list" | "trophy" | "booth";
 
 export interface CategoryMeta {
   label: string;
@@ -49,7 +47,7 @@ export const CATEGORY_META: Record<OpeningCategory, CategoryMeta> = {
     blurb: "Societies recruiting members and teams, with their deadlines.",
     tone: "mustard",
     pictogram: "flag",
-    empty: "No inductions open at {uni} yet.",
+    empty: "No society inductions open at {uni} yet. Start or follow a society to track rounds.",
     action: { label: "Request a society", href: "/societies/new" },
   },
   events: {
@@ -57,32 +55,16 @@ export const CATEGORY_META: Record<OpeningCategory, CategoryMeta> = {
     blurb: "Society events open for registration.",
     tone: "jute",
     pictogram: "calendar",
-    empty: "No society events open for registration at {uni}.",
+    empty: "No society events open at {uni} right now. Follow societies to hear when registration opens.",
     action: { label: "Browse societies", href: "/societies" },
   },
   ideas: {
     label: "Project ideas",
-    blurb: "Ideas from faculty that you can start a venture from.",
+    blurb: "Ideas from students that you can start a venture from.",
     tone: "tint",
     pictogram: "bulb",
-    empty: "No project ideas from faculty at {uni} yet.",
+    empty: "No project ideas yet.",
     action: { label: "Start your own venture", href: "/ventures/new" },
-  },
-  paths: {
-    label: "Paths",
-    blurb: "The next square on each path you follow.",
-    tone: "ink",
-    pictogram: "path",
-    empty: "You're not following a path yet.",
-    action: { label: "Choose a path", href: "/me/paths" },
-  },
-  swaps: {
-    label: "Skill swaps",
-    blurb: "Students at your university who teach what you want to learn.",
-    tone: "concrete",
-    pictogram: "swap",
-    empty: "No teachers yet for what you want to learn.",
-    action: { label: "Say what you want to learn", href: "/swaps" },
   },
   this_week: {
     label: "This week",
@@ -113,8 +95,8 @@ export const CATEGORY_META: Record<OpeningCategory, CategoryMeta> = {
     blurb: "Where each application you sent stands.",
     tone: "concrete",
     pictogram: "list",
-    empty: "You haven't applied to anything.",
-    action: { label: "Browse jobs", href: "/openings/jobs" },
+    empty: "Applications you send to open jobs appear here.",
+    action: { label: "Prepare your verified CV", href: "/me/cv" },
   },
   competitions: {
     label: "Competitions",
@@ -177,8 +159,6 @@ export const GRID_ORDER: readonly OpeningCategory[] = [
   "ideas",
   "inductions",
   "events",
-  "paths",
-  "swaps",
   "jobs",
   "applications",
   "contact_requests",

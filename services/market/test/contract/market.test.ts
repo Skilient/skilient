@@ -77,30 +77,44 @@ describe("every method is classified", () => {
     expect(Object.keys(callers).sort()).toEqual([...all].sort());
     expect(OPEN.sort()).toEqual(
       [
+        "acceptOrgInvite",
         "answerUniQuestion",
         "cancelRsvp",
         "checkInEvent",
+        "companyPage",
         "competitionPublic",
+        "createOrganization",
         "createTeam",
         "ecosphereHome",
         "ecospherePage",
         "eventDetail",
         "eventsList",
+        "inviteOrgMember",
         "inviteTeamMember",
         "landingStats",
         "markOpeningsSeen",
         "myEcosphere",
+        "myOrg",
+        "myOrgDocument",
+        "myOrgInvites",
         "myRecordViewers",
         "myUniAnnouncements",
         "myUniQuestions",
         "openings",
         "openingsOverview",
         "openingsThisWeek",
+        "orgInvitePreview",
+        "orgMembersList",
         "portalsState",
+        "removeOrgMember",
         "respondTeamInvite",
+        "revokeOrgInvite",
         "rsvpEvent",
+        "setOrgMemberRole",
+        "submitOrgDocument",
         "submitRepo",
         "submitSalesLead",
+        "updateCompanyPage",
       ].filter((x) => OPEN.includes(x)),
     );
   });
@@ -140,7 +154,7 @@ describeTransports(
       it("with a portal off, every one of its methods refuses as not found; with it on, they answer", async () => {
         const boss = await h.staff("Sara Portals", ["super_admin", "accounts"]);
         const s = await h.student("Sami Portals");
-        await h.portals(boss, { recruiter: false, university: false, faculty: false });
+        await h.portals(boss, { recruiter: false, university: false });
         for (const method of PORTAL_METHODS) {
           const call = (m() as unknown as Record<string, (r: object, o: object) => Promise<unknown>>)[method]!;
           const e = await call({}, h.as(s.token)).then(
@@ -152,7 +166,7 @@ describeTransports(
         // Open methods never answer portal_closed.
         expect(await reason(m().openingsOverview({}, h.read(s.token)))).toBeNull();
         expect(JSON.parse((await m().openingsOverview({}, h.read(s.token))).json).cards.map((c: { category: string }) => c.category)).not.toContain("jobs");
-        await h.portals(boss, { recruiter: true, university: true, faculty: true });
+        await h.portals(boss, { recruiter: true, university: true });
         expect(await reason(m().myOrg({}, h.read(s.token)))).toBeNull();
         expect(await reason(m().myBlockedCompanies({}, h.read(s.token)))).toBeNull();
         expect(JSON.parse((await m().openingsOverview({}, h.read(s.token))).json).cards.map((c: { category: string }) => c.category)).toEqual(
@@ -165,7 +179,7 @@ describeTransports(
     describe("staff methods audit before and after", () => {
       it("students and staff without two-factor are refused every staff method", async () => {
         const boss = await h.staff("Sara Refused", ["super_admin", "accounts"]);
-        await h.portals(boss, { recruiter: true, university: true, faculty: true });
+        await h.portals(boss, { recruiter: true, university: true });
         const s = await h.student("Sami Refused");
         const acc = await h.account({ role: "student", fullName: "Asma Nofactor", staffRoles: ["accounts"], aal2: false });
         for (const token of [s.token, acc.token]) {
@@ -180,7 +194,7 @@ describeTransports(
 
       it("each staff write leaves an audit row with the state before and after, in its transaction", async () => {
         const boss = await h.staff("Sara Audit", ["super_admin", "accounts"]);
-        await h.portals(boss, { recruiter: true, university: true, faculty: true });
+        await h.portals(boss, { recruiter: true, university: true });
         const { orgId, admin } = await h.organisation("Kestrel Audit Labs", "kestrel-audit.test", boss);
         // A spam review, a claim, a domain and a final-year request and a question, as their own flows leave them.
         const [rev] = await w.market<{ id: string }[]>`insert into market.org_spam_reviews (org_id, requests, declined, rate) values (${orgId}, 10, 9, 0.9) returning id::text`;

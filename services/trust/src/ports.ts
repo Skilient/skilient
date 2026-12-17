@@ -133,7 +133,7 @@ export const TARGET_OWNER: Record<string, string> = {
   message: "messaging",
   profile: "people",
   venture: "work",
-  swap: "work",
+  idea: "work",
   society: "community",
   event: "community",
   event_registration: "community",
@@ -280,9 +280,8 @@ export function ports(clients: ClientFactory): Ports {
       if (!which.trustReviewer) return [...(await market), ...(await billing)];
       const work = clients.client(WorkService);
       const settle = <T>(p: Promise<T>, fallback: T) => p.catch(() => fallback);
-      const [creds, checks, flags, ranking, societies] = await Promise.all([
+      const [creds, flags, ranking, societies] = await Promise.all([
         settle(work.opsCredentialQueue({ status: "pending" }, opt(call)).then((r) => parseList(r.json)), []),
-        settle(work.opsCodeCheckQueue({ status: "submitted" }, opt(call)).then((r) => parseList(r.json)), []),
         settle(work.opsReviewFlagQueue({ status: "open" }, opt(call)).then((r) => parseList(r.json)), []),
         settle(clients.client(RankingService).rankingFlagQueue({ status: "open" }, opt(call)).then((r) => r.flags), []),
         settle(clients.client(CommunityService).opsSocieties({ status: "open" }, opt(call)).then((r) => parseList(r.json)), []),
@@ -292,8 +291,6 @@ export function ports(clients: ClientFactory): Ports {
         out.push({ queue: "credentials", id: String(c["id"]), title: str(c["title"]) ?? "", detail: str(c["issuer"]), waitingSince: str(c["created_at"]) ?? "", claimedBy: str(c["claimed_by"]), claimedByName: null, href: `/ops/evidence/credentials/${String(c["id"])}` });
       for (const f of flags)
         out.push({ queue: "github_flags", id: String(f["id"]), title: str(f["kind"]) ?? "", detail: null, waitingSince: str(f["created_at"]) ?? "", claimedBy: str(f["claimed_by"]), claimedByName: null, href: `/ops/evidence/flags/${String(f["id"])}` });
-      for (const c of checks)
-        out.push({ queue: "code_checks", id: String(c["id"]), title: str(c["skill_name"]) ?? "", detail: null, waitingSince: str(c["submitted_at"]) ?? "", claimedBy: str(c["claimed_by"]), claimedByName: null, href: `/ops/evidence/code-checks/${String(c["id"])}` });
       for (const f of ranking)
         out.push({ queue: "ranking_flags", id: f.id, title: f.kind, detail: null, waitingSince: f.createdAt, claimedBy: orNull(f.claimedBy), claimedByName: null, href: `/ops/evidence/ranking/${f.id}` });
       for (const s of societies)

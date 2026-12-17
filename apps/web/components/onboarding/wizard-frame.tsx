@@ -9,12 +9,13 @@ import { cn } from "@/lib/cn";
 /** Step names as people read them (the stepper says what is left). */
 const STEP_NAMES = ["University", "Profile", "GitHub", "Skills", "Looking for", "People"];
 
-/** Rough minutes each step takes, for "about n min left" (GitHub is the long one; skills only explains). */
-const STEP_MINUTES = [1, 1, 2, 0.5, 0.5, 1];
+/** Even 1-minute estimate per step so time-left decreases smoothly (6, 5, 4, 3, 2, 1; UX-116). */
+const STEP_MINUTES = [1, 1, 1, 1, 1, 1];
 
 /** "about 3 min left", counting the step you are on. */
 export function minutesLeft(step: number): string {
-  const left = Math.max(1, Math.ceil(STEP_MINUTES.slice(step - 1).reduce((a, b) => a + b, 0)));
+  const clamped = Math.min(Math.max(Math.trunc(step) || 1, 1), STEP_MINUTES.length);
+  const left = Math.max(1, STEP_MINUTES.slice(clamped - 1).reduce((a, b) => a + b, 0));
   return `about ${left} min left`;
 }
 
@@ -39,7 +40,7 @@ export function WizardFrame({
 }) {
   const total = ONBOARDING_STEPS.length;
   return (
-    <main className={cn("mx-auto flex w-full flex-col gap-6 px-[var(--page-gutter)] py-8 sm:py-12", preview ? "max-w-5xl" : "max-w-2xl")}>
+    <main id="main-content" tabIndex={-1} className={cn("mx-auto flex w-full flex-col gap-6 px-[var(--page-gutter)] py-8 sm:py-12", preview ? "max-w-5xl" : "max-w-2xl")}>
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between text-body-sm text-text-secondary">
           {step > 1 ? (

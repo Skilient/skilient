@@ -1,13 +1,13 @@
 "use client";
 
 import { Flag } from "@phosphor-icons/react";
-import { useId, useState, useTransition } from "react";
+import { useId, useRef, useState, useTransition, type ButtonHTMLAttributes, type RefObject } from "react";
 import { FormAlert } from "@/components/auth/form-alert";
-import { Button, Dialog, DialogClose, DialogContent, DialogFooter, Textarea } from "@/components/ui";
+import { Button, Dialog, DialogClose, DialogContent, DialogFooter, DialogTrigger, Textarea } from "@/components/ui";
 import { submitReport } from "@/lib/actions/reports";
 import { cn } from "@/lib/cn";
 
-type Target = "post" | "comment" | "message" | "profile" | "venture" | "society" | "event" | "record_entry" | "swap";
+type Target = "post" | "comment" | "message" | "profile" | "venture" | "society" | "event" | "record_entry" | "idea";
 type Reason = "spam" | "harassment" | "inappropriate" | "misinformation" | "impersonation" | "other";
 
 const REASONS: { value: Reason; label: string }[] = [
@@ -28,7 +28,7 @@ const NOUNS: Record<Target, string> = {
   society: "society",
   event: "event",
   record_entry: "Record entry",
-  swap: "skill swap",
+  idea: "project idea",
 };
 
 export interface EarlierMessage {
@@ -48,14 +48,21 @@ export function ReportButton({
   earlier = [],
   compact = false,
   className,
+  returnFocusTo,
+  triggerProps,
 }: {
   targetType: Target;
   targetId: string;
   earlier?: EarlierMessage[];
   compact?: boolean;
   className?: string;
+  /** Optional element to focus on close when the trigger itself is inside a closing menu (UX-021). */
+  returnFocusTo?: RefObject<HTMLElement | null>;
+  /** Optional trigger attributes (e.g. `role="menuitem"`, roving `tabIndex`) when hosted inside a menu. */
+  triggerProps?: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type" | "className" | "children">;
 }) {
   const id = useId();
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<Reason | null>(null);
   const [detail, setDetail] = useState("");
@@ -78,24 +85,44 @@ export function ReportButton({
 
   return (
     <Dialog open={open} onOpenChange={reset}>
-      {compact ? (
-        <button type="button" onClick={() => setOpen(true)} className={cn("min-h-6 underline-offset-4 hover:underline", className)}>
-          Report
-        </button>
-      ) : (
-        <Button variant="ghost" size="sm" onClick={() => setOpen(true)} className={className}>
-          <Flag aria-hidden weight="bold" className="size-4" />
-          Report
-        </Button>
-      )}
+      <DialogTrigger asChild>
+        {compact ? (
+          <button
+            ref={triggerRef}
+            type="button"
+            {...triggerProps}
+            className={cn("inline-flex min-h-[24px] min-w-[24px] items-center underline-offset-4 hover:underline", className)}
+          >
+            Report
+          </button>
+        ) : (
+          <Button ref={triggerRef} variant="ghost" size="sm" {...triggerProps} className={className}>
+            <Flag aria-hidden weight="bold" className="size-4" />
+            Report
+          </Button>
+        )}
+      </DialogTrigger>
       <DialogContent
         title={done ? "Thanks for telling us" : `Report this ${noun}`}
         description={done ? undefined : "Reports are private. The person isn't told who reported them."}
+        onCloseAutoFocus={(event) => {
+          const explicit = returnFocusTo?.current;
+          if (explicit && explicit.isConnected && !explicit.closest("[hidden]")) {
+            event.preventDefault();
+            explicit.focus();
+            return;
+          }
+          const trigger = triggerRef.current;
+          if (trigger && trigger.isConnected && !trigger.closest("[hidden]")) {
+            event.preventDefault();
+            trigger.focus();
+          }
+        }}
       >
         {done ? (
           <>
             <p className="text-body" role="status">
-              Thanks, we&apos;ll review this.
+              Thanks — we usually review reports within 2 days and notify you of the outcome.
             </p>
             <DialogFooter>
               <DialogClose asChild>

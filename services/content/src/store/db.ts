@@ -25,6 +25,41 @@ export function canViewPost(db: Db, viewer: string | null): Fragment {
     ))`;
 }
 
+/**
+ * The public-preview predicate for `PublicPost` (signed-out /post/[id]), on a post row aliased `p`; mirrors
+ * `isPreviewablePost` in `src/domain/public-post.ts`. A global post that passes is shown in full, a university-only one
+ * as a teaser:
+ *   - not removed by moderation, not hidden by the university, not held in moderation;
+ *   - the author exists, isn't deleted or deleting, and isn't banned now;
+ *   - if attached to a venture (invite or shipped), the venture is public.
+ */
+export function canPreviewPublicPost(db: Db): Fragment {
+  return db`(
+    p.removed_at is null
+    and p.hidden_by_university_at is null
+    and p.stage <> 'held'
+    and ${publicAuthor(db, "p.author_id")}
+    and (
+      p.venture_id is null
+      or exists (select 1 from content.ventures v where v.venture_id = p.venture_id and v.visibility = 'public')
+    )
+  )`;
+}
+
+/** The person at `column` may be named to a signed-out visitor: their account exists, isn't going and isn't banned. */
+export function publicAuthor(db: Db, column: string): Fragment {
+  const who = db(column);
+  return db`(
+    not exists (select 1 from content.deleted_accounts d where d.user_id = ${who})
+    and exists (
+      select 1 from content.members m
+       where m.user_id = ${who}
+         and (m.status is null or m.status <> 'deleting')
+         and (m.banned_until is null or m.banned_until <= now())
+    )
+  )`;
+}
+
 /** `announcement_reaches(p.id)`: a university announcement's targets against the reader (market writes them, W11). */
 function announcementReaches(db: Db, viewer: string | null): Fragment {
   return db`exists (

@@ -41,3 +41,46 @@ export async function ogImage(title: string, kicker?: string) {
     },
   );
 }
+
+/**
+ * A shared post's card (scope 10): the wordmark, who posted, the start of the text and, for a global post, its first
+ * image on the right. A university-only post shows only what its teaser shows: who, the first line and a lock.
+ * Rendered per request, from the same signed-out read as the page.
+ */
+export async function postOgImage(card: { name: string; text: string; kicker: string; image: string | null; locked: boolean }) {
+  const [logo, spectral, barlow] = await Promise.all([
+    readFile(join(process.cwd(), "public", "brand", "skilient-logo.svg")),
+    readFile(join(process.cwd(), "lib", "og", "fonts", "Spectral-Medium.ttf")),
+    readFile(join(process.cwd(), "lib", "og", "fonts", "Barlow-Medium.ttf")),
+  ]);
+  const side = card.image || card.locked;
+  return new ImageResponse(
+    (
+      <div style={{ display: "flex", width: "100%", height: "100%", background: "#F5EFE2" }}>
+        <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "56px 64px", width: side ? 720 : 1200, height: "100%" }}>
+          <img src={`data:image/svg+xml;base64,${logo.toString("base64")}`} width={220} height={50} alt="" />
+          <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+            <div style={{ fontFamily: "Barlow", fontSize: 30, color: "#C03910" }}>{card.kicker}</div>
+            <div style={{ fontFamily: "Barlow", fontSize: 36, color: "#0E0D0B" }}>{card.name}</div>
+            <div style={{ fontFamily: "Spectral", fontSize: 44, lineHeight: 1.2, color: "#0E0D0B", display: "flex" }}>{card.text}</div>
+          </div>
+          <div style={{ fontFamily: "Barlow", fontSize: 26, color: "#5E5850" }}>skilient.com</div>
+        </div>
+        {card.image ? (
+          <img src={card.image} width={480} height={630} style={{ objectFit: "cover" }} alt="" />
+        ) : card.locked ? (
+          <div style={{ display: "flex", width: 480, height: 630, alignItems: "center", justifyContent: "center", background: "#E7DFCF" }}>
+            <div style={{ fontFamily: "Barlow", fontSize: 30, color: "#5E5850", textAlign: "center", padding: "0 48px" }}>Sign up with your university email to see the whole post</div>
+          </div>
+        ) : null}
+      </div>
+    ),
+    {
+      ...ogSize,
+      fonts: [
+        { name: "Spectral", data: spectral, weight: 500, style: "normal" },
+        { name: "Barlow", data: barlow, weight: 500, style: "normal" },
+      ],
+    },
+  );
+}

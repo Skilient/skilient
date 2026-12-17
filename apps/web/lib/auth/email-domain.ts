@@ -11,7 +11,7 @@ export interface UniversityRef {
 
 /** A university in the public directory. */
 export interface DirectoryUniversity extends UniversityRef {
-  /** Students and faculty can sign up here now (universities.live_at has passed). */
+  /** Students can sign up here now (universities.live_at has passed). */
   live: boolean;
 }
 
@@ -44,7 +44,7 @@ export function emailDomain(email: string): string | null {
 }
 
 /**
- * `requireLive` (students and faculty) narrows a match to live universities, or reports
+ * `requireLive` (students) narrows a match to live universities, or reports
  * `not_live`; university officials sign up before their university opens, so they pass false.
  */
 export function detectUniversity(email: string, directory: DomainDirectory, { requireLive = true } = {}): Detection {
@@ -79,4 +79,55 @@ export function detectionMessage(detection: Detection): string | null {
     default:
       return null;
   }
+}
+
+/** Standard Levenshtein edit distance between two strings (used for typo suggestions on /signup, UX-053). */
+export function levenshtein(a: string, b: string): number {
+  if (a === b) return 0;
+  if (!a.length) return b.length;
+  if (!b.length) return a.length;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  let curr = new Array<number>(b.length + 1);
+  for (let i = 1; i <= a.length; i++) {
+    curr[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      curr[j] = Math.min(prev[j]! + 1, curr[j - 1]! + 1, prev[j - 1]! + cost);
+    }
+    [prev, curr] = [curr, prev];
+  }
+  return prev[b.length]!;
+}
+
+/**
+ * Closest university domain to a mistyped domain (UX-053): Levenshtein distance <= maxDistance (default 2)
+ * against live university domains (or all directory domains when requireLive is false). Also catches a dropped
+ * `.pk` suffix (e.g. `nutech.edu` -> `nutech.edu.pk`).
+ */
+export function closestUniversityDomain(
+  domain: string,
+  directory: DomainDirectory,
+  { requireLive = true, maxDistance = 2 } = {},
+): string | null {
+  const normalized = domain.trim().toLowerCase();
+  if (normalized.length < 4) return null;
+  const candidates = Object.entries(directory.domains)
+    .filter(([, unis]) => (requireLive ? unis.some((u) => u.live) : unis.length > 0))
+    .map(([d]) => d);
+  if (candidates.includes(normalized)) return null;
+
+  let best: { domain: string; distance: number } | null = null;
+  for (const candidate of candidates) {
+    const distance = candidate === `${normalized}.pk` ? 1 : levenshtein(normalized, candidate);
+    if (distance === 0 || distance > maxDistance) continue;
+    if (
+      !best ||
+      distance < best.distance ||
+      (distance === best.distance && Math.abs(candidate.length - normalized.length) < Math.abs(best.domain.length - normalized.length)) ||
+      (distance === best.distance && Math.abs(candidate.length - normalized.length) === Math.abs(best.domain.length - normalized.length) && candidate < best.domain)
+    ) {
+      best = { domain: candidate, distance };
+    }
+  }
+  return best?.domain ?? null;
 }

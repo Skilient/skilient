@@ -56,7 +56,7 @@ export default async function OpsUniversitiesPage({ searchParams }: PageProps<"/
       {accounts ? (
         <Section title="Public launch" id="launch-h">
           <p className="max-w-[70ch] text-body-sm text-text-secondary">
-            Opens student and faculty signup at every university that has an email domain, in one audited step. Everyone who asked for a university gets
+            Opens student signup at every university that has an email domain, in one audited step. Everyone who asked for a university gets
             the launch email. To open one university, use its page.
           </p>
           <RpcForm

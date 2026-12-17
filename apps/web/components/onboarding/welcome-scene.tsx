@@ -1,5 +1,6 @@
 import { CheckCircle, Hammer, SealCheck } from "@phosphor-icons/react/dist/ssr";
 import type { CSSProperties, ReactNode } from "react";
+import { welcomeDescription } from "@/lib/portals/copy";
 
 /** A CSS custom property on an element (the timeline's delays). */
 const at = (seconds: number): CSSProperties => ({ "--d": `${seconds}s` }) as CSSProperties;
@@ -116,7 +117,17 @@ const EXPECT = [
  * is in the page from the first byte; the timeline in welcome.css only reveals it. `claim` is the
  * "entries waiting" card (PRD 5.30) and `actions` the buttons, both placed by the page.
  */
-export function WelcomeScene({ firstName, claim, actions }: { firstName: string | null; claim?: ReactNode; actions: ReactNode }) {
+export function WelcomeScene({
+  firstName,
+  recruiterPortal = false,
+  claim,
+  actions,
+}: {
+  firstName: string | null;
+  recruiterPortal?: boolean;
+  claim?: ReactNode;
+  actions: ReactNode;
+}) {
   return (
     <>
       <div className="welcome-sky" aria-hidden>
@@ -148,7 +159,7 @@ export function WelcomeScene({ firstName, claim, actions }: { firstName: string 
           </span>
         </h1>
         <p data-in style={at(3.6)} className="max-w-xl font-serif text-[clamp(1.0625rem,0.95rem+0.5vw,1.25rem)] leading-relaxed text-text-primary" data-testid="welcome-description">
-          This is where students prove what they can do. You build real projects with classmates, get your work verified, and get a CV that recruiters trust. Join the network made for your campus.
+          {welcomeDescription(recruiterPortal)}
         </p>
         <ul className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2" aria-label="What to expect">
           {EXPECT.map((e, i) => (

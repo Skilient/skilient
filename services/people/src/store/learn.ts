@@ -9,8 +9,8 @@ import type { Db, Tx } from "./publish";
  * forwarding (today's analytics_tour trigger; trust forwards it in W10).
  */
 export const UI_KEYS = ["progress_card_dismissed_on", "checklist_dismissed", "uni_questions_dismissed"] as const;
-export const TOURS = ["student", "faculty", "recruiter", "uni_admin"] as const;
-export const TIPS = ["opportunities", "venture", "cv", "score", "privacy"] as const;
+export const TOURS = ["student", "recruiter", "uni_admin"] as const;
+export const TIPS = ["opportunities", "venture", "cv", "score", "privacy", "credentials"] as const;
 const NO_TOUR = { started: false, step: 0, completed: false, skipped: false };
 
 /** `set_ui_state`: one of three keys, a JSON value of at most 100 characters (as Postgres prints it). */

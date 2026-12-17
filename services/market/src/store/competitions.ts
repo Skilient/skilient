@@ -6,9 +6,9 @@ import { notice } from "./notices";
 import { TIERS } from "./talent";
 
 /**
- * Competitions (organisation briefs reviewed by accounts staff) and the parts university hackathons share: teams,
- * repository submissions, rubric scores, results with L3/L4 awards (competition.awarded for work), the tick and the
- * repository freeze (competition-freeze on the stack). Ported from 20261015000000_recruiter_jobs.sql and
+ * Recruiter skill competitions (organisation briefs reviewed by accounts staff): teams, repository submissions,
+ * rubric scores, results with L3/L4 awards (competition.awarded for work), the tick and the repository freeze
+ * (competition-freeze on the stack). Ported from 20261015000000_recruiter_jobs.sql and
  * supabase/functions/_shared/competitions/freeze.ts.
  */
 
@@ -270,8 +270,7 @@ export async function scoreTeam(tx: Tx, p: { orgId: string; teamId: string; scor
 
 /**
  * Placements by total (rank, ties share), awards for every member of a scored team (winner for first place), the
- * result notices, and competition.awarded so work records the awards and recomputes levels. Shared by
- * finish_competition and finish_hackathon.
+ * result notices, and competition.awarded so work records the awards and recomputes levels.
  */
 export async function placeAndAward(tx: Tx, c: Comp): Promise<string | null> {
   await tx`

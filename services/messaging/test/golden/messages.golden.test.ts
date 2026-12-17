@@ -229,7 +229,8 @@ describe("extras.json", () => {
       out["switch_to_laugh"] = await step(tx, toggle(AMNA, msg, "😂"));
       out["other_person_adds"] = await step(tx, toggle(BASHIR, msg, "😂"));
       out["summary_after"] = await summary(tx, AMNA, [msg]);
-      out["bad_emoji"] = await step(tx, toggle(AMNA, msg, "👎"));
+      // Part 5 allows any single emoji (including 👎); test a non-emoji string for reaction_choice refusal.
+      out["bad_emoji"] = await step(tx, toggle(AMNA, msg, "not-emoji"));
       out["empty_emoji"] = await step(tx, toggle(AMNA, msg, ""));
       out["null_emoji"] = await step(tx, toggle(AMNA, msg, ""));
       const gone = await message(tx, ab, BASHIR, "gone", 9);

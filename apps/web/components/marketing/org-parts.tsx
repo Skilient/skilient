@@ -6,12 +6,12 @@ import { cn } from "@/lib/cn";
 import { Orbit, type OrbitItem } from "./story/orbit";
 
 /**
- * Parts shared by /recruiters, /universities, /faculty, /features and /about
+ * Parts shared by /recruiters, /universities, /features and /about
  * (docs/marketing-design-plan.md B7). Each page composes its own layout from these.
  */
 
-/** The page's one call to action: a raised signal-orange pill (an anchor on the same page or a route). */
-export const ctaClass = "neu-btn text-body-lg";
+/** The page's primary call to action: a vibrant Liquid Glass pill (an anchor on the same page or a route). */
+export const ctaClass = "neu-btn glass-interactive text-body-lg";
 
 /**
  * An organisation page's call to action. `track` names it in the `org_cta_click` analytics event
@@ -75,7 +75,7 @@ export function OrgHero({
             {headline}
           </h1>
           <p className="max-w-[56ch] text-body-lg text-text-secondary">{intro}</p>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             {cta}
             {aside}
           </div>

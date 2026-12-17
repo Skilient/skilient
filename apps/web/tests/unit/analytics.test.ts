@@ -194,6 +194,9 @@ describe("event list", () => {
     for (const args of callArgs("private.track_once")) if (literal(args[2])) written.add(literal(args[2])!);
     // A later migration that drops a feature lists its events as `-- retired-event: <name>`.
     for (const m of sql.matchAll(/^-- retired-event: ([a-z_]+)$/gm)) written.delete(m[1]);
+    // Features retired after the cutover, whose Supabase migrations are frozen history (December 2026).
+    for (const retired of ["path_followed", "proof_task_started", "proof_task_done", "proof_task_reviewed", "swap_requested", "swap_accepted", "swap_session_confirmed", "swap_closed"])
+      written.delete(retired);
     expect([...written].sort()).toEqual([...SERVER_EVENTS].sort());
   });
 

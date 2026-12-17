@@ -1,6 +1,6 @@
 import type { ApiDeps, PersonCard } from "../deps";
 import { refused } from "../refusals";
-import { canViewPost, canViewProfile, notBlocked, type Db } from "./db";
+import { canPreviewPublicPost, canViewPost, canViewProfile, notBlocked, publicAuthor, type Db } from "./db";
 
 /**
  * `post_cards(ids)`: everything a card needs, for the ids given, in their order, skipping any the reader can't
@@ -81,6 +81,87 @@ export async function cardRows(db: Db, me: string | null, ids: readonly string[]
       join content.posts p on p.id = ids.id
      where ${canViewPost(db, me)}
      order by ids.ord`;
+}
+
+export interface PublicComment {
+  id: string;
+  body: string;
+  created_at: string;
+  author_id: string;
+  author_visible: boolean;
+}
+
+export interface PublicPostRow {
+  card: CardRow;
+  university_id: string | null;
+  public_line: Record<string, { count: number; phrase: string }>;
+  /** A global post's first three top-level comments (pinned first, then oldest); none for a university-only post. */
+  comments: PublicComment[];
+}
+
+/**
+ * Single-query read for `PublicPost` (signed-out preview). Returns null when the post does not exist or fails
+ * `canPreviewPublicPost`; the caller shows a university-only post only as a teaser. Never assigns survey questions or
+ * reads viewer-specific state.
+ */
+export async function publicPostRow(db: Db, postId: string, publicMin: number): Promise<PublicPostRow | null> {
+  const [row] = await db<
+    (CardRow & { university_id: string | null; public_line: Record<string, { count: number; phrase: string }>; comments: PublicComment[] })[]
+  >`
+    select p.id::text, p.type, p.audience, p.body, p.created_at, p.edited_at, p.pinned_until, p.stage, p.author_id::text,
+           exists (select 1 from content.members t where t.user_id = p.author_id and t.visibility = 'global') as author_visible,
+           false as is_mine,
+           false as can_edit,
+           coalesce((select jsonb_agg(jsonb_build_object('path', m.path, 'width', m.width, 'height', m.height) order by m.position)
+                       from content.post_media m where m.post_id = p.id), '[]'::jsonb) as media,
+           (select jsonb_build_object(
+                     'starts_at', e.starts_at, 'place', e.place, 'url', e.url,
+                     'going', (select count(*) from content.event_rsvps r where r.post_id = e.post_id and r.status = 'going'),
+                     'interested', (select count(*) from content.event_rsvps r where r.post_id = e.post_id and r.status = 'interested'),
+                     'mine', null)
+              from content.post_events e where e.post_id = p.id) as event,
+           (select jsonb_build_object(
+                     'closes_at', pl.closes_at,
+                     'closed', now() >= pl.closes_at,
+                     'my_vote', null,
+                     'total', (select count(*) from content.poll_votes v where v.post_id = pl.post_id),
+                     'options', (select jsonb_agg(jsonb_build_object(
+                                   'position', o.position, 'label', o.label,
+                                   'votes', case when now() >= pl.closes_at
+                                                 then (select count(*) from content.poll_votes v where v.post_id = o.post_id and v.position = o.position) end)
+                                 order by o.position)
+                                   from content.poll_options o where o.post_id = pl.post_id))
+              from content.post_polls pl
+             where pl.post_id = p.id) as poll,
+           p.venture_id::text,
+           (select count(*)::int from content.post_comments c
+             where c.post_id = p.id and c.deleted_at is null and c.hidden_by_university_at is null) as comment_count,
+           (select jsonb_build_object('url', lp.url, 'title', lp.title, 'description', lp.description,
+                                      'image_url', lp.image_url, 'site_name', lp.site_name)
+              from content.link_previews lp
+             where p.link_url is not null and lp.url_hash = encode(sha256(convert_to(p.link_url, 'UTF8')), 'hex') and lp.status = 'ok') as link,
+           false as author_muted,
+           p.society_id::text,
+           p.university_id::text,
+           coalesce((select jsonb_object_agg(d.dimension, jsonb_build_object('count', sc.ticks, 'phrase', d.public_phrase))
+                       from content.post_survey_counts sc join content.survey_dimensions d on d.dimension = sc.dimension
+                      where p.audience = 'global' and sc.post_id = p.id and d.public and sc.ticks >= ${publicMin}), '{}'::jsonb) as public_line,
+           coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'body', x.body, 'created_at', x.created_at,
+                                                         'author_id', x.author_id, 'author_visible', x.author_visible) order by x.ord)
+                       from (select c.id::text, c.body, c.created_at, c.author_id::text,
+                                    exists (select 1 from content.members t where t.user_id = c.author_id and t.visibility = 'global') as author_visible,
+                                    row_number() over (order by c.pinned desc, c.created_at, c.id) as ord
+                               from content.post_comments c
+                              where p.audience = 'global' and c.post_id = p.id and c.parent_id is null
+                                and c.deleted_at is null and c.hidden_by_university_at is null
+                                and ${publicAuthor(db, "c.author_id")}
+                              order by c.pinned desc, c.created_at, c.id
+                              limit 3) x), '[]'::jsonb) as comments
+      from content.posts p
+     where p.id = ${postId}::uuid and ${canPreviewPublicPost(db)}`;
+  if (!row) return null;
+  const { public_line, comments, university_id, ...card } = row;
+  return { card, university_id, public_line, comments };
 }
 
 export interface Card extends CardRow {

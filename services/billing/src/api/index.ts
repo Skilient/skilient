@@ -14,8 +14,9 @@ import * as E from "../store/entitlements";
 import * as O from "../store/ops";
 import * as P from "../store/pages";
 import { billTo, subjectName, type Parties } from "../store/parties";
+import * as T from "../store/tickets";
 import { apply, receive } from "../store/webhooks";
-import { id, isReader, isStaffCaller, json, me, obj, onward, partiesFor, staff, subjectOf, subjectType, userOf, write, type ApiDeps } from "./util";
+import { id, isReader, isStaffCaller, json, me, obj, onward, optId, partiesFor, staff, subjectOf, subjectType, userOf, write, type ApiDeps } from "./util";
 
 export type { ApiDeps } from "./util";
 
@@ -540,7 +541,162 @@ export function createApi(deps: ApiDeps): ServiceImpl<typeof B.BillingService> {
         select id::text, kind, subject_type::text, created_at from billing.tasks where done_at is null order by created_at`;
       return { json: json(rows.map((r) => ({ queue: "billing_tasks", id: r.id, title: r.kind, detail: r.subject_type, waiting_since: r.created_at.toISOString(), href: "/ops/billing#tasks-h" }))) };
     },
+
+    // ---- Paid event tickets (December 2026 rework, part 3b) ----
+    async saveHostPayoutAccount(req, ctx) {
+      const who = me(ctx);
+      const hostType = parse(HostTypeSchema, req.hostType);
+      const hostId = id(req.hostId);
+      const method = parse(PayoutMethodSchema, req.method);
+      const bankName = req.bankName.trim() ? parse(z.string().trim().max(100), req.bankName) : null;
+      const accountTitle = parse(z.string().trim().min(2).max(120), req.accountTitle);
+      const accountLast4 = parse(z.string().regex(/^\d{4}$/), req.accountLast4);
+      const providerRef = parse(z.string().trim().min(3).max(200), req.providerRef);
+
+      let immediateVerify = false;
+      if (hostType === "user") {
+        if (hostId !== who) throw refused("you_don_t_have_access_to_this_part");
+        immediateVerify = true;
+      } else if (hostType === "org") {
+        const p = await partiesFor(deps, ctx, { orgs: [hostId] });
+        const seat = p.subjects.seat.org;
+        if (!seat || seat.org_id !== hostId || seat.status !== "active" || !["admin", "billing"].includes(seat.role)) {
+          throw refused("you_don_t_have_access_to_this_organisation");
+        }
+        immediateVerify = Boolean(seat.verified);
+      }
+
+      return write(deps, ctx, B.SaveHostPayoutAccountRequestSchema, B.SaveHostPayoutAccountResponseSchema, req, async (tx) =>
+        T.saveHostPayoutAccount(tx, who, {
+          hostType,
+          hostId,
+          method,
+          bankName,
+          accountTitle,
+          accountLast4,
+          providerRef,
+          immediateVerify,
+        }),
+      );
+    },
+    async confirmHostPayoutAccount(req, ctx) {
+      const who = me(ctx);
+      const accountId = id(req.accountId);
+      return write(deps, ctx, B.ConfirmHostPayoutAccountRequestSchema, B.ConfirmHostPayoutAccountResponseSchema, req, async (tx) => {
+        await T.confirmHostPayoutAccount(tx, who, accountId, req.accept);
+        return {};
+      });
+    },
+    async hostPayoutAccount(req, ctx) {
+      const hostType = parse(HostTypeSchema, req.hostType);
+      const hostId = id(req.hostId);
+      if (callOf(ctx).caller === "web") {
+        const who = me(ctx);
+        const accounts = await isStaffCaller(deps, ctx, "accounts");
+        if (!accounts) {
+          if (hostType === "user" && hostId !== who) throw refused("payout_account_not_found");
+          if (hostType === "org") {
+            const p = await partiesFor(deps, ctx, { orgs: [hostId] });
+            if (!isReader(p, who, "org", hostId)) throw refused("you_don_t_have_access_to_this_organisation");
+          }
+        }
+      }
+      const res = await T.hostPayoutAccount(sql, hostType, hostId);
+      return { json: json(res.doc), ready: res.ready };
+    },
+    async createTicketCheckout(req, ctx) {
+      const registrationId = id(req.registrationId);
+      const eventId = id(req.eventId);
+      const hostType = parse(HostTypeSchema, req.hostType);
+      const hostId = id(req.hostId);
+      const buyerUserId = optId(req.buyerUserId);
+      const buyerEmailHash = req.buyerEmailHash.trim() ? parse(z.string().trim().max(128), req.buyerEmailHash) : null;
+      const pricePkr = parse(z.number().int().min(1).max(10_000_000), req.pricePkr);
+      const feeBearer = req.feeBearer === "" ? "buyer" : parse(z.enum(["buyer", "host"]), req.feeBearer);
+      const eventEndsAtStr = parse(z.iso.datetime({ offset: true }), req.eventEndsAt);
+      const origin = parse(ORIGIN, req.origin);
+      return write(deps, ctx, B.CreateTicketCheckoutRequestSchema, B.CreateTicketCheckoutResponseSchema, req, async (tx) =>
+        T.createTicketCheckout(tx, {
+          registrationId,
+          eventId,
+          hostType,
+          hostId,
+          hostVerified: req.hostVerified,
+          buyerUserId,
+          buyerEmailHash,
+          pricePkr,
+          feeBearer,
+          eventEndsAt: new Date(eventEndsAtStr),
+          origin,
+        }),
+      );
+    },
+    async ticketCheckoutSession(req, ctx) {
+      const checkoutId = id(req.checkoutId);
+      const user = userOf(ctx);
+      const accounts = user ? await isStaffCaller(deps, ctx, "accounts") : false;
+      return { json: json(await T.ticketCheckoutSession(sql, checkoutId, user?.id ?? null, accounts)) };
+    },
+    async completeSimulatedTicketCheckout(req, ctx) {
+      const checkoutId = id(req.checkoutId);
+      const outcome = parse(z.enum(["paid", "failed", "cancelled"]), req.outcome);
+      const method = req.method === "" ? null : parse(z.enum(["jazzcash", "easypaisa", "card", "raast"]), req.method);
+      if (deps.production && !(await maySimulate(deps, ctx))) throw refused("simulated_refused");
+      const user = userOf(ctx);
+      const accounts = user ? await isStaffCaller(deps, ctx, "accounts") : false;
+      return write(deps, ctx, B.CompleteSimulatedTicketCheckoutRequestSchema, B.CompleteSimulatedTicketCheckoutResponseSchema, req, async (tx) =>
+        T.completeSimulatedTicketCheckout(tx, {
+          checkoutId,
+          outcome,
+          method,
+          callerUserId: user?.id ?? null,
+          isAccountsStaff: accounts,
+        }),
+      );
+    },
+    async refundTicketsBatch(req, ctx) {
+      const eventId = id(req.eventId);
+      const registrationIds = parse(z.array(Uuid).max(5000), req.registrationIds);
+      const cancelledBy = parse(z.enum(["host", "buyer"]), req.cancelledBy);
+      const reason = parse(z.string().max(500), req.reason);
+      return write(deps, ctx, B.RefundTicketsBatchRequestSchema, B.RefundTicketsBatchResponseSchema, req, async (tx) =>
+        T.refundTicketsBatch(tx, { eventId, registrationIds, cancelledBy, reason }),
+      );
+    },
+    async eventPayoutStatement(req, ctx) {
+      const who = me(ctx);
+      const eventId = id(req.eventId);
+      const hostType = parse(HostTypeSchema, req.hostType);
+      const hostId = id(req.hostId);
+      const accounts = await isStaffCaller(deps, ctx, "accounts");
+      if (!accounts) {
+        if (hostType === "user" && hostId !== who) throw refused("not_found");
+        if (hostType === "org") {
+          const p = await partiesFor(deps, ctx, { orgs: [hostId] });
+          if (!isReader(p, who, "org", hostId)) throw refused("you_don_t_have_access_to_this_organisation");
+        }
+      }
+      return { json: json(await T.eventPayoutStatement(sql, eventId, hostType, hostId)) };
+    },
+    async opsTicketPayouts(req, ctx) {
+      await staff(deps, ctx, "accounts");
+      const status = parse(z.enum(["", "all", "pending_review", "held", "approved", "paused", "paid"]), req.status);
+      return { json: json(await T.opsTicketPayouts(sql, status)) };
+    },
+    async opsDecideTicketPayout(req, ctx) {
+      const who = await staff(deps, ctx, "accounts");
+      const action = parse(z.enum(["approve_batch", "release_batch", "pause_host", "resume_host"]), req.action);
+      const batchId = optId(req.batchId);
+      const hostType = req.hostType === "" ? null : parse(HostTypeSchema, req.hostType);
+      const hostId = optId(req.hostId);
+      return write(deps, ctx, B.OpsDecideTicketPayoutRequestSchema, B.OpsDecideTicketPayoutResponseSchema, req, async (tx) => {
+        await T.opsDecideTicketPayout(tx, who, { action, batchId, hostType, hostId, reason: req.reason });
+        return {};
+      });
+    },
   };
 }
 
 const Uuid = z.uuid();
+const HostTypeSchema = z.enum(["user", "society", "org"]);
+const PayoutMethodSchema = z.enum(["bank", "jazzcash", "easypaisa", "raast"]);

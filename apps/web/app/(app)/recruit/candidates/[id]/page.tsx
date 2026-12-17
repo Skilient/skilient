@@ -19,7 +19,7 @@ const LOOKING: Record<string, string> = { internship: "an internship", job: "a j
 
 /**
  * /recruit/candidates/[id] (PRD 5.20): the live CV's content with the verified badge, skills with
- * evidence, ventures with team role and faculty-review badges, tier and percentile, the "looking for"
+ * evidence, ventures with team role, tier and percentile, the "looking for"
  * line and availability. Opening one is logged (the student sees how many companies looked, and
  * names with Pro). Students who turned recruiter visibility off can't be opened.
  */
@@ -47,7 +47,7 @@ export default async function CandidatePage({ params }: PageProps<"/recruit/cand
           <div className="min-w-0">
             <h1 id="cand-h" className="font-display text-h1" data-testid="candidate-name">{p.name}</h1>
             <p className="text-body text-text-secondary">
-              {[p.department, p.university, p.batch ? `Class of ${p.batch}` : null].filter(Boolean).join(" · ")}
+              {[p.department, p.university, p.batch ? `Batch of ${p.batch}` : null].filter(Boolean).join(" · ")}
             </p>
             <div className="mt-1 flex flex-wrap items-center gap-2">
               {candidate.tier ? <TierBadge tier={candidate.tier} /> : null}
@@ -79,7 +79,7 @@ export default async function CandidatePage({ params }: PageProps<"/recruit/cand
               <ul className="flex flex-col gap-2" data-testid="candidate-skills">
                 {cv.skills.map((s) => (
                   <li key={s.id} className="flex flex-wrap items-center gap-2">
-                    <SkillChip name={s.name} level={s.level as SkillLevel} aiAssisted={s.ai_assisted === true} />
+                    <SkillChip name={s.name} level={s.level as SkillLevel} />
                     <span className="text-body-sm text-text-secondary">
                       {[
                         s.evidence.repos ? `${s.evidence.repos} repos` : null,
@@ -102,11 +102,9 @@ export default async function CandidatePage({ params }: PageProps<"/recruit/cand
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-h4">{pr.title}</h3>
                         <Badge>{pr.status === "completed" ? "Completed" : "In progress"}</Badge>
-                        {pr.faculty_reviewed ? <Badge tone="verified">Faculty reviewed</Badge> : null}
                       </div>
                       <p className="text-body-sm text-text-secondary">
                         {pr.role.replace(/_/g, " ")} · team of {pr.team_size} · {pr.verified_entries} verified entries
-                        {pr.faculty_confirmed ? ` · ${pr.faculty_confirmed} confirmed by faculty` : ""}
                         {pr.repository ? ` · ${pr.repository}` : ""}
                       </p>
                       {pr.description ? <p className="mt-1 text-body-sm">{pr.description}</p> : null}
@@ -144,7 +142,7 @@ export default async function CandidatePage({ params }: PageProps<"/recruit/cand
                 <ul className="flex flex-col gap-2" data-testid="candidate-skills">
                   {candidate.live_skills.map((s) => (
                     <li key={s.id} className="flex flex-wrap items-center gap-2">
-                      <SkillChip name={s.name} level={s.level as SkillLevel} aiAssisted={s.ai_assisted} />
+                      <SkillChip name={s.name} level={s.level as SkillLevel} />
                     </li>
                   ))}
                 </ul>

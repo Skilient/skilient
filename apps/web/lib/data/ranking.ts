@@ -151,7 +151,10 @@ export interface ScoreView {
   weekDelta: number | null;
   lastWeekLabel: string | null;
   updatedLabel: string | null;
+  computedLabel: string | null;
+  heldSinceLabel: string | null;
   formulaVersion: number | null;
+  currentFormulaVersion: number | null;
   heldTotal: number | null;
   /** The day the student fell below their tier; it drops 14 days later if still below. */
   belowSinceLabel: string | null;
@@ -215,7 +218,10 @@ export async function getMyScore(): Promise<ScoreView> {
   if (s.scored !== true) {
     return {
       scored: false, ranked: false, tier: null, tierMet: null, total: 0, proof: 0, weekDelta: null, lastWeekLabel: null,
-      updatedLabel: null, formulaVersion: null, heldTotal: null, belowSinceLabel: null, dropLabel: null, components: [],
+      updatedLabel: null, computedLabel: null, heldSinceLabel: null,
+      formulaVersion: s.formula_version === undefined ? null : num(s.formula_version),
+      currentFormulaVersion: s.current_formula_version === undefined ? (s.formula_version === undefined ? null : num(s.formula_version)) : num(s.current_formula_version),
+      heldTotal: null, belowSinceLabel: null, dropLabel: null, components: [],
       adjustments: [], adjustmentsTotal: 0, decay: null, exam: null, next: nextView,
     };
   }
@@ -323,7 +329,7 @@ export async function getMyScore(): Promise<ScoreView> {
     skills: "Connect GitHub and log contributions: skills at L2 and above count here.",
     endorsements: "Teammates on an in-progress or completed venture can endorse your skills.",
     credentials: "Add a certificate in Credentials; it counts once Skilient approves it.",
-    record: "Hold an office, place in a competition or volunteer with a verified society. Attendance never adds rank.",
+    record: "Attend verified-host events (5 points each), hold an office, place in a competition or volunteer.",
     momentum: "Post, log contributions and confirm your teammates' entries.",
   };
   const components: ComponentView[] = COMPONENT_KEYS.map((key) => ({
@@ -353,7 +359,10 @@ export async function getMyScore(): Promise<ScoreView> {
     weekDelta: lastWeek ? num(s.total) - num(lastWeek.total) : null,
     lastWeekLabel: lastWeek ? dayLabel(String(lastWeek.week)) : null,
     updatedLabel: s.published_at ? dayLabel(String(s.published_at)) : null,
+    computedLabel: s.computed_at ? dayLabel(String(s.computed_at)) : null,
+    heldSinceLabel: s.held === true && s.held_since ? dayLabel(String(s.held_since)) : null,
     formulaVersion: s.formula_version === undefined ? null : num(s.formula_version),
+    currentFormulaVersion: s.current_formula_version === undefined ? null : num(s.current_formula_version),
     heldTotal: s.held === true ? num(s.held_total) : null,
     belowSinceLabel: belowSince ? dayLabel(belowSince) : null,
     dropLabel: belowSince ? dayLabel(new Date(Date.parse(belowSince) + 14 * 86_400_000).toISOString()) : null,

@@ -30,6 +30,7 @@ export interface ProfileCard {
   fullName: string;
   department: string | null;
   graduationYear: number | null;
+  visibility: Visibility | null;
 }
 
 export type ProfileLookup =
@@ -79,7 +80,17 @@ export const getProfile = cache(async (rawUsername: string): Promise<ProfileLook
   }
   if (r.case === "card") {
     const c = r.value;
-    return { kind: "card", card: { userId: c.userId, username: c.username, fullName: c.fullName, department: c.department || null, graduationYear: c.graduationYear || null } };
+    return {
+      kind: "card",
+      card: {
+        userId: c.userId,
+        username: c.username,
+        fullName: c.fullName,
+        department: c.department || null,
+        graduationYear: c.graduationYear || null,
+        visibility: (c.visibility as Visibility) || null,
+      },
+    };
   }
   return { kind: "not-found" };
 });

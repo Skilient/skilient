@@ -69,16 +69,16 @@ describe("credentials goldens replayed: officers", () => {
       const [d] = await tx<{ today: string }[]>`select current_date::text as today`;
       await issueEntry(tx, {
         userId: F.SAMI,
-        draft: { kind: "proof_task", title: F.TASK_TITLE, evidence: { line: "Android · verified by GitHub" }, occurredOn: d!.today },
+        draft: { kind: "venture_completed", title: F.TASK_TITLE, evidence: { line: "Team of 2" }, occurredOn: d!.today },
         issuerType: "skilient",
         issuerId: null,
         issuerName: "Skilient",
-        source: "task",
+        source: "venture",
         sourceId: F.ATTEMPT,
         issuedBy: null,
       });
       await sealPending(tx);
-      const skilient = (await idOf(tx, `user_id = $1 and kind = 'proof_task'`, [F.SAMI]))!;
+      const skilient = (await idOf(tx, `user_id = $1 and kind = 'venture_completed'`, [F.SAMI]))!;
       out["skilient"] = await call(tx, (sp) => Rec.reportMistake(sp, F.SAMI, skilient, "The skill should be Kotlin instead."));
       return out;
     }));

@@ -15,7 +15,7 @@ export function LeaderboardToggle({ initialOptOut }: { initialOptOut: boolean })
     <div className="flex flex-col gap-2 px-5 py-4" aria-busy={pending || undefined}>
       <div className="flex items-start justify-between gap-4">
         <div>
-          <label htmlFor={id} className="text-h4">
+          <label id={`${id}-label`} htmlFor={id} className="text-h4">
             Show me on leaderboards
           </label>
           <p className="text-body-sm text-text-secondary" id={`${id}-desc`}>
@@ -26,6 +26,7 @@ export function LeaderboardToggle({ initialOptOut }: { initialOptOut: boolean })
         </div>
         <Switch
           id={id}
+          aria-labelledby={`${id}-label`}
           aria-describedby={`${id}-desc`}
           checked={shown}
           disabled={pending}

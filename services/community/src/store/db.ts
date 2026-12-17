@@ -68,6 +68,55 @@ export async function eventLimits(db: Db): Promise<EventLimits> {
   return r!.value;
 }
 
+/** Students hosting events (`events.limits`, December 2026 rework part 3). */
+export interface HostLimits {
+  /** Upcoming published events a student may host at once. */
+  student_upcoming: number;
+  /** How old (days since community first saw the account) a student's account must be to publish. */
+  student_account_days: number;
+}
+export async function hostLimits(db: Db): Promise<HostLimits> {
+  const [r] = await db<{ value: HostLimits }[]>`select value from community.config where key = 'events.limits'`;
+  return r!.value;
+}
+
+/** Guests registering by email (`events.guests`, December 2026 rework part 3.2). */
+export interface GuestLimits {
+  /** Days after the event a guest's name and address are kept unless they signed up. */
+  keep_days: number;
+  /** Guest forms started (each sends a code) per address, and per network, an hour. */
+  per_email_hour: number;
+  per_network_hour: number;
+}
+export async function guestLimits(db: Db): Promise<GuestLimits> {
+  const [r] = await db<{ value: GuestLimits }[]>`select value from community.config where key = 'events.guests'`;
+  return r!.value;
+}
+
+/** Paid ticket gateway config (`events.ticket_fee`, December 2026 rework part 3b). */
+export interface TicketFeeSettings {
+  rate_pct: number;
+  gateway_fee_pct: number;
+  pass_gateway_fee: boolean;
+  monthly_payout_cap_pkr: number;
+  payout_hold_days: number;
+  verified_early_pct: number;
+  gateway_enabled: boolean;
+}
+export async function ticketFeeSettings(db: Db): Promise<TicketFeeSettings> {
+  const [r] = await db<{ value: Partial<TicketFeeSettings> }[]>`select value from community.config where key = 'events.ticket_fee'`;
+  const v = r?.value ?? {};
+  return {
+    rate_pct: Number(v.rate_pct ?? 0),
+    gateway_fee_pct: Number(v.gateway_fee_pct ?? 2.5),
+    pass_gateway_fee: Boolean(v.pass_gateway_fee ?? false),
+    monthly_payout_cap_pkr: Number(v.monthly_payout_cap_pkr ?? 500000),
+    payout_hold_days: Number(v.payout_hold_days ?? 3),
+    verified_early_pct: Number(v.verified_early_pct ?? 80),
+    gateway_enabled: Boolean(v.gateway_enabled ?? false),
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Societies
 // ---------------------------------------------------------------------------
@@ -145,10 +194,19 @@ export async function requireOfficer(db: Db, societyId: string, me: string | nul
 // ---------------------------------------------------------------------------
 // Events
 // ---------------------------------------------------------------------------
+export type HostType = "society" | "user" | "org";
+
 export interface Event {
   id: string;
-  university_id: string;
-  society_id: string;
+  /** Null only for an organisation's event. */
+  university_id: string | null;
+  /** The host when it is a society (host_type "society"). */
+  society_id: string | null;
+  host_type: HostType;
+  /** The host when it is a student. */
+  host_user_id: string | null;
+  /** The host when it is an organisation (part 3.4). */
+  host_org_id: string | null;
   created_by: string | null;
   type: string;
   scope: string;
@@ -168,18 +226,19 @@ export interface Event {
   approval_mode: string;
   registration_opens_at: Date | null;
   registration_closes_at: Date | null;
-  eligibility: { scope: string; departments?: string[]; batches?: number[] };
+  eligibility: { scope: string; departments?: string[]; batches?: number[]; universities?: string[] };
   cover_path: string | null;
   refund_policy: string;
   refund_days: number | null;
+  fee_bearer: string;
   post_id: string | null;
   published_at: Date | null;
   cancel_reason: string | null;
   created_at: Date;
 }
-const EVENT = (db: Db) => db`id::text, university_id::text, society_id::text, created_by::text, type, scope, title, description, starts_at, ends_at,
+const EVENT = (db: Db) => db`id::text, university_id::text, society_id::text, host_type, host_user_id::text, host_org_id::text, created_by::text, type, scope, title, description, starts_at, ends_at,
   location, link, cancelled_at, status, record_kinds, completed_min, volunteer_hours, team_min, team_max, approval_mode, registration_opens_at,
-  registration_closes_at, eligibility, cover_path, refund_policy, refund_days, post_id::text, published_at, cancel_reason, created_at`;
+  registration_closes_at, eligibility, cover_path, refund_policy, refund_days, fee_bearer, post_id::text, published_at, cancel_reason, created_at`;
 
 export async function event(db: Db, id: string, lock = false): Promise<Event | undefined> {
   const [e] = lock
@@ -188,16 +247,57 @@ export async function event(db: Db, id: string, lock = false): Promise<Event | u
   return e;
 }
 
-/** `is_event_officer(event, user)`: officers of the host or of an accepted co-host. */
-export async function isEventOfficer(db: Db, eventId: string, user: string | null): Promise<boolean> {
+/**
+ * Who manages an event (December 2026 rework, part 3): the host (a student host; a society host's officers) and the
+ * accepted co-hosts (a co-host student; a co-host society's officers). Organisation hosts join in part 3.4. One SQL
+ * rule over `e` and `$user`, shared by the checks below and realtime's event: topic.
+ */
+export interface OrgHost {
+  org_id: string;
+  name: string;
+  slug: string;
+  logo_path: string | null;
+  status: string;
+  verified_at: Date | null;
+}
+
+export async function orgHost(db: Db, orgId: string): Promise<OrgHost | undefined> {
+  const [o] = await db<OrgHost[]>`
+    select org_id::text, name, slug, logo_path, status, verified_at from community.organizations where org_id = ${orgId}`;
+  return o;
+}
+
+export async function isOrgMember(db: Db, orgId: string, user: string | null): Promise<boolean> {
   if (!user) return false;
   const [r] = await db<{ x: boolean }[]>`
-    select exists (select 1 from community.events e
-                    where e.id = ${eventId}
-                      and (exists (select 1 from community.society_members m where m.society_id = e.society_id and m.user_id = ${user} and m.role in ('president', 'officer'))
-                           or exists (select 1 from community.event_cohosts c join community.society_members m on m.society_id = c.society_id
-                                       where c.event_id = e.id and c.status = 'accepted' and m.user_id = ${user} and m.role in ('president', 'officer')))) as x`;
+    select exists (select 1 from community.org_members where org_id = ${orgId} and user_id = ${user}) as x`;
   return r!.x;
+}
+
+const MANAGES = (db: Db, user: string) => db`(
+  e.host_user_id = ${user}
+  or exists (select 1 from community.society_members m where m.society_id = e.society_id and m.user_id = ${user} and m.role in ('president', 'officer'))
+  or exists (select 1 from community.org_members m where m.org_id = e.host_org_id and m.user_id = ${user})
+  or exists (select 1 from community.event_cohosts c where c.event_id = e.id and c.status = 'accepted' and c.user_id = ${user})
+  or exists (select 1 from community.event_cohosts c join community.society_members m on m.society_id = c.society_id
+              where c.event_id = e.id and c.status = 'accepted' and m.user_id = ${user} and m.role in ('president', 'officer'))
+  or exists (select 1 from community.event_cohosts c join community.org_members m on m.org_id = c.org_id
+              where c.event_id = e.id and c.status = 'accepted' and m.user_id = ${user}))`;
+
+/** `is_event_officer(event, user)`: manages the event (MANAGES). */
+export async function isEventOfficer(db: Db, eventId: string, user: string | null): Promise<boolean> {
+  if (!user) return false;
+  const [r] = await db<{ x: boolean }[]>`select exists (select 1 from community.events e where e.id = ${eventId} and ${MANAGES(db, user)}) as x`;
+  return r!.x;
+}
+
+/** Whether `user` is the event's own host (not a co-host): the student host, an officer of the host society, or a member of the host org. */
+export async function isEventHost(db: Db, e: Event, user: string | null): Promise<boolean> {
+  if (!user) return false;
+  if (e.host_type === "user") return e.host_user_id === user;
+  if (e.host_type === "society") return isOfficer(db, e.society_id!, user);
+  if (e.host_type === "org") return isOrgMember(db, e.host_org_id!, user);
+  return false;
 }
 
 /** `is_event_staff`: an event officer or one of its staff. */
@@ -213,12 +313,27 @@ export async function canListenEvent(db: Db, eventId: string, user: string): Pro
   const [r] = await db<{ x: boolean }[]>`
     select exists (select 1 from community.events e
                     where e.id = ${eventId}
-                      and (exists (select 1 from community.society_members m where m.society_id = e.society_id and m.user_id = ${user} and m.role in ('president', 'officer'))
-                           or exists (select 1 from community.event_cohosts c join community.society_members m on m.society_id = c.society_id
-                                       where c.event_id = e.id and c.status = 'accepted' and m.user_id = ${user} and m.role in ('president', 'officer'))
-                           or exists (select 1 from community.event_staff s where s.event_id = e.id and s.user_id = ${user}))) as x`;
+                      and (${MANAGES(db, user)} or exists (select 1 from community.event_staff s where s.event_id = e.id and s.user_id = ${user}))) as x`;
   return r!.x;
 }
+
+/**
+ * Who may see a published event (its page, its card): the audience. My university and groups: the host's
+ * university; chosen universities: those; all students and public: every signed-in student (public pages for
+ * people without an account arrive in part 3.2).
+ */
+export function inAudience(e: Pick<Event, "university_id" | "eligibility">, universityId: string | null): boolean {
+  const scope = e.eligibility.scope ?? "university";
+  if (scope === "all" || scope === "public") return true;
+  if (scope === "universities") return universityId !== null && (e.eligibility.universities ?? []).includes(universityId);
+  return universityId !== null && e.university_id === universityId;
+}
+
+/** inAudience as SQL over `e` and the reader's university. */
+export const AUDIENCE = (db: Db, universityId: string | null) => db`(
+  e.eligibility ->> 'scope' in ('all', 'public')
+  or (e.eligibility ->> 'scope' = 'universities' and e.eligibility -> 'universities' ? ${universityId ?? ""})
+  or (e.eligibility ->> 'scope' in ('university', 'groups') and e.university_id = ${universityId}))`;
 
 export async function requireEventOfficer(db: Db, eventId: string, me: string | null, lock = false): Promise<Event> {
   const e = await event(db, eventId, lock);

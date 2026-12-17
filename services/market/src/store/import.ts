@@ -34,7 +34,6 @@ const OWNED_SPECS: readonly TableImportSpec[] = [
   { table: "competitions", conflict: ["id"] },
   { table: "competition_teams", conflict: ["id"] },
   { table: "competition_team_members", conflict: ["team_id", "student_id"] },
-  { table: "competition_judges", conflict: ["competition_id", "teacher_id"] },
   { table: "competition_judge_scores", conflict: ["team_id", "judge_id"] },
   { table: "competition_awards", conflict: ["student_id", "competition_id", "skill_id"] },
   { table: "api_tokens", conflict: ["id"] },

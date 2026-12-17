@@ -109,7 +109,7 @@ async function options() {
   const o = await world0();
   // Gate copies as people and trust would send them; agreement version 1 is current.
   await world.sql.begin(async (tx) => {
-    await applyPortalsChanged(tx, { recruiter: false, university: false, faculty: true });
+    await applyPortalsChanged(tx, { recruiter: false, university: false });
     await applyDomainsChanged(tx, { university_id: UNI, live_at: "2026-01-01T00:00:00Z", domains: [{ domain: "contract-uni.test", kind: "both" }] });
     await tx`insert into identity.personal_email_domains (domain) values ('contract-mail.test')`;
     await tx`insert into identity.agreement_versions (version, title, published_at) values (1, 'v1', now() - interval '1 day')`;
@@ -166,7 +166,7 @@ describeTransports(
 
       const gate = await id().getGateState({}, as(v.session!.accessToken));
       expect(gate).toMatchObject({ hasProfile: true, role: AccountRole.STUDENT, universityId: UNI, onboardingComplete: false, onboardingStep: 1, agreementVersion: 1, agreementAccepted: true, emailAllowed: true, status: "active" });
-      expect(gate.portals).toMatchObject({ recruiter: false, university: false, faculty: true });
+      expect(gate.portals).toMatchObject({ recruiter: false, university: false });
       // The same flags travel in the access token (decision Q1).
       expect(decodeJwt(v.session!.accessToken)["gate"]).toMatchObject({ has_profile: true, email_allowed: true, agreement_accepted: true, role: "student" });
     });
@@ -174,7 +174,12 @@ describeTransports(
     it("refuses each signup gate with a short reason, and tells a registered address to sign in", async () => {
       await expect(signUp(`x-${t()}@contract-mail.test`)).rejects.toSatisfy((e) => reason(e) === "personal_email");
       await expect(signUp(`x-${t()}@nowhere.test`)).rejects.toSatisfy((e) => reason(e) === "university_not_on_skilient");
-      await expect(signUp(`hr-${t()}@company.test`, { role: AccountRole.RECRUITER })).rejects.toSatisfy((e) => reason(e) === "recruiter_portal_closed");
+      // Outside organisation hosts reuse role = recruiter (scope 4.3): personal/uni domains still refused; university_admin stays gated.
+      await expect(signUp(`hr-${t()}@contract-mail.test`, { role: AccountRole.RECRUITER })).rejects.toSatisfy((e) => reason(e) === "personal_email");
+      await expect(signUp(`hr-${t()}@contract-uni.test`, { role: AccountRole.RECRUITER })).rejects.toSatisfy((e) => reason(e) === "university_email");
+      await expect(signUp(`off-${t()}@contract-uni.test`, { role: AccountRole.UNIVERSITY_ADMIN })).rejects.toSatisfy((e) => reason(e) === "university_portal_closed");
+      // The faculty portal was removed (December 2026 rework, part 1): faculty signups are always refused.
+      await expect(signUp(`prof-${t()}@contract-uni.test`, { role: AccountRole.FACULTY })).rejects.toSatisfy((e) => reason(e) === "faculty_portal_closed");
       await expect(signUp(`x-${t()}@contract-uni.test`, { universityId: "9a000000-0000-4000-8000-0000000000ff" })).rejects.toSatisfy((e) => reason(e) === "wrong_university");
       await expect(signUp(`x-${t()}@contract-uni.test`, { password: "short" })).rejects.toSatisfy((e) => reason(e) === "invalid_input");
       await expect(signUp(`x-${t()}@contract-uni.test`, { password: BREACHED })).rejects.toSatisfy((e) => reason(e) === "breached_password");

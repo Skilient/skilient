@@ -90,6 +90,7 @@ test.describe("Ventures @slice-c", () => {
     await expect(card).toContainText("as Mobile developer");
     await axe(page, "requests");
     await card.getByRole("button", { name: "Accept" }).click();
+    await page.getByTestId("confirm-dialog-confirm").click();
     await expect(card).toContainText("Accepted");
 
     // Both see the team; the applicant now counts as a member.
@@ -157,9 +158,11 @@ test.describe("Ventures @slice-c", () => {
     // Each confirms the other's entry.
     await page.goto(`${ventureUrl}/contributions`);
     await page.getByRole("button", { name: `Confirm ${applicant.fullName}'s entry` }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Confirm entry" }).click();
     await expect(page.getByRole("listitem", { name: `${applicant.fullName}: Code` })).toContainText("Peer-verified");
     await applicantPage.goto(`${ventureUrl}/contributions`);
     await applicantPage.getByRole("button", { name: `Confirm ${owner.fullName}'s entry` }).click();
+    await applicantPage.getByRole("dialog").getByRole("button", { name: "Confirm entry" }).click();
     await expect(applicantPage.getByRole("listitem", { name: `${owner.fullName}: Management` })).toContainText("Peer-verified");
     // An outsider reads the log but can't confirm or log.
     await outsiderPage.goto(`${ventureUrl}/contributions`);

@@ -62,6 +62,7 @@ test.describe("L3 and L4 levels @slice-c", () => {
     await signInWithPassword(aPage, a.email, a.password);
     await aPage.goto(`/ventures/${v1}/contributions`);
     await aPage.getByRole("button", { name: "Confirm Bano Builder's entry" }).click();
+    await aPage.getByRole("dialog").getByRole("button", { name: "Confirm entry" }).click();
     await expect(aPage.getByText("You confirmed this.")).toBeVisible();
 
     // B's React is L3, and the drawer shows why.

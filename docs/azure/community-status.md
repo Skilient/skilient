@@ -20,6 +20,7 @@ Status values: **ticked** (evidence exists), **partial** (part ticked, the rest 
 | 10 | Contract tests on both transports | `test/contract/community.test.ts` (7 × 2): callers, a signed-out reader, a repeated write, staff refusals and audit before and after, the hand-offs to content, people and ranking, a confirmed term and an auto close-out for credentials, a dispute for trust and a released receipt for media, `user.deleted` | 2026-11-27 | ticked |
 | 11 | Journey hand-off | no `it.todo` named W7 in other services' journeys; community's web parts are W13 and receipts' privacy W9; `docs/azure/journey-handoff.md` regenerated | 2026-11-27 | ticked |
 | 12 | Typecheck, lint, unit, refusal, golden, contract, journeys | "Results" below | 2026-11-27 | see "Results" |
+| 13 | December rework 3.1: students host events | `migrations/0005_event_hosts.sql` (host columns, `joined_at`, `events.limits`); `test/journeys/student-hosts.journey.test.ts` (5 × 2: the 14-day rule, the post as the student, paid tickets refused, the 3-upcoming limit, the five audiences, student and society co-hosts and their invitations, no certificates); goldens 19 of 19 under replay rule 7 (`ADDED_AFTER_RECORDING`) | 2026-12-14 | ticked |
 
 ## Questions
 
@@ -28,6 +29,10 @@ Answered by Ahmed on 2026-11-28 (docs/decisions.md):
 1. **University names in refusals.** The refusal carries the university's id and web shows the name; community keeps no copy of names.
 2. **Walk-ins by email.** ResolveEmails stays in identity.
 3. **The call deadline under a seat rush.** Web calls RegisterEvent and CancelRegistration with a 10 s deadline and no automatic retry; W15 measures the wait on Azure.
+
+## December rework, part 3.2 (2026-12-14): guests
+
+People without an account register for events by email: `PublicEvent`, `StartGuestRegistration` (form held, code sent through identity), `ConfirmGuestRegistration`, `GuestTicket`, `UpdateGuestRegistration` (web), `GuestContacts` (notify). Guest registrations have no `user_id`; their name and address are in `event_email_attendees`, erased 180 days after the event (`events.guests`). Linked to a student's account at onboarding. Decisions in `docs/decisions.md` (2026-12-14, part 3.2); journey `test/journeys/guests.journey.test.ts`.
 
 ## Left for later workstreams
 

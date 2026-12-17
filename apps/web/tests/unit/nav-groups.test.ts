@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeLevel, ALL_NAV, levelGroups, PRIMARY_NAV } from "@/lib/nav";
+import { activeLevel, ALL_NAV, levelGroups, ME_NAV, meHubLinks, PRIMARY_NAV } from "@/lib/nav";
 
 describe("sidebar level groups (2026-11-15)", () => {
   it("groups every level of a place, or none of them", () => {
@@ -15,7 +15,6 @@ describe("sidebar level groups (2026-11-15)", () => {
       ["Overview", ["All openings", "This week"]],
       ["Build", ["Venture roles", "Project ideas"]],
       ["Join", ["Inductions", "Events"]],
-      ["Grow", ["Paths", "Skill swaps"]],
     ]);
     const me = PRIMARY_NAV.find((p) => p.key === "me")!;
     expect(levelGroups(me).map((g) => g.heading)).toEqual(["You", "Proof", "Career", "Account"]);
@@ -33,8 +32,20 @@ describe("sidebar level groups (2026-11-15)", () => {
   it("still finds the level you are on", () => {
     const me = PRIMARY_NAV.find((p) => p.key === "me")!;
     expect(activeLevel(me, "/me/cv")?.label).toBe("CV");
-    expect(activeLevel(me, "/me/tasks/abc")?.label).toBe("Paths");
+    expect(activeLevel(me, "/me/record")?.label).toBe("Record");
     const openings = PRIMARY_NAV.find((p) => p.key === "openings")!;
     expect(activeLevel(openings, "/ideas/abc")?.label).toBe("Project ideas");
+  });
+
+  it("keeps /me hub tiles in sync with ME_NAV and includes Privacy & Feedback (UX-045, UX-051, UX-123)", () => {
+    const tiles = meHubLinks("aisha");
+    const hrefs = tiles.map((t) => t.href);
+    expect(hrefs).toContain("/profile/aisha");
+    for (const level of ME_NAV.levels ?? []) {
+      if (level.href === "/me") continue;
+      expect(hrefs, `missing ME_NAV level ${level.href}`).toContain(level.href);
+    }
+    expect(hrefs).toContain("/settings/privacy");
+    expect(hrefs).toContain("/feedback?from=/me");
   });
 });

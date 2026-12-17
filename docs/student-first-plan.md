@@ -1,5 +1,7 @@
 # Student-first plan (2026-11-02)
 
+> **December 2026 rework (`docs/scope-2026-12-rework.md`):** the faculty portal, code checks, paths, proof tasks and the skill swap were removed on 2026-12-14. Where this plan mentions them, the scope document and decisions.md win.
+
 The current plan. It replaces the "launch everything at once" scope of PRD 4 until Ahmed says otherwise. The feature detail is in PRD 5.30–5.34, the screens in `screen-spec.md` §3.14, the phases in `build-plan.md` ("Student-first track"), open questions in `student-first-questions.md`, and every decision in `decisions.md` ("Student-first scope").
 
 ## The goal
@@ -40,7 +42,7 @@ Every step starts with someone else's action that needs an account to receive.
 
 ## Portals
 
-- **Off by flag:** recruiter and university portals. `platform_config` `portals.enabled` = `{recruiter:false, university:false, faculty:true}`.
+- **Off by flag:** recruiter and university portals. `platform_config` `portals.enabled` = `{recruiter:false, university:false}` (the faculty switch went with the faculty portal, 2026-12-14).
   - `lib/auth/gate.ts` 404s `/recruit`, `/org`, `/uni`, `/companies` and `/fairs`.
   - `validate_signup` refuses recruiter and official signups.
   - Recruiter bits are hidden on student surfaces.

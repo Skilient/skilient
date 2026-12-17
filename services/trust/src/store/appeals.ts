@@ -11,12 +11,11 @@ import { caseSanctions, liftRow, type SanctionRow } from "./sanctions";
  * decisions (sanctions, report cases) are undone here; work's and credentials' through appeal.overturned.
  */
 
-export const DECISION_TYPES = ["sanction", "report_case", "cv_revocation", "credential", "code_check", "record_revocation"] as const;
+export const DECISION_TYPES = ["sanction", "report_case", "cv_revocation", "credential", "record_revocation"] as const;
 export const OWNER_OF: Record<string, "work" | "credentials" | null> = {
   sanction: null,
   report_case: null,
   credential: "work",
-  code_check: "work",
   cv_revocation: "credentials",
   record_revocation: "credentials",
 };
@@ -205,9 +204,9 @@ async function overturn(tx: Tx, a: AppealRow, me: string, reason: string): Promi
       select id::text, status, target_type, target_id::text from trust.report_cases where id = ${a.decision_id}`;
     let outcome: Doc = {};
     const events = [];
-    if (c && c.status === "removed" && (c.target_type === "post" || c.target_type === "venture")) {
+    if (c && c.status === "removed" && (c.target_type === "post" || c.target_type === "venture" || c.target_type === "idea")) {
       events.push({ type: "moderation.restored", subjects: [c.target_id], payload: { target_type: c.target_type, target_id: c.target_id, case_id: c.id } });
-      outcome = c.target_type === "post" ? { post_restored: true } : { venture_restored: true };
+      outcome = c.target_type === "post" ? { post_restored: true } : c.target_type === "venture" ? { venture_restored: true } : { idea_restored: true };
     } else if (c && c.status === "removed") {
       // Removed comments and messages are blanked and cleared profile photos deleted: nothing to restore.
       outcome = { content_restored: false };
@@ -225,7 +224,6 @@ async function overturn(tx: Tx, a: AppealRow, me: string, reason: string): Promi
   await publish(tx, [{ type: "appeal.overturned", subjects: [a.decision_id], payload: { appeal_id: a.id, decision_type: a.decision_type, decision_id: a.decision_id, staff_id: me } }]);
   const outcome: Record<string, Doc> = {
     credential: { credential_approved: true },
-    code_check: { code_check_passed: true },
     cv_revocation: { reissue_allowed: true },
     record_revocation: { reissued: true },
   };

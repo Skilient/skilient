@@ -16,6 +16,7 @@ const REASONS: Record<string, string> = {
 /** Every version with its code and status; revoke any, and re-issue the newest after revoking it. */
 export function CvVersions({ versions }: { versions: CvVersion[] }) {
   const [error, setError] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<"reissue" | "revoke" | null>(null);
   const [pending, startTransition] = useTransition();
   const newest = versions[0];
   const canReissue = newest?.revokedReason === "owner";
@@ -30,17 +31,27 @@ export function CvVersions({ versions }: { versions: CvVersion[] }) {
           </p>
           <Button
             size="sm"
-            loading={pending}
-            onClick={() =>
+            loading={pending && pendingAction === "reissue"}
+            loadingText="Issuing…"
+            disabled={pending}
+            onClick={() => {
+              setPendingAction("reissue");
               startTransition(async () => {
-                setError(null);
-                const result = await reissueCv();
-                if (!result.ok) setError(result.message);
-              })
-            }
+                try {
+                  setError(null);
+                  const result = await reissueCv();
+                  if (!result.ok) setError(result.message);
+                } finally {
+                  setPendingAction(null);
+                }
+              });
+            }}
           >
             Issue under a new code
           </Button>
+          <p role="status" className="text-caption text-text-secondary">
+            {pending && pendingAction === "reissue" ? "Signing your CV — usually ready within a minute." : "Usually ready within a minute."}
+          </p>
         </div>
       ) : null}
       <ul className="flex flex-col divide-y divide-border-default rounded-md border border-border-default" aria-label="CV versions">
@@ -58,7 +69,7 @@ export function CvVersions({ versions }: { versions: CvVersion[] }) {
               {!v.revokedLabel ? (
                 <Dialog>
                   <DialogTrigger asChild>
-                    <Button size="sm" variant="ghost">
+                    <Button size="sm" variant="ghost" disabled={pending}>
                       Revoke
                     </Button>
                   </DialogTrigger>
@@ -73,13 +84,21 @@ export function CvVersions({ versions }: { versions: CvVersion[] }) {
                       <DialogClose asChild>
                         <Button
                           variant="danger"
-                          onClick={() =>
+                          loading={pending && pendingAction === "revoke"}
+                          loadingText="Revoking…"
+                          disabled={pending}
+                          onClick={() => {
+                            setPendingAction("revoke");
                             startTransition(async () => {
-                              setError(null);
-                              const result = await revokeCvVersion(v.id);
-                              if (!result.ok) setError(result.message);
-                            })
-                          }
+                              try {
+                                setError(null);
+                                const result = await revokeCvVersion(v.id);
+                                if (!result.ok) setError(result.message);
+                              } finally {
+                                setPendingAction(null);
+                              }
+                            });
+                          }}
                         >
                           Revoke this version
                         </Button>

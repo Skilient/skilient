@@ -7,7 +7,7 @@ import { Button, Field, Input, Select, SelectContent, SelectItem, SelectTrigger,
 import { acceptInvite, createOrganization, inviteMember, removeMember, revokeInvite, setMemberRole, updateCompanyPage } from "@/lib/features/organizations/actions";
 import type { ActionError } from "@/lib/actions/result";
 import { ORG_ROLE_LABELS, ORG_SIZES, type OrgRole } from "@/lib/recruit/constants";
-import { ActionButton } from "@/components/teach/action-button";
+import { ActionButton } from "@/components/app/action-button";
 
 /** /org/join (PRD 5.20): company name, website, industry, size, city and the signer's role. */
 export function OrgJoinForm({ domain }: { domain: string }) {

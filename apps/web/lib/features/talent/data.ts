@@ -10,9 +10,6 @@ import type { ContactStatus, TalentFilters, TierKey } from "@/lib/recruit/consta
 export interface TalentSkill {
   name: string;
   level: number;
-  code_check: boolean;
-  /** Mostly written with an AI coding agent (decisions 2026-10-03); absent in older index rows. */
-  ai_assisted?: boolean;
 }
 export interface TalentRow {
   /** Present only in full results. */
@@ -75,7 +72,7 @@ export interface Candidate {
     thread_id: string | null;
   } | null;
   shortlists: { id: string; name: string }[];
-  live_skills?: { id: string; name: string; level: number; ai_assisted: boolean }[];
+  live_skills?: { id: string; name: string; level: number }[];
 }
 export const getCandidate = async (id: string): Promise<Candidate> => {
   const c = await marketDoc<Candidate>((m) => m.recruitCandidate({ studentId: id }));
@@ -89,7 +86,7 @@ export const getCandidate = async (id: string): Promise<Candidate> => {
   return {
     ...c,
     live_skills: rows
-      .map((x) => ({ id: x.skillId, name: names.get(x.skillId) ?? x.skillId, level: x.level, ai_assisted: x.aiAssisted }))
+      .map((x) => ({ id: x.skillId, name: names.get(x.skillId) ?? x.skillId, level: x.level }))
       .sort((a, b) => b.level - a.level || a.name.localeCompare(b.name)),
   };
 };

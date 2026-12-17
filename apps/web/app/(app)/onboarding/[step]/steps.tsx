@@ -1,7 +1,7 @@
 "use client";
 
 import { Buildings, GithubLogo, ShieldCheck, Sparkle, UsersThree } from "@phosphor-icons/react/dist/ssr";
-import { useState, useTransition } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 import { FormAlert } from "@/components/auth/form-alert";
 import { ConnectGithubButton } from "@/components/github/connect-button";
 import { SyncStatus } from "@/components/github/sync-status";
@@ -12,8 +12,10 @@ import { DepartmentSelect } from "@/components/profile/department-select";
 import { ImageUpload } from "@/components/profile/image-upload";
 import { LookingForFields } from "@/components/profile/looking-for-fields";
 import { UsernameField } from "@/components/profile/username-field";
+import { SkillPicker, type SkillOption } from "@/components/ventures/skill-picker";
 import {
   Avatar,
+  Badge,
   Button,
   EmptyState,
   Field,
@@ -98,24 +100,117 @@ export function UniversityStep(props: {
 
 // Step 2 ------------------------------------------------------------------------------
 
-export function ProfileStep(props: { fullName: string; username: string | null; bio: string | null; avatarUrl: string | null }) {
+interface ProfileDraft {
+  username?: string;
+  bio?: string;
+}
+
+export function profileDraftKey(userId?: string): string {
+  return `skilient:onboarding:profile:${userId ?? "anon"}`;
+}
+
+const draftListeners = new Set<() => void>();
+const memoryDrafts = new Map<string, string>();
+
+function subscribeDraft(listener: () => void) {
+  draftListeners.add(listener);
+  return () => {
+    draftListeners.delete(listener);
+  };
+}
+
+function notifyDraftListeners() {
+  for (const listener of draftListeners) listener();
+}
+
+function readRawProfileDraft(key: string): string | null {
+  try {
+    return window.sessionStorage.getItem(key);
+  } catch {
+    return memoryDrafts.get(key) ?? null;
+  }
+}
+
+function parseProfileDraft(raw: string | null): ProfileDraft | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== "object") return null;
+    const obj = parsed as Record<string, unknown>;
+    return {
+      username: typeof obj.username === "string" ? obj.username : undefined,
+      bio: typeof obj.bio === "string" ? obj.bio : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeProfileDraft(key: string, draft: { username: string; bio: string }) {
+  const serialized = JSON.stringify(draft);
+  try {
+    window.sessionStorage.setItem(key, serialized);
+  } catch {
+    memoryDrafts.set(key, serialized);
+  }
+  notifyDraftListeners();
+}
+
+function clearProfileDraft(key: string) {
+  memoryDrafts.delete(key);
+  try {
+    window.sessionStorage.removeItem(key);
+  } catch {
+    // Ignore storage errors.
+  }
+  notifyDraftListeners();
+}
+
+export function ProfileStep(props: { userId?: string; fullName: string; username: string | null; bio: string | null; avatarUrl: string | null }) {
+  const initialUsername = props.username ?? "";
+  const initialBio = props.bio ?? "";
+  const draftKey = profileDraftKey(props.userId);
+  // Restore unsaved edits when returning to /onboarding/profile after clicking Back (UX-043).
+  const rawDraft = useSyncExternalStore(
+    subscribeDraft,
+    () => readRawProfileDraft(draftKey),
+    () => null,
+  );
+  const draft = parseProfileDraft(rawDraft);
+  const username = draft?.username ?? initialUsername;
+  const bio = draft?.bio ?? initialBio;
+
+  const persist = (nextUsername: string, nextBio: string) => {
+    if (nextUsername === initialUsername && nextBio === initialBio) {
+      clearProfileDraft(draftKey);
+    } else {
+      writeProfileDraft(draftKey, { username: nextUsername, bio: nextBio });
+    }
+  };
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <span className="text-label text-text-secondary uppercase">Photo (optional)</span>
         <ImageUpload kind="avatar" name={props.fullName} currentUrl={props.avatarUrl} />
       </div>
-      <StepForm action={saveProfileStep}>
+      <StepForm action={saveProfileStep} onSuccess={() => clearProfileDraft(draftKey)}>
         {(errors) => (
           <>
-            <UsernameField defaultValue={props.username} error={errors.username} />
+            <UsernameField
+              defaultValue={props.username}
+              value={username}
+              onValueChange={(next) => persist(next, bio)}
+              error={errors.username}
+            />
             <Field id="bio" label="One-line intro (optional)" helper="What you build, study or want to work on." error={errors.bio}>
               <Textarea
                 id="bio"
                 name="bio"
                 rows={2}
                 maxLength={280}
-                defaultValue={props.bio ?? ""}
+                value={bio}
+                onChange={(e) => persist(username, e.target.value)}
                 placeholder="Final-year CS student building a campus ride-share app"
                 aria-describedby="bio-helper"
               />
@@ -157,16 +252,15 @@ export function GithubStep({
           <div className="flex items-start gap-3">
             <GithubLogo aria-hidden weight="bold" className="mt-1 size-5 shrink-0 text-text-muted" />
             <p>
-              You choose which repositories the Skilient GitHub App can read, private ones included. We read the
-              languages, frameworks and tools your own commits use, and your merged pull requests. That&apos;s how your
-              skills get verified levels.
+              You choose which repositories Skilient can read, including private ones. We read the languages, tools and
+              merged pull requests from your own commits. That gives your skills verified levels.
             </p>
           </div>
           <div className="flex items-start gap-3">
             <ShieldCheck aria-hidden weight="bold" className="mt-1 size-5 shrink-0 text-text-muted" />
             <p>
-              We never write to your repositories, never store your code, and never show a private repository&apos;s
-              name to anyone but you. You can disconnect at any time.
+              We never write to your repositories or store your code. Private repository names stay visible only to you.
+              You can disconnect any time.
             </p>
           </div>
           {configured ? <ConnectGithubButton returnTo="onboarding" /> : null}
@@ -180,6 +274,7 @@ export function GithubStep({
       <StepForm
         action={saveGithubStep}
         submitLabel={connected ? "Continue" : "Skip for now"}
+        pendingLabel={connected ? "Saving…" : "Skipping…"}
         submitVariant={connected ? "primary" : "secondary"}
       >
         {() => <input type="hidden" name="choice" value={connected ? "connected" : "skipped"} />}
@@ -190,15 +285,25 @@ export function GithubStep({
 
 // Step 4 ------------------------------------------------------------------------------
 
-export function SkillsStep({ skills, githubConnected }: { skills: { name: string; level: 1 | 2 | 3 | 4 }[]; githubConnected: boolean }) {
+export function SkillsStep({
+  skills,
+  githubConnected,
+  options,
+  initialClaimed,
+}: {
+  skills: { name: string; level: 1 | 2 | 3 | 4 }[];
+  githubConnected: boolean;
+  options: SkillOption[];
+  initialClaimed: string[];
+}) {
+  const [claimed, setClaimed] = useState<string[]>(initialClaimed);
   return (
     <StepForm action={saveSkillsStep}>
       {() => (
         <div className="flex flex-col gap-5">
           <p className="text-body text-text-secondary">
-            Every skill on Skilient comes with proof. Skills found in your code get a level; teammates and teachers can
-            raise it by confirming your work. Skills you add yourself show as &ldquo;claimed&rdquo; and earn no points until
-            they&apos;re verified. Anything below the first level stays private to you.
+            Every skill on Skilient comes with proof (L1 in repos up to L4 vouched for). Teammates can
+            raise your level by confirming your work. Self-added skills stay private and earn no points until verified.
           </p>
           {skills.length ? (
             // The first proof: what the code they just connected already shows.
@@ -226,6 +331,21 @@ export function SkillsStep({ skills, githubConnected }: { skills: { name: string
               }
             />
           )}
+          <div className="neu-tile flex flex-col gap-2 p-4" data-testid="onboarding-claimed-skills">
+            <input type="hidden" name="claimedSkillsSubmitted" value="1" />
+            {claimed.map((id) => (
+              <input key={id} type="hidden" name="claimedSkills" value={id} />
+            ))}
+            <SkillPicker
+              id="onboarding-claimed"
+              label="Add a skill you have (optional, shown as claimed)"
+              options={options}
+              value={claimed}
+              onChange={setClaimed}
+              max={10}
+            />
+            <p className="text-caption text-text-secondary">Private to you until verified by GitHub or a teammate.</p>
+          </div>
         </div>
       )}
     </StepForm>
@@ -252,7 +372,25 @@ export interface ClassmateCard {
   avatarUrl: string | null;
 }
 
-export function PeopleStep({ classmates, universityName }: { classmates: ClassmateCard[]; universityName: string | null }) {
+export interface OpenVentureCard {
+  id: string;
+  title: string;
+  type: "project" | "startup";
+  summary: string;
+  openSlots: number;
+  universityName: string;
+  skills: string[];
+}
+
+export function PeopleStep({
+  classmates,
+  universityName,
+  ventures,
+}: {
+  classmates: ClassmateCard[];
+  universityName: string | null;
+  ventures: OpenVentureCard[];
+}) {
   const [error, setError] = useState<ActionError | null>(null);
   const [pending, startTransition] = useTransition();
   return (
@@ -269,7 +407,7 @@ export function PeopleStep({ classmates, universityName }: { classmates: Classma
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-body font-semibold">{c.fullName}</span>
                   <span className="block text-body-sm text-text-secondary">
-                    {[c.department, c.graduationYear ? `Class of ${c.graduationYear}` : null].filter(Boolean).join(" · ")}
+                    {[c.department, c.graduationYear ? `Batch of ${c.graduationYear}` : null].filter(Boolean).join(" · ")}
                   </span>
                 </span>
                 <AddFriendButton username={c.username} fullName={c.fullName} />
@@ -285,13 +423,35 @@ export function PeopleStep({ classmates, universityName }: { classmates: Classma
           />
         )}
       </section>
-      <section aria-labelledby="ventures">
+      <section aria-labelledby="ventures" data-testid="onboarding-open-ventures">
         <h2 id="ventures" className="text-h4">
           Open ventures{universityName ? ` at ${universityName}` : ""}
         </h2>
-        <p className="mt-2 text-body-sm text-text-secondary">
-          No open ventures yet. Ventures are projects you build with others, and finished ones count most toward your rank.
-        </p>
+        {ventures.length ? (
+          <ul className="mt-3 flex flex-col gap-2">
+            {ventures.map((v) => (
+              <li key={v.id} className="neu-tile flex flex-col gap-1.5 p-4" data-testid="onboarding-venture-card">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-body font-semibold text-text-primary">{v.title}</span>
+                  <div className="flex items-center gap-1.5">
+                    <Badge tone="neutral">{v.type === "startup" ? "Startup" : "Project"}</Badge>
+                    <Badge tone="info">
+                      {v.openSlots} open {v.openSlots === 1 ? "place" : "places"}
+                    </Badge>
+                  </div>
+                </div>
+                {v.summary ? <p className="line-clamp-2 text-body-sm text-text-secondary">{v.summary}</p> : null}
+                {v.skills.length ? (
+                  <p className="text-caption text-text-secondary">{v.skills.join(" · ")}</p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-body-sm text-text-secondary">
+            No open ventures yet. Ventures are projects you build with others, and finished ones count most toward your rank.
+          </p>
+        )}
       </section>
       {error ? <FormAlert requestId={error.requestId}>{error.message}</FormAlert> : null}
       <p className="text-body-sm text-text-secondary sm:text-right">Nothing here is required: you can add people any time from Friends.</p>
@@ -299,6 +459,7 @@ export function PeopleStep({ classmates, universityName }: { classmates: Classma
         size="lg"
         className="sm:self-end"
         loading={pending}
+        loadingText="Finishing…"
         onClick={() =>
           startTransition(async () => {
             setError(null);

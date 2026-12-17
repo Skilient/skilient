@@ -5,8 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type FormEvent } from "react";
 import { FormAlert } from "@/components/auth/form-alert";
-import { Badge, Button, Textarea } from "@/components/ui";
+import { Badge, Button, ConfirmDialog, Dialog, DialogContent, DialogFooter, Field, FieldError, Textarea, useOptionalToast } from "@/components/ui";
 import { decideApplication, sendApplicationMessage, withdrawApplication } from "@/lib/actions/ventures";
+import { safeAction } from "@/lib/actions/safe-call";
 import type { ActionError, ActionResult } from "@/lib/actions/result";
 import type { ApplicationItem } from "@/lib/data/ventures";
 
@@ -23,7 +24,10 @@ const when = (iso: string) => new Date(iso).toLocaleDateString("en-PK", { day: "
 /** One application: who, which venture and role, the message and answers, and a short thread. */
 export function ApplicationCard({ item, side }: { item: ApplicationItem; side: "received" | "sent" }) {
   const router = useRouter();
+  const toast = useOptionalToast();
   const form = useRef<HTMLFormElement>(null);
+  const [confirmKind, setConfirmKind] = useState<"accept" | "decline" | "withdraw" | null>(null);
+  const [declineNote, setDeclineNote] = useState("");
   const [error, setError] = useState<ActionError | null>(null);
   const [pending, startTransition] = useTransition();
   const status = STATUS[item.status];
@@ -32,7 +36,7 @@ export function ApplicationCard({ item, side }: { item: ApplicationItem; side: "
   const run = (action: () => Promise<ActionResult>, onOk?: () => void) =>
     startTransition(async () => {
       setError(null);
-      const result = await action();
+      const result = await safeAction(action);
       if (result.ok) {
         onOk?.();
         router.refresh();
@@ -112,26 +116,114 @@ export function ApplicationCard({ item, side }: { item: ApplicationItem; side: "
               Message
             </label>
             <Textarea id={`reply-${item.id}`} name="body" rows={2} maxLength={1000} required />
-            <Button type="submit" variant="secondary" size="sm" disabled={pending} className="self-start">
+            <Button type="submit" variant="secondary" size="sm" loading={pending && confirmKind === null} loadingText="Sending…" disabled={pending} className="self-start">
               Send message
             </Button>
           </form>
           <div className="flex flex-wrap gap-3">
             {side === "received" ? (
               <>
-                <Button loading={pending} onClick={() => run(() => decideApplication(item.id, true))}>
+                <Button disabled={pending} onClick={() => { setError(null); setConfirmKind("accept"); }}>
                   Accept
                 </Button>
-                <Button variant="ghost" disabled={pending} onClick={() => run(() => decideApplication(item.id, false))}>
+                <Button
+                  variant="ghost"
+                  disabled={pending}
+                  onClick={() => {
+                    setError(null);
+                    setDeclineNote("");
+                    setConfirmKind("decline");
+                  }}
+                >
                   Decline
                 </Button>
               </>
             ) : (
-              <Button variant="ghost" loading={pending} onClick={() => run(() => withdrawApplication(item.id))}>
+              <Button variant="ghost" disabled={pending} onClick={() => { setError(null); setConfirmKind("withdraw"); }}>
                 Withdraw application
               </Button>
             )}
           </div>
+          <ConfirmDialog
+            open={confirmKind === "accept" || confirmKind === "withdraw"}
+            onOpenChange={(next) => {
+              if (!next) setConfirmKind(null);
+            }}
+            title={confirmKind === "accept" ? `Accept ${item.person.name}?` : "Withdraw your application?"}
+            description={
+              confirmKind === "accept"
+                ? `${item.person.name} will join ${item.venture?.title ?? "this venture"} and get access to the team workspace.`
+                : `Your application to ${item.venture?.title ?? "this venture"} will be withdrawn.`
+            }
+            confirmLabel={confirmKind === "accept" ? "Accept" : "Withdraw"}
+            loadingLabel={confirmKind === "accept" ? "Accepting…" : "Withdrawing…"}
+            danger={confirmKind === "withdraw"}
+            loading={pending}
+            error={confirmKind === "accept" || confirmKind === "withdraw" ? error?.message : null}
+            onConfirm={() => {
+              if (confirmKind === "accept") {
+                run(() => decideApplication(item.id, true), () => {
+                  setConfirmKind(null);
+                  toast({ title: `Accepted ${item.person.name}`, tone: "success" });
+                });
+              } else if (confirmKind === "withdraw") {
+                run(() => withdrawApplication(item.id), () => {
+                  setConfirmKind(null);
+                  toast({ title: "Application withdrawn", tone: "info" });
+                });
+              }
+            }}
+          />
+          <Dialog
+            open={confirmKind === "decline"}
+            onOpenChange={(next) => {
+              if (!pending && !next) setConfirmKind(null);
+            }}
+          >
+            <DialogContent
+              title={`Decline ${item.person.name}?`}
+              description={`${item.person.name} will be notified that their application was declined.`}
+              data-testid="confirm-dialog"
+            >
+              <Field
+                id={`decline-note-${item.id}`}
+                label="Note (optional)"
+                helper={`If you add a note, ${item.person.name} sees it in this application thread.`}
+              >
+                <Textarea
+                  id={`decline-note-${item.id}`}
+                  value={declineNote}
+                  onChange={(e) => setDeclineNote(e.target.value)}
+                  rows={3}
+                  maxLength={1000}
+                  placeholder="Optional reason or feedback…"
+                  disabled={pending}
+                />
+              </Field>
+              {confirmKind === "decline" && error?.message ? <FieldError>{error.message}</FieldError> : null}
+              <DialogFooter>
+                <Button type="button" variant="ghost" disabled={pending} onClick={() => setConfirmKind(null)} data-testid="confirm-dialog-cancel">
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant="danger"
+                  loading={pending}
+                  loadingText="Declining…"
+                  onClick={() => {
+                    run(() => decideApplication(item.id, false, declineNote), () => {
+                      setConfirmKind(null);
+                      setDeclineNote("");
+                      toast({ title: `Declined ${item.person.name}`, tone: "info" });
+                    });
+                  }}
+                  data-testid="confirm-dialog-confirm"
+                >
+                  Decline
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </>
       ) : null}
     </article>

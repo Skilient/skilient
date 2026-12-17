@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
 import { rateLimit, uuidv7 } from "@skilient/platform";
 import { refused, refusedWith } from "../refusals";
-import { event as eventRow, eventLimits, requireEventOfficer, requireUser, society, type Db, type Event, type Filler, type Row, type Tx } from "./db";
+import { event as eventRow, eventLimits, orgHost, requireEventOfficer, requireUser, society, type Db, type Event, type Filler, type Row, type Tx } from "./db";
 import { cards } from "./events";
 import { closeoutPayments, expireHolds } from "./payments";
+import { eraseGuests } from "./guests";
 import { checkedIn, eventClosed, eventUpdated, headcount, messageSent, publish, reminderDue, staffChanged } from "./publish";
 import { promoteWaitlist } from "./registrations";
 import { recordCheckin, sessionFor } from "./checkin";
@@ -88,6 +89,9 @@ async function requireCloseout(db: Db, me: string | null, eventId: string): Prom
   return e;
 }
 
+/** Certificates come only from verified hosts (December 2026 rework, Ahmed Q9): societies and verified organisations. */
+const issues = (e: Event) => e.society_id !== null || e.host_org_id !== null;
+
 async function confirmedReg(db: Db, eventId: string, user: string | null): Promise<boolean> {
   if (!user) return false;
   const [r] = await db<{ x: boolean }[]>`select exists (select 1 from community.event_registrations where event_id = ${eventId} and user_id = ${user} and status = 'confirmed') as x`;
@@ -162,7 +166,8 @@ const sha = (s: string) => createHash("sha256").update(s, "utf8").digest("hex");
  * claim); labels and addresses are read back from community when W8 is built.
  */
 async function closedPayload(tx: Tx, e: Event, preview: Awaited<ReturnType<typeof issuePreview>>, issuedBy: string | null, auto: boolean) {
-  const s = await society(tx, e.society_id);
+  const s = e.society_id ? await society(tx, e.society_id) : undefined;
+  const o = e.host_org_id ? await orgHost(tx, e.host_org_id) : undefined;
   const [facts] = await tx<{ sessions: number; hours: string | null; ends_on: string }[]>`
     select (select count(*)::int from community.event_sessions where event_id = ${e.id}) as sessions,
            (select round(sum(extract(epoch from x.ends_at - x.starts_at)) / 3600.0, 2)::text from community.event_sessions x where x.event_id = ${e.id}) as hours,
@@ -210,8 +215,10 @@ async function closedPayload(tx: Tx, e: Event, preview: Awaited<ReturnType<typeo
   const pick = (ids: string[], f: (a: (typeof attendance)[number]) => Row) => ids.filter((u) => att.has(u)).map((u) => f(att.get(u)!));
   return {
     society_id: e.society_id,
+    org_id: e.host_org_id,
     university_id: e.university_id,
     society_verified: s?.status === "verified",
+    org_verified: o?.status === "verified",
     auto,
     issued_by: issuedBy,
     ends_on: facts!.ends_on,
@@ -240,6 +247,7 @@ async function storeIssuance(tx: Tx, e: Event, preview: Awaited<ReturnType<typeo
 /** `issue_event_entries(event)`: stores the close-out and hands it to credentials. */
 export async function issueEntries(tx: Tx, me: string | null, eventId: string): Promise<Row> {
   const e = await requireCloseout(tx, me, eventId);
+  if (!issues(e)) throw refused("verified_hosts_issue");
   const [x] = await tx<{ x: boolean }[]>`select exists (select 1 from community.event_issuances where event_id = ${eventId}) as x`;
   if (x!.x) throw refused("already_issued");
   const preview = await issuePreview(tx, eventId);
@@ -251,12 +259,19 @@ export async function issueEntries(tx: Tx, me: string | null, eventId: string): 
 export async function attendeesRows(db: Db, me: string | null, eventId: string, fill: Filler): Promise<Row[]> {
   await requireEventOfficer(db, eventId, me);
   const [r] = await db<{ v: Row[] }[]>`
-    select coalesce(jsonb_agg(jsonb_build_object('name', '$name:' || r.user_id, 'username', '$username:' || r.user_id, 'department', '$department:' || r.user_id,
+    select coalesce(jsonb_agg(case when r.user_id is not null
+                                   then jsonb_build_object('name', '$name:' || r.user_id, 'username', '$username:' || r.user_id, 'department', '$department:' || r.user_id,
                                                  'batch', '$batch:' || r.user_id, 'status', r.status, 'ticket', t.name, 'team', tm.name, 'registered_at', r.registered_at,
                                                  'checked_in_sessions', (select count(distinct c.session_id) from community.event_checkins c where c.event_id = r.event_id and c.user_id = r.user_id and c.removed_at is null),
-                                                 'answers', r.answers)), '[]'::jsonb) as v
+                                                 'answers', r.answers)
+                                   -- Guests: name and address, no profile (December 2026 rework, part 3.2).
+                                   else jsonb_build_object('name', coalesce(ga.name, 'Guest'), 'username', null, 'email', ga.email, 'guest', true, 'department', null, 'batch', null,
+                                                 'status', r.status, 'ticket', t.name, 'team', null, 'registered_at', r.registered_at,
+                                                 'checked_in_sessions', (select count(distinct c.session_id) from community.event_checkins c where c.email_attendee_id = r.email_attendee_id and c.removed_at is null),
+                                                 'answers', r.answers) end), '[]'::jsonb) as v
       from community.event_registrations r
       left join community.event_ticket_types t on t.id = r.ticket_type_id left join community.event_teams tm on tm.id = r.team_id
+      left join community.event_email_attendees ga on ga.id = r.email_attendee_id
      where r.event_id = ${eventId} and r.status <> 'cancelled'`;
   return byName(await fill(r!.v));
 }
@@ -288,15 +303,25 @@ export async function eventManage(db: Db, me: string | null, eventId: string, fi
         'pending', (select count(*) from community.event_registrations r where r.event_id = e.id and r.status in ('pending', 'held')),
         'waitlist', (select count(*) from community.event_registrations r where r.event_id = e.id and r.status = 'waitlisted'),
         'capacity', (select coalesce(sum(t.capacity), 0) from community.event_ticket_types t where t.event_id = e.id),
-        'checked_in', (select count(distinct c.user_id) from community.event_checkins c where c.event_id = e.id and c.removed_at is null)),
+        -- Students, and guests who registered (part 3.2); walk-ins added by address stay out, as before.
+        'checked_in', (select count(distinct coalesce(c.user_id, c.email_attendee_id)) from community.event_checkins c
+                        where c.event_id = e.id and c.removed_at is null
+                          and (c.user_id is not null or exists (select 1 from community.event_registrations g
+                                                                  where g.email_attendee_id = c.email_attendee_id and g.user_id is null and g.status <> 'cancelled')))),
       'questions', coalesce((select jsonb_agg(q.label order by q.position) from community.event_questions q where q.event_id = e.id), '[]'::jsonb),
       'registrations', coalesce((
-        select jsonb_agg(jsonb_build_object('user_id', r.user_id, 'name', '$name:' || r.user_id, 'username', '$username:' || r.user_id,
+        select jsonb_agg(case when r.user_id is not null
+                              then jsonb_build_object('user_id', r.user_id, 'name', '$name:' || r.user_id, 'username', '$username:' || r.user_id,
                                             'department', '$department:' || r.user_id, 'batch', '$batch:' || r.user_id, 'status', r.status, 'ticket', t.name,
                                             'answers', r.answers, 'waitlist_position', r.waitlist_position, 'team', tm.name, 'registered_at', r.registered_at)
+                              -- A guest (December 2026 rework, part 3.2): the host sees their name and address (Ahmed, Q18).
+                              else jsonb_build_object('user_id', null, 'guest', true, 'registration_id', r.id, 'name', coalesce(ga.name, 'Guest'), 'email', ga.email,
+                                            'status', r.status, 'ticket', t.name, 'answers', r.answers, 'waitlist_position', r.waitlist_position,
+                                            'team', null, 'registered_at', r.registered_at) end
                          order by r.status, r.waitlist_position nulls last, r.registered_at)
           from community.event_registrations r
           left join community.event_ticket_types t on t.id = r.ticket_type_id left join community.event_teams tm on tm.id = r.team_id
+          left join community.event_email_attendees ga on ga.id = r.email_attendee_id
          where r.event_id = e.id), '[]'::jsonb),
       'staff', coalesce((select jsonb_agg(jsonb_build_object('user_id', s.user_id, 'name', '$name:' || s.user_id, 'username', '$username:' || s.user_id))
                            from community.event_staff s where s.event_id = e.id), '[]'::jsonb),
@@ -309,6 +334,15 @@ export async function eventManage(db: Db, me: string | null, eventId: string, fi
         else jsonb_build_object('count', (select n from fb), 'suppressed', true) end) as v
       from community.events e where e.id = ${eventId}`;
   return fill({ ...(await cards(db, me, [eventId]))[0], ...r!.v });
+}
+
+/** Paid-ticket refund obligation summary for the cancel-event confirmation dialog (UX-017). */
+export async function eventPaidSummary(db: Db, eventId: string): Promise<{ paid_count: number; refunds_pkr: number; active_registrations: number }> {
+  const [p] = await db<{ paid_count: number; refunds_pkr: number; active_registrations: number }[]>`
+    select (select count(*)::int from community.event_payments where event_id = ${eventId} and status = 'approved') as paid_count,
+           (select coalesce(sum(amount_pkr), 0)::int from community.event_payments where event_id = ${eventId} and status = 'approved') as refunds_pkr,
+           (select count(*)::int from community.event_registrations where event_id = ${eventId} and status in ('confirmed', 'held', 'pending', 'waitlisted')) as active_registrations`;
+  return p!;
 }
 
 /** `add_event_staff(event, username)`; `user` is the username resolved by people (or null). */
@@ -352,15 +386,16 @@ export async function messageRegistrants(tx: Tx, me: string | null, eventId: str
 // ---------------------------------------------------------------------------
 /** event-tick (every minute): live and ended, reminders 24 hours and 1 hour before, expired holds. */
 export async function eventTick(tx: Tx): Promise<number> {
-  const live = await tx<{ id: string; society_id: string; university_id: string; status: string; starts_at: Date }[]>`
+  type Moved = { id: string; society_id: string | null; host_user_id: string | null; university_id: string | null; status: string; starts_at: Date };
+  const live = await tx<Moved[]>`
     update community.events set status = 'live', updated_at = now() where status = 'published' and starts_at <= now()
-    returning id::text, society_id::text, university_id::text, status, starts_at`;
-  const ended = await tx<{ id: string; society_id: string; university_id: string; status: string; starts_at: Date; was: string }[]>`
+    returning id::text, society_id::text, host_user_id::text, university_id::text, status, starts_at`;
+  const ended = await tx<(Moved & { was: string })[]>`
     with x as (select id, status as was from community.events where status in ('published', 'live') and ends_at <= now() for update)
     update community.events e set status = 'ended', updated_at = now() from x where e.id = x.id
-    returning e.id::text, e.society_id::text, e.university_id::text, e.status, e.starts_at, x.was`;
-  const due = await tx<{ event_id: string; user_id: string; starts_at: Date; which: "24h" | "1h" }[]>`
-    select x.event_id::text, x.user_id::text, e.starts_at, case when e.starts_at <= now() + interval '1 hour' then '1h' else '24h' end as which
+    returning e.id::text, e.society_id::text, e.host_user_id::text, e.university_id::text, e.status, e.starts_at, x.was`;
+  const due = await tx<{ id: string; event_id: string; user_id: string | null; emails_off: boolean; starts_at: Date; which: "24h" | "1h" }[]>`
+    select x.id::text, x.event_id::text, x.user_id::text, x.emails_off, e.starts_at, case when e.starts_at <= now() + interval '1 hour' then '1h' else '24h' end as which
       from community.event_registrations x join community.events e on e.id = x.event_id
      where e.status = 'published' and x.status = 'confirmed'
        and ((e.starts_at <= now() + interval '24 hours' and e.starts_at > now() + interval '1 hour' and x.reminded_at is null)
@@ -371,11 +406,15 @@ export async function eventTick(tx: Tx): Promise<number> {
     if (!pairs.length) continue;
     const events = [...new Set(pairs.map((p) => p.event_id))];
     for (const ev of events) {
-      const users = pairs.filter((p) => p.event_id === ev).map((p) => p.user_id);
+      const mine = pairs.filter((p) => p.event_id === ev);
+      const ids = mine.map((p) => p.id);
+      const users = mine.flatMap((p) => (p.user_id ? [p.user_id] : []));
+      // Guests are emailed through GuestContacts, unless they turned emails off (December 2026 rework, part 3.2).
+      const guests = mine.filter((p) => !p.user_id && !p.emails_off).map((p) => p.id);
       if (which === "1h")
-        await tx`update community.event_registrations set reminded_1h_at = now(), reminded_at = coalesce(reminded_at, now()) where event_id = ${ev} and user_id = any(${users}::uuid[])`;
-      else await tx`update community.event_registrations set reminded_at = now() where event_id = ${ev} and user_id = any(${users}::uuid[])`;
-      await publish(tx, [reminderDue(ev, users, which, pairs[0]!.starts_at)]);
+        await tx`update community.event_registrations set reminded_1h_at = now(), reminded_at = coalesce(reminded_at, now()) where id = any(${ids}::uuid[])`;
+      else await tx`update community.event_registrations set reminded_at = now() where id = any(${ids}::uuid[])`;
+      await publish(tx, [reminderDue(ev, users, which, mine[0]!.starts_at, guests)]);
     }
   }
   await publish(tx, [
@@ -391,7 +430,7 @@ export async function closeoutTick(tx: Tx): Promise<number> {
   const L = await eventLimits(tx);
   const due = await tx<{ id: string }[]>`
     select x.id::text from community.events x
-     where x.status = 'ended' and x.ends_at + make_interval(hours => ${L.closeout_hours}) <= now()
+     where x.status = 'ended' and x.ends_at + make_interval(hours => ${L.closeout_hours}) <= now() and x.society_id is not null
        and not exists (select 1 from community.event_issuances i where i.event_id = x.id)
      limit 200`;
   for (const { id } of due) {
@@ -400,5 +439,5 @@ export async function closeoutTick(tx: Tx): Promise<number> {
     // Results and hours always need the host.
     await storeIssuance(tx, e, { ...p, results: [], volunteer: [] }, null, true);
   }
-  return due.length + (await closeoutPayments(tx));
+  return due.length + (await closeoutPayments(tx)) + (await eraseGuests(tx));
 }

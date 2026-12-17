@@ -1,6 +1,7 @@
 import "server-only";
 
 import { marketDoc } from "@/lib/services/market";
+import { getSocietyEvents } from "@/lib/data/events";
 import { ageLabel, dayLabel, eventTime, futureTime } from "@/lib/format/time";
 import { CATEGORY_META, OPENING_CATEGORIES, type OpeningCategory, type OpeningSort } from "@/lib/openings/constants";
 import { getPostCards } from "@/lib/data/posts";
@@ -120,24 +121,65 @@ export interface ThisWeek {
   builtLabel: string | null;
   posts: (PostCardData & { informative: number })[];
   events: { id: string; title: string; host: string; whenLabel: string; href: string }[];
+  /** Total live upcoming society events (including those more than 7 days out, UX-093). */
+  upcomingEventsCount: number;
   inductions: { id: string; title: string; host: string; deadlineLabel: string; href: string }[];
   ventures: { id: string; title: string; type: string; href: string }[];
 }
 
 export async function getThisWeek(): Promise<ThisWeek> {
-  const raw = await marketDoc<{
-    built_at: string | null;
-    posts: { id: string; informative: number }[];
-    events: { id: string; title: string; host: string; starts_at: string; href: string }[];
-    inductions: { id: string; title: string; host: string; deadline: string; href: string }[];
-    ventures: { id: string; title: string; type: string; href: string }[];
-  }>((m) => m.openingsThisWeek({}));
+  const [raw, liveUpcoming] = await Promise.all([
+    marketDoc<{
+      built_at: string | null;
+      posts: { id: string; informative: number }[];
+      events: { id: string; title: string; host: string; starts_at: string; href: string }[];
+      inductions: { id: string; title: string; host: string; deadline: string; href: string }[];
+      ventures: { id: string; title: string; type: string; href: string }[];
+    }>((m) => m.openingsThisWeek({})),
+    getSocietyEvents("upcoming", null).catch(() => []),
+  ]);
   const informative = new Map((raw.posts ?? []).map((p) => [p.id, p.informative]));
   const cards = informative.size ? await getPostCards([...informative.keys()]) : [];
+
+  // UX-093: merge live upcoming society events (within 7 days) so freshly published events show
+  // up immediately instead of waiting for the nightly digest snapshot.
+  const nowMs = Date.now();
+  const weekAheadMs = nowMs + 7 * 86_400_000;
+  const eventMap = new Map<string, { id: string; title: string; host: string; startsMs: number; whenLabel: string; href: string }>();
+  for (const e of raw.events ?? []) {
+    const startsMs = Date.parse(e.starts_at);
+    eventMap.set(e.id, {
+      id: e.id,
+      title: e.title,
+      host: e.host,
+      startsMs: Number.isNaN(startsMs) ? Number.MAX_SAFE_INTEGER : startsMs,
+      whenLabel: eventTime(e.starts_at),
+      href: e.href,
+    });
+  }
+  const activeUpcoming = liveUpcoming.filter((e) => e.status !== "cancelled" && e.status !== "ended");
+  for (const e of activeUpcoming) {
+    const startsMs = Date.parse(e.startsAt);
+    if (!Number.isNaN(startsMs) && startsMs <= weekAheadMs) {
+      eventMap.set(e.id, {
+        id: e.id,
+        title: e.title,
+        host: e.society?.name ?? e.university,
+        startsMs,
+        whenLabel: e.startsLabel,
+        href: `/events/${e.id}`,
+      });
+    }
+  }
+  const events = [...eventMap.values()]
+    .sort((a, b) => a.startsMs - b.startsMs)
+    .map(({ id, title, host, whenLabel, href }) => ({ id, title, host, whenLabel, href }));
+
   return {
-    builtLabel: raw.built_at ? `updated ${ageLabel(raw.built_at)} ago` : null,
+    builtLabel: raw.built_at ? `Updated nightly · last built ${ageLabel(raw.built_at)} ago (events shown live)` : "Updated nightly (events shown live)",
     posts: cards.map((c) => ({ ...c, informative: informative.get(c.id) ?? 0 })),
-    events: (raw.events ?? []).map((e) => ({ id: e.id, title: e.title, host: e.host, whenLabel: eventTime(e.starts_at), href: e.href })),
+    events,
+    upcomingEventsCount: activeUpcoming.length,
     inductions: (raw.inductions ?? []).map((i) => ({ id: i.id, title: i.title, host: i.host, deadlineLabel: `closes ${dayLabel(i.deadline)}`, href: i.href })),
     ventures: raw.ventures ?? [],
   };

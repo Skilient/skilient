@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { createStudent, hasBackend, serviceSql, signInWithPassword, watchConsole } from "./support";
+import { createStudent, hasBackend, serviceSql, signInWithPassword, pickScheme, watchConsole } from "./support";
 import { AccountRole, freeUniversity, arrange, roleAccount, staffSession, twoFactorPage, verifiedOrg } from "./staff-helpers";
 
 /**
@@ -21,7 +21,7 @@ test.describe("Billing @slice-d @portals", () => {
 
   async function axeBothThemes(page: Page, label: string) {
     for (const scheme of ["light", "dark"] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
+      await pickScheme(page, scheme);
       await page.reload();
       await expect(page).toHaveTitle(/\S/);
       await expect(page.locator("html")).toHaveClass(new RegExp(scheme));

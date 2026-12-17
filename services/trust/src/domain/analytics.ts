@@ -26,7 +26,6 @@ export const ANALYTICS_EVENTS = {
   "message.sent": "svc_messaging",
   "venture.updated": "svc_work",
   "application.changed": "svc_work",
-  "task.completed": "svc_work",
   "tier.changed": "svc_ranking",
   "society.status_changed": "svc_community",
   "society.verified": "svc_community",
@@ -93,10 +92,6 @@ export function captures(type: string, p: Record<string, unknown>): Capture[] {
       if (p["status"] === "completed" && p["previous_status"] !== "completed") return [{ user: u, event: "venture_completed", props: { owner: true } }];
       return [];
     }
-    case "task.completed": {
-      const u = s(p["user_id"]);
-      return u ? [{ user: u, event: "proof_task_done", props: { skill: s(p["skill_id"]), verified_by: s(p["verified_by"]) } }] : [];
-    }
     case "tier.changed": {
       const u = s(p["user_id"]);
       return u ? [{ user: u, event: "$set", props: {}, set: { tier: s(p["tier"]) } }] : [];
@@ -113,7 +108,8 @@ export function captures(type: string, p: Record<string, unknown>): Capture[] {
     }
     case "event.updated": {
       const u = s(p["actor_id"]);
-      return u && p["change"] === "published" && p["society_id"] ? [{ user: u, event: "event_published", props: {} }] : [];
+      // A society's event, or (December 2026 rework, part 3) a student's own.
+      return u && p["change"] === "published" && (p["society_id"] || p["host_user_id"]) ? [{ user: u, event: "event_published", props: {} }] : [];
     }
     case "event.registered": {
       const u = s(p["user_id"]);

@@ -18,8 +18,10 @@ const STATUS: Record<string, string> = {
  * /verify/transcript/[id] (PRD 5.30): the transcript PDF's QR. Lists every entry printed on it with
  * its status today; each code opens its own signed entry. Revoked entries show only their code.
  */
-export default async function VerifyTranscriptPage({ params }: PageProps<"/verify/transcript/[id]">) {
+export default async function VerifyTranscriptPage({ params, searchParams }: PageProps<"/verify/transcript/[id]">) {
   const { id } = await params;
+  const pdf = (await searchParams).pdf;
+  const pdfHash = typeof pdf === "string" && /^[0-9a-f]{64}$/i.test(pdf) ? pdf.toLowerCase() : null;
   if (!(await verifyAllowed())) {
     return (
       <VerifyColumn>
@@ -47,20 +49,25 @@ export default async function VerifyTranscriptPage({ params }: PageProps<"/verif
     );
   }
   const allValid = t.entries.every((e) => e.status === "sealed");
+  const pdfMatches = pdfHash ? pdfHash === t.pdfHash.toLowerCase() : null;
+  const status = pdfMatches === false ? "altered" : allValid ? "valid" : "changed";
+  const tone = pdfMatches === false ? "border-error bg-bg-surface" : allValid ? "border-verified bg-verified-subtle" : "border-border-strong bg-bg-subtle";
   return (
     <VerifyColumn>
-      <section
-        aria-labelledby="status-h"
-        className={`rounded-lg border-2 p-6 ${allValid ? "border-verified bg-verified-subtle" : "border-border-strong bg-bg-subtle"}`}
-        data-testid="verify-status"
-        data-status={allValid ? "valid" : "changed"}
-      >
+      <section aria-labelledby="status-h" className={`rounded-lg border-2 p-6 ${tone}`} data-testid="verify-status" data-status={status}>
         <h1 id="status-h" className="font-display text-h2">
-          {allValid ? "Every entry is valid" : "Some entries changed since"}
+          {pdfMatches === false ? "Altered" : allValid ? "Every entry is valid" : "Some entries changed since"}
         </h1>
         <p className="mt-2 text-body">
-          A Record {t.kind} for {t.holderName}, printed by Skilient on {t.createdLabel}. Each entry below is checked today.
+          {pdfMatches === false
+            ? "The PDF you checked doesn't match the transcript issued by Skilient. The genuine entries are shown below so you can compare."
+            : `A Record ${t.kind} for ${t.holderName}, printed by Skilient on ${t.createdLabel}. Each entry below is checked today.`}
         </p>
+        {pdfMatches !== null ? (
+          <p className="mt-2 text-body-sm font-semibold" data-testid="pdf-result">
+            {pdfMatches ? "Your PDF matches the transcript issued by Skilient." : "Your PDF doesn't match the transcript issued by Skilient."}
+          </p>
+        ) : null}
         <ul className="mt-4 flex flex-col divide-y divide-border-muted" data-testid="transcript-entries">
           {t.entries.map((e) => (
             <li key={e.code} className="flex flex-wrap items-baseline justify-between gap-2 py-2 text-body-sm" data-status={e.status}>

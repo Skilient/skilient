@@ -7,7 +7,7 @@ import { Input } from "@/components/ui";
 import { exploreHref, type ExploreState } from "@/lib/explore/href";
 
 const selectClass =
-  "h-11 w-full rounded-md border border-border-default bg-bg-surface px-3 text-body-sm text-text-primary focus-visible:outline-2 focus-visible:outline-focus-ring";
+  "min-h-[44px] w-full max-w-full rounded-md border border-border-default bg-bg-surface px-3 py-2 text-body-sm text-text-primary focus-visible:outline-2 focus-visible:outline-focus-ring";
 
 const THIS_YEAR = new Date().getFullYear();
 const BATCHES = Array.from({ length: 13 }, (_, i) => String(THIS_YEAR + 6 - i));
@@ -79,16 +79,16 @@ export function ExploreControls({
           autoComplete="off"
         />
       </div>
-      <div className={state.tab === "people" ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-4" : "grid gap-3 sm:grid-cols-2"}>
+      <div className={state.tab === "people" ? "grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4" : "grid min-w-0 gap-3 sm:grid-cols-2"}>
         {state.tab === "people" ? (
           <>
-            <div className="flex flex-col gap-1">
+            <div className="flex min-w-0 flex-col gap-1">
               <label htmlFor={ids.dept} className="text-caption font-semibold text-text-secondary">
                 Department
               </label>
               <Input id={ids.dept} aria-describedby={ids.scope} value={department} onChange={(e) => setDepartment(e.target.value)} placeholder="Any department" />
             </div>
-            <div className="flex flex-col gap-1">
+            <div className="flex min-w-0 flex-col gap-1">
               <label htmlFor={ids.batch} className="text-caption font-semibold text-text-secondary">
                 Batch
               </label>
@@ -103,7 +103,7 @@ export function ExploreControls({
             </div>
           </>
         ) : null}
-        <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1">
           <label htmlFor={ids.skill} className="text-caption font-semibold text-text-secondary">
             Skill
           </label>
@@ -116,7 +116,7 @@ export function ExploreControls({
             ))}
           </select>
         </div>
-        <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1">
           <label htmlFor={ids.uni} className="text-caption font-semibold text-text-secondary">
             University
           </label>

@@ -1,23 +1,35 @@
 import { create } from "@bufbuild/protobuf";
 import type { HandlerContext, ServiceImpl } from "@connectrpc/connect";
 import {
+  ArchiveThreadRequestSchema,
+  ArchiveThreadResponseSchema,
   CloseThreadRequestSchema,
   CloseThreadResponseSchema,
   GetOrCreateDmRequestSchema,
   GetOrCreateDmResponseSchema,
+  LeaveThreadRequestSchema,
+  LeaveThreadResponseSchema,
+  MarkThreadDeliveredRequestSchema,
+  MarkThreadDeliveredResponseSchema,
   MarkThreadReadRequestSchema,
   MarkThreadReadResponseSchema,
   MessagingService,
+  ModerateThreadRequestSchema,
+  ModerateThreadResponseSchema,
   MuteThreadRequestSchema,
   MuteThreadResponseSchema,
   OpenContactThreadRequestSchema,
   OpenContactThreadResponseSchema,
+  PinThreadRequestSchema,
+  PinThreadResponseSchema,
+  RespondDmRequestRequestSchema,
+  RespondDmRequestResponseSchema,
 } from "@skilient/contracts/messaging/v1/messaging_pb";
 import { z } from "zod";
 import type { ApiDeps } from "../deps";
 import { refused } from "../refusals";
 import { dmBlocked, isMember } from "../store/db";
-import { closeThread, dmReceipt, getOrCreateDm, markThreadRead, muteThread, myThreads, openContactThread, threadPeople, unreadChatCount, ventureChat, type ThreadRow } from "../store/threads";
+import { archiveThread, closeThread, dmReceipt, eventChat, getOrCreateDm, leaveThread, markThreadDelivered, markThreadRead, moderateThread, muteThread, myThreads, openContactThread, pinThread, respondDmRequest, societyChat, threadPeople, unreadChatCount, ventureChat, type ThreadRow } from "../store/threads";
 import { iso, meOf, onward, parse, Uuid, write } from "./util";
 
 /** Threads: DMs, the chat list, the badge, team chats, people, mute, read marks; and market's contact DMs. */
@@ -40,7 +52,16 @@ export function threadsApi(deps: ApiDeps): Partial<ServiceImpl<typeof MessagingS
       return {
         id: r.id,
         type: r.type,
-        title: r.type === "group" ? (titles.get(r.venture_id!) ?? "Venture chat") : orgName ? `${personName} · ${orgName}` : personName,
+        title:
+          r.type === "group"
+            ? (titles.get(r.venture_id!) ?? "Venture chat")
+            : r.type === "event"
+              ? (r.title ?? "Event chat")
+              : r.type === "society"
+                ? (r.title ?? "Society chat")
+                : orgName
+                  ? `${personName} · ${orgName}`
+                  : personName,
         username: r.other_visible ? (o?.username ?? "") : "",
         avatarPath: r.other_visible ? (o?.avatarPath ?? "") : "",
         ventureId: r.venture_id ?? "",
@@ -49,6 +70,17 @@ export function threadsApi(deps: ApiDeps): Partial<ServiceImpl<typeof MessagingS
         lastSenderIsMe: r.last_sender_is_me ?? false,
         unread: r.unread,
         muted: r.muted,
+        eventId: r.event_id ?? "",
+        societyId: r.society_id ?? "",
+        readOnlyAfter: iso(r.read_only_after),
+        canModerate: r.can_moderate,
+        requestState: r.request_state || "",
+        requestIncoming: r.request_incoming,
+        pinnedAt: iso(r.pinned_at),
+        archivedAt: iso(r.archived_at),
+        otherDeliveredAt: iso(r.other_delivered_at),
+        otherReadAt: iso(r.other_read_at),
+        otherId: r.other_id ?? "",
       };
     });
   };
@@ -77,6 +109,67 @@ export function threadsApi(deps: ApiDeps): Partial<ServiceImpl<typeof MessagingS
     },
     async ventureChat(req, ctx) {
       return { threadId: (await ventureChat(sql, meOf(ctx), parse(Uuid, req.ventureId))) ?? "" };
+    },
+    async eventChat(req, ctx) {
+      return { threadId: (await eventChat(sql, meOf(ctx), parse(Uuid, req.eventId))) ?? "" };
+    },
+    async societyChat(req, ctx) {
+      return { threadId: (await societyChat(sql, meOf(ctx), parse(Uuid, req.societyId))) ?? "" };
+    },
+    async leaveThread(req, ctx) {
+      const threadId = parse(Uuid, req.threadId);
+      return write(deps, ctx, LeaveThreadRequestSchema, LeaveThreadResponseSchema, req, async (tx) => {
+        await leaveThread(tx, meOf(ctx), threadId);
+        return create(LeaveThreadResponseSchema);
+      });
+    },
+    async moderateThread(req, ctx) {
+      const p = parse(
+        z.object({
+          threadId: Uuid,
+          action: z.enum(["remove_message", "mute_member", "unmute_member"]),
+          messageId: z.union([z.literal(""), Uuid]),
+          userId: z.union([z.literal(""), Uuid]),
+          hours: z.number().int().min(0).max(87600),
+        }),
+        req,
+      );
+      return write(deps, ctx, ModerateThreadRequestSchema, ModerateThreadResponseSchema, req, async (tx) => {
+        await moderateThread(tx, meOf(ctx), p.threadId, p.action, {
+          messageId: p.messageId || undefined,
+          userId: p.userId || undefined,
+          hours: p.hours || undefined,
+        });
+        return create(ModerateThreadResponseSchema);
+      });
+    },
+    async respondDmRequest(req, ctx) {
+      const p = parse(z.object({ threadId: Uuid, accept: z.boolean() }), req);
+      return write(deps, ctx, RespondDmRequestRequestSchema, RespondDmRequestResponseSchema, req, async (tx) => {
+        await respondDmRequest(tx, meOf(ctx), p.threadId, p.accept);
+        return create(RespondDmRequestResponseSchema);
+      });
+    },
+    async markThreadDelivered(req, ctx) {
+      const threadId = parse(Uuid, req.threadId);
+      return write(deps, ctx, MarkThreadDeliveredRequestSchema, MarkThreadDeliveredResponseSchema, req, async (tx) => {
+        await markThreadDelivered(tx, meOf(ctx), threadId);
+        return create(MarkThreadDeliveredResponseSchema);
+      });
+    },
+    async pinThread(req, ctx) {
+      const p = parse(z.object({ threadId: Uuid, pin: z.boolean() }), req);
+      return write(deps, ctx, PinThreadRequestSchema, PinThreadResponseSchema, req, async (tx) => {
+        await pinThread(tx, meOf(ctx), p.threadId, p.pin);
+        return create(PinThreadResponseSchema);
+      });
+    },
+    async archiveThread(req, ctx) {
+      const p = parse(z.object({ threadId: Uuid, archive: z.boolean() }), req);
+      return write(deps, ctx, ArchiveThreadRequestSchema, ArchiveThreadResponseSchema, req, async (tx) => {
+        await archiveThread(tx, meOf(ctx), p.threadId, p.archive);
+        return create(ArchiveThreadResponseSchema);
+      });
     },
     async threadPeople(req, ctx) {
       const me = meOf(ctx);

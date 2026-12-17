@@ -18,6 +18,7 @@ import {
   usernameSchema,
 } from "@/lib/profile/schema";
 import { people } from "@/lib/services/people";
+import { work } from "@/lib/services/work";
 import { actionError, reasonOf } from "@/lib/services/refusals";
 import { viewerClaims } from "@/lib/services/server";
 import { refreshGate } from "@/lib/services/session-actions";
@@ -117,10 +118,20 @@ export async function saveGithubStep(formData: FormData): Promise<ActionResult> 
   return step(ctx, userId, 3, (p) => p.saveGithubStep({ choice }));
 }
 
-// Step 4: skills (read-only until GitHub evidence exists)
-export async function saveSkillsStep(): Promise<ActionResult> {
+// Step 4: skills (also saves any self-named L0 claimed skills, UX-008)
+export async function saveSkillsStep(formData?: FormData): Promise<ActionResult> {
   const { ctx, userId } = await begin("onboarding.skills");
   if (!userId) return noSession();
+  if (formData?.get("claimedSkillsSubmitted") === "1") {
+    const claimed = formList(formData, "claimedSkills")
+      .filter((s) => /^[a-z0-9][a-z0-9-]{0,39}$/.test(s))
+      .slice(0, 10);
+    try {
+      await (await work()).setClaimedSkills({ skillIds: claimed });
+    } catch (error) {
+      return stepError(ctx, userId, error);
+    }
+  }
   return step(ctx, userId, 4, (p) => p.saveSkillsStep({}));
 }
 

@@ -15,7 +15,7 @@ let sql: postgres.Sql;
 beforeAll(async () => ({ pg, sql } = await startWorld()));
 afterAll(async () => pg?.stop());
 
-/** docs/ranking-reference.md, "Summary" and the v2 table: work, skills, endorsements, credentials, record, momentum, adjustments, total. */
+/** docs/ranking-reference.md, "Summary" and the v3 table (v2 + attended/completed = 5): work, skills, endorsements, credentials, record, momentum, adjustments, total. */
 const REFERENCE: Record<number, [number, number, number, number, number, number, number, number]> = {
   1: [204.75, 82.5, 12.75, 100, 0, 114, 0, 514],
   2: [187.5, 30, 15.75, 0, 0, 52, 0, 285.25],
@@ -27,9 +27,9 @@ const REFERENCE: Record<number, [number, number, number, number, number, number,
   8: [0, 0, 7.5, 60, 0, 375, 0, 442.5],
   9: [0, 15, 0, 0, 0, 10, -300, 0],
   10: [0, 500, 375, 0, 0, 0, 0, 875],
-  11: [0, 0, 0, 0, 85, 0, 0, 85],
+  11: [0, 0, 0, 0, 90, 0, 0, 90],
   12: [0, 0, 0, 0, 100, 0, 0, 100],
-  13: [0, 0, 0, 0, 6, 0, 0, 6],
+  13: [0, 0, 0, 0, 21, 0, 0, 21],
 };
 const COMPONENTS = ["work", "skills", "endorsements", "credentials", "record", "momentum", "adjustments"] as const;
 

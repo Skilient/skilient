@@ -1,9 +1,10 @@
+import { ArrowUpRight } from "@phosphor-icons/react/dist/ssr";
 import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { Avatar } from "./avatar";
-import type { DomainTone } from "./domain-card";
+import { DOMAIN_TONE_BAND, type DomainTone } from "./domain-card";
 import type { Tier } from "./tier-badge";
 
 export interface TrayMember {
@@ -12,15 +13,6 @@ export interface TrayMember {
   tier?: Tier | null;
   role?: string | null;
 }
-
-const band: Record<DomainTone, string> = {
-  signal: "bg-[var(--signal)]",
-  jute: "bg-[var(--jute)]",
-  mustard: "bg-[var(--mustard)]",
-  tint: "bg-[var(--signal-tint)]",
-  ink: "bg-[var(--ink)]",
-  concrete: "bg-[var(--concrete)]",
-};
 
 /**
  * The team tray (Synergy): members overlap in one pressed tray, the lead in front, and every open
@@ -43,7 +35,7 @@ export function TeamTray({
   const total = members.length + extra;
   const holes = Math.min(open, 4);
   return (
-    <div className={cn("neu-well-s inline-flex items-center gap-1 rounded-full p-1.5 pr-3", className)} data-testid="team-tray">
+    <div className={cn("neu-well-s inline-flex max-w-full flex-wrap items-center gap-1 rounded-full p-1.5 pr-3", className)} data-testid="team-tray">
       <span className="flex items-center">
         {shown.map((m, i) => (
           <span key={`${m.name}-${i}`} className={cn("relative", i > 0 && "-ml-2")} style={{ zIndex: shown.length - i }} title={m.role ? `${m.name} · ${m.role}` : m.name}>
@@ -103,22 +95,30 @@ export function VentureCard({
   const others = members.length - 1 + extra;
   const byline = lead ? (others > 0 ? `${lead.name} and ${others} ${others === 1 ? "other" : "others"}` : lead.name) : null;
   return (
-    <article className={cn("neu-tile relative flex flex-col overflow-hidden", className)}>
-      <span aria-hidden className={cn("h-2 w-full", band[tone])} />
-      <div className="flex flex-1 flex-col gap-3 p-5">
-        <div className="flex flex-wrap items-center gap-2">
-          {kind ? <span className="neu-mono text-text-secondary">{kind}</span> : null}
-          {status}
+    <article className={cn("neu-tile glass-interactive group relative flex min-w-0 flex-col overflow-hidden", className)}>
+      <span aria-hidden className={cn("h-2 w-full", DOMAIN_TONE_BAND[tone])} />
+      <div className="flex min-w-0 flex-1 flex-col gap-3 p-5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {kind ? <span className="neu-mono text-text-secondary">{kind}</span> : null}
+            {status}
+          </div>
+          <span
+            aria-hidden
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-[var(--glass-border)] bg-[var(--unselected-bg)] text-text-secondary transition-colors group-hover:border-[var(--glass-border-hover)] group-hover:text-[var(--signal-ink)]"
+          >
+            <ArrowUpRight weight="bold" className="size-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+          </span>
         </div>
-        <h3 className="text-h4 text-text-primary">
+        <h3 className="text-h4 break-words text-text-primary">
           <Link href={href as Route} className="underline-offset-4 hover:underline">
             {title}
           </Link>
         </h3>
-        {byline ? <p className="text-body-sm text-text-secondary">{byline}</p> : null}
+        {byline ? <p className="text-body-sm break-words text-text-secondary">{byline}</p> : null}
         <TeamTray members={members} open={open} extra={extra} />
-        {highlight ? <div className="neu-well-s px-4 py-3 text-body-sm text-text-primary">{highlight}</div> : null}
-        <div className="proof-line mt-auto justify-between">
+        {highlight ? <div className="neu-well-s px-4 py-3 text-body-sm break-words text-text-primary">{highlight}</div> : null}
+        <div className="proof-line mt-auto flex-wrap justify-between">
           <span className="neu-mono text-text-secondary">{lastActive ?? ""}</span>
           {action}
         </div>

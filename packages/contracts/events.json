@@ -18,7 +18,7 @@
         "work",
         "credentials"
       ],
-      "payload": "appeal_id, decision_type (credential | code_check | cv_revocation | record_revocation), decision_id, staff_id (W10): the owner undoes its decision (work approves the credential or passes the check; credentials reissues the entry)"
+      "payload": "appeal_id, decision_type (credential | cv_revocation | record_revocation), decision_id, staff_id (W10): the owner undoes its decision (work approves the credential; credentials reissues the entry)"
     },
     "application.changed": {
       "producers": [
@@ -110,15 +110,6 @@
       ],
       "payload": "case_id, owner_id, severity (low | medium | high, or null when dismissed), staff_id, resolved_at, target_type, action (dismiss | remove | clear_profile | unlist | warn), warned (W10): ranking penalties for 12 months (W6); notify's content_removed and moderation_warning (excerpt from trust's NoticeFacts)"
     },
-    "code_check.changed": {
-      "producers": [
-        "work"
-      ],
-      "consumers": [
-        "notify"
-      ],
-      "payload": "check_id, user_id, skill_id, status (W5): notify's ready, graded and expired notices (W9)"
-    },
     "comment.created": {
       "producers": [
         "content"
@@ -156,9 +147,10 @@
         "ranking",
         "notify",
         "market",
-        "billing"
+        "billing",
+        "community"
       ],
-      "payload": "key, version, value (W10); content keeps feed.* and survey.*; ranking keeps ranking.formula, feed.score and teacher.limits (W6); notify sends the formula notice to every scored student when ranking.formula gains a version (W9; ranking's ScoredStudents); billing keeps the billing.* keys (W12)"
+      "payload": "key, version, value (W10); content keeps feed.* and survey.*; ranking keeps ranking.formula, feed.score and teacher.limits (W6); notify sends the formula notice to every scored student when ranking.formula gains a version (W9; ranking's ScoredStudents); billing keeps the billing.* keys (W12); community keeps societies.limits, events.ticket_limits and events.limits (December 2026 rework, part 3)"
     },
     "config.portals_changed": {
       "producers": [
@@ -168,7 +160,7 @@
         "identity",
         "market"
       ],
-      "payload": "recruiter, university, faculty (W10)"
+      "payload": "recruiter, university (W10; the faculty switch was removed in December 2026)"
     },
     "contact.changed": {
       "producers": [
@@ -204,7 +196,7 @@
       "consumers": [
         "messaging"
       ],
-      "payload": "user_a, user_b, reason (application | swap), allowed (W5): DMs an accepted application or a skill swap opens"
+      "payload": "user_a, user_b, reason (application), allowed (W5): DMs an accepted application opens"
     },
     "credential.changed": {
       "producers": [
@@ -291,7 +283,7 @@
       "consumers": [
         "notify"
       ],
-      "payload": "event_id, society_id, host_society_id, status (pending | accepted | declined), actor_id (W7): event_cohost to the co-host officers (W9)"
+      "payload": "event_id, society_id (the co-host society, or null), user_id (the co-host student, or null; December 2026 rework part 3), host_society_id, host_user_id (the event's host: a society or a student), status (pending | accepted | declined), actor_id (W7): event_cohost to the co-host officers, or to the student invited as themself (W9)"
     },
     "event.message_sent": {
       "producers": [
@@ -308,9 +300,10 @@
       ],
       "consumers": [
         "notify",
-        "trust"
+        "trust",
+        "messaging"
       ],
-      "payload": "registration_id, event_id, society_id, user_id, status (confirmed | held | pending | waitlisted | cancelled | declined), previous_status, waitlist_position, reason (registered | promoted | decided | cancelled | hold_expired | walk_in), paid, actor_id (W7): event_registration, event_promoted, event_decided and hold_expired notices (W9), analytics (W10)"
+      "payload": "registration_id, event_id, society_id, user_id (null for a guest), guest (no account; part 3.2), status (confirmed | held | pending | waitlisted | cancelled | declined), previous_status, waitlist_position, reason (registered | promoted | decided | cancelled | hold_expired | walk_in), paid, actor_id (W7): event_registration, event_promoted, event_decided and hold_expired notices (W9), guests' status emails through GuestContacts (part 3.2), analytics (W10)"
     },
     "event.reminder_due": {
       "producers": [
@@ -319,7 +312,7 @@
       "consumers": [
         "notify"
       ],
-      "payload": "event_id, user_ids, when (24h | 1h), starts_at (W7): event_reminder (W9)"
+      "payload": "event_id, user_ids, when (24h | 1h), starts_at, guest_registration_ids (guests with emails on; part 3.2) (W7): event_reminder (W9), guests' reminder emails through GuestContacts"
     },
     "event.staff_changed": {
       "producers": [
@@ -337,9 +330,10 @@
       "consumers": [
         "notify",
         "trust",
-        "market"
+        "market",
+        "messaging"
       ],
-      "payload": "event_id, society_id, university_id, status (draft | published | live | ended | cancelled), previous_status, change (published | details | cancelled | status), starts_at, paid, actor_id (W7): event_published, event_changed and event_cancelled notices (W9), analytics (W10), Openings (W11)"
+      "payload": "event_id, society_id (null when a student hosts), host_user_id (the student host, or null; December 2026 rework part 3), university_id, status (draft | published | live | ended | cancelled), previous_status, change (published | details | cancelled | status), starts_at, paid, actor_id (W7): event_published, event_changed and event_cancelled notices (W9), analytics (W10), Openings (W11)"
     },
     "fact.value_changed": {
       "producers": [
@@ -564,9 +558,21 @@
         "market"
       ],
       "consumers": [
-        "identity"
+        "identity",
+        "community"
       ],
-      "payload": "user_id, org_domain or null (W11)"
+      "payload": "user_id, org_domain or null, org_id, active (W11; part 3.4 adds org_id and active for community's org_members copy)"
+    },
+    "org.status_changed": {
+      "producers": [
+        "market"
+      ],
+      "consumers": [
+        "community",
+        "credentials",
+        "ranking"
+      ],
+      "payload": "org_id, title, slug, logo_path, status, verified_at (December 2026 rework, part 3.4): outside organisation event hosts and verified certificate issuers"
     },
     "payment.changed": {
       "producers": [
@@ -682,10 +688,8 @@
       "producers": [
         "ranking"
       ],
-      "consumers": [
-        "work"
-      ],
-      "payload": "flag_id, kind (ring | rapid_gain | swap_ring | swap_repeat), members, status (open | cleared | upheld) (W6): work peer-review check leaves out open and upheld ring and swap flags"
+      "consumers": [],
+      "payload": "flag_id, kind (ring | rapid_gain), members, status (open | cleared | upheld) (W6): no consumer since work's proof-task peer check was retired (December 2026)"
     },
     "record.awaiting": {
       "producers": [
@@ -704,6 +708,15 @@
         "notify"
       ],
       "payload": "claim_id, event_id, attendee_id (W8): one claim email per walk-in per event (W9; the address is read from community's RecordFacts)"
+    },
+    "record.email_claimed": {
+      "producers": [
+        "credentials"
+      ],
+      "consumers": [
+        "community"
+      ],
+      "payload": "user_id, email_hash (December 2026 rework, part 3.3): student verified another email to claim held certificates; community links guest registrations under that hash"
     },
     "record.mistake_declined": {
       "producers": [
@@ -741,7 +754,7 @@
         "ranking",
         "notify"
       ],
-      "payload": "entry_id, user_id, kind, issuer_type, issuer_id, occurred_on, signed_at, evidence {role, place, entrants, minutes}, corrected (W8): ranking Record component (W6), notify a new-entry notice (W9)"
+      "payload": "entry_id, user_id, kind, issuer_type, issuer_id, source_id, occurred_on, signed_at, evidence {role, place, entrants, minutes}, corrected (W8; part 3.3 adds source_id): ranking Record component (W6), notify a new-entry notice (W9)"
     },
     "sanction.changed": {
       "producers": [
@@ -839,54 +852,6 @@
       ],
       "payload": "post_id, user_id, dimension, answer (analytics, W10); weight (the answer weight, W6: ranking quality index)"
     },
-    "swap.changed": {
-      "producers": [
-        "work"
-      ],
-      "consumers": [
-        "notify"
-      ],
-      "payload": "swap_id, teacher_id, learner_id, skill_id, status, actor_id, session_id or note_id when they apply (W5): notify's swap notices and reminders (W9)"
-    },
-    "swap.closed": {
-      "producers": [
-        "work"
-      ],
-      "consumers": [
-        "credentials",
-        "notify"
-      ],
-      "payload": "swap_id, teacher_id, learner_id, skill_id, skill_label (catalogue), sessions, minutes, last_session_on (W5; skill_label W8): the teacher's Taught entry (W8; the learner's first name is read from people); notify takes it only to stay in step (its swap_closed notice comes from swap.changed {closed}; W9)"
-    },
-    "swap.flagged": {
-      "producers": [
-        "work"
-      ],
-      "consumers": [
-        "ranking"
-      ],
-      "payload": "kind (swap_repeat | swap_ring), members, swap_ids or window_days (W5): ranking's anti-gaming flags, deduplicated there (W6)"
-    },
-    "task.completed": {
-      "producers": [
-        "work"
-      ],
-      "consumers": [
-        "credentials",
-        "notify",
-        "trust"
-      ],
-      "payload": "user_id, attempt_id, skill_id, skill_label and task_title (catalogue text), verified_by (W5): the Record entry (W8), notify (W9), analytics (W10)"
-    },
-    "task_review.changed": {
-      "producers": [
-        "work"
-      ],
-      "consumers": [
-        "notify"
-      ],
-      "payload": "review_id, attempt_id, reviewer_id, student_id, status (offered | needs_changes) (W5): notify (W9)"
-    },
     "thread.read": {
       "producers": [
         "messaging"
@@ -914,7 +879,7 @@
         "notify",
         "trust"
       ],
-      "payload": "user_id, tier (or null), ranked, previous_tier (W6): work keeps paths seniors (work.ranking_tiers), notify a tier-up notice (W9), trust analytics (W10); notify handles it and writes nothing (the stack has no tier-up notice; docs/azure/notify-status.md Q2)"
+      "payload": "user_id, tier (or null), ranked, previous_tier (W6): work keeps endorsers' tiers for the CV facts (work.ranking_tiers), notify a tier-up notice (W9), trust analytics (W10); notify handles it and writes nothing (the stack has no tier-up notice; docs/azure/notify-status.md Q2)"
     },
     "tour.ended": {
       "producers": [
@@ -958,9 +923,10 @@
         "identity"
       ],
       "consumers": [
-        "credentials"
+        "credentials",
+        "content"
       ],
-      "payload": "user_id, until (null for permanent) (W8): a ban revokes every CV version and share link (cv_on_ban); lifting it restores nothing"
+      "payload": "user_id, until (null for permanent) (W8): a ban revokes every CV version and share link (cv_on_ban), and content marks the member banned so public post previews stop showing"
     },
     "user.created": {
       "producers": [
@@ -1035,6 +1001,24 @@
       ],
       "payload": "delete_after; notify's deletion_requested notice (W10)"
     },
+    "ticket.paid": {
+      "producers": [
+        "billing"
+      ],
+      "consumers": [
+        "community"
+      ],
+      "payload": "checkout_id, registration_id, event_id, host_type, host_id, amount_pkr, fee_pkr, net_host_pkr, live (December 2026 rework, part 3b): community confirms the held seat and issues the signed ticket"
+    },
+    "ticket.refunded": {
+      "producers": [
+        "billing"
+      ],
+      "consumers": [
+        "community"
+      ],
+      "payload": "checkout_id, registration_id, event_id, refunded_pkr, cancelled_by (December 2026 rework, part 3b): community marks the registration refunded/cancelled"
+    },
     "user.email_domain_changed": {
       "producers": [
         "identity"
@@ -1106,9 +1090,10 @@
         "messaging",
         "notify",
         "trust",
-        "ranking"
+        "ranking",
+        "credentials"
       ],
-      "payload": "venture_id, owner_id, university_id, status, visibility; previous_owner_id, previous_status, actor_id when they apply (W5): content's invite checks, messaging's team chat and pins, notify's ownership and closing notices (W9), trust's analytics (W10)"
+      "payload": "venture_id, owner_id, university_id, status, visibility; previous_owner_id, previous_status, actor_id when they apply (W5): content's invite checks, messaging's team chat and pins, notify's ownership and closing notices (W9), trust's analytics (W10), credentials' CV refresh when a venture is abandoned (UX-004)"
     },
     "view_as.started": {
       "producers": [

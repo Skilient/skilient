@@ -906,15 +906,6 @@
       {
         "consumed": 0,
         "ends": true,
-        "key": "uni.faculty_panel",
-        "revoked_reason": null,
-        "source": "plan",
-        "subject_id": "<uuid:6>",
-        "value": true
-      },
-      {
-        "consumed": 0,
-        "ends": true,
         "key": "uni.hackathons",
         "revoked_reason": null,
         "source": "plan",

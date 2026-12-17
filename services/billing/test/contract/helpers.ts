@@ -31,7 +31,7 @@ export function helpers(env: () => ContractEnv, world: () => BillingWorld) {
 
   /** Every portal on (trust's /ops config), as staff turn them on. */
   async function portalsOn(boss: Person): Promise<void> {
-    await mh.portals(boss, { recruiter: true, university: true, faculty: true });
+    await mh.portals(boss, { recruiter: true, university: true });
     await settle();
   }
 

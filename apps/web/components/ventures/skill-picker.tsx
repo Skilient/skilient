@@ -46,15 +46,15 @@ export function SkillPicker({
         <ul className="flex flex-wrap gap-2" aria-label={`Chosen ${label.toLowerCase()}`}>
           {value.map((sid) => (
             <li key={sid}>
-              <span className="inline-flex h-7 items-center gap-1 rounded-sm border border-border-default bg-bg-surface pr-1 pl-2 text-body-sm">
+              <span className="inline-flex min-h-7 items-center gap-1 rounded-sm border border-border-default bg-bg-surface pr-1 pl-2 text-body-sm">
                 {byId.get(sid)?.name ?? sid}
                 <button
                   type="button"
                   onClick={() => onChange(value.filter((v) => v !== sid))}
-                  className="inline-flex size-5 items-center justify-center rounded-sm text-text-secondary hover:bg-bg-subtle hover:text-text-primary"
+                  className="inline-flex size-[24px] items-center justify-center rounded-sm text-text-secondary hover:bg-bg-subtle hover:text-text-primary"
                   aria-label={`Remove ${byId.get(sid)?.name ?? sid}`}
                 >
-                  <X aria-hidden weight="bold" className="size-3" />
+                  <X aria-hidden weight="bold" className="size-3.5" />
                 </button>
               </span>
             </li>

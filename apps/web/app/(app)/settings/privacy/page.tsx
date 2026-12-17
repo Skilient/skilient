@@ -159,7 +159,7 @@ export default async function PrivacyCentrePage() {
         <p className="px-5 pb-4 text-body-sm text-text-secondary" data-testid="cv-views">
           {views ?? 0} {views === 1 ? "view" : "views"} in the last 30 days.{" "}
           {hasCvViewerNames
-            ? "Student Pro is active — named viewer tracking is enabled for your account."
+            ? "Student Pro is active; named viewer tracking is enabled for your account."
             : "Names of the people who viewed it are a Pro feature."}
         </p>
       </Section>

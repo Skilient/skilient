@@ -179,7 +179,7 @@ describe("UX-098: VentureTabs puts secondary tabs in a More menu on phone", () =
     pathnameRef.value = "/ventures/v-1/updates";
     render(<VentureTabs id="v-1" isOwner={true} isMember={true} />);
 
-    const moreButton = screen.getByRole("button", { name: /More sections \(Updates selected\)/i });
+    const moreButton = screen.getByRole("button", { name: /Updates \(more sections\)/i });
     expect(moreButton).toHaveAttribute("aria-expanded", "false");
     expect(moreButton).toHaveTextContent("Updates");
 

@@ -81,8 +81,14 @@ test.describe("Community: Openings, share, push", () => {
     const card = page.getByTestId("pymk-card").filter({ hasText: peer.fullName });
     await expect(card.getByTestId("pymk-reason")).toContainText("Same batch");
     await axeBothThemes(page, "friends with suggestions");
+    const dismissed = page.waitForResponse(
+      (r) => r.request().method() === "POST" && Boolean(r.request().headers()["next-action"]) && new URL(r.url()).pathname === "/friends" && r.ok(),
+      { timeout: 15_000 },
+    );
     await page.getByRole("button", { name: `Dismiss ${peer.fullName}` }).click();
     await expect(card).toHaveCount(0);
+    // Dismiss commits after the 5-second undo toast window (UX-033).
+    await dismissed;
     await page.reload();
     await expect(page.getByTestId("pymk-card").filter({ hasText: peer.fullName })).toHaveCount(0);
 

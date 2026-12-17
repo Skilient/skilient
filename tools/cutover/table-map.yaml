@@ -8,9 +8,9 @@ version: 1
 summary:
   supabase_migration_tables: 263
   platform_source_tables: 6
-  mapped: 226
+  mapped: 225
   split: 3
-  dropped: 40
+  dropped: 41
 import_order:
   - identity
   - people
@@ -476,13 +476,9 @@ tables:
       - judge_id
     reversible: true
   - source: public.competition_judges
-    status: mapped
-    service: market
-    target: market.competition_judges
-    key_columns:
-      - competition_id
-      - teacher_id
-    reversible: true
+    status: dropped
+    reason: Hackathons are now community events with no judging in Skilient (docs/scope-2026-12-rework.md, section 4.1);
+      dropped by market migration 0007_retire_university_hackathons.sql.
   - source: public.competition_team_members
     status: mapped
     service: market

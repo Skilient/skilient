@@ -59,7 +59,8 @@ test.describe("Verified CV @slice-c", () => {
     // Settings are saved for the next version.
     await page.getByLabel("Endorsements", { exact: true }).click();
     await page.getByRole("button", { name: "Save CV settings" }).click();
-    await expect(page.getByText(/^Saved\. Your CV changes on/)).toBeVisible();
+    await expect(page.getByTestId("cv-settings-saved")).toContainText("Settings saved.");
+    await expect(page.getByTestId("cv-settings-saved")).toContainText("take effect on your next signed CV on");
 
     // A share link, shown once, opened signed-out.
     await page.getByLabel("Label (optional)").fill("For Systems Ltd");

@@ -78,7 +78,7 @@ test.describe("onboarding and profiles", () => {
     await axe(page, "step 1");
     await pick(page, "department", "Computer Science");
     await page.getByLabel("Programme").fill("BS Computer Science");
-    await pick(page, "batch", `Class of ${new Date().getFullYear() + 1}`);
+    await pick(page, "batch", `Batch of ${new Date().getFullYear() + 1}`);
     await page.getByRole("button", { name: "Continue" }).click();
 
     // 2. Profile basics, with a photo that carries GPS data
@@ -186,7 +186,7 @@ test.describe("onboarding and profiles", () => {
     await page.getByTestId("department").click();
     await page.getByRole("option", { name: "Software Engineering", exact: true }).click();
     await page.getByTestId("batch").click();
-    await page.getByRole("option", { name: `Class of ${new Date().getFullYear() + 2}`, exact: true }).click();
+    await page.getByRole("option", { name: `Batch of ${new Date().getFullYear() + 2}`, exact: true }).click();
     await page.getByRole("button", { name: "Continue" }).click();
     await expect(page).toHaveURL(/\/onboarding\/profile$/);
 
@@ -260,8 +260,20 @@ test.describe("onboarding and profiles", () => {
   });
 
   test("profile edit refuses a taken username with a named fix", async ({ page }) => {
-    const a = await createStudent({ domain: "nutech.edu.pk", fullName: "Name Taker" });
-    const b = await createStudent({ domain: "nutech.edu.pk", fullName: "Name Wanter" });
+    test.setTimeout(120_000);
+    const make = async (fullName: string) => {
+      try {
+        return await createStudent({ domain: "nutech.edu.pk", fullName });
+      } catch (e) {
+        // Under busy CI shards, identity's 12s gate-copy settle window can occasionally lag once.
+        if (e instanceof Error && e.message.includes("gate copy never caught up")) {
+          return createStudent({ domain: "nutech.edu.pk", fullName });
+        }
+        throw e;
+      }
+    };
+    const a = await make("Name Taker");
+    const b = await make("Name Wanter");
     await signInWithPassword(page, b.email, b.password);
     await page.goto("/settings/profile");
     await page.getByLabel("Username").fill(a.username);

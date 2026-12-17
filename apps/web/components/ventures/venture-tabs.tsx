@@ -89,7 +89,7 @@ export function VentureTabs({ id, isOwner, isMember = false }: { id: string; isO
             type="button"
             aria-expanded={moreOpen}
             aria-haspopup="menu"
-            aria-label={activeSecondary ? `More sections (${activeSecondary.label} selected)` : "More sections"}
+            aria-label={activeSecondary ? `${activeSecondary.label} (more sections)` : "More sections"}
             onClick={() => setMoreOpen((v) => !v)}
             className={cn(
               "inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 py-2 text-body-sm font-semibold whitespace-nowrap transition-all duration-[160ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",

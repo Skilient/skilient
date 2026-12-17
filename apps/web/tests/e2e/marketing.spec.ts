@@ -298,13 +298,16 @@ test.describe("Marketing: university email detection and requests", () => {
     await expect(page.getByText("That link has expired or was already used.")).toBeVisible();
   });
 
-  test("signed-in visitors see Open Skilient instead of the field", async ({ page }, info) => {
+  test("signed-in visitors are redirected home from / and see Open Skilient on marketing pages", async ({ page }, info) => {
     test.skip(info.project.name !== "desktop", "account flows run once, on desktop");
     const student = await createStudent({ domain: "nutech.edu.pk", fullName: "Maham Open" });
     await signInWithPassword(page, student.email, student.password);
+    // UX-117: `/` redirects signed-in accounts straight to their home (/feed).
     await page.goto("/");
-    await expect(page.getByTestId("hero-open")).toHaveAttribute("href", "/feed");
-    await expect(page.getByTestId("nav-open")).toBeVisible();
+    await expect(page).toHaveURL(/\/feed$/);
     await expect(page.getByTestId("hero-email")).toHaveCount(0);
+    // Other public marketing pages still show "Open Skilient" in the nav.
+    await page.goto("/about");
+    await expect(page.getByTestId("nav-open")).toHaveAttribute("href", "/feed");
   });
 });

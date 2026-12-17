@@ -21,8 +21,8 @@ export interface TourInitial {
   skipped: boolean;
 }
 
-/** How long a step waits for its element after the page it is on has loaded. */
-const ANCHOR_WAIT_MS = 3000;
+/** How long a step waits for its element after the page it is on has loaded (accommodates streamed Suspense panels). */
+const ANCHOR_WAIT_MS = 8000;
 
 /** The first anchor with that id that is actually on screen (the sidebar and the dock both carry it). */
 function findAnchor(id: string): HTMLElement | null {

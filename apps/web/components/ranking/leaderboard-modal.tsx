@@ -22,14 +22,14 @@ export interface LeaderboardModalProps {
 }
 
 function changeTone(change: number | null): string {
-  if (change === null) return "text-[var(--synergy)]";
+  if (change === null) return "text-info";
   if (change > 0) return "text-success";
   if (change < 0) return "text-text-error";
   return "text-text-secondary";
 }
 
 function changePillClasses(change: number | null): string {
-  if (change === null) return "border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] text-[var(--synergy)]";
+  if (change === null) return "border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] text-info";
   if (change > 0) return "border-success/30 bg-success/10 text-success";
   if (change < 0) return "border-error/30 bg-error/10 text-text-error";
   return "border-[var(--glass-border)] bg-[var(--glass-bg-subtle)] text-text-secondary";
@@ -37,7 +37,7 @@ function changePillClasses(change: number | null): string {
 
 const PODIUM_STYLES = [
   {
-    badge: "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30",
+    badge: "bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30",
     ring: "border-amber-500/30",
     icon: Crown,
   },
@@ -47,7 +47,7 @@ const PODIUM_STYLES = [
     icon: Medal,
   },
   {
-    badge: "bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/30",
+    badge: "bg-orange-500/15 text-orange-800 dark:text-orange-300 border-orange-500/30",
     ring: "border-orange-500/30",
     icon: Medal,
   },

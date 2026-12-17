@@ -97,7 +97,7 @@ test.describe("Chat extras", () => {
 
     // Search across chats, then within the thread.
     await page.goto("/chat");
-    await page.getByRole("searchbox", { name: "Search messages" }).fill("robotic");
+    await page.getByRole("searchbox", { name: "Search people and messages" }).fill("robotic");
     const hit = page.getByTestId("chat-search-results").getByRole("link").filter({ hasText: `Robotics kit ${tag}` });
     await expect(hit).toContainText(b.fullName);
     await hit.click();

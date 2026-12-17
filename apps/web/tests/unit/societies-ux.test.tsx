@@ -105,7 +105,7 @@ describe("Societies UX fixes (UX-064, UX-067, UX-094, UX-095, UX-135, UX-137)", 
     );
 
     const followBtn = screen.getByTestId("follow-society");
-    expect(followBtn).toHaveAttribute("aria-label", "Unfollow Robotics Club");
+    expect(followBtn).toHaveAttribute("aria-label", "Following Robotics Club, click to unfollow");
     expect(followBtn.textContent).toContain("Following");
     expect(followBtn.textContent).toContain("Unfollow");
 

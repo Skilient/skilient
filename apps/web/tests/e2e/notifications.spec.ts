@@ -41,9 +41,9 @@ test.describe("Notifications", () => {
     await page.getByRole("button", { name: "Send request" }).click();
     await expect(page.getByText(`Request sent to @${receiver.username}.`)).toBeVisible();
 
-    // Live: the bell counts it without a reload.
-    await expect(receiverPage.getByTestId("notification-count")).toHaveText("1", { timeout: 15_000 });
-    await expect(receiverPage.getByRole("link", { name: "Notifications, 1 unread" })).toBeVisible();
+    // Live: the bell counts it without a reload (BadgePill includes sr-only "unread" for WCAG 2.5.3).
+    await expect(receiverPage.getByTestId("notification-count")).toHaveText("1 unread", { timeout: 15_000 });
+    await expect(receiverPage.getByRole("link", { name: /^Notifications,?\s+1 unread$/ })).toBeVisible();
     await receiverPage.reload();
     const item = receiverPage.getByTestId("notification").first();
     await expect(item).toContainText(`${sender.fullName} sent you a friend request.`);
@@ -58,7 +58,7 @@ test.describe("Notifications", () => {
     await expect(receiverPage.getByText("No requests waiting")).toBeVisible();
 
     // The sender hears about the accept; mark all read clears it.
-    await expect(page.getByTestId("notification-count")).toHaveText("1", { timeout: 15_000 });
+    await expect(page.getByTestId("notification-count")).toHaveText("1 unread", { timeout: 15_000 });
     await page.goto("/notifications");
     await expect(page.getByTestId("notification").first()).toContainText(`${receiver.fullName} accepted your friend request.`);
     await page.getByRole("button", { name: "Mark all read" }).click();

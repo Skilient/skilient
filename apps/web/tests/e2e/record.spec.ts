@@ -209,17 +209,17 @@ test.describe("The Record @slice-c", () => {
     await expect(otherPage.getByRole("heading", { name: /Welcome to Skilient/ })).toBeAttached();
     await expect(otherPage.getByTestId("claim-card")).toHaveCount(0);
 
-    // The walk-in signs up with the same (verified) address: "1 entry waiting" → Claim.
+    // The walk-in signs up with the same (verified) address: "1 certificate waiting" → Claim.
     // The walk-in signs up with the same address (confirmed by its emailed code).
     const walker = await studentWithEmail(walkIn, `Walk In ${tag}`);
     const page = await pageFor(browser, walker);
     await page.goto("/onboarding/done");
     // The welcome film reveals the card near its end; skip to the end state.
     await page.keyboard.press("Escape"); // any key ends the film
-    await expect(page.getByTestId("claim-card")).toContainText("1 entry waiting");
+    await expect(page.getByTestId("claim-card")).toContainText("1 certificate waiting");
     await axeBothThemes(page, "/onboarding/done (claim)");
     await page.getByTestId("claim-entries").click();
-    await expect(page.getByTestId("claim-card")).toContainText("1 entry added to your Record");
+    await expect(page.getByTestId("claim-card")).toContainText("1 certificate added to your Record");
     await sealed([walker.id]);
     await page.goto("/me/record");
     await expect(page.getByTestId("record-entry").filter({ hasText: `Careers talk ${tag}` })).toContainText("Sealed");

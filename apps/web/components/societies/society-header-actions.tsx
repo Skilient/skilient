@@ -157,7 +157,7 @@ export function SocietyHeaderActions({
           size="sm"
           loading={busy === "follow"}
           data-testid="follow-society"
-          aria-label={following ? `Unfollow ${name}` : `Follow ${name}`}
+          aria-label={following ? `Following ${name}, click to unfollow` : `Follow ${name}`}
           className={cn(following && "group hover:border-error/40 hover:text-text-error focus-visible:text-text-error")}
           onClick={() => void handleFollowToggle()}
         >

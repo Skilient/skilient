@@ -69,6 +69,19 @@ async function FeedProgressChip({ cardPromise }: { cardPromise: Promise<Progress
   );
 }
 
+/** Streamed leaderboard preview inside the aside so ProgressCard never waits on ranking RPCs. */
+async function FeedLeaderboardAside({
+  leaderboardPromise,
+  universityName,
+}: {
+  leaderboardPromise: Promise<{ rows: BoardRow[]; me: BoardMe } | null>;
+  universityName: string | null;
+}) {
+  const leaderboard = await leaderboardPromise;
+  if (!leaderboard) return null;
+  return <LeaderboardPreviewCard rows={leaderboard.rows} me={leaderboard.me} universityName={universityName} />;
+}
+
 /** Streamed desktop progress + leaderboard column: shares the same in-flight requests without blocking LCP (UX-152). */
 async function FeedProgressAside({
   cardPromise,
@@ -79,18 +92,31 @@ async function FeedProgressAside({
   leaderboardPromise: Promise<{ rows: BoardRow[]; me: BoardMe } | null>;
   universityName: string | null;
 }) {
-  const [card, leaderboard] = await Promise.all([cardPromise, leaderboardPromise]);
-  if (card.dismissed && !leaderboard) return null;
+  const card = await cardPromise;
+  if (card.dismissed) {
+    const leaderboard = await leaderboardPromise;
+    if (!leaderboard) return null;
+    return (
+      <aside
+        aria-label="Your progress"
+        className="sticky top-0 -mx-3 hidden max-h-dvh w-[344px] shrink-0 self-start overflow-y-auto px-3 py-8 min-[1244px]:block"
+      >
+        <div className="flex flex-col gap-4">
+          <LeaderboardPreviewCard rows={leaderboard.rows} me={leaderboard.me} universityName={universityName} />
+        </div>
+      </aside>
+    );
+  }
   return (
     <aside
       aria-label="Your progress"
       className="sticky top-0 -mx-3 hidden max-h-dvh w-[344px] shrink-0 self-start overflow-y-auto px-3 py-8 min-[1244px]:block"
     >
       <div className="flex flex-col gap-4">
-        {!card.dismissed ? <ProgressCard card={card} /> : null}
-        {leaderboard ? (
-          <LeaderboardPreviewCard rows={leaderboard.rows} me={leaderboard.me} universityName={universityName} />
-        ) : null}
+        <ProgressCard card={card} />
+        <Suspense fallback={null}>
+          <FeedLeaderboardAside leaderboardPromise={leaderboardPromise} universityName={universityName} />
+        </Suspense>
       </div>
     </aside>
   );
@@ -213,7 +239,7 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       "relative inline-flex min-h-9 items-center px-1.5 py-1 text-body-sm transition-colors duration-150",
-                      active ? "font-semibold text-text-primary" : "font-medium text-text-secondary/75 hover:text-text-primary",
+                      active ? "font-semibold text-text-primary" : "font-medium text-text-secondary hover:text-text-primary",
                     )}
                   >
                     <span>
@@ -231,7 +257,7 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
               );
             })}
           </div>
-          <p className="text-center text-[0.75rem] text-text-secondary/80" data-testid="feed-audience-note">
+          <p className="text-center text-[0.75rem] text-text-secondary" data-testid="feed-audience-note">
             {feedAudienceNote(tab)}
           </p>
         </nav>

@@ -16,9 +16,9 @@ export interface LeaderboardPreviewCardProps {
 }
 
 function rankBadgeTone(rank: number): string {
-  if (rank === 1) return "text-amber-600 dark:text-amber-300";
+  if (rank === 1) return "text-amber-800 dark:text-amber-300";
   if (rank === 2) return "text-slate-600 dark:text-slate-300";
-  if (rank === 3) return "text-orange-600 dark:text-orange-300";
+  if (rank === 3) return "text-orange-800 dark:text-orange-300";
   return "text-text-secondary";
 }
 

@@ -332,7 +332,7 @@ test.describe("Recruiter portal @slice-d", { tag: "@portals" }, () => {
     await expect(mp.getByTestId("org-invites")).toContainText("Invite Co");
     await mp.getByTestId("accept-invite").click();
     await mp.waitForURL(/\/recruit$/);
-    await expect(mp.getByText("Recruiter portal · Invite Co")).toBeVisible();
+    await expect(mp.getByText("Skilient · Recruiter · Invite Co")).toBeVisible();
     const invites = await serviceSql("market")<{ used_at: Date | null; token_hash: string }[]>`select used_at, token_hash from market.org_invites where email = ${mate.email}`;
     expect(invites[0]?.used_at).not.toBeNull();
     expect(invites[0]?.token_hash).toMatch(/^[0-9a-f]{64}$/);

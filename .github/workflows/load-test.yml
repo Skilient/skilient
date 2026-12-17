@@ -329,7 +329,7 @@ jobs:
 
           cur_sku=$(az postgres flexible-server show -g "$RG" -n "$PG_SERVER" --query sku.name -o tsv)
           cur_tier=$(az postgres flexible-server show -g "$RG" -n "$PG_SERVER" --query sku.tier -o tsv)
-          cur_max_conn=$(az postgres flexible-server parameter show -g "$RG" -n "$PG_SERVER" --name max_connections --query value -o tsv)
+          cur_max_conn=$(az postgres flexible-server parameter show -g "$RG" --server-name "$PG_SERVER" --name max_connections --query value -o tsv)
           echo "Current $PG_SERVER: sku=$cur_sku tier=$cur_tier max_connections=$cur_max_conn"
           echo "Target  $PG_SERVER: sku=$PG_SKU tier=$PG_TIER max_connections=$PG_MAX_CONNECTIONS"
 
@@ -343,7 +343,7 @@ jobs:
 
           if [ "$cur_max_conn" != "$PG_MAX_CONNECTIONS" ]; then
             echo "Setting max_connections=$PG_MAX_CONNECTIONS and restarting $PG_SERVER..."
-            az postgres flexible-server parameter set -g "$RG" -n "$PG_SERVER" \
+            az postgres flexible-server parameter set -g "$RG" --server-name "$PG_SERVER" \
               --name max_connections --value "$PG_MAX_CONNECTIONS" -o none
             az postgres flexible-server restart -g "$RG" -n "$PG_SERVER" -o none
             wait_for_pg_ready
@@ -1048,7 +1048,7 @@ jobs:
 
           cur_sku=$(az postgres flexible-server show -g "$RG" -n "$PG_SERVER" --query sku.name -o tsv)
           cur_tier=$(az postgres flexible-server show -g "$RG" -n "$PG_SERVER" --query sku.tier -o tsv)
-          cur_max_conn=$(az postgres flexible-server parameter show -g "$RG" -n "$PG_SERVER" --name max_connections --query value -o tsv || echo "unknown")
+          cur_max_conn=$(az postgres flexible-server parameter show -g "$RG" --server-name "$PG_SERVER" --name max_connections --query value -o tsv || echo "unknown")
           echo "Teardown check $PG_SERVER: state=$state sku=$cur_sku tier=$cur_tier max_connections=$cur_max_conn"
 
           need_sku=0
@@ -1066,7 +1066,7 @@ jobs:
             # Reset max_connections=100 FIRST so downgrading to B1ms (2 GiB RAM) is never rejected.
             if [ "$need_conn" -eq 1 ]; then
               echo "Resetting max_connections=100 on $PG_SERVER..."
-              az postgres flexible-server parameter set -g "$RG" -n "$PG_SERVER" \
+              az postgres flexible-server parameter set -g "$RG" --server-name "$PG_SERVER" \
                 --name max_connections --value "100" -o none
             fi
 
@@ -1085,7 +1085,7 @@ jobs:
           # Hard post-check: fail loudly if skilprev-pg is not back on Standard_B1ms / Burstable / 100.
           final_sku=$(az postgres flexible-server show -g "$RG" -n "$PG_SERVER" --query sku.name -o tsv)
           final_tier=$(az postgres flexible-server show -g "$RG" -n "$PG_SERVER" --query sku.tier -o tsv)
-          final_conn=$(az postgres flexible-server parameter show -g "$RG" -n "$PG_SERVER" --name max_connections --query value -o tsv)
+          final_conn=$(az postgres flexible-server parameter show -g "$RG" --server-name "$PG_SERVER" --name max_connections --query value -o tsv)
           if [ "$final_sku" != "Standard_B1ms" ] || [ "$final_tier" != "Burstable" ] || [ "$final_conn" != "100" ]; then
             echo "::error::COST ALERT: $PG_SERVER did not return to Standard_B1ms/Burstable/100 (got sku=$final_sku tier=$final_tier max_connections=$final_conn). Scale it down manually immediately!"
             exit 1

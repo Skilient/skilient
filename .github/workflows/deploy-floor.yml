@@ -17,6 +17,6 @@ jobs:
   compile:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Compile floor templates
         run: az bicep build --file deploy/main.bicep --outfile "$RUNNER_TEMP/main.json"

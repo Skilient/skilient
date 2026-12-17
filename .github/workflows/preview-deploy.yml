@@ -45,9 +45,9 @@ jobs:
     outputs:
       url: https://${{ env.WEB_HOST }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: azure/login@v2
+      - uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_PREVIEW_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
@@ -62,16 +62,16 @@ jobs:
             exit 1
           fi
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Services image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: packages/host/Dockerfile
@@ -81,7 +81,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=services-preview
 
       - name: Seed image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: tools/e2e-stack/Dockerfile.preview-seed
@@ -91,7 +91,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=preview-seed
 
       - name: Web image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: apps/web/Dockerfile
@@ -108,7 +108,7 @@ jobs:
       # GitHub's login assertion lasts five minutes and Key Vault needs a token of its own, so sign in again
       # right before reading from it (AADSTS700024 otherwise).
       - name: Sign in to Azure again
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_PREVIEW_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}

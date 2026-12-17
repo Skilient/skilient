@@ -158,6 +158,20 @@
     --text-secondary: color-mix(in srgb, var(--on-ink) 80%, transparent);
     --text-muted: color-mix(in srgb, var(--on-ink) 80%, transparent);
   }
+  /* Dark mode: keep .neu-ink a deep elevated obsidian glass surface instead of inverting to white. */
+  .dark .neu-ink {
+    background: rgb(16 19 31 / 0.88);
+    -webkit-backdrop-filter: blur(16px) saturate(145%);
+    backdrop-filter: blur(16px) saturate(145%);
+    border: 1px solid var(--glass-border-hover);
+    box-shadow: var(--glass-shadow), var(--glass-specular);
+    color: #f3f5fa;
+    --on-ink: #f3f5fa;
+    --text-primary: #f3f5fa;
+    --text-secondary: rgb(243 245 250 / 0.78);
+    --text-muted: rgb(243 245 250 / 0.72);
+    --ink-accent: #ff5c7c;
+  }
   /* A ledger bar: ten countable cells (Ascent: steps, never one vague bar). */
   .ledger {
     display: grid;
@@ -436,6 +450,12 @@
     .neu-track,
     .neu-hole {
       background: var(--surface-sunk);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      border-color: var(--hairline-strong);
+    }
+    .dark .neu-ink {
+      background: #111422;
       -webkit-backdrop-filter: none;
       backdrop-filter: none;
       border-color: var(--hairline-strong);

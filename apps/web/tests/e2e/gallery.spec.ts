@@ -23,9 +23,9 @@ for (const colorScheme of ["light", "dark"] as const) {
       // Panels really differ: light page ground vs dark page ground.
       const bg = (panel: string) =>
         page.locator(`[data-theme-panel="${panel}"]`).evaluate((el) => getComputedStyle(el).backgroundColor);
-      // The neu surfaces (phase 14): #E6E1D8 and #2A2723.
-      expect(await bg("light")).toBe("rgb(230, 225, 216)");
-      expect(await bg("dark")).toBe("rgb(42, 39, 35)");
+      // The Obsidian & Cool Alabaster surfaces: #f3f5fa and #09090d.
+      expect(await bg("light")).toBe("rgb(243, 245, 250)");
+      expect(await bg("dark")).toBe("rgb(9, 9, 13)");
 
       await testInfo.attach(`gallery-${colorScheme}-${testInfo.project.name}.png`, {
         body: await page.screenshot({ fullPage: true, animations: "disabled" }),

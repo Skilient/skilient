@@ -9,6 +9,7 @@ import { drain, student, type CommunityWorld } from "./world";
 
 export interface Person {
   id: string;
+  email: string;
   token: string;
 }
 

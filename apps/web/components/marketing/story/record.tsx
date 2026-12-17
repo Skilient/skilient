@@ -102,7 +102,7 @@ export function ProjectRow({ className }: { className?: string }) {
       <span className="text-body-sm font-semibold">{r.project.title}</span>
       <span className="neu-mono text-text-secondary">{r.project.line}</span>
       <span className="rec-post neu-mono mt-1 inline-flex items-center gap-1.5 self-start">
-        <span className="inline-grid size-4 place-items-center rounded-full bg-[var(--signal)] text-[#1b1b19]">
+        <span className="inline-grid size-4 place-items-center rounded-full bg-[var(--signal)] text-text-on-primary">
           <Check aria-hidden weight="bold" className="size-2.5" />
         </span>
         {r.post.informative} · {r.post.count}

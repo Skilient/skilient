@@ -13,9 +13,11 @@ import { refusalReason } from "@skilient/platform";
 import { describeTransports } from "@skilient/testing";
 import { afterAll, describe, expect, it } from "vitest";
 import { memoryOutbox } from "../../../identity/src/deps";
-import { finishOnboarding } from "../../../people/test/contract/world";
+import { createUser, setConfirmedEmail } from "../../../identity/test/contract/world";
+import { applyUserCreated } from "../../../people/src/store/lifecycle";
+import { finishOnboarding, PASSWORD, unique as uniqueEmail } from "../../../people/test/contract/world";
 import { helpers, unique } from "../contract/helpers";
-import { communityWorld, drain, eventsOf, NUTECH, stopWorlds, student, tick, type CommunityWorld } from "../contract/world";
+import { communityWorld, drain, eventsOf, NUTECH, stopWorlds, tick, type CommunityWorld } from "../contract/world";
 
 const worlds: CommunityWorld[] = [];
 let w: CommunityWorld;
@@ -131,8 +133,7 @@ describeTransports(
         expect(await reason(start(all.eventId, all.ticketId, gmail()))).toBe("guest_university_email");
         await start(campus.eventId, campus.ticketId, `${unique("walkin").replace(/\W+/g, ".")}@${NUTECH.domain}`.toLowerCase());
         const member = await h.onboarded(unique("Kiran Member"));
-        const [m] = await w.sql<{ email: string }[]>`select email from identity.users where id = ${member.id}`;
-        expect(await reason(start(campus.eventId, campus.ticketId, m!.email))).toBe("guest_has_account");
+        expect(await reason(start(campus.eventId, campus.ticketId, member.email))).toBe("guest_has_account");
       });
 
       it("the guest's ticket scans as Guest; close-out lists them as a walk-in; their data goes after keep_days", async () => {
@@ -176,12 +177,21 @@ describeTransports(
         const s = await h.society(president);
         const ev = await event(president.id, president, s.id, { scope: "public", seats: 3 });
         // An account that hasn't confirmed its address yet is no account for this check.
-        const later = await student(w, { fullName: unique("Hassan Later"), onboard: false });
-        await w.sql`update identity.users set email_confirmed_at = null where id = ${later.id}`;
+        const laterEmail = uniqueEmail(NUTECH.domain);
+        const laterId = await createUser(w.sql, laterEmail, PASSWORD, { confirmed: false });
+        await w.people.begin((tx) =>
+          applyUserCreated(
+            tx,
+            laterId,
+            { role: "student", university_id: NUTECH.id, visibility: "university", onboarding_complete: false, onboarding_step: 1, onboarding_completed_at: null, status: "active" },
+            new Map([[laterId, { fullName: unique("Hassan Later"), emailDomain: NUTECH.domain }]]),
+          ),
+        );
+        const later = { id: laterId, email: laterEmail, token: await w.token(laterId, "aal1") };
         const done = await registerGuest(ev.eventId, ev.ticketId, "Hassan Guest", later.email);
         expect(done.status).toBe("confirmed");
 
-        await w.sql`update identity.users set email_confirmed_at = now() where id = ${later.id}`;
+        await setConfirmedEmail(w.sql, later.id, later.email);
         await finishOnboarding(w, later.id);
         await drain(w);
         const [r] = await w.community<{ user_id: string | null }[]>`

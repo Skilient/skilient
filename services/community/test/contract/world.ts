@@ -9,6 +9,7 @@ import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import type { TransportOptions } from "@skilient/testing";
 import type postgres from "postgres";
+import { emailsOf } from "../../../identity/src/store/reads";
 import { drain as drainRanking, rankingWorld, type RankingWorld } from "../../../ranking/test/contract/world";
 import { copiesConsumer, COPIES_CONSUMER, COPY_EVENTS } from "../../src/store/copies";
 import { closeoutTick, eventTick } from "../../src/store/closeout";
@@ -43,11 +44,10 @@ export function communityWorld(onWorld: (w: CommunityWorld) => void, worlds: Com
   };
 }
 
-/** Identity's EmailsOf, confirmed addresses only (the admin connection stands in for the onward call). */
+/** Identity's EmailsOf, confirmed addresses only (identity's own store query stands in for the onward call). */
 async function confirmedEmails(w: CommunityWorld, ids: string[]): Promise<Map<string, string>> {
-  const rows = await w.sql<{ id: string; email: string }[]>`
-    select id::text, lower(email) as email from identity.users where id = any(${ids}::uuid[]) and email_confirmed_at is not null`;
-  return new Map(rows.map((r) => [r.id, r.email]));
+  const rows = await emailsOf(w.sql, ids);
+  return new Map(rows.filter((r) => r.confirmed).map((r) => [r.user_id, r.email.toLowerCase()]));
 }
 
 async function pending(sql: postgres.Sql, consumer: string, types: readonly string[]): Promise<number> {

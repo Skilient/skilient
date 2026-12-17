@@ -490,7 +490,7 @@
 .request-accept {
   position: relative;
   background: var(--signal);
-  color: #1b1b19;
+  color: var(--text-on-primary);
   box-shadow: var(--raised-signal);
 }
 .request-decline {
@@ -907,7 +907,7 @@
   padding: 4px 10px;
   border-radius: 999px;
   background: var(--signal);
-  color: #1b1b19;
+  color: var(--text-on-primary);
 }
 /* About: the chai scene and the calm pricing pair. */
 .orbit.orbit-scene {

@@ -284,15 +284,18 @@ export function resolveSession(actor) {
 }
 
 /**
- * Exercises a real `identity.SignInPassword` call for the 2% live-auth slice even in `preminted` mode,
- * refreshing `who.token` in place. No-ops gracefully when `LOAD_PASSWORD` is unset.
+ * Exercises a real `identity.SignInPassword` call for the 2% live-auth slice even in `preminted` mode.
+ * Only replaces `who.token` when running in `signin` mode so a 15-minute live access token never
+ * clobbers a 2-hour preminted token mid-run. No-ops gracefully when `LOAD_PASSWORD` is unset.
  */
 export function exerciseSignIn(who) {
   if (!PASSWORD || !who || !who.email) return null;
   const signed = signInPassword(who.email, PASSWORD);
-  who.token = signed.token;
-  who.refreshToken = signed.refreshToken;
-  who.sessionId = signed.sessionId;
+  if (who.authSource !== "preminted") {
+    who.token = signed.token;
+    who.refreshToken = signed.refreshToken;
+    who.sessionId = signed.sessionId;
+  }
   return signed;
 }
 

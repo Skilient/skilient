@@ -67,14 +67,17 @@ test.describe("Micro-survey", () => {
     await expect(card.getByRole("button", { name: /dismiss|skip|close|hide survey/i })).toHaveCount(0);
     await axe(rPage, "feed with survey strip");
 
-    // The question never changes, even after reloads.
+    const postId = (await serviceSql("content")<{ id: string }[]>`select id::text from content.posts where body = ${text}`)[0]!.id;
+
+    // The question never changes, even after reloads. Use the post's own page so recording a view
+    // (feed.diversity.seen = 0.3) can't push the post onto page 2 of /feed behind sibling tests' unseen posts.
+    await rPage.goto(`/post/${postId}`);
     for (let i = 0; i < 2; i++) {
       await rPage.reload();
       await expect(rPage.getByTestId("post").filter({ hasText: text }).getByTestId("survey-strip").locator("p").first()).toHaveText(question);
     }
 
-    // Answer once the post has been on screen for 1.5 s; then change it. (The feed is ranked,
-    // so other tests' posts can push this one below the fold: bring it on screen first.)
+    // Answer once the post has been on screen for 1.5 s; then change it.
     // The question appears at the qualified view; an answer faster than 0.8 s after that is refused.
     await expect(async () => {
       await rPage.getByTestId("post").filter({ hasText: text }).scrollIntoViewIfNeeded({ timeout: 2_000 });
@@ -93,7 +96,6 @@ test.describe("Micro-survey", () => {
     await expect(rPage.getByTestId("post").filter({ hasText: text }).getByTestId("survey-answered")).toContainText("You said No");
 
     // Over the API: an answer before any view is refused.
-    const postId = (await serviceSql("content")<{ id: string }[]>`select id::text from content.posts where body = ${text}`)[0]!.id;
     const lateApi = client(ContentService, late.token);
     await lateApi.surveyForPosts({ postIds: [postId] });
     expect(await reasonOf(lateApi.answerSurvey({ postId, answer: true, latencyMs: 5000 }))).toBe("read_first");

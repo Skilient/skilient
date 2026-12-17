@@ -308,7 +308,7 @@ function ProofRow({ item }: { item: SkillEvidence["proofs"][number] }) {
       {item.kind === "code_check" ? null : (
         <p className="text-body-sm text-text-primary">
         {item.url ? (
-          <a href={item.url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 font-mono text-code-sm text-accent underline underline-offset-4">
+          <a href={item.url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 font-mono text-code-sm text-[var(--info-ink)] underline underline-offset-4">
             {item.title}
             <ArrowSquareOut aria-hidden className="size-3.5" />
             <span className="sr-only">{" (opens GitHub)"}</span>
@@ -363,7 +363,7 @@ function EvidenceRow({ item }: { item: SkillEvidence["items"][number] }) {
             href={item.url}
             target="_blank"
             rel="noreferrer noopener"
-            className="inline-flex items-center gap-1 font-mono text-code-sm text-accent underline underline-offset-4"
+            className="inline-flex items-center gap-1 font-mono text-code-sm text-[var(--info-ink)] underline underline-offset-4"
           >
             {item.sha.slice(0, 7)}
             <ArrowSquareOut aria-hidden className="size-3.5" />

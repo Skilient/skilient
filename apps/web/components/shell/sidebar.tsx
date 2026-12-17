@@ -321,11 +321,7 @@ export function Sidebar() {
                 {idx > 0 ? <span aria-hidden className="h-px w-full shrink-0 bg-[var(--glass-border)]" /> : null}
                 <p
                   id={group.id}
-                  className={cn(
-                    "h-[16px] truncate pl-[12px] text-left text-[0.6875rem] leading-[16px] font-semibold tracking-wider text-text-secondary uppercase transition-opacity",
-                    LABEL_MOTION,
-                    isExpanded ? "opacity-100" : "opacity-75",
-                  )}
+                  className="h-[16px] truncate pl-[12px] text-left text-[0.6875rem] leading-[16px] font-semibold tracking-wider text-text-secondary uppercase"
                 >
                   {group.heading}
                 </p>

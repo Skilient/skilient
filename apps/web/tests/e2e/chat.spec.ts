@@ -90,11 +90,20 @@ test.describe("Chat", () => {
     }).toPass({ timeout: 10_000 });
 
     // A non-member can't read, join or post, through the API or the page.
+    // Part 5 (scope §9.1, Q33): default DM policy is 'university', so a same-university non-friend opens
+    // a pending message request, while a non-friend at another university is refused with dm_not_allowed.
     const threadId = threadUrl.split("/").pop()!;
     const outsiderApi = client(MessagingService, outsider.token);
     expect(await refusalOf(outsiderApi.sendMessage({ threadId, body: "let me in", replyToId: "" }))).toBe("not_in_chat");
-    expect(await refusalOf(outsiderApi.getOrCreateDm({ username: a.username }))).toBe("dm_not_allowed");
     expect(await refusalOf(outsiderApi.getThread({ threadId }))).toBe("not_in_chat");
+    const { threadId: reqThread } = await outsiderApi.getOrCreateDm({ username: a.username });
+    expect((await client(MessagingService, a.token).getThread({ threadId: reqThread })).thread).toMatchObject({
+      id: reqThread,
+      requestState: "pending",
+      requestIncoming: true,
+    });
+    const far = await createStudent({ domain: "nu.edu.pk", fullName: "Farida Faraway" });
+    expect(await refusalOf(client(MessagingService, far.token).getOrCreateDm({ username: a.username }))).toBe("dm_not_allowed");
     const cPage = await (await browser.newContext()).newPage();
     await signInWithPassword(cPage, outsider.email, outsider.password);
     await cPage.goto(threadUrl);

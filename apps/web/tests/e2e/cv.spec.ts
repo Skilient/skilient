@@ -113,12 +113,19 @@ test.describe("Verified CV @slice-c", () => {
     expect(errors).toEqual([]);
   });
 
-  test("share links open at Spark; PDF export and refresh are Pro, free in the beta", async ({ page }) => {
+  test("Raw gets 1 expiring share link (no-expiry at Spark); PDF export and refresh are Pro, free in the beta", async ({ page }) => {
     const student = await createStudent({ domain: "nutech.edu.pk", fullName: "Bilal Below Spark" });
     await issue(student, "first");
     await signInWithPassword(page, student.email, student.password);
     await page.goto("/me/cv");
-    await expect(page.getByTestId("share-locked")).toBeVisible();
+    // UX-005: Raw students get 1 active expiring share link; no-expiry links and up to 10 active links open at Spark.
+    await expect(page.getByTestId("share-allowance")).toContainText("1 active expiring share link at Raw");
+    await expect(page.getByRole("radio", { name: /No expiry/ })).toBeDisabled();
+    await page.getByRole("button", { name: "Make a share link" }).click();
+    await expect(page.getByTestId("new-link-url")).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId("share-limit-note")).toContainText("1 active share link (the Raw limit)");
+    await expect(page.getByRole("button", { name: "Make a share link" })).toBeDisabled();
     // Beta (decisions 2026-12-02, W12): every active student holds Student Pro, so the Pro tools are open.
     await expect(page.getByTestId("export-locked")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Export ATS PDF" })).toBeEnabled();

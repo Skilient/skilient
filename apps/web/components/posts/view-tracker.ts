@@ -13,18 +13,26 @@ const FLUSH_MS = 10_000;
 
 const pending = new Set<string>();
 const sent = new Set<string>();
+const inflight = new Map<string, Promise<void>>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let listening = false;
 
 async function flush(ids?: string[]): Promise<void> {
-  const batch = (ids ?? [...pending]).filter((id) => !sent.has(id)).slice(0, 100);
+  const batch = (ids ?? [...pending]).filter((id) => !sent.has(id) && !inflight.has(id)).slice(0, 100);
   if (!batch.length) return;
-  batch.forEach((id) => {
-    pending.delete(id);
-    sent.add(id);
-  });
-  const result = await recordViews(batch).catch(() => null);
-  if (!result?.ok) batch.forEach((id) => sent.delete(id)); // retry with the next batch
+  batch.forEach((id) => pending.delete(id));
+  const req = (async () => {
+    const result = await recordViews(batch).catch(() => null);
+    if (result?.ok) batch.forEach((id) => sent.add(id));
+  })();
+  batch.forEach((id) => inflight.set(id, req));
+  try {
+    await req;
+  } finally {
+    batch.forEach((id) => {
+      if (inflight.get(id) === req) inflight.delete(id);
+    });
+  }
 }
 
 function schedule() {
@@ -44,6 +52,8 @@ function schedule() {
 
 /** Makes sure this post's view reached the server (before an answer). */
 export async function ensureViewRecorded(id: string): Promise<void> {
+  const active = inflight.get(id);
+  if (active) await active;
   if (!sent.has(id)) await flush([id]);
 }
 

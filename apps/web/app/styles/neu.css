@@ -63,6 +63,16 @@
     box-shadow:
       var(--accent-glow),
       inset 0 1px 0 rgb(255 255 255 / 0.25);
+    transition:
+      box-shadow 160ms var(--motion-ease-decelerate),
+      background-color 160ms var(--motion-ease-decelerate),
+      border-color 160ms var(--motion-ease-decelerate);
+  }
+  .glass-pill-selected:hover {
+    background: var(--accent-hover);
+    box-shadow:
+      var(--accent-glow-hover),
+      inset 0 1px 0 rgb(255 255 255 / 0.3);
   }
   .glass-pill-unselected {
     background: var(--unselected-bg);
@@ -173,7 +183,7 @@
   }
 
   /* --------------------------------------------------------------------- */
-  /* Buttons: crimson-to-blue primary gradient, luminous hover, 48 px      */
+  /* Buttons: solid electric blue primary, luminous hover glow, 48 px      */
   /* --------------------------------------------------------------------- */
   .neu-btn {
     display: inline-flex;
@@ -186,7 +196,7 @@
     padding-inline: 1.5rem;
     border: 1px solid var(--selected-border);
     border-radius: 999px;
-    background: var(--accent-gradient);
+    background: var(--accent-fill);
     color: var(--text-on-primary);
     font-weight: 600;
     box-shadow:
@@ -195,20 +205,19 @@
     transition:
       transform 160ms var(--motion-ease-decelerate),
       box-shadow 160ms var(--motion-ease-decelerate),
-      filter 160ms var(--motion-ease-decelerate);
+      background-color 160ms var(--motion-ease-decelerate),
+      border-color 160ms var(--motion-ease-decelerate);
   }
   .neu-btn:hover {
-    filter: brightness(1.08);
+    background: var(--accent-hover);
     transform: translateY(-1px);
     box-shadow:
-      0 6px 26px rgb(225 29 72 / 0.38),
-      0 8px 34px rgb(37 99 235 / 0.34),
+      var(--accent-glow-hover),
       inset 0 1px 0 rgb(255 255 255 / 0.32);
   }
   .neu-btn:active {
-    filter: brightness(0.95);
     transform: scale(0.985);
-    box-shadow: var(--pressed-signal);
+    box-shadow: var(--button-shadow-primary-pressed);
   }
   .neu-btn-2 {
     display: inline-flex;
@@ -472,6 +481,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .glass-interactive,
+  .glass-pill-selected,
   .glass-pill-unselected,
   .neu-btn,
   .neu-btn-2,

@@ -58,7 +58,7 @@ function AccountMenu() {
       {open ? (
         <div
           id={id}
-          className="glass-panel absolute top-13 right-0 z-40 flex w-64 max-w-[calc(100vw-2rem)] flex-col gap-1 bg-[image:var(--glass-bg-elevated)] p-2 backdrop-blur-2xl"
+          className="glass-panel absolute top-13 right-0 z-40 flex w-64 max-w-[calc(100vw-2rem)] flex-col gap-1 bg-[var(--glass-bg-elevated)] p-2 backdrop-blur-2xl"
         >
           <p className="truncate px-3 pt-2 pb-1 text-body font-semibold text-text-primary">{user.fullName}</p>
           <Link

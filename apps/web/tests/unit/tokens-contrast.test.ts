@@ -74,6 +74,9 @@ describe("token contrast (WCAG 2.2, both themes)", () => {
     expect(contrast(t("--text-on-primary"), t("--interactive-primary")), "ink on signal").toBeGreaterThanOrEqual(4.5);
     expect(contrast(t("--text-on-primary"), t("--interactive-primary-hover")), "ink on signal hover").toBeGreaterThanOrEqual(4.5);
     expect(contrast(t("--text-on-accent"), t("--interactive-accent")), "on-ink on ink").toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t("--text-on-primary"), t("--accent-fill")), "white on solid electric-blue primary button").toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t("--text-on-primary"), t("--accent-hover")), "white on solid electric-blue hover button").toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t("--selected-text"), t("--selected-solid")), "selected text on solid electric-blue selector").toBeGreaterThanOrEqual(4.5);
     expect(contrast(t("--text-on-verified"), t("--verified")), "on-ink on the seal").toBeGreaterThanOrEqual(4.5);
     expect(contrast(t("--text-primary"), t("--interactive-primary-subtle")), "ink on the signal wash").toBeGreaterThanOrEqual(4.5);
     expect(contrast(t("--ink-accent"), t("--ink")), "orange on the ink card").toBeGreaterThanOrEqual(4.5);

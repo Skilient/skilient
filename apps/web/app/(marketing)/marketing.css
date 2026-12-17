@@ -86,28 +86,108 @@ html:has(.neu)::-webkit-scrollbar {
   -webkit-mask-image: radial-gradient(ellipse 72% 68% at 50% 50%, #000 45%, transparent 82%);
   mask-image: radial-gradient(ellipse 72% 68% at 50% 50%, #000 45%, transparent 82%);
 }
+/* Continuous charpayi weave behind the landing hero (#join + orbit), fading gracefully at all edges. */
+.hero-weave-backdrop {
+  position: absolute;
+  inset: -0.75rem -0.5rem -1.5rem;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    var(--weave),
+    var(--weave),
+    radial-gradient(ellipse 64% 72% at 36% 50%, color-mix(in srgb, var(--synergy) 11%, transparent), transparent 72%),
+    radial-gradient(ellipse 52% 62% at 76% 46%, color-mix(in srgb, var(--signal) 9%, transparent), transparent 70%);
+  background-size:
+    24px 24px,
+    24px 24px,
+    100% 100%,
+    100% 100%;
+  background-repeat: repeat, repeat, no-repeat, no-repeat;
+  -webkit-mask-image: radial-gradient(ellipse 84% 86% at 44% 50%, #000 46%, transparent 95%);
+  mask-image: radial-gradient(ellipse 84% 86% at 44% 50%, #000 46%, transparent 95%);
+}
+.dark .hero-weave-backdrop {
+  background-image:
+    var(--weave),
+    var(--weave),
+    var(--weave),
+    radial-gradient(
+      ellipse 68% 74% at 36% 50%,
+      color-mix(in srgb, var(--synergy) 16%, transparent),
+      color-mix(in srgb, var(--concrete) 10%, transparent) 52%,
+      transparent 80%
+    ),
+    radial-gradient(ellipse 52% 62% at 76% 46%, color-mix(in srgb, var(--signal) 12%, transparent), transparent 72%);
+  background-size:
+    24px 24px,
+    24px 24px,
+    24px 24px,
+    100% 100%,
+    100% 100%;
+  background-repeat: repeat, repeat, repeat, no-repeat, no-repeat;
+}
+@media (max-width: 1023px) {
+  .hero-weave-backdrop {
+    inset: -0.5rem 0 -1rem;
+    -webkit-mask-image: radial-gradient(ellipse 92% 84% at 50% 42%, #000 48%, transparent 96%);
+    mask-image: radial-gradient(ellipse 92% 84% at 50% 42%, #000 48%, transparent 96%);
+  }
+}
+/* Avoid doubling or misaligning the 24px weave when the landing hero renders its own continuous weave backdrop. */
+.hero-home .hero-backdrop {
+  background-image:
+    radial-gradient(circle at 22% 58%, color-mix(in srgb, var(--signal) 28%, transparent), transparent 48%),
+    radial-gradient(circle at 76% 38%, color-mix(in srgb, var(--synergy) 28%, transparent), transparent 52%);
+  background-size:
+    100% 100%,
+    100% 100%;
+  background-repeat: no-repeat, no-repeat;
+}
+/* Landing #join: frosted blurred glass card over the charpayi weave, calibrated so the weave reads clearly while copy stays WCAG AA crisp. */
+#join.hero-join {
+  position: relative;
+  z-index: 1;
+  border-radius: var(--r-card);
+  background: color-mix(in srgb, var(--glass-bg) 66%, transparent);
+  -webkit-backdrop-filter: blur(6px) saturate(150%);
+  backdrop-filter: blur(6px) saturate(150%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), var(--glass-specular);
+}
+/* Keep the two-line desktop hero measure inside #join's card padding at 1280px. */
+#join.hero-join .text-hero {
+  font-size: clamp(2.125rem, 1.05rem + 2.35vw, 2.55rem);
+}
 /* Focus: a 2 px synergy ring, offset 2 px, never the error colour. */
 .neu :focus-visible {
   outline: 2px solid var(--synergy);
   outline-offset: 2px;
 }
 
-/* The shared ui Button's primary variant (forms on the marketing pages) gets the same object. */
-.neu button.bg-primary {
+/* The shared ui Button's primary variant (forms on the marketing pages) uses solid electric blue with hover glow. */
+.neu :is(button, a).bg-primary:not(:disabled):not([aria-disabled="true"]) {
   border-radius: 999px;
-  background: var(--accent-gradient, var(--signal));
+  background: var(--accent-fill);
   color: var(--text-on-primary);
-  box-shadow: var(--accent-glow, var(--raised-signal));
+  box-shadow:
+    var(--accent-glow),
+    inset 0 1px 0 rgb(255 255 255 / 0.25);
   transition:
+    background-color 160ms ease-out,
     box-shadow 160ms ease-out,
     transform 160ms ease-out,
     filter 160ms ease-out;
 }
-.neu button.bg-primary:hover {
-  filter: brightness(1.06);
+.neu :is(button, a).bg-primary:not(:disabled):not([aria-disabled="true"]):hover {
+  background: var(--accent-hover, var(--accent-fill));
+  filter: brightness(1.08);
   transform: translateY(-1px);
+  box-shadow:
+    var(--accent-glow),
+    0 6px 26px color-mix(in srgb, var(--accent-fill) 42%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 0.32);
 }
-.neu button.bg-primary:active {
+.neu :is(button, a).bg-primary:not(:disabled):not([aria-disabled="true"]):active {
   filter: brightness(0.96);
   transform: scale(0.985);
 }
@@ -321,8 +401,9 @@ a:hover .cta-arrow,
     box-shadow 160ms var(--motion-ease-standard);
 }
 .faq-item:hover .faq-caret-btn {
-  border-color: var(--glass-border-hover);
+  border-color: var(--selected-border);
   color: var(--text-primary);
+  box-shadow: var(--accent-glow);
 }
 .faq-item[open] .faq-caret-btn {
   background: var(--selected-solid);
@@ -337,7 +418,8 @@ a:hover .cta-arrow,
   transform: rotate(180deg);
 }
 @media (prefers-reduced-transparency: reduce) {
-  .faq-item {
+  .faq-item,
+  #join.hero-join {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     background: var(--surface-hi);

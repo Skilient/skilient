@@ -270,7 +270,7 @@ function ComposerForm({ userId, defaultAudience, ventures, isStaff, graduate = f
           </span>
           {hasSavedDraft ? (
             <span
-              className="inline-flex shrink-0 items-center rounded-full border border-[var(--selected-border)] bg-[image:var(--selected-bg)] px-2.5 py-0.5 text-caption font-semibold text-text-primary"
+              className="inline-flex shrink-0 items-center rounded-full border border-[var(--selected-border)] bg-[var(--selected-bg)] px-2.5 py-0.5 text-caption font-semibold text-text-primary"
               data-testid="composer-draft-badge"
             >
               Draft saved

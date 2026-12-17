@@ -31,7 +31,7 @@ export function Faq({ portals }: { portals?: PortalFlags }) {
                 </span>
                 <span
                   aria-hidden
-                  className="faq-caret-btn inline-grid size-9 shrink-0 place-items-center rounded-full border border-[var(--glass-border)] bg-[var(--unselected-bg)] group-open:bg-[image:var(--selected-solid)] group-open:text-white"
+                  className="faq-caret-btn inline-grid size-9 shrink-0 place-items-center rounded-full border border-[var(--glass-border)] bg-[var(--unselected-bg)] group-open:bg-[var(--selected-solid)] group-open:text-white group-open:shadow-[var(--accent-glow)]"
                 >
                   <CaretDown aria-hidden weight="bold" className="faq-caret size-4" />
                 </span>

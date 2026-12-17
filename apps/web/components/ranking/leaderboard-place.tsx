@@ -107,7 +107,7 @@ export function LeaderboardPlace({
   return (
     <section
       aria-label="Your place"
-      className="glass-panel flex flex-wrap items-center justify-between gap-3 border-[var(--selected-border)] bg-[image:var(--selected-bg)] px-5 py-4"
+      className="glass-panel flex flex-wrap items-center justify-between gap-3 border-[var(--selected-border)] bg-[var(--selected-bg)] px-5 py-4"
       data-testid="my-place"
     >
       <div className="flex flex-wrap items-center gap-3">

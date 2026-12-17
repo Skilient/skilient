@@ -85,7 +85,7 @@ export function LeaderboardModal({
       <DialogContent
         title={
           <span className="inline-flex items-center gap-2.5">
-            <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-[var(--glass-border)] bg-[image:var(--selected-bg)] text-[var(--signal-ink)]">
+            <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-[var(--glass-border)] bg-[var(--selected-bg)] text-[var(--info-ink)]">
               <Trophy aria-hidden className="size-4" weight="duotone" />
             </span>
             <span className="truncate">{title}</span>
@@ -102,14 +102,14 @@ export function LeaderboardModal({
           <section
             aria-label={`Spotlight on ${spotlight.name}`}
             data-testid="leaderboard-spotlight"
-            className="shrink-0 rounded-2xl border border-[var(--selected-border)] bg-[image:var(--selected-bg)] p-4 shadow-[var(--glass-specular)] sm:p-5"
+            className="shrink-0 rounded-2xl border border-[var(--selected-border)] bg-[var(--selected-bg)] p-4 shadow-[var(--glass-specular)] sm:p-5"
           >
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
                 <Avatar name={spotlight.name} src={spotlight.avatarUrl} tier={spotlight.tier} size="lg" />
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center rounded-full bg-[image:var(--accent-gradient)] px-2.5 py-0.5 text-caption font-bold text-white tabular-nums shadow-[var(--accent-glow)]">
+                    <span className="inline-flex items-center rounded-full bg-[var(--selected-solid)] px-2.5 py-0.5 text-caption font-bold text-white tabular-nums shadow-[var(--accent-glow)]">
                       #{spotlight.rank}
                     </span>
                     <h3 className="truncate font-display text-h3 text-text-primary">
@@ -166,7 +166,7 @@ export function LeaderboardModal({
                   className={cn(
                     "glass-interactive flex min-w-0 cursor-pointer flex-col gap-2 rounded-xl border p-3 text-left transition-all",
                     r.isMe || isSelected
-                      ? "border-[var(--selected-border)] bg-[image:var(--selected-bg)]"
+                      ? "border-[var(--selected-border)] bg-[var(--selected-bg)]"
                       : cn("bg-[var(--glass-bg-subtle)]", style.ring),
                   )}
                 >
@@ -245,7 +245,7 @@ export function LeaderboardModal({
                       onClick={() => setInspectedRow(r)}
                       className={cn(
                         "cursor-pointer transition-colors hover:bg-[var(--glass-bg)]",
-                        r.isMe && "border-l-2 border-[var(--selected-border)] bg-[image:var(--selected-bg)]",
+                        r.isMe && "border-l-2 border-[var(--selected-border)] bg-[var(--selected-bg)]",
                         isSpotlit && !r.isMe && "bg-[var(--glass-bg)]",
                       )}
                     >
@@ -394,7 +394,7 @@ export function LeaderboardInteractiveBoard({
                   onClick={() => openStudent(r)}
                   className={cn(
                     "cursor-pointer transition-colors hover:bg-[var(--glass-bg-subtle)]",
-                    r.isMe && "bg-[image:var(--selected-bg)]",
+                    r.isMe && "bg-[var(--selected-bg)]",
                   )}
                 >
                   <td className="px-2 py-2.5 align-middle text-h4 tabular-nums sm:px-3">{r.rank}</td>

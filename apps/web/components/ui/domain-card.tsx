@@ -8,12 +8,12 @@ import { cn } from "@/lib/cn";
 export type DomainTone = "signal" | "jute" | "mustard" | "tint" | "ink" | "concrete";
 
 export const DOMAIN_TONE_BAND: Record<DomainTone, string> = {
-  signal: "bg-[image:var(--accent-gradient)] bg-[var(--signal)]",
+  signal: "bg-[var(--accent-fill)]",
   jute: "bg-[var(--synergy)]",
-  mustard: "bg-gradient-to-r from-amber-500 to-yellow-400",
-  tint: "bg-gradient-to-r from-rose-500 to-pink-500",
-  ink: "bg-gradient-to-r from-cyan-500 to-teal-400",
-  concrete: "bg-gradient-to-r from-violet-500 to-indigo-500",
+  mustard: "bg-amber-500",
+  tint: "bg-rose-500",
+  ink: "bg-cyan-500",
+  concrete: "bg-indigo-500",
 };
 
 export interface DomainMeta {

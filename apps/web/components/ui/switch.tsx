@@ -12,7 +12,7 @@ export const Switch = forwardRef<HTMLButtonElement, ComponentPropsWithoutRef<typ
       className={cn(
         "relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border border-[var(--control-border)] bg-bg-surface p-1 shadow-[var(--pressed-s)]",
         "transition-colors duration-[200ms] ease-standard",
-        "data-[state=checked]:bg-primary data-[state=checked]:shadow-[var(--pressed-signal)]",
+        "data-[state=checked]:bg-[var(--selected-solid)] data-[state=checked]:shadow-[var(--button-shadow-primary-pressed)]",
         "disabled:cursor-not-allowed disabled:opacity-60",
         // A 44 px hit area around the 28 px track (Fitts).
         "before:absolute before:-inset-2 before:content-['']",

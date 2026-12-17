@@ -61,7 +61,7 @@ function RailLink({ item, pathname, expanded }: { item: NavItem; pathname: strin
               ? "min-h-10 items-center gap-2.5 px-3 py-1.5 text-left text-body-sm font-semibold"
               : "min-h-12 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-center text-[0.6875rem] leading-tight font-semibold",
             active
-              ? "border border-[var(--selected-border)] bg-[image:var(--selected-bg)] text-text-primary shadow-[var(--accent-glow)]"
+              ? "border border-[var(--selected-border)] bg-[var(--selected-bg)] text-text-primary shadow-[var(--accent-glow)]"
               : "border border-transparent text-text-secondary hover:border-[var(--glass-border)] hover:bg-[var(--unselected-bg)] hover:text-text-primary",
           )}
         >
@@ -69,12 +69,12 @@ function RailLink({ item, pathname, expanded }: { item: NavItem; pathname: strin
             <span
               aria-hidden
               className={cn(
-                "shrink-0 rounded-full bg-[image:var(--accent-gradient)]",
+                "shrink-0 rounded-full bg-[var(--selected-solid)]",
                 expanded ? "h-4 w-1" : "absolute top-1/2 left-0.5 h-5 w-1 -translate-y-1/2",
               )}
             />
           ) : null}
-          <Icon aria-hidden weight={active ? "fill" : "bold"} className={cn("size-5 shrink-0", active && "text-[var(--signal-ink)]")} />
+          <Icon aria-hidden weight={active ? "fill" : "bold"} className={cn("size-5 shrink-0", active && "text-[var(--info-ink)]")} />
           <span className={cn("min-w-0", expanded ? "flex-1 truncate" : "max-w-full truncate")}>{item.label}</span>
           <BadgePill
             count={count}
@@ -112,12 +112,12 @@ function LevelGroup({ id, heading, levels, active }: { id: string; heading: stri
                   // Short laptop screens get tighter rows, so Me's levels fit without scrolling the panel.
                   "flex min-h-10 items-center gap-2 rounded-[12px] px-2.5 py-1.5 text-body-sm font-semibold transition-[background-color,border-color,color,box-shadow] duration-[140ms] ease-out [@media(max-height:880px)]:min-h-8",
                   on
-                    ? "border border-[var(--selected-border)] bg-[image:var(--selected-bg)] text-text-primary shadow-[var(--accent-glow)]"
+                    ? "border border-[var(--selected-border)] bg-[var(--selected-bg)] text-text-primary shadow-[var(--accent-glow)]"
                     : "border border-transparent text-text-secondary hover:border-[var(--glass-border)] hover:bg-[var(--unselected-bg)] hover:text-text-primary",
                 )}
               >
-                {on ? <span aria-hidden className="h-4 w-1 shrink-0 rounded-full bg-[image:var(--accent-gradient)]" /> : null}
-                {LevelIcon ? <LevelIcon aria-hidden weight={on ? "fill" : "bold"} className={cn("size-4 shrink-0", on && "text-[var(--signal-ink)]")} /> : null}
+                {on ? <span aria-hidden className="h-4 w-1 shrink-0 rounded-full bg-[var(--selected-solid)]" /> : null}
+                {LevelIcon ? <LevelIcon aria-hidden weight={on ? "fill" : "bold"} className={cn("size-4 shrink-0", on && "text-[var(--info-ink)]")} /> : null}
                 <span className="min-w-0 flex-1 truncate">{l.label}</span>
                 <BadgePill count={count} srSuffix={l.badge === "chat" ? "unread" : l.badge === "openings" ? "new" : "waiting"} />
               </Link>
@@ -236,16 +236,16 @@ export function Sidebar() {
           className={cn(
             "group/rail flex h-full flex-col gap-3 border-r border-[var(--glass-border)] py-3 transition-[width,background-color,box-shadow,border-color] duration-[180ms] ease-out",
             isFloating
-              ? "absolute inset-y-0 left-0 z-40 w-[216px] bg-[image:var(--glass-bg-elevated)] px-2.5 shadow-[var(--glass-shadow),var(--glass-specular)] backdrop-blur-2xl"
+              ? "absolute inset-y-0 left-0 z-40 w-[216px] bg-[var(--glass-bg-elevated)] px-2.5 shadow-[var(--glass-shadow),var(--glass-specular)] backdrop-blur-2xl"
               : pinned
-                ? "w-[176px] bg-[image:var(--glass-bg)] px-2.5 shadow-[var(--glass-shadow)] backdrop-blur-xl"
-                : "w-[88px] items-center bg-[image:var(--glass-bg)] px-1.5 shadow-[var(--glass-shadow)] backdrop-blur-xl",
+                ? "w-[176px] bg-[var(--glass-bg)] px-2.5 shadow-[var(--glass-shadow)] backdrop-blur-xl"
+                : "w-[88px] items-center bg-[var(--glass-bg)] px-1.5 shadow-[var(--glass-shadow)] backdrop-blur-xl",
           )}
         >
           {!isExpanded ? (
             <span
               aria-hidden
-              className="pointer-events-none absolute top-1/2 -right-2.5 z-10 flex size-5 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--glass-border)] bg-[image:var(--glass-bg-elevated)] text-text-secondary shadow-[var(--glass-shadow)] backdrop-blur-md transition-transform duration-[160ms] ease-out group-hover/rail:translate-x-0.5 group-hover/rail:text-[var(--signal-ink)]"
+              className="pointer-events-none absolute top-1/2 -right-2.5 z-10 flex size-5 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--glass-border)] bg-[var(--glass-bg-elevated)] text-text-secondary shadow-[var(--glass-shadow)] backdrop-blur-md transition-transform duration-[160ms] ease-out group-hover/rail:translate-x-0.5 group-hover/rail:text-[var(--info-ink)]"
             >
               <CaretRight weight="bold" className="size-3" />
             </span>
@@ -264,11 +264,11 @@ export function Sidebar() {
               data-testid="sidebar-rail-toggle"
               className={cn(
                 "inline-flex min-h-8 items-center justify-center gap-1 rounded-full border border-[var(--glass-border)] bg-[var(--unselected-bg)] px-2 py-1 text-[0.6875rem] font-semibold text-text-secondary transition-[border-color,color,background-color,box-shadow] duration-[140ms] hover:border-[var(--glass-border-hover)] hover:text-text-primary",
-                pinned && "border-[var(--selected-border)] bg-[image:var(--selected-bg)] px-2.5 text-text-primary shadow-[var(--accent-glow)]",
+                pinned && "border-[var(--selected-border)] bg-[var(--selected-bg)] px-2.5 text-text-primary shadow-[var(--accent-glow)]",
                 !pinned && isExpanded && "px-2.5",
               )}
             >
-              <SidebarSimple aria-hidden weight={pinned ? "fill" : "bold"} className={cn("size-3.5 shrink-0", pinned && "text-[var(--signal-ink)]")} />
+              <SidebarSimple aria-hidden weight={pinned ? "fill" : "bold"} className={cn("size-3.5 shrink-0", pinned && "text-[var(--info-ink)]")} />
               <span>{pinned ? "Compact" : isFloating ? "Pin" : "Expand"}</span>
               {!isExpanded ? <CaretRight aria-hidden weight="bold" className="size-2.5 shrink-0 opacity-75" /> : null}
             </button>

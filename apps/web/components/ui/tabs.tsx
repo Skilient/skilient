@@ -16,7 +16,7 @@ export function TabsTrigger({ className, ...props }: ComponentPropsWithoutRef<ty
     <TabsPrimitive.Trigger
       className={cn(
         "group text-body transition-[background,color,border-color,box-shadow] duration-[150ms] ease-out",
-        "data-[state=active]:bg-[image:var(--selected-solid)] data-[state=active]:text-[var(--selected-text)] data-[state=active]:shadow-[var(--accent-glow)]",
+        "data-[state=active]:bg-[var(--selected-solid)] data-[state=active]:text-[var(--selected-text)] data-[state=active]:shadow-[var(--accent-glow)]",
         "data-[state=inactive]:text-[var(--unselected-text)] hover:data-[state=inactive]:text-text-primary",
         "disabled:cursor-not-allowed disabled:text-text-disabled",
         className,

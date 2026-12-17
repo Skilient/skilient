@@ -103,7 +103,7 @@ export function VentureTabs({ id, isOwner, isMember = false }: { id: string; isO
             <ul
               role="menu"
               aria-label="More venture sections"
-              className="absolute right-0 z-30 mt-2 flex min-w-48 flex-col gap-1 rounded-[18px] border border-[var(--glass-border)] bg-[image:var(--glass-bg-elevated)] bg-bg-elevated p-1.5 shadow-[var(--glass-shadow),var(--glass-specular)] backdrop-blur-2xl"
+              className="absolute right-0 z-30 mt-2 flex min-w-48 flex-col gap-1 rounded-[18px] border border-[var(--glass-border)] bg-[var(--glass-bg-elevated)] p-1.5 shadow-[var(--glass-shadow),var(--glass-specular)] backdrop-blur-2xl"
             >
               {secondaryTabs.map((t) => {
                 const active = pathname === t.href;

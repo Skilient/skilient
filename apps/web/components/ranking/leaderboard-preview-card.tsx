@@ -41,7 +41,7 @@ export function LeaderboardPreviewCard({ rows, me, universityName }: Leaderboard
       >
         <span className="flex w-full items-start justify-between gap-2">
           <span className="flex min-w-0 items-center gap-2.5">
-            <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-[var(--glass-border)] bg-[image:var(--selected-bg)] text-[var(--signal-ink)]">
+            <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-[var(--glass-border)] bg-[var(--selected-bg)] text-[var(--info-ink)]">
               <Trophy aria-hidden className="size-4" weight="duotone" />
             </span>
             <span className="min-w-0">
@@ -77,7 +77,7 @@ export function LeaderboardPreviewCard({ rows, me, universityName }: Leaderboard
                   className={cn(
                     "flex items-center gap-2.5 rounded-xl border px-2.5 py-1.5 transition-colors",
                     r.isMe
-                      ? "border-[var(--selected-border)] bg-[image:var(--selected-bg)]"
+                      ? "border-[var(--selected-border)] bg-[var(--selected-bg)]"
                       : "border-transparent bg-[var(--glass-bg-subtle)]/60 group-hover:border-[var(--glass-border)]",
                   )}
                 >
@@ -93,7 +93,7 @@ export function LeaderboardPreviewCard({ rows, me, universityName }: Leaderboard
               );
             })}
             {!meInTopRows && me.ranked && me.rank ? (
-              <span className="mt-1 flex items-center justify-between gap-2 rounded-xl border border-[var(--selected-border)] bg-[image:var(--selected-bg)] px-2.5 py-1.5 text-caption">
+              <span className="mt-1 flex items-center justify-between gap-2 rounded-xl border border-[var(--selected-border)] bg-[var(--selected-bg)] px-2.5 py-1.5 text-caption">
                 <span className="font-semibold text-text-primary">
                   Your place: <span className="tabular-nums">#{me.rank}</span>
                 </span>

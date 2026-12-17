@@ -73,7 +73,7 @@ export function DialogContent({ title, description, className, children, ...prop
       <FocusRestoringContent
         className={cn(
           "fixed top-1/2 left-1/2 z-50 w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2",
-          "rounded-xl border border-[var(--glass-border)] bg-[image:var(--glass-bg-elevated)] bg-bg-elevated p-6 backdrop-blur-2xl shadow-[var(--glass-shadow),var(--glass-specular)]",
+          "rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg-elevated)] p-6 backdrop-blur-2xl shadow-[var(--glass-shadow),var(--glass-specular)]",
           className,
         )}
         {...props}
@@ -101,7 +101,7 @@ export function SheetContent({ title, description, className, children, ...props
       <FocusRestoringContent
         className={cn(
           "fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[85dvh] w-full max-w-xl overflow-y-auto",
-          "rounded-t-xl border border-b-0 border-[var(--glass-border)] bg-[image:var(--glass-bg-elevated)] bg-bg-elevated p-6 backdrop-blur-2xl shadow-[var(--glass-shadow),var(--glass-specular)]",
+          "rounded-t-xl border border-b-0 border-[var(--glass-border)] bg-[var(--glass-bg-elevated)] p-6 backdrop-blur-2xl shadow-[var(--glass-shadow),var(--glass-specular)]",
           className,
         )}
         {...props}
@@ -125,7 +125,7 @@ export function SideSheetContent({ title, description, className, children, ...p
       <Overlay />
       <FocusRestoringContent
         className={cn(
-          "fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-[var(--glass-border)] bg-[image:var(--glass-bg-elevated)] bg-bg-elevated backdrop-blur-2xl shadow-[var(--glass-shadow),var(--glass-specular)] sm:max-w-xl sm:rounded-l-xl",
+          "fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-[var(--glass-border)] bg-[var(--glass-bg-elevated)] backdrop-blur-2xl shadow-[var(--glass-shadow),var(--glass-specular)] sm:max-w-xl sm:rounded-l-xl",
           className,
         )}
         {...props}

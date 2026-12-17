@@ -50,7 +50,7 @@ export function ForOrgs({ portals }: { portals?: PortalFlags }) {
                 <span className="text-body-lg text-text-secondary sm:col-span-7">{row.text}</span>
                 <span
                   aria-hidden
-                  className="inline-grid size-10 shrink-0 place-items-center justify-self-end rounded-full border border-[var(--glass-border)] [background:var(--unselected-bg)] text-[var(--signal-ink)] transition-all duration-150 group-hover:border-[var(--selected-border)] group-hover:[background:var(--selected-bg)] sm:col-span-1"
+                  className="inline-grid size-10 shrink-0 place-items-center justify-self-end rounded-full border border-[var(--glass-border)] [background:var(--unselected-bg)] text-[var(--signal-ink)] transition-all duration-150 group-hover:border-[var(--selected-border)] group-hover:[background:var(--selected-bg)] group-hover:shadow-[var(--accent-glow)] sm:col-span-1"
                 >
                   <ArrowRight aria-hidden weight="bold" className="cta-arrow size-5" />
                 </span>

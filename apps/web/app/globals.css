@@ -123,16 +123,16 @@
   --color-glass-bg-subtle: var(--glass-bg-subtle);
   --color-glass-border: var(--glass-border);
   --color-glass-border-hover: var(--glass-border-hover);
+  --color-selected-bg: var(--selected-bg);
+  --color-selected-solid: var(--selected-solid);
   --color-selected-border: var(--selected-border);
   --color-selected-text: var(--selected-text);
   --color-unselected-bg: var(--unselected-bg);
   --color-unselected-border: var(--unselected-border);
   --color-unselected-text: var(--unselected-text);
 
-  /* Energetic gradients */
+  /* Decorative accent gradient (buttons & selectors stay solid via --color-selected-solid / --color-accent-fill) */
   --background-image-accent-gradient: var(--accent-gradient);
-  --background-image-selected-bg: var(--selected-bg);
-  --background-image-selected-solid: var(--selected-solid);
 
   /* Radius: app density (tokens.css block 3); /ops keeps PRD 9.4 through .classic. */
   --radius-none: 0;
@@ -155,6 +155,7 @@
   --shadow-4: var(--elevation-4);
   --inset-shadow-1: var(--elevation-inset);
   --shadow-accent-glow: var(--accent-glow);
+  --shadow-accent-glow-hover: var(--accent-glow-hover);
   --shadow-glass: var(--glass-shadow);
   --shadow-glass-specular: var(--glass-specular);
 
@@ -208,9 +209,34 @@
       radial-gradient(50% 45% at 52% 94%, rgb(59 130 246 / 0.1), transparent 66%);
   }
 
+  /* Subtle fixed charpayi weave texture behind platform Liquid Glass surfaces */
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image: var(--weave);
+    background-size: 24px 24px;
+    background-repeat: repeat;
+    opacity: 0.4;
+  }
+
+  .dark body::after {
+    opacity: 0.38;
+  }
+
   body.classic::before,
   html.classic body::before,
-  body:has(.classic)::before {
+  body:has(.classic)::before,
+  body.classic::after,
+  html.classic body::after,
+  body:has(.classic)::after {
+    display: none;
+  }
+
+  /* Marketing pages (.neu) render their own margin & hero weave; avoid doubling up. */
+  body:has(.neu)::after {
     display: none;
   }
 
@@ -234,9 +260,9 @@
   }
 
   html {
-    caret-color: var(--interactive-primary);
+    caret-color: var(--accent-fill);
     scrollbar-color: var(--border-strong) var(--bg-page);
-    accent-color: var(--interactive-primary);
+    accent-color: var(--accent-fill);
   }
 
   /* 2px focus ring, 2px offset, synergy blue (the brief; never the error colour) */

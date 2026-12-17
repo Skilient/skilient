@@ -14,11 +14,11 @@ export type ButtonSize = "sm" | "md" | "lg";
  */
 const variants: Record<ButtonVariant, string> = {
   primary:
-    "bg-[image:var(--selected-solid)] bg-primary text-text-on-primary shadow-[var(--button-shadow-primary)] hover:brightness-110 active:scale-[0.98] active:shadow-[var(--button-shadow-primary-pressed)]",
+    "border border-[var(--selected-border)] bg-[var(--accent-fill)] text-text-on-primary shadow-[var(--button-shadow-primary)] hover:bg-[var(--accent-hover)] hover:shadow-[var(--button-shadow-primary-hover)] hover:-translate-y-px active:scale-[0.98] active:shadow-[var(--button-shadow-primary-pressed)]",
   secondary:
-    "border border-[var(--glass-border)] bg-[image:var(--glass-bg)] backdrop-blur-md text-text-primary shadow-[var(--button-shadow)] hover:border-[var(--glass-border-hover)] hover:-translate-y-px active:scale-[0.98] active:shadow-[var(--button-shadow-pressed)]",
+    "border border-[var(--glass-border)] bg-[var(--glass-bg)] backdrop-blur-md text-text-primary shadow-[var(--button-shadow)] hover:border-[var(--glass-border-hover)] hover:-translate-y-px active:scale-[0.98] active:shadow-[var(--button-shadow-pressed)]",
   accent:
-    "bg-accent text-text-on-accent shadow-[var(--button-shadow)] hover:bg-accent-hover active:scale-[0.98] active:shadow-[var(--button-shadow-pressed)]",
+    "border border-[var(--selected-border)] bg-accent text-text-on-accent shadow-[var(--button-shadow-primary)] hover:bg-accent-hover hover:shadow-[var(--button-shadow-primary-hover)] hover:-translate-y-px active:scale-[0.98] active:shadow-[var(--button-shadow-primary-pressed)]",
   ghost:
     "text-text-primary hover:bg-[var(--unselected-bg)] active:scale-[0.98] active:shadow-[var(--button-shadow-pressed)]",
   tertiary:
@@ -131,7 +131,7 @@ export function TimedButton({
       )}
       {...props}
     >
-      {running ? <span aria-hidden className="neu-timed-fill absolute inset-y-0 left-0 bg-primary" /> : null}
+      {running ? <span aria-hidden className="neu-timed-fill absolute inset-y-0 left-0 bg-[var(--accent-fill)]" /> : null}
       <span className="relative">{children}</span>
     </button>
   );

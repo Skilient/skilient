@@ -115,7 +115,7 @@ export default async function FeaturesPage() {
               <p className="text-body text-text-secondary">{row.text}</p>
               <Link
                 href={row.href}
-                className="glass-pill-unselected glass-interactive mt-auto inline-flex min-h-12 items-center justify-center gap-2 self-start rounded-full px-5 py-2 text-body font-semibold text-text-primary"
+                className="glass-pill-unselected glass-interactive mt-auto inline-flex min-h-12 items-center justify-center gap-2 self-start rounded-full px-5 py-2 text-body font-semibold text-text-primary hover:shadow-[var(--accent-glow)]"
                 data-track="org_cta_click"
                 data-track-cta={`talk_to_us_${row.id}`}
               >
@@ -147,7 +147,7 @@ export default async function FeaturesPage() {
                   </span>
                   <span
                     aria-hidden
-                    className="faq-caret-btn inline-grid size-9 shrink-0 place-items-center rounded-full border border-[var(--glass-border)] bg-[var(--unselected-bg)] group-open:bg-[image:var(--selected-solid)] group-open:text-white"
+                    className="faq-caret-btn inline-grid size-9 shrink-0 place-items-center rounded-full border border-[var(--glass-border)] bg-[var(--unselected-bg)] group-open:bg-[var(--selected-solid)] group-open:text-white group-open:shadow-[var(--accent-glow)]"
                   >
                     <CaretDown aria-hidden weight="bold" className="faq-caret size-4" />
                   </span>

@@ -210,8 +210,8 @@ export function ThreadList({ threads, friends = [] }: { threads: ThreadRow[]; fr
             aria-selected={filter === tab.key}
             onClick={() => setFilter(tab.key)}
             className={cn(
-              "inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-caption font-semibold transition-colors",
-              filter === tab.key ? "bg-primary text-text-on-primary" : "bg-bg-subtle text-text-secondary hover:text-text-primary",
+              "inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-caption font-semibold transition-all",
+              filter === tab.key ? "glass-pill-selected" : "glass-pill-unselected",
             )}
           >
             {tab.label}

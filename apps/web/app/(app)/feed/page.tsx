@@ -223,7 +223,7 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
                     {active ? (
                       <span
                         aria-hidden="true"
-                        className="pointer-events-none absolute right-2 bottom-0 left-2 h-[2px] rounded-full bg-[image:var(--accent-gradient)]"
+                        className="pointer-events-none absolute right-2 bottom-0 left-2 h-[2px] rounded-full bg-[var(--selected-solid)]"
                       />
                     ) : null}
                   </Link>

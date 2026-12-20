@@ -26,6 +26,6 @@
     "@skilient/trust": "workspace:*",
     "esbuild": "0.28.2",
     "jose": "6.2.18",
-    "postgres": "3.4.9"
+    "postgres": "4.3.0"
   }
 }

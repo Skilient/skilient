@@ -45,10 +45,60 @@ export async function searchPeople(tx: Tx, me: string | null, input: SearchInput
   const like = hasQuery ? containsPattern(input.q) : "%";
   const cohort = department !== "" || input.batch != null || !hasQuery;
   const offset = Math.min(Math.max(input.offset || 0, 0), 200);
+
+  const queryClause = !hasQuery
+    ? tx``
+    : query
+      ? tx`and (
+           p.full_name ilike ${like}
+           or p.username ilike ${like}
+           or to_tsvector('simple', coalesce(p.full_name, '') || ' ' || coalesce(p.username, '')) @@ to_tsquery('simple', ${query})
+           or (scope.in_scope and (p.department ilike ${like} or p.search @@ to_tsquery('simple', ${query})))
+         )`
+      : tx`and (
+           p.full_name ilike ${like}
+           or p.username ilike ${like}
+           or (scope.in_scope and p.department ilike ${like})
+         )`;
+  const cohortClause = cohort ? tx`and scope.in_scope` : tx``;
+  const departmentClause = department !== "" ? tx`and p.department ilike ${containsPattern(input.department)}` : tx``;
+  const batchClause = input.batch != null ? tx`and p.graduation_year = ${input.batch}::int` : tx``;
+  const universityClause = input.university ? tx`and u.slug = ${input.university}::text` : tx``;
+  const skillClause = input.skill
+    ? tx`and ${canViewSql(tx, me)} and exists (
+           select 1 from people.skill_levels s where s.user_id = p.user_id and s.skill_id = ${input.skill}::text and s.level >= 1)`
+    : tx``;
+  const orderClause = hasQuery
+    ? tx`order by (lower(p.username) = lower(${q})) desc, extensions.similarity(p.full_name, ${q}) desc, p.full_name, p.user_id`
+    : tx`order by p.full_name, p.user_id`;
+
   return tx<SearchRow[]>`
-    with mine as (select university_id from people.profiles where user_id = ${me}),
-         tsq as (select case when ${query}::text is null then null else to_tsquery('simple', ${query}::text) end as q)
-    select p.user_id::text, p.username, p.full_name, p.department, p.graduation_year, u.name as university,
+    with mine as materialized (select university_id from people.profiles where user_id = ${me}),
+         matched as (
+           select p.user_id, p.username, p.full_name, p.department, p.graduation_year,
+                  p.avatar_path, p.visibility, p.university_id, p.university,
+                  row_number() over () as ord
+             from (
+               select p.user_id, p.username, p.full_name, p.department, p.graduation_year,
+                      p.avatar_path, p.visibility, p.university_id, u.name as university
+                 from people.profiles p
+                 left join people.universities u on u.id = p.university_id
+                 cross join mine
+                 cross join lateral (select p.university_id = mine.university_id or p.visibility = 'global' as in_scope) scope
+                where p.username is not null and p.onboarding_complete
+                  and p.user_id <> ${me}
+                  and not exists (select 1 from people.blocks b where (b.blocker_id = ${me} and b.blocked_id = p.user_id) or (b.blocker_id = p.user_id and b.blocked_id = ${me}))
+                  ${queryClause}
+                  ${cohortClause}
+                  ${departmentClause}
+                  ${batchClause}
+                  ${universityClause}
+                  ${skillClause}
+                ${orderClause}
+                limit 20 offset ${offset}
+             ) p
+         )
+    select p.user_id::text, p.username, p.full_name, p.department, p.graduation_year, p.university,
            case when ${canViewSql(tx, me)} then p.avatar_path end as avatar_path,
            case when ${canViewSql(tx, me)} then
              array(select s.skill_label from people.skill_levels s where s.user_id = p.user_id and s.level >= 1
@@ -58,26 +108,8 @@ export async function searchPeople(tx: Tx, me: string | null, input: SearchInput
                 when exists (select 1 from people.friend_requests fr where fr.sender_id = ${me} and fr.receiver_id = p.user_id and fr.status = 'pending') then 'request_sent'
                 when exists (select 1 from people.friend_requests fr where fr.sender_id = p.user_id and fr.receiver_id = ${me} and fr.status = 'pending') then 'request_received'
                 else 'none' end as friendship
-      from people.profiles p
-      left join people.universities u on u.id = p.university_id
-      cross join mine cross join tsq
-      cross join lateral (select p.university_id = mine.university_id or p.visibility = 'global' as in_scope) scope
-     where p.username is not null and p.onboarding_complete
-       and p.user_id <> ${me}
-       and not exists (select 1 from people.blocks b where (b.blocker_id = ${me} and b.blocked_id = p.user_id) or (b.blocker_id = p.user_id and b.blocked_id = ${me}))
-       and (not ${hasQuery} or p.full_name ilike ${like} or p.username ilike ${like}
-            or (tsq.q is not null and to_tsvector('simple', coalesce(p.full_name, '') || ' ' || coalesce(p.username, '')) @@ tsq.q)
-            or (scope.in_scope and (p.department ilike ${like} or (tsq.q is not null and p.search @@ tsq.q))))
-       and (not ${cohort} or scope.in_scope)
-       and (${department} = '' or p.department ilike ${containsPattern(input.department)})
-       and (${input.batch}::int is null or p.graduation_year = ${input.batch}::int)
-       and (${input.university}::text is null or u.slug = ${input.university}::text)
-       and (${input.skill}::text is null or (${canViewSql(tx, me)} and exists (
-             select 1 from people.skill_levels s where s.user_id = p.user_id and s.skill_id = ${input.skill}::text and s.level >= 1)))
-     order by case when ${hasQuery} then lower(p.username) = lower(${q}) else false end desc,
-              case when ${hasQuery} then extensions.similarity(p.full_name, ${q}) else 0 end desc,
-              p.full_name, p.user_id
-     limit 20 offset ${offset}`;
+      from matched p
+     order by p.ord`;
 }
 
 /** Labels for shared groups, from their owners' batch reads (work: venture titles; community: society names). */

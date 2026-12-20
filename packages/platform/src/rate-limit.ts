@@ -12,7 +12,7 @@ export async function rateLimit(tx: postgres.TransactionSql, key: string, limit:
   await tx`select pg_advisory_xact_lock(hashtextextended(current_user || ':rate_limit:' || ${key}, 0))`;
   const [row] = await tx<{ n: number }[]>`
     select count(*)::int as n from platform.rate_limit_events
-     where key = ${key} and created_at > now() - make_interval(secs => ${windowSeconds})`;
+     where owner = current_user::text and key = ${key} and created_at > now() - make_interval(secs => ${windowSeconds})`;
   if (row!.n >= limit) return false;
   await tx`insert into platform.rate_limit_events (key) values (${key})`;
   return true;

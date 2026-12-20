@@ -81,25 +81,43 @@ export async function loadPool(db: Db, key: AudienceKey, c: Config): Promise<Poo
   const days = db.unsafe(String(Math.trunc(w.shipped_age_days)));
   const minChars = db.unsafe(String(Math.trunc(sc.min_comment_chars)));
   const rows = await db<PoolRow[]>`
-    with sums as (
+    with pool_posts as materialized (
+      select p.id, p.author_id, p.university_id, p.audience, p.type, p.venture_id, p.society_id,
+             p.stage, p.created_at, p.pinned_until, p.hidden_by_university_at is not null as hidden
+        from content.posts p
+       where p.removed_at is null and p.stage <> 'held'
+         and p.created_at > now() - make_interval(days => ${days}) and ${scope}
+    ),
+    sums as (
       select sc.post_id,
              sum(sc.weighted_ticks) filter (where sc.dimension in ('informative', 'interesting')) as pos,
              sum(sc.weighted_ticks + sc.weighted_crosses) filter (where sc.dimension in ('informative', 'interesting')) as total,
              sum(sc.ticks) filter (where sc.dimension = 'credible') as cred_ticks,
              sum(sc.crosses) filter (where sc.dimension = 'credible') as cred_crosses
         from content.post_survey_counts sc
-        join content.posts p on p.id = sc.post_id
-       where p.created_at > now() - make_interval(days => ${days}) and ${scope}
+        join pool_posts p on p.id = sc.post_id
        group by sc.post_id),
     talk as (
       select x.post_id, array_agg(exists (select 1 from content.friendships f where f.user_id_a = least(x.author_id, x.post_author) and f.user_id_b = greatest(x.author_id, x.post_author))) as friends
         from (select distinct c.post_id, c.author_id, p.author_id as post_author
-                from content.post_comments c join content.posts p on p.id = c.post_id
-               where p.created_at > now() - make_interval(days => ${days}) and ${scope}
-                 and c.deleted_at is null and c.author_id <> p.author_id and char_length(c.body) >= ${minChars}) x
-       group by x.post_id)
+                from content.post_comments c join pool_posts p on p.id = c.post_id
+               where c.deleted_at is null and c.author_id <> p.author_id and char_length(c.body) >= ${minChars}) x
+       group by x.post_id),
+    author_skills as (
+      select us.user_id, array_agg(us.skill_id) as skills
+        from content.user_skills us
+       where us.level >= 1
+         and us.user_id in (select distinct author_id from pool_posts)
+       group by us.user_id),
+    ann_targets as (
+      select at.post_id,
+             coalesce(jsonb_agg(at.department_id) filter (where at.department_id is not null), '[]'::jsonb) as departments,
+             coalesce(jsonb_agg(at.batch_year) filter (where at.batch_year is not null), '[]'::jsonb) as batches
+        from content.announcement_targets at
+        join pool_posts p on p.id = at.post_id
+       group by at.post_id)
     select p.id::text, p.author_id::text, p.university_id::text, p.audience, p.type, p.venture_id::text, p.society_id::text, p.stage, p.created_at,
-           p.pinned_until, p.hidden_by_university_at is not null as hidden,
+           p.pinned_until, p.hidden,
            a.university_id::text as a_university_id, a.department_hash as a_department_hash, a.graduation_year as a_graduation_year,
            coalesce(sk.skills, '{}') as author_skills,
            coalesce(s.pos, 0)::text as quality_pos, coalesce(s.total, 0)::text as quality_total,
@@ -108,18 +126,17 @@ export async function loadPool(db: Db, key: AudienceKey, c: Config): Promise<Poo
            coalesce(st.answers, 0) as answers, coalesce(st.positives, 0) as positives, coalesce(st.commenters, 0) as talk_commenters,
            case when am.post_id is not null then jsonb_build_object(
              'university_id', am.university_id, 'expires_at', am.expires_at,
-             'departments', coalesce((select jsonb_agg(at.department_id) from content.announcement_targets at where at.post_id = am.post_id and at.department_id is not null), '[]'::jsonb),
-             'batches', coalesce((select jsonb_agg(at.batch_year) from content.announcement_targets at where at.post_id = am.post_id and at.batch_year is not null), '[]'::jsonb)) end as announcement,
+             'departments', coalesce(atg.departments, '[]'::jsonb),
+             'batches', coalesce(atg.batches, '[]'::jsonb)) end as announcement,
            now() as now
-      from content.posts p
+      from pool_posts p
       left join content.members a on a.user_id = p.author_id
-      left join lateral (select array_agg(us.skill_id) as skills from content.user_skills us where us.user_id = p.author_id and us.level >= 1) sk on true
+      left join author_skills sk on sk.user_id = p.author_id
       left join sums s on s.post_id = p.id
       left join talk t on t.post_id = p.id
       left join content.post_stats st on st.post_id = p.id
       left join content.announcement_meta am on am.post_id = p.id
-     where p.removed_at is null and p.stage <> 'held'
-       and p.created_at > now() - make_interval(days => ${days}) and ${scope}
+      left join ann_targets atg on atg.post_id = am.post_id
      order by p.created_at desc, p.id desc`;
   return {
     at: rows[0]?.now ?? new Date((await db<{ now: Date }[]>`select now()`)[0]!.now),
@@ -228,18 +245,55 @@ export function visibleIn(p: PoolPost, v: Viewer, now: Date): boolean {
   return true;
 }
 
-/** Pools held in memory per audience for `ttlMs`; a write on this replica drops the pool it touched. */
+/**
+ * Pools held in memory per audience for `ttlMs` with stale-while-revalidate so periodic refreshes
+ * never block incoming `FeedPage` reads; a write on this replica calls `clear()` to force a fresh load.
+ */
 export class PoolCache {
-  private pools = new Map<string, { at: number; pool: Promise<Pool> }>();
+  private pools = new Map<string, { at: number; pool: Promise<Pool>; ready: boolean; refreshing: boolean }>();
   constructor(private readonly ttlMs = 60_000) {}
 
   get(db: Db, key: AudienceKey, c: Config): Promise<Pool> {
     const k = keyOf(key);
     const hit = this.pools.get(k);
-    if (hit && Date.now() - hit.at < this.ttlMs) return hit.pool;
+    if (hit) {
+      if (Date.now() - hit.at < this.ttlMs || !hit.ready) return hit.pool;
+      if (!hit.refreshing) {
+        hit.refreshing = true;
+        const next = loadPool(db, key, c);
+        next.then(
+          () => {
+            if (this.pools.get(k) === hit) {
+              this.pools.set(k, { at: Date.now(), pool: next, ready: true, refreshing: false });
+            }
+          },
+          () => {
+            if (this.pools.get(k) === hit) hit.refreshing = false;
+          },
+        );
+      }
+      return hit.pool;
+    }
+    const entry: { at: number; pool: Promise<Pool>; ready: boolean; refreshing: boolean } = {
+      at: Date.now(),
+      pool: Promise.resolve({ at: new Date(0), posts: [] }),
+      ready: false,
+      refreshing: false,
+    };
     const pool = loadPool(db, key, c);
-    this.pools.set(k, { at: Date.now(), pool });
-    pool.catch(() => this.pools.delete(k));
+    entry.pool = pool;
+    this.pools.set(k, entry);
+    pool.then(
+      () => {
+        if (this.pools.get(k) === entry) {
+          entry.at = Date.now();
+          entry.ready = true;
+        }
+      },
+      () => {
+        if (this.pools.get(k) === entry) this.pools.delete(k);
+      },
+    );
     return pool;
   }
 

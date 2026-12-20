@@ -47,7 +47,7 @@ export async function withWrite<I extends DescMessage, O extends DescMessage>(
     if (claimed.count === 0) {
       const [first] = await tx<{ request_hash: string; response: Buffer | null }[]>`
         select request_hash, response from platform.idempotency
-         where actor = ${actor} and method = ${method} and key = ${key}`;
+         where owner = current_user::text and actor = ${actor} and method = ${method} and key = ${key}`;
       if (!first || first.request_hash !== hash) throw refuse("precondition", "idempotency_key_reused");
       if (!store || !first.response) throw refuse("precondition", "already_applied");
       return fromBinary(schemas.output, new Uint8Array(first.response));
@@ -56,7 +56,7 @@ export async function withWrite<I extends DescMessage, O extends DescMessage>(
     await tx`
       update platform.idempotency
          set status = 'done', response = ${store ? Buffer.from(toBinary(schemas.output, reply)) : null}
-       where actor = ${actor} and method = ${method} and key = ${key}`;
+       where owner = current_user::text and actor = ${actor} and method = ${method} and key = ${key}`;
     return reply;
   })) as MessageShape<O>;
 }

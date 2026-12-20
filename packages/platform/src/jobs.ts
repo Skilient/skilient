@@ -179,7 +179,7 @@ export function createScheduler(options: { sql: postgres.Sql; schedules: readonl
               next_run_at = case when platform.schedules.cron = excluded.cron then platform.schedules.next_run_at else excluded.next_run_at end`;
     }
     // A schedule the service no longer has would otherwise sit there and show as missed to the watchdog.
-    await sql`delete from platform.schedules where owner = current_user and name <> all(${schedules.map((s) => s.name)}::text[])`;
+    await sql`delete from platform.schedules where owner = current_user::text and name <> all(${schedules.map((s) => s.name)}::text[])`;
   }
 
   async function tick(): Promise<number> {

@@ -39,15 +39,15 @@ export async function withWrite<I extends DescMessage, O extends DescMessage>(
   const store = options.storeReply ?? true;
 
   return (await sql.begin(async (tx) => {
-    const claimed = await tx`
+    const claimed = await tx<{ ctid: string }[]>`
       insert into platform.idempotency (actor, method, key, request_hash)
       values (${actor}, ${method}, ${key}, ${hash})
       on conflict (owner, actor, method, key) do nothing
-      returning 1`;
-    if (claimed.count === 0) {
+      returning ctid::text as ctid`;
+    if (claimed.length === 0) {
       const [first] = await tx<{ request_hash: string; response: Buffer | null }[]>`
         select request_hash, response from platform.idempotency
-         where owner = current_user::text and actor = ${actor} and method = ${method} and key = ${key}`;
+         where key = ${key} and actor = ${actor} and method = ${method} and owner = current_user::text`;
       if (!first || first.request_hash !== hash) throw refuse("precondition", "idempotency_key_reused");
       if (!store || !first.response) throw refuse("precondition", "already_applied");
       return fromBinary(schemas.output, new Uint8Array(first.response));
@@ -56,7 +56,7 @@ export async function withWrite<I extends DescMessage, O extends DescMessage>(
     await tx`
       update platform.idempotency
          set status = 'done', response = ${store ? Buffer.from(toBinary(schemas.output, reply)) : null}
-       where owner = current_user::text and actor = ${actor} and method = ${method} and key = ${key}`;
+       where ctid = ${claimed[0]!.ctid}::tid and owner = current_user::text`;
     return reply;
   })) as MessageShape<O>;
 }

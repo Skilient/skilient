@@ -71,9 +71,9 @@ jobs:
       PREFIX: skilprev
       N: ${{ github.event.pull_request.number }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: azure/login@v2
+      - uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_PREVIEW_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
@@ -99,7 +99,7 @@ jobs:
       # GitHub's login assertion lasts five minutes and Key Vault needs a token of its own, so sign in again
       # right before reading from it (AADSTS700024 otherwise).
       - name: Sign in to Azure again
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_PREVIEW_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}

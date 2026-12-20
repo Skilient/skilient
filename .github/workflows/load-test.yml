@@ -226,18 +226,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Services image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: packages/host/Dockerfile
@@ -247,7 +247,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=services-load
 
       - name: Load-runner image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: tools/load/Dockerfile
@@ -258,7 +258,7 @@ jobs:
 
       - name: Web image (for external vitals)
         if: needs.plan.outputs.run_vitals_effective == 'true'
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: apps/web/Dockerfile
@@ -277,10 +277,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Sign in to Azure (preview deployer OIDC)
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_PREVIEW_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
@@ -358,7 +358,7 @@ jobs:
 
       # Refresh OIDC token before Key Vault access (GitHub assertion lasts 5 minutes; avoids AADSTS700024).
       - name: Refresh Azure login for Key Vault & Bicep deploy
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_PREVIEW_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
@@ -596,7 +596,7 @@ jobs:
       # Refresh OIDC token after the k6 run (which can exceed the 5-minute OIDC assertion lifetime).
       - name: Refresh Azure login for Blob download
         if: always() && steps.load_job.outputs.storage_account != ''
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_PREVIEW_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
@@ -790,7 +790,7 @@ jobs:
 
       - name: Upload GitHub Actions artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: load-test-${{ inputs.profile }}-${{ github.run_id }}
           path: load-artifacts/
@@ -955,10 +955,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Sign in to Azure (preview deployer OIDC)
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_PREVIEW_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
@@ -1030,7 +1030,7 @@ jobs:
 
       - name: Refresh Azure login for Cloudflare DNS cleanup
         if: always() && needs.plan.outputs.run_vitals_effective == 'true'
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_PREVIEW_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
@@ -1090,7 +1090,7 @@ jobs:
       # CRITICAL COST SAFETY: Always runs even if earlier teardown steps failed.
       - name: Refresh Azure login for Postgres scale-back
         if: always()
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_PREVIEW_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}

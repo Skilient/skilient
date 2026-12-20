@@ -31,7 +31,6 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import postgres from "postgres";
 import {
-  DEFAULT_ACCESS_TOKEN_TTL_SECONDS,
   DEFAULT_LOAD_DOMAIN,
   checkTarget,
   commentUuid,

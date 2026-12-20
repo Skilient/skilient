@@ -1,0 +1,206 @@
+# Production auto-deploy (https://skilient.com): runs on every push/merge to main (and manual dispatch).
+# Uses the dedicated `skilient-prod-deployer` OIDC identity restricted strictly to GitHub Environment
+# `Production` (branch `main` only) and RBAC scoped strictly to `skilient-rg`.
+#
+# Rollout order (zero-downtime + B1ms max_connections=100 safety):
+#   1. Build & push `ghcr.io/skilient/services:<sha>` (with selfcheck) and `ghcr.io/skilient/web:<sha>`
+#   2. Update all 4 jobs and run `skilient-migrate` first (forward-only migrations)
+#   3. Roll out Container Apps one at a time (`core-a` -> `core-b` -> `realtime` -> `web`), wait for
+#      the new revision to become healthy, and immediately deactivate old revisions so they release
+#      Postgres connections before the next app starts
+#   4. Verify `https://skilient.com/api/health` returns HTTP 200
+name: Production
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+env:
+  RG: skilient-rg
+  SERVICES_IMAGE: ghcr.io/skilient/services:${{ github.sha }}
+  WEB_IMAGE: ghcr.io/skilient/web:${{ github.sha }}
+  APP_URL: https://skilient.com
+  MEDIA_URL: https://skilientsttohnfutbiqx5a.blob.core.windows.net
+  REALTIME_URL: https://realtime.skilient.com
+
+jobs:
+  build:
+    name: Build & push production images
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Services image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: packages/host/Dockerfile
+          push: true
+          tags: ${{ env.SERVICES_IMAGE }}
+          cache-from: type=gha,scope=services
+          cache-to: type=gha,mode=max,scope=services
+
+      - name: Services image self-check
+        run: |
+          docker pull "$SERVICES_IMAGE"
+          docker run --rm "$SERVICES_IMAGE" --enable-source-maps host.mjs selfcheck
+
+      - name: Web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: true
+          tags: ${{ env.WEB_IMAGE }}
+          # Public values only: they are compiled into the browser bundle.
+          build-args: |
+            NEXT_PUBLIC_APP_URL=${{ env.APP_URL }}
+            NEXT_PUBLIC_MEDIA_URL=${{ env.MEDIA_URL }}
+            NEXT_PUBLIC_REALTIME_URL=${{ env.REALTIME_URL }}
+            NEXT_PUBLIC_TURNSTILE_SITE_KEY=${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
+            NEXT_PUBLIC_VAPID_PUBLIC_KEY=${{ vars.NEXT_PUBLIC_VAPID_PUBLIC_KEY }}
+            NEXT_PUBLIC_POSTHOG_KEY=${{ vars.NEXT_PUBLIC_POSTHOG_KEY }}
+            NEXT_PUBLIC_SENTRY_DSN=${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+
+  deploy:
+    name: Migrate & deploy production
+    needs: [build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: Production
+      url: https://skilient.com
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sign in to Azure (Production OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_PROD_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Update production jobs to new services image
+        run: |
+          set -euo pipefail
+          for job in skilient-migrate skilient-batch skilient-render skilient-harvest; do
+            echo "Updating job $job -> $SERVICES_IMAGE"
+            az containerapp job update -g "$RG" -n "$job" --image "$SERVICES_IMAGE" -o none
+          done
+
+      - name: Run forward-only database migrations
+        run: deploy/preview/scripts/run-job.sh "$RG" skilient-migrate 900
+
+      - name: Roll out Container Apps sequentially and deactivate old revisions
+        run: |
+          set -euo pipefail
+
+          rollout_app() {
+            local app="$1"
+            local image="$2"
+
+            echo "::group::Rolling out $app -> $image"
+            local old_revs
+            old_revs=$(az containerapp revision list -g "$RG" -n "$app" \
+              --query "[?properties.active].name" -o tsv)
+            echo "Active revisions before update: ${old_revs:-none}"
+
+            az containerapp update -g "$RG" -n "$app" --image "$image" -o none
+
+            local new_rev
+            new_rev=$(az containerapp show -g "$RG" -n "$app" --query properties.latestRevisionName -o tsv)
+            echo "Latest revision: $new_rev"
+
+            local ready=0
+            for i in $(seq 1 48); do
+              local info running health replicas running_replicas
+              info=$(az containerapp revision show -g "$RG" -n "$app" --revision "$new_rev" \
+                --query "{running:properties.runningState,health:properties.healthState,replicas:properties.replicas}" -o json)
+              running=$(jq -r '.running // "Unknown"' <<<"$info")
+              health=$(jq -r '.health // "Unknown"' <<<"$info")
+              replicas=$(jq -r '.replicas // 0' <<<"$info")
+              running_replicas=$(az containerapp replica list -g "$RG" -n "$app" --revision "$new_rev" \
+                --query "[?properties.runningState=='Running'] | length(@)" -o tsv 2>/dev/null || echo 0)
+              echo "[$i/48] $new_rev runningState=$running healthState=$health replicas=$replicas runningReplicas=$running_replicas"
+              if { [ "$running" = "Running" ] || [ "$running" = "RunningAtMaxScale" ]; } \
+                && [ "$health" != "Unhealthy" ] \
+                && [ "${running_replicas:-0}" -ge 1 ]; then
+                ready=1
+                break
+              fi
+              sleep 5
+            done
+
+            if [ "$ready" -ne 1 ]; then
+              echo "::error::$app revision $new_rev failed to become healthy"
+              az containerapp logs show -g "$RG" -n "$app" --tail 40 2>/dev/null || true
+              echo "::endgroup::"
+              exit 1
+            fi
+
+            # Deactivate older active revisions immediately so they release Postgres connections
+            # before the next Container App rolls out (activeRevisionsMode is Multiple).
+            for rev in $old_revs; do
+              if [ -n "$rev" ] && [ "$rev" != "$new_rev" ]; then
+                echo "Deactivating old revision $rev"
+                az containerapp revision deactivate -g "$RG" -n "$app" --revision "$rev" -o none
+              fi
+            done
+            echo "::endgroup::"
+          }
+
+          rollout_app skilient-core-a "$SERVICES_IMAGE"
+          rollout_app skilient-core-b "$SERVICES_IMAGE"
+          rollout_app skilient-realtime "$SERVICES_IMAGE"
+          rollout_app skilient-web "$WEB_IMAGE"
+
+      - name: Verify production health
+        run: |
+          set -euo pipefail
+          ok=0
+          for i in $(seq 1 18); do
+            code=$(curl -sS -o /tmp/health.json -w '%{http_code}' --max-time 10 "$APP_URL/api/health" || echo "000")
+            echo "[$i/18] GET $APP_URL/api/health -> $code"
+            if [ "$code" = "200" ]; then
+              cat /tmp/health.json
+              echo
+              ok=1
+              break
+            fi
+            sleep 5
+          done
+          if [ "$ok" -ne 1 ]; then
+            echo "::error::Production health check failed (last HTTP $code)"
+            cat /tmp/health.json 2>/dev/null || true
+            exit 1
+          fi
+
+      - name: Summary
+        run: |
+          {
+            echo "### Production deploy"
+            echo "- URL: $APP_URL"
+            echo "- Commit: \`${GITHUB_SHA}\`"
+            echo "- Images: \`${SERVICES_IMAGE}\`, \`${WEB_IMAGE}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

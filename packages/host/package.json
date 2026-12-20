@@ -36,7 +36,7 @@
     "@skilient/trust": "workspace:*",
     "@skilient/work": "workspace:*",
     "esbuild": "0.28.2",
-    "postgres": "3.4.9"
+    "postgres": "4.3.0"
   },
   "devDependencies": {
     "@skilient/testing": "workspace:*"

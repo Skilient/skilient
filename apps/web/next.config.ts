@@ -16,6 +16,7 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@skilient/contracts", "@skilient/platform"],
   outputFileTracingIncludes: {
     "/api/cv/**": ["./node_modules/@sparticuz/chromium/bin/**", "./lib/cv/fonts/*.woff2"],
+    "/api/mobile/pdf/**": ["./node_modules/@sparticuz/chromium/bin/**", "./lib/cv/fonts/*.woff2"],
     "/api/ops/pdf-check": ["./node_modules/@sparticuz/chromium/bin/**", "./lib/cv/fonts/*.woff2"],
     "/api/billing/invoice/**": ["./node_modules/@sparticuz/chromium/bin/**", "./lib/cv/fonts/*.woff2"],
     "/api/uni/export": ["./node_modules/@sparticuz/chromium/bin/**", "./lib/cv/fonts/*.woff2"],

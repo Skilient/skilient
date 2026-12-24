@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:skilient_mobile/core/models/events_models.dart';
 import 'package:skilient_mobile/core/models/feed_models.dart';
@@ -153,6 +154,36 @@ void main() {
       expect(find.text('LUMS Builder Night'), findsOneWidget);
       expect(find.text('Confirmed'), findsOneWidget);
       expect(find.text('Saved on device for offline check-in'), findsOneWidget);
+    });
+
+    testWidgets('SkilientTurnstileWidget uses overridable turnstileBuilderProvider',
+        (tester) async {
+      String? receivedToken;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            turnstileBuilderProvider.overrideWithValue(
+              (context, {required action, required onTokenChanged, required resetCounter}) {
+                return TextButton(
+                  onPressed: () => onTokenChanged('tok-$action-$resetCounter'),
+                  child: Text('Solve $action'),
+                );
+              },
+            ),
+          ],
+          child: wrap(
+            SkilientTurnstileWidget(
+              action: 'email_code',
+              resetCounter: 2,
+              onTokenChanged: (t) => receivedToken = t,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Solve email_code'), findsOneWidget);
+      await tester.tap(find.text('Solve email_code'));
+      expect(receivedToken, 'tok-email_code-2');
     });
   });
 }

@@ -42,6 +42,11 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   bool _submitting = false;
   bool _awaitingVerification = false;
   bool _resending = false;
+  bool _showResendCaptcha = false;
+  String? _captchaToken;
+  int _captchaReset = 0;
+  String? _resendCaptchaToken;
+  int _resendCaptchaReset = 0;
   int _wrongAttempts = 0;
   int _resendCooldown = 0;
   Timer? _cooldownTimer;
@@ -186,6 +191,11 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       hasError = true;
     }
 
+    if (_captchaToken == null || _captchaToken!.isEmpty) {
+      _bannerError = 'Complete the human verification check to continue.';
+      hasError = true;
+    }
+
     if (hasError) {
       setState(() {});
       return;
@@ -207,12 +217,16 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
         password: password,
         universityId: chosenUniversityId,
         agreementVersion: version,
+        captchaToken: _captchaToken ?? '',
       );
       if (!mounted) return;
       _startResendCooldown(60);
       setState(() {
         _submitting = false;
         _awaitingVerification = true;
+        _showResendCaptcha = false;
+        _captchaToken = null;
+        _captchaReset += 1;
         _wrongAttempts = 0;
         _verifyCodeController.clear();
         _notice = 'We sent a 6-digit verification code to $email.';
@@ -221,6 +235,8 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       if (!mounted) return;
       setState(() {
         _submitting = false;
+        _captchaToken = null;
+        _captchaReset += 1;
         if (err.reason == 'breached_password') {
           _passwordError = err.message;
         } else if (err.reason == 'already_registered' ||
@@ -236,6 +252,8 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       if (!mounted) return;
       setState(() {
         _submitting = false;
+        _captchaToken = null;
+        _captchaReset += 1;
         _bannerError = readableAuthError(err);
       });
     }
@@ -297,19 +315,33 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
 
   Future<void> _resendCode() async {
     final email = normalizeEmail(_emailController.text);
+    final token = _resendCaptchaToken;
+    if (token == null || token.isEmpty) {
+      setState(() {
+        _showResendCaptcha = true;
+        _bannerError = null;
+      });
+      return;
+    }
+
     setState(() {
       _resending = true;
       _bannerError = null;
       _notice = null;
     });
     try {
-      await ref
-          .read(authRepositoryProvider)
-          .requestEmailCode(email: email, verify: true);
+      await ref.read(authRepositoryProvider).requestEmailCode(
+            email: email,
+            verify: true,
+            captchaToken: token,
+          );
       if (!mounted) return;
       _startResendCooldown(60);
       setState(() {
         _resending = false;
+        _showResendCaptcha = false;
+        _resendCaptchaToken = null;
+        _resendCaptchaReset += 1;
         _wrongAttempts = 0;
         _verifyCodeController.clear();
         _notice = 'We sent a new code. Older codes stop working.';
@@ -318,6 +350,8 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       if (!mounted) return;
       setState(() {
         _resending = false;
+        _resendCaptchaToken = null;
+        _resendCaptchaReset += 1;
         _bannerError = readableAuthError(err);
       });
     }
@@ -600,6 +634,20 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                 style: context.sklText.bodySmall?.copyWith(color: c.errorInk),
               ),
             ],
+            const SizedBox(height: 16),
+            SkilientTurnstileWidget(
+              key: const Key('signup-turnstile'),
+              action: 'signup',
+              resetCounter: _captchaReset,
+              onTokenChanged: (token) {
+                if (mounted) {
+                  setState(() {
+                    _captchaToken = token;
+                    if (token != null) _bannerError = null;
+                  });
+                }
+              },
+            ),
             const SizedBox(height: 18),
             SkilientButton(
               key: const Key('signup-submit-btn'),
@@ -607,7 +655,9 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
               expand: true,
               size: SkilientButtonSize.large,
               loading: _submitting,
-              onPressed: _submitSignUp,
+              onPressed: (_captchaToken == null || _captchaToken!.isEmpty)
+                  ? null
+                  : _submitSignUp,
             ),
           ],
         ),
@@ -756,6 +806,22 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                   ? _submitVerificationCode
                   : null,
             ),
+            if (_showResendCaptcha) ...[
+              const SizedBox(height: 14),
+              SkilientTurnstileWidget(
+                key: const Key('signup-resend-turnstile'),
+                action: 'email_code',
+                resetCounter: _resendCaptchaReset,
+                onTokenChanged: (token) {
+                  if (mounted) {
+                    setState(() {
+                      _resendCaptchaToken = token;
+                      if (token != null) _bannerError = null;
+                    });
+                  }
+                },
+              ),
+            ],
             const SizedBox(height: 12),
             Wrap(
               alignment: WrapAlignment.spaceBetween,

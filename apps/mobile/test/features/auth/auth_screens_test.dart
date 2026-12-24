@@ -14,7 +14,57 @@ import 'package:skilient_mobile/core/network/skilient_rpc_client.dart';
 import 'package:skilient_mobile/core/providers.dart';
 import 'package:skilient_mobile/core/storage/offline_cache.dart';
 import 'package:skilient_mobile/core/theme/skilient_theme.dart';
+import 'package:skilient_mobile/core/widgets/widgets.dart';
 import 'package:skilient_mobile/features/auth/auth_feature.dart';
+
+class _FakeTurnstileWidget extends StatefulWidget {
+  const _FakeTurnstileWidget({
+    required this.action,
+    required this.onTokenChanged,
+    required this.resetCounter,
+  });
+
+  final String action;
+  final ValueChanged<String?> onTokenChanged;
+  final int resetCounter;
+
+  @override
+  State<_FakeTurnstileWidget> createState() => _FakeTurnstileWidgetState();
+}
+
+class _FakeTurnstileWidgetState extends State<_FakeTurnstileWidget> {
+  void _emitToken() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      widget.onTokenChanged('tok-${widget.action}-${widget.resetCounter}');
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _emitToken();
+  }
+
+  @override
+  void didUpdateWidget(covariant _FakeTurnstileWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.resetCounter != widget.resetCounter ||
+        oldWidget.action != widget.action) {
+      _emitToken();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: Key('fake-turnstile-${widget.action}'),
+      height: 48,
+      alignment: Alignment.center,
+      child: Text('Turnstile ${widget.action} #${widget.resetCounter}'),
+    );
+  }
+}
 
 class _RpcRecord {
   _RpcRecord(this.path, this.body);
@@ -123,6 +173,19 @@ class _TestHarness {
           ref.onDispose(socket.dispose);
           return socket;
         }),
+        turnstileBuilderProvider.overrideWithValue(
+          (
+            context, {
+            required action,
+            required onTokenChanged,
+            required resetCounter,
+          }) =>
+              _FakeTurnstileWidget(
+            action: action,
+            onTokenChanged: onTokenChanged,
+            resetCounter: resetCounter,
+          ),
+        ),
         rpcClientProvider.overrideWith((ref) {
           return SkilientRpcClient(
             config: apiConfig,
@@ -270,11 +333,82 @@ void main() {
       );
     });
 
-    testWidgets('supports 6-digit email OTP sign-in tab', (tester) async {
+    testWidgets(
+        'renders conditional Turnstile on Password tab when captchaRequired',
+        (tester) async {
+      final harness = _TestHarness(
+        handler: (rpc, body, _) {
+          switch (rpc) {
+            case 'identity/SigninStatus':
+              return http.Response(
+                jsonEncode({
+                  'failures': 3,
+                  'captchaRequired': true,
+                  'retryAfterSeconds': 0,
+                }),
+                200,
+              );
+            case 'identity/SignInPassword':
+              expect(body['captchaToken'], 'tok-signin-0');
+              return http.Response(
+                jsonEncode({
+                  ..._sessionPayload(),
+                  'twoFactorRequired': false,
+                }),
+                200,
+              );
+            case 'identity/GetGateState':
+              return http.Response(jsonEncode(_gateReadyPayload()), 200);
+            case 'identity/ListAuthenticators':
+              return http.Response(jsonEncode({'authenticators': []}), 200);
+            case 'people/GetShell':
+              return http.Response(
+                jsonEncode({'me': {'userId': 'u-1', 'fullName': 'Bilal'}}),
+                200,
+              );
+            default:
+              return http.Response(jsonEncode({}), 200);
+          }
+        },
+      );
+
+      await tester.pumpWidget(harness.buildApp(initialLocation: '/signin'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('signin-email-field')),
+        'bilal@seecs.edu.pk',
+      );
+      await tester.enterText(
+        find.byKey(const Key('signin-password-field')),
+        'StrongPass2026!',
+      );
+      await tester.tap(find.byKey(const Key('signin-password-submit')));
+      await tester.pumpAndSettle();
+
+      // Turnstile widget now shown and auto-emits tok-signin-0
+      expect(find.byKey(const Key('fake-turnstile-signin')), findsOneWidget);
+
+      await tester.ensureVisible(
+        find.byKey(const Key('signin-password-submit')),
+      );
+      await tester.tap(find.byKey(const Key('signin-password-submit')));
+      await tester.pumpAndSettle();
+
+      expect(
+        harness.calls.map((c) => c.path),
+        contains('identity/SignInPassword'),
+      );
+      expect((await harness.tokenStore.read())?.accessToken, 'at-aal1');
+    });
+
+    testWidgets('supports 6-digit email OTP sign-in tab with Turnstile token',
+        (tester) async {
       final harness = _TestHarness(
         handler: (rpc, body, _) {
           switch (rpc) {
             case 'identity/RequestEmailCode':
+              expect(body['captchaToken'], 'tok-email_code-0');
               return http.Response(jsonEncode({}), 200);
             case 'identity/SignInWithCode':
               expect(body['code'], '482910');
@@ -367,6 +501,7 @@ void main() {
             case 'identity/SignUp':
               expect(body['universityId'], 'uni-nust');
               expect(body['agreementVersion'], 2);
+              expect(body['captchaToken'], 'tok-signup-0');
               return http.Response(
                 jsonEncode({'userId': 'u-new', 'verificationSent': true}),
                 200,
@@ -447,6 +582,89 @@ void main() {
         containsAll(['identity/SignUp', 'identity/VerifyEmail']),
       );
       expect((await harness.tokenStore.read())?.accessToken, 'at-aal1');
+    });
+
+    testWidgets(
+        'submits unlisted university request with Turnstile captchaToken',
+        (tester) async {
+      final harness = _TestHarness(
+        handler: (rpc, body, _) {
+          switch (rpc) {
+            case 'people/DomainDirectory':
+              return http.Response(
+                jsonEncode({
+                  'entries': [
+                    {
+                      'domain': 'seecs.edu.pk',
+                      'university': {
+                        'id': 'uni-nust',
+                        'name': 'NUST',
+                        'slug': 'nust',
+                        'live': true,
+                      },
+                    },
+                  ],
+                }),
+                200,
+              );
+            case 'identity/PersonalEmailDomains':
+              return http.Response(jsonEncode({'domains': []}), 200);
+            case 'identity/CurrentAgreementVersion':
+              return http.Response(
+                jsonEncode({'version': 2, 'title': 'Terms', 'bodyMd': 'Body'}),
+                200,
+              );
+            case 'people/RequestUniversity':
+              expect(body['email'], 'sara@newuni.edu.pk');
+              expect(body['universityName'], 'New University');
+              expect(body['captchaToken'], 'tok-request_university-0');
+              return http.Response(
+                jsonEncode({
+                  'status': 'created',
+                  'university': 'New University',
+                }),
+                200,
+              );
+            default:
+              return http.Response(jsonEncode({}), 200);
+          }
+        },
+      );
+
+      await tester.pumpWidget(harness.buildApp(initialLocation: '/signup'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('signup-email-field')),
+        'sara@newuni.edu.pk',
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(
+        find.byKey(const Key('signup-request-uni-btn')),
+      );
+      await tester.tap(find.byKey(const Key('signup-request-uni-btn')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('fake-turnstile-request_university')),
+        findsOneWidget,
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'University name'),
+        'New University',
+      );
+      await tester.ensureVisible(
+        find.byKey(const Key('request-university-submit-btn')),
+      );
+      await tester.tap(find.byKey(const Key('request-university-submit-btn')));
+      await tester.pumpAndSettle();
+
+      expect(
+        harness.calls.map((c) => c.path),
+        contains('people/RequestUniversity'),
+      );
+      expect(find.text('Request recorded'), findsOneWidget);
     });
   });
 
@@ -879,6 +1097,60 @@ void main() {
           'identity/RequestPasswordReset',
           'identity/ResetPassword',
         ]),
+      );
+      expect((await harness.tokenStore.read())?.accessToken, 'at-aal1');
+    });
+
+    testWidgets(
+        'deep link /reset-password?token=... pre-fills and hides token input',
+        (tester) async {
+      final harness = _TestHarness(
+        handler: (rpc, body, _) {
+          switch (rpc) {
+            case 'identity/ResetPassword':
+              expect(body['token'], 'deep-link-token-1234567890');
+              expect(body['newPassword'], 'DeepLinkPass2026!');
+              return http.Response(jsonEncode(_sessionPayload()), 200);
+            case 'identity/GetGateState':
+              return http.Response(jsonEncode(_gateReadyPayload()), 200);
+            case 'identity/ListAuthenticators':
+              return http.Response(jsonEncode({'authenticators': []}), 200);
+            case 'people/GetShell':
+              return http.Response(
+                jsonEncode({'me': {'userId': 'u-1', 'fullName': 'Bilal'}}),
+                200,
+              );
+            default:
+              return http.Response(jsonEncode({}), 200);
+          }
+        },
+      );
+
+      await tester.pumpWidget(
+        harness.buildApp(
+          initialLocation: '/reset-password?token=deep-link-token-1234567890',
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Token field is hidden when pre-filled from email App Link
+      expect(find.byKey(const Key('reset-token-field')), findsNothing);
+
+      await tester.enterText(
+        find.byKey(const Key('reset-password-field')),
+        'DeepLinkPass2026!',
+      );
+      await tester.enterText(
+        find.byKey(const Key('reset-confirm-field')),
+        'DeepLinkPass2026!',
+      );
+      await tester.ensureVisible(find.byKey(const Key('reset-submit-btn')));
+      await tester.tap(find.byKey(const Key('reset-submit-btn')));
+      await tester.pumpAndSettle();
+
+      expect(
+        harness.calls.map((c) => c.path),
+        contains('identity/ResetPassword'),
       );
       expect((await harness.tokenStore.read())?.accessToken, 'at-aal1');
     });

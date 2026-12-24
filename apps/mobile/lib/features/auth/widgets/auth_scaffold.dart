@@ -409,6 +409,8 @@ class _RequestUniversitySheetBodyState
   final TextEditingController _uniNameController = TextEditingController();
   bool _consent = true;
   bool _submitting = false;
+  String? _captchaToken;
+  int _captchaReset = 0;
   String? _error;
   RequestUniversityResult? _result;
 
@@ -434,6 +436,10 @@ class _RequestUniversitySheetBodyState
       setState(() => _error = 'Confirm that we may email you when it opens.');
       return;
     }
+    if (_captchaToken == null || _captchaToken!.isEmpty) {
+      setState(() => _error = 'Complete the human verification check first.');
+      return;
+    }
 
     setState(() {
       _submitting = true;
@@ -444,16 +450,21 @@ class _RequestUniversitySheetBodyState
             email: email,
             universityName: uniName,
             consent: _consent,
+            captchaToken: _captchaToken ?? '',
           );
       if (!mounted) return;
       setState(() {
         _result = res;
+        _captchaToken = null;
+        _captchaReset += 1;
         _submitting = false;
       });
     } catch (err) {
       if (!mounted) return;
       setState(() {
         _error = readableAuthError(err);
+        _captchaToken = null;
+        _captchaReset += 1;
         _submitting = false;
       });
     }
@@ -538,12 +549,29 @@ class _RequestUniversitySheetBodyState
                 style: context.sklText.bodySmall?.copyWith(color: c.ink),
               ),
             ),
+            const SizedBox(height: 12),
+            SkilientTurnstileWidget(
+              key: const Key('request-university-turnstile'),
+              action: 'request_university',
+              resetCounter: _captchaReset,
+              onTokenChanged: (token) {
+                if (mounted) {
+                  setState(() {
+                    _captchaToken = token;
+                    if (token != null) _error = null;
+                  });
+                }
+              },
+            ),
             const SizedBox(height: 16),
             SkilientButton(
+              key: const Key('request-university-submit-btn'),
               label: 'Submit request',
               expand: true,
               loading: _submitting,
-              onPressed: _submit,
+              onPressed: (_captchaToken == null || _captchaToken!.isEmpty)
+                  ? null
+                  : _submit,
             ),
           ],
         ],

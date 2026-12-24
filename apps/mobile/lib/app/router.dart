@@ -26,6 +26,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   );
   ref.onDispose(refreshNotifier.dispose);
 
+  String? pendingDeepLink;
+
   final router = GoRouter(
     navigatorKey: _rootNavigatorKey,
     initialLocation: '/splash',
@@ -33,21 +35,32 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final session = ref.read(sessionProvider);
       final path = state.uri.path;
+      final fullLocation = state.uri.toString();
 
       if (session.status == SessionStatus.loading) {
-        return path == '/splash' ? null : '/splash';
+        if (path != '/splash') {
+          pendingDeepLink = fullLocation;
+          return '/splash';
+        }
+        return null;
+      }
+
+      if (path == '/splash' && pendingDeepLink != null) {
+        final target = pendingDeepLink!;
+        pendingDeepLink = null;
+        return target;
       }
 
       final decision = session.gateDecision;
       final isPublic = _isPublicMobilePath(path);
+      final isResetPassword = path == '/reset-password';
       final isAuthPage = path == '/signin' ||
           path == '/signup' ||
-          path == '/forgot-password' ||
-          path == '/reset-password';
+          path == '/forgot-password';
 
       if (decision.kind == GateDestinationKind.unauthenticated ||
           decision.kind == GateDestinationKind.signOutInvalidAccount) {
-        if (isPublic || isAuthPage) return null;
+        if (isPublic || isAuthPage || isResetPassword) return null;
         return '/signin';
       }
 
@@ -78,7 +91,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return decision.routePath;
       }
 
-      // Ready: redirect away from splash, auth, agreement, or incomplete onboarding.
+      // Ready: allow /reset-password (matches apps/web/lib/auth/gate.ts);
+      // redirect away from splash, auth, agreement, or incomplete onboarding.
+      if (isResetPassword) return null;
       if (path == '/splash' ||
           isAuthPage ||
           path == '/signin/mfa' ||

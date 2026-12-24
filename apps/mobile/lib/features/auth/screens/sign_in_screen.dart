@@ -42,6 +42,12 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   bool _resending = false;
   bool _codeSent = false;
   bool _verifyingUnconfirmedEmail = false;
+  bool _passwordCaptchaRequired = false;
+  bool _showResendCaptcha = false;
+  String? _passwordCaptchaToken;
+  int _passwordCaptchaReset = 0;
+  String? _otpCaptchaToken;
+  int _otpCaptchaReset = 0;
   int _retryAfterSeconds = 0;
   int _resendCooldown = 0;
   String? _emailError;
@@ -124,6 +130,14 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       return;
     }
 
+    if (_passwordCaptchaRequired &&
+        (_passwordCaptchaToken == null || _passwordCaptchaToken!.isEmpty)) {
+      setState(
+        () => _bannerError = 'Complete the human verification check to sign in.',
+      );
+      return;
+    }
+
     setState(() => _submitting = true);
     final repo = ref.read(authRepositoryProvider);
 
@@ -136,8 +150,22 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
           if (!mounted) return;
           setState(() {
             _submitting = false;
+            if (status.captchaRequired) {
+              _passwordCaptchaRequired = true;
+            }
             _bannerError =
                 'Too many wrong passwords. Wait ${status.retryAfterSeconds}s and try again, or sign in with an emailed code.';
+          });
+          return;
+        }
+        if (status.captchaRequired &&
+            (_passwordCaptchaToken == null || _passwordCaptchaToken!.isEmpty)) {
+          if (!mounted) return;
+          setState(() {
+            _submitting = false;
+            _passwordCaptchaRequired = true;
+            _bannerError =
+                'Complete the human verification check below, then sign in.';
           });
           return;
         }
@@ -145,37 +173,42 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         // Proceed to SignInPassword if status check fails transiently.
       }
 
+      final usedCaptcha = _passwordCaptchaToken ?? '';
       final result = await repo.signInPassword(
         email: email,
         password: password,
+        captchaToken: usedCaptcha,
       );
       if (!mounted) return;
+      if (usedCaptcha.isNotEmpty) {
+        _passwordCaptchaToken = null;
+        _passwordCaptchaReset += 1;
+      }
       await ref.read(sessionProvider.notifier).applySession(result.tokens);
       if (mounted) setState(() => _submitting = false);
     } on SkilientRefusalException catch (err) {
       if (!mounted) return;
       if (err.reason == 'email_not_confirmed') {
-        var resent = false;
-        try {
-          await repo.requestEmailCode(email: email, verify: true);
-          resent = true;
-        } catch (_) {}
         if (!mounted) return;
-        _startResendCooldown(60);
         setState(() {
           _submitting = false;
           _verifyingUnconfirmedEmail = true;
+          _showResendCaptcha = false;
           _codeController.clear();
-          _notice = resent
-              ? 'Confirm your email first. We sent a 6-digit code to $email.'
-              : 'Confirm your email first using the 6-digit code in your inbox.';
+          _notice =
+              'Confirm your email first using the 6-digit code in your inbox, or send a new code below.';
         });
         return;
       }
 
+      var needsCaptcha = _passwordCaptchaRequired ||
+          err.reason == 'captcha_required' ||
+          err.reason == 'captcha_invalid';
+
       if (err.reason == 'invalid_credentials' || err.reason == 'retry_later') {
         try {
           final after = await repo.signinStatus(email);
+          if (after.captchaRequired) needsCaptcha = true;
           if (after.retryAfterSeconds > 0) {
             _startRetryCountdown(after.retryAfterSeconds);
           }
@@ -183,15 +216,26 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       }
 
       if (!mounted) return;
-      _passwordController.clear();
+      if (err.reason != 'captcha_required' && err.reason != 'captcha_invalid') {
+        _passwordController.clear();
+      }
       setState(() {
         _submitting = false;
+        _passwordCaptchaRequired = needsCaptcha;
+        if (needsCaptcha) {
+          _passwordCaptchaToken = null;
+          _passwordCaptchaReset += 1;
+        }
         _bannerError = err.message;
       });
     } catch (err) {
       if (!mounted) return;
       setState(() {
         _submitting = false;
+        if (_passwordCaptchaRequired) {
+          _passwordCaptchaToken = null;
+          _passwordCaptchaReset += 1;
+        }
         _bannerError = readableAuthError(err);
       });
     }
@@ -211,6 +255,15 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       return;
     }
 
+    final token = _otpCaptchaToken;
+    if (token == null || token.isEmpty) {
+      setState(() {
+        if (isResend) _showResendCaptcha = true;
+        _bannerError = 'Complete the human verification check first.';
+      });
+      return;
+    }
+
     setState(() {
       if (isResend) {
         _resending = true;
@@ -223,6 +276,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       await ref.read(authRepositoryProvider).requestEmailCode(
             email: email,
             verify: _verifyingUnconfirmedEmail,
+            captchaToken: token,
           );
       if (!mounted) return;
       _startResendCooldown(60);
@@ -230,6 +284,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         _submitting = false;
         _resending = false;
         _codeSent = true;
+        _showResendCaptcha = false;
+        _otpCaptchaToken = null;
+        _otpCaptchaReset += 1;
         _codeController.clear();
         _notice = isResend
             ? 'We sent a new 6-digit code to $email. Older codes stop working.'
@@ -240,6 +297,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       setState(() {
         _submitting = false;
         _resending = false;
+        _otpCaptchaToken = null;
+        _otpCaptchaReset += 1;
         _bannerError = readableAuthError(err);
       });
     }
@@ -388,6 +447,22 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                 ),
               ),
               const SizedBox(height: 10),
+              if (_passwordCaptchaRequired) ...[
+                SkilientTurnstileWidget(
+                  key: const Key('signin-password-turnstile'),
+                  action: 'signin',
+                  resetCounter: _passwordCaptchaReset,
+                  onTokenChanged: (token) {
+                    if (mounted) {
+                      setState(() {
+                        _passwordCaptchaToken = token;
+                        if (token != null) _bannerError = null;
+                      });
+                    }
+                  },
+                ),
+                const SizedBox(height: 12),
+              ],
               SkilientButton(
                 key: const Key('signin-password-submit'),
                 label: _retryAfterSeconds > 0
@@ -396,7 +471,12 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                 expand: true,
                 size: SkilientButtonSize.large,
                 loading: _submitting,
-                onPressed: _retryAfterSeconds > 0 ? null : _submitPasswordSignIn,
+                onPressed: (_retryAfterSeconds > 0 ||
+                        (_passwordCaptchaRequired &&
+                            (_passwordCaptchaToken == null ||
+                                _passwordCaptchaToken!.isEmpty)))
+                    ? null
+                    : _submitPasswordSignIn,
               ),
               if (_retryAfterSeconds > 0) ...[
                 const SizedBox(height: 10),
@@ -416,6 +496,20 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   'We will email a 6-digit one-time code to your university inbox.',
                   style: context.sklText.bodySmall?.copyWith(color: c.muted),
                 ),
+                const SizedBox(height: 14),
+                SkilientTurnstileWidget(
+                  key: const Key('signin-otp-turnstile'),
+                  action: 'email_code',
+                  resetCounter: _otpCaptchaReset,
+                  onTokenChanged: (token) {
+                    if (mounted) {
+                      setState(() {
+                        _otpCaptchaToken = token;
+                        if (token != null) _bannerError = null;
+                      });
+                    }
+                  },
+                ),
                 const SizedBox(height: 16),
                 SkilientButton(
                   key: const Key('signin-request-code-btn'),
@@ -423,7 +517,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   expand: true,
                   size: SkilientButtonSize.large,
                   loading: _submitting,
-                  onPressed: () => _requestEmailCode(),
+                  onPressed: (_otpCaptchaToken == null ||
+                          _otpCaptchaToken!.isEmpty)
+                      ? null
+                      : () => _requestEmailCode(),
                 ),
               ] else ...[
                 OtpCodeField(
@@ -445,6 +542,22 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       ? _submitEmailCode
                       : null,
                 ),
+                if (_showResendCaptcha) ...[
+                  const SizedBox(height: 14),
+                  SkilientTurnstileWidget(
+                    key: const Key('signin-resend-turnstile'),
+                    action: 'email_code',
+                    resetCounter: _otpCaptchaReset,
+                    onTokenChanged: (token) {
+                      if (mounted) {
+                        setState(() {
+                          _otpCaptchaToken = token;
+                          if (token != null) _bannerError = null;
+                        });
+                      }
+                    },
+                  ),
+                ],
                 const SizedBox(height: 10),
                 Wrap(
                   alignment: WrapAlignment.spaceBetween,
@@ -456,6 +569,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                           ? null
                           : () => setState(() {
                                 _codeSent = false;
+                                _showResendCaptcha = false;
                                 _codeController.clear();
                                 _notice = null;
                                 _bannerError = null;
@@ -465,11 +579,25 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                     TextButton(
                       onPressed: (_resendCooldown > 0 || _submitting || _resending)
                           ? null
-                          : () => _requestEmailCode(isResend: true),
+                          : () {
+                              if (_otpCaptchaToken == null ||
+                                  _otpCaptchaToken!.isEmpty) {
+                                setState(() {
+                                  _showResendCaptcha = true;
+                                  _bannerError = null;
+                                });
+                              } else {
+                                _requestEmailCode(isResend: true);
+                              }
+                            },
                       child: Text(
                         _resendCooldown > 0
                             ? 'Resend in ${_resendCooldown}s'
-                            : 'Send a new code',
+                            : (_showResendCaptcha &&
+                                    (_otpCaptchaToken == null ||
+                                        _otpCaptchaToken!.isEmpty)
+                                ? 'Complete check to resend'
+                                : 'Send a new code'),
                       ),
                     ),
                   ],
@@ -559,6 +687,21 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   ? _submitEmailCode
                   : null,
             ),
+            if (_showResendCaptcha) ...[
+              const SizedBox(height: 14),
+              SkilientTurnstileWidget(
+                action: 'email_code',
+                resetCounter: _otpCaptchaReset,
+                onTokenChanged: (token) {
+                  if (mounted) {
+                    setState(() {
+                      _otpCaptchaToken = token;
+                      if (token != null) _bannerError = null;
+                    });
+                  }
+                },
+              ),
+            ],
             const SizedBox(height: 10),
             Wrap(
               alignment: WrapAlignment.spaceBetween,
@@ -570,6 +713,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       ? null
                       : () => setState(() {
                             _verifyingUnconfirmedEmail = false;
+                            _showResendCaptcha = false;
                             _notice = null;
                             _bannerError = null;
                           }),
@@ -578,7 +722,17 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                 TextButton(
                   onPressed: (_resendCooldown > 0 || _submitting || _resending)
                       ? null
-                      : () => _requestEmailCode(isResend: true),
+                      : () {
+                          if (_otpCaptchaToken == null ||
+                              _otpCaptchaToken!.isEmpty) {
+                            setState(() {
+                              _showResendCaptcha = true;
+                              _bannerError = null;
+                            });
+                          } else {
+                            _requestEmailCode(isResend: true);
+                          }
+                        },
                   child: Text(
                     _resendCooldown > 0
                         ? 'Resend in ${_resendCooldown}s'

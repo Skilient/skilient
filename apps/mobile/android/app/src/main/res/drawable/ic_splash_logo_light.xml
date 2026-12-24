@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Light-mode splash mark (Obsidian ink + Skilient crimson on Cool Alabaster #F3F5FA) -->
+    <group
+        android:translateX="15.525"
+        android:translateY="15.525"
+        android:scaleX="0.06136364"
+        android:scaleY="0.06136364">
+        <path
+            android:fillColor="#0D1018"
+            android:pathData="M662.45,278.03 A68,68 0 1,0 591.55,278.03 A26,26 0 0,1 604.00,300.22 L604.00,406.78 A26,26 0 0,1 591.55,428.97 A68,68 0 1,0 662.45,428.97 A26,26 0 0,1 650.00,406.78 L650.00,300.22 A26,26 0 0,1 662.45,278.03 Z" />
+        <path
+            android:fillColor="#0D1018"
+            android:pathData="M662.45,825.03 A68,68 0 1,0 591.55,825.03 A26,26 0 0,1 604.00,847.22 L604.00,953.78 A26,26 0 0,1 591.55,975.97 A68,68 0 1,0 662.45,975.97 A26,26 0 0,1 650.00,953.78 L650.00,847.22 A26,26 0 0,1 662.45,825.03 Z" />
+        <path
+            android:fillColor="#D91B42"
+            android:pathData="M627,570 A57,57 0 1,0 627,684 A57,57 0 1,0 627,570 Z" />
+        <path
+            android:fillColor="#0D1018"
+            android:pathData="M247,567 A60,60 0 1,0 247,687 A60,60 0 1,0 247,567 Z" />
+        <path
+            android:fillColor="#0D1018"
+            android:pathData="M1007,567 A60,60 0 1,0 1007,687 A60,60 0 1,0 1007,567 Z" />
+        <path
+            android:strokeColor="#D91B42"
+            android:strokeWidth="28"
+            android:pathData="M463.46,660.89 A54,54 0 1,0 406.54,660.89 A20,20 0 0,1 416.00,677.89 L416.00,776.11 A20,20 0 0,1 406.54,793.11 A54,54 0 1,0 463.46,793.11 A20,20 0 0,1 454.00,776.11 L454.00,677.89 A20,20 0 0,1 463.46,660.89 Z" />
+        <path
+            android:strokeColor="#D91B42"
+            android:strokeWidth="28"
+            android:pathData="M847.46,460.89 A54,54 0 1,0 790.54,460.89 A20,20 0 0,1 800.00,477.89 L800.00,576.11 A20,20 0 0,1 790.54,593.11 A54,54 0 1,0 847.46,593.11 A20,20 0 0,1 838.00,576.11 L838.00,477.89 A20,20 0 0,1 847.46,460.89 Z" />
+        <path
+            android:strokeColor="#D91B42"
+            android:strokeWidth="28"
+            android:pathData="M435,353 A59,59 0 1,0 435,471 A59,59 0 1,0 435,353 Z" />
+        <path
+            android:strokeColor="#D91B42"
+            android:strokeWidth="28"
+            android:pathData="M819,783 A59,59 0 1,0 819,901 A59,59 0 1,0 819,783 Z" />
+    </group>
+</vector>

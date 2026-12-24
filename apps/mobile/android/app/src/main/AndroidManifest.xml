@@ -6,7 +6,8 @@
     <application
         android:label="Skilient"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round">
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -23,18 +24,27 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Deep links for skilient.com -->
+            <!-- Deep links for skilient.com and www.skilient.com -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="skilient.com" android:pathPrefix="/reset-password" />
+                <data android:scheme="https" android:host="www.skilient.com" android:pathPrefix="/reset-password" />
                 <data android:scheme="https" android:host="skilient.com" android:pathPrefix="/post/" />
+                <data android:scheme="https" android:host="www.skilient.com" android:pathPrefix="/post/" />
                 <data android:scheme="https" android:host="skilient.com" android:pathPrefix="/events/" />
+                <data android:scheme="https" android:host="www.skilient.com" android:pathPrefix="/events/" />
                 <data android:scheme="https" android:host="skilient.com" android:pathPrefix="/verify/" />
+                <data android:scheme="https" android:host="www.skilient.com" android:pathPrefix="/verify/" />
                 <data android:scheme="https" android:host="skilient.com" android:pathPrefix="/ventures/" />
+                <data android:scheme="https" android:host="www.skilient.com" android:pathPrefix="/ventures/" />
                 <data android:scheme="https" android:host="skilient.com" android:pathPrefix="/chat/" />
+                <data android:scheme="https" android:host="www.skilient.com" android:pathPrefix="/chat/" />
                 <data android:scheme="https" android:host="skilient.com" android:pathPrefix="/cv/" />
+                <data android:scheme="https" android:host="www.skilient.com" android:pathPrefix="/cv/" />
                 <data android:scheme="https" android:host="skilient.com" android:pathPrefix="/record/" />
+                <data android:scheme="https" android:host="www.skilient.com" android:pathPrefix="/record/" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

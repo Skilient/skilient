@@ -253,6 +253,7 @@ void main() {
             'realtimeUrl': 'wss://realtime.skilient.com/realtime',
             'mediaConfigured': true,
             'mediaUrl': 'https://media.skilient.com',
+            'turnstileSiteKey': '0x4AAAAAAFFbJwq6Iyo1_JPY',
           }),
           200,
         );
@@ -269,6 +270,7 @@ void main() {
       expect(health.apiVersion, 1);
       expect(health.realtimeUrl, 'wss://realtime.skilient.com/realtime');
       expect(health.mediaConfigured, isTrue);
+      expect(health.turnstileSiteKey, '0x4AAAAAAFFbJwq6Iyo1_JPY');
     });
   });
 }

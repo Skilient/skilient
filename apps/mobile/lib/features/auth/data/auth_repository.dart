@@ -310,6 +310,7 @@ class AuthRepository {
     required String email,
     required String universityName,
     bool consent = true,
+    String captchaToken = '',
   }) async {
     final res = await _rpc.publicCall(
       'people',
@@ -320,7 +321,7 @@ class AuthRepository {
         'consent': consent,
         'token': '',
         'ipHash': '',
-        'captchaToken': '',
+        'captchaToken': captchaToken,
       },
       true,
     );

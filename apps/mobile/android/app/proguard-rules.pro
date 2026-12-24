@@ -28,6 +28,12 @@
 # sqflite (used by cached_network_image / flutter_cache_manager)
 -keep class com.tekartik.sqflite.** { *; }
 
+# webview_flutter (Cloudflare Turnstile verification widget)
+-keep class io.flutter.plugins.webviewflutter.** { *; }
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+
 # file_picker (bundles Apache Tika metadata helpers)
 -keep class com.mr.flutter.plugin.filepicker.** { *; }
 -dontwarn org.apache.tika.**

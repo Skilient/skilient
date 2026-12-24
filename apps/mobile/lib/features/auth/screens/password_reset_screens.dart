@@ -178,15 +178,45 @@ class ResetPasswordScreen extends ConsumerStatefulWidget {
 
 class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   late final TextEditingController _tokenController =
-      TextEditingController(text: widget.initialToken);
+      TextEditingController(text: _extractResetToken(widget.initialToken));
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _confirmController = TextEditingController();
 
   bool _submitting = false;
+  bool _linkExpired = false;
   String? _tokenError;
   String? _passwordError;
   String? _confirmError;
   String? _bannerError;
+
+  static String _extractResetToken(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return '';
+    final uri = Uri.tryParse(trimmed);
+    if (uri != null &&
+        uri.hasScheme &&
+        uri.queryParameters['token'] != null &&
+        uri.queryParameters['token']!.trim().isNotEmpty) {
+      return uri.queryParameters['token']!.trim();
+    }
+    return trimmed;
+  }
+
+  @override
+  void didUpdateWidget(covariant ResetPasswordScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialToken != widget.initialToken) {
+      final nextToken = _extractResetToken(widget.initialToken);
+      if (nextToken.isNotEmpty) {
+        _tokenController.text = nextToken;
+        setState(() {
+          _tokenError = null;
+          _linkExpired = false;
+          _bannerError = null;
+        });
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -197,7 +227,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   }
 
   Future<void> _submit() async {
-    final token = _tokenController.text.trim();
+    final token = _extractResetToken(_tokenController.text);
     final password = _passwordController.text;
     final confirm = _confirmController.text;
 
@@ -206,11 +236,12 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
       _passwordError = null;
       _confirmError = null;
       _bannerError = null;
+      _linkExpired = false;
     });
 
     var hasError = false;
     if (token.isEmpty) {
-      _tokenError = 'Paste the reset token from your email.';
+      _tokenError = 'Paste the reset link or token from your email.';
       hasError = true;
     }
     final pwErr = validateNewPassword(password);
@@ -242,8 +273,10 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
       }
     } catch (err) {
       if (!mounted) return;
+      final isExpired = err.toString().contains('reset_link_expired');
       setState(() {
         _submitting = false;
+        _linkExpired = isExpired;
         _bannerError = readableAuthError(err);
       });
     }
@@ -251,11 +284,14 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final showTokenInput = widget.initialToken.trim().isEmpty;
+    final prefilledFromLink =
+        _extractResetToken(widget.initialToken).isNotEmpty;
 
     return AuthScaffold(
       title: 'Set a new password',
-      subtitle: 'Choose a strong password you have not used elsewhere.',
+      subtitle: prefilledFromLink
+          ? 'Your reset link is ready. Choose a new password (at least 10 characters). Saving it signs you out on every other device.'
+          : 'Choose a strong password you have not used elsewhere.',
       footer: Center(
         child: TextButton(
           onPressed: () => context.go('/signin'),
@@ -269,9 +305,18 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
           children: [
             if (_bannerError != null) ...[
               RefusalBanner(message: _bannerError!),
+              if (_linkExpired) ...[
+                const SizedBox(height: 10),
+                SkilientButton(
+                  label: 'Request a new reset link',
+                  variant: SkilientButtonVariant.secondary,
+                  expand: true,
+                  onPressed: () => context.go('/forgot-password?expired=1'),
+                ),
+              ],
               const SizedBox(height: 14),
             ],
-            if (showTokenInput) ...[
+            if (!prefilledFromLink) ...[
               TextField(
                 key: const Key('reset-token-field'),
                 controller: _tokenController,
@@ -283,8 +328,8 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                 ),
                 onChanged: (_) => setState(() => _tokenError = null),
                 decoration: InputDecoration(
-                  labelText: 'Reset token',
-                  hintText: 'Paste the token from your reset email',
+                  labelText: 'Reset link or token',
+                  hintText: 'Paste the link or token from your reset email',
                   errorText: _tokenError,
                 ),
               ),

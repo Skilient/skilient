@@ -109,6 +109,8 @@ Map<String, dynamic> _gateReadyPayload({
       'portals': {'recruiter': false, 'university': false},
     };
 
+final _hex64Re = RegExp(r'^[0-9a-f]{64}$');
+
 class _TestHarness {
   _TestHarness({
     required _RpcHandler handler,
@@ -130,15 +132,17 @@ class _TestHarness {
   }
 
   final List<_RpcRecord> calls = [];
+  final List<Uri> launchedUris = [];
   final MemoryTokenStore tokenStore;
   final MemoryOfflineCache cache;
   late final MockClient httpClient;
+  late GoRouter router;
 
   Widget buildApp({
     required String initialLocation,
     ThemeData? theme,
   }) {
-    final router = GoRouter(
+    router = GoRouter(
       initialLocation: initialLocation,
       routes: [
         ...authRoutes(),
@@ -165,6 +169,10 @@ class _TestHarness {
         tokenStoreProvider.overrideWithValue(tokenStore),
         offlineCacheProvider.overrideWithValue(cache),
         httpClientProvider.overrideWithValue(httpClient),
+        googleAuthLauncherProvider.overrideWithValue((uri) async {
+          launchedUris.add(uri);
+          return true;
+        }),
         realtimeSocketProvider.overrideWith((ref) {
           final socket = RealtimeSocket(
             url: '',
@@ -231,6 +239,10 @@ void main() {
                 200,
               );
             case 'identity/SignInPassword':
+              expect(
+                _hex64Re.hasMatch(body['deviceHash']?.toString() ?? ''),
+                isTrue,
+              );
               return http.Response(
                 jsonEncode({
                   ..._sessionPayload(),
@@ -412,6 +424,10 @@ void main() {
               return http.Response(jsonEncode({}), 200);
             case 'identity/SignInWithCode':
               expect(body['code'], '482910');
+              expect(
+                _hex64Re.hasMatch(body['deviceHash']?.toString() ?? ''),
+                isTrue,
+              );
               return http.Response(jsonEncode(_sessionPayload()), 200);
             case 'identity/GetGateState':
               return http.Response(jsonEncode(_gateReadyPayload()), 200);
@@ -438,6 +454,9 @@ void main() {
         find.byKey(const Key('signin-email-field')),
         'ayesha@nu.edu.pk',
       );
+      await tester.ensureVisible(
+        find.byKey(const Key('signin-request-code-btn')),
+      );
       await tester.tap(find.byKey(const Key('signin-request-code-btn')));
       await tester.pumpAndSettle();
 
@@ -447,6 +466,9 @@ void main() {
         '482910',
       );
       await tester.pump();
+      await tester.ensureVisible(
+        find.byKey(const Key('signin-verify-code-btn')),
+      );
       await tester.tap(find.byKey(const Key('signin-verify-code-btn')));
       await tester.pumpAndSettle();
 
@@ -1153,6 +1175,182 @@ void main() {
         contains('identity/ResetPassword'),
       );
       expect((await harness.tokenStore.read())?.accessToken, 'at-aal1');
+    });
+  });
+
+  group('Google OAuth PKCE Sign-In & Callback', () {
+    testWidgets(
+        'launches PKCE OAuth from SignInScreen and exchanges code at /auth/google',
+        (tester) async {
+      final harness = _TestHarness(
+        handler: (rpc, body, _) {
+          switch (rpc) {
+            case '/api/mobile/health':
+              return http.Response(
+                jsonEncode({
+                  'ok': true,
+                  'apiVersion': 1,
+                  'googleClientId': 'google-web-client-123.apps.googleusercontent.com',
+                }),
+                200,
+              );
+            case 'identity/SignInWithGoogle':
+              expect(body['code'], 'g-auth-code-99');
+              expect(
+                body['redirectUri'],
+                'https://api.skilient.test/auth/callback',
+              );
+              expect(
+                RegExp(r'^[A-Za-z0-9._~-]{43,128}$')
+                    .hasMatch(body['codeVerifier']?.toString() ?? ''),
+                isTrue,
+              );
+              expect(
+                _hex64Re.hasMatch(body['deviceHash']?.toString() ?? ''),
+                isTrue,
+              );
+              return http.Response(
+                jsonEncode({..._sessionPayload(), 'newAccount': false}),
+                200,
+              );
+            case 'identity/GetGateState':
+              return http.Response(jsonEncode(_gateReadyPayload()), 200);
+            case 'identity/ListAuthenticators':
+              return http.Response(jsonEncode({'authenticators': []}), 200);
+            case 'people/GetShell':
+              return http.Response(
+                jsonEncode({'me': {'userId': 'u-1', 'fullName': 'Bilal'}}),
+                200,
+              );
+            default:
+              return http.Response(jsonEncode({}), 200);
+          }
+        },
+      );
+
+      await tester.pumpWidget(harness.buildApp(initialLocation: '/signin'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('signin-email-field')),
+        'bilal@seecs.edu.pk',
+      );
+      await tester.tap(find.byKey(const Key('signin-google-btn')));
+      await tester.pumpAndSettle();
+
+      expect(harness.launchedUris.length, 1);
+      final authUri = harness.launchedUris.single;
+      expect(authUri.host, 'accounts.google.com');
+      expect(
+        authUri.queryParameters['client_id'],
+        'google-web-client-123.apps.googleusercontent.com',
+      );
+      expect(
+        authUri.queryParameters['redirect_uri'],
+        'https://api.skilient.test/auth/callback',
+      );
+      expect(authUri.queryParameters['code_challenge_method'], 'S256');
+      expect(authUri.queryParameters['hd'], 'seecs.edu.pk');
+      final state = authUri.queryParameters['state']!;
+      expect(state.startsWith('mob_'), isTrue);
+
+      // Simulate Chrome returning via skilient://auth/google?code=...&state=...
+      harness.router.go('/auth/google?code=g-auth-code-99&state=$state');
+      await tester.pumpAndSettle();
+
+      expect(
+        harness.calls.map((c) => c.path),
+        contains('identity/SignInWithGoogle'),
+      );
+      expect((await harness.tokenStore.read())?.accessToken, 'at-aal1');
+      // Pending OAuth state is cleared after consumption
+      expect(await harness.cache.getPendingGoogleAuth(), isNull);
+    });
+
+    testWidgets('rejects mismatched state and cancelled error on /auth/google',
+        (tester) async {
+      final harness = _TestHarness(
+        handler: (rpc, body, _) => http.Response(jsonEncode({}), 200),
+      );
+      await harness.cache.savePendingGoogleAuth({
+        'state': 'mob_expectedstate1234567890abcdef',
+        'codeVerifier': 'a' * 64,
+        'redirectUri': 'https://api.skilient.test/auth/callback',
+        'agreementVersion': 0,
+        'createdAtMs': DateTime.now().toUtc().millisecondsSinceEpoch,
+      });
+
+      await tester.pumpWidget(
+        harness.buildApp(
+          initialLocation: '/auth/google?code=abc&state=mob_wrongstate',
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('google-callback-error')), findsOneWidget);
+      expect(
+        harness.calls.map((c) => c.path),
+        isNot(contains('identity/SignInWithGoogle')),
+      );
+
+      // Cancelled by user
+      harness.router.go('/auth/google?error=access_denied&state=mob_any');
+      await tester.pumpAndSettle();
+      expect(find.text('Google sign-in was cancelled.'), findsOneWidget);
+    });
+
+    testWidgets('SignUpScreen requires agreement checkbox before Google OAuth',
+        (tester) async {
+      final harness = _TestHarness(
+        handler: (rpc, body, _) {
+          switch (rpc) {
+            case '/api/mobile/health':
+              return http.Response(
+                jsonEncode({
+                  'ok': true,
+                  'apiVersion': 1,
+                  'googleClientId': 'google-web-client-123.apps.googleusercontent.com',
+                }),
+                200,
+              );
+            case 'people/DomainDirectory':
+              return http.Response(jsonEncode({'entries': []}), 200);
+            case 'identity/PersonalEmailDomains':
+              return http.Response(jsonEncode({'domains': []}), 200);
+            case 'identity/CurrentAgreementVersion':
+              return http.Response(
+                jsonEncode({'version': 2, 'title': 'Terms', 'bodyMd': 'Body'}),
+                200,
+              );
+            default:
+              return http.Response(jsonEncode({}), 200);
+          }
+        },
+      );
+
+      await tester.pumpWidget(harness.buildApp(initialLocation: '/signup'));
+      await tester.pumpAndSettle();
+
+      // Without agreement ticked -> blocked locally, does not launch OAuth
+      await tester.ensureVisible(find.byKey(const Key('signup-google-btn')));
+      await tester.tap(find.byKey(const Key('signup-google-btn')));
+      await tester.pumpAndSettle();
+      expect(harness.launchedUris, isEmpty);
+
+      // Tick agreement -> launches Google OAuth and persists agreementVersion: 2
+      await tester.ensureVisible(
+        find.byKey(const Key('signup-agreement-checkbox')),
+      );
+      await tester.tap(find.byKey(const Key('signup-agreement-checkbox')));
+      await tester.pump();
+
+      await tester.ensureVisible(find.byKey(const Key('signup-google-btn')));
+      await tester.tap(find.byKey(const Key('signup-google-btn')));
+      await tester.pumpAndSettle();
+
+      expect(harness.launchedUris.length, 1);
+      final pending = await harness.cache.getPendingGoogleAuth();
+      expect(pending?['agreementVersion'], 2);
     });
   });
 }

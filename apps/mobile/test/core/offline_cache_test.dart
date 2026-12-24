@@ -50,13 +50,30 @@ void main() {
       await cache.saveCachedRecordEntries(const [recordEntry]);
       expect((await cache.getCachedRecordEntries()).first.code, 'SKL-REC-4410');
 
-      // Theme persists across clearUserData()
+      // Stable 64-char lowercase hex deviceHash + pending Google OAuth PKCE state
+      final hash1 = await cache.getOrCreateDeviceHash();
+      final hash2 = await cache.getOrCreateDeviceHash();
+      expect(RegExp(r'^[0-9a-f]{64}$').hasMatch(hash1), isTrue);
+      expect(hash2, hash1);
+
+      await cache.savePendingGoogleAuth({
+        'state': 'mob_abc123',
+        'codeVerifier': 'verifier-xyz',
+        'agreementVersion': 3,
+      });
+      final pending = await cache.getPendingGoogleAuth();
+      expect(pending?['state'], 'mob_abc123');
+      expect(pending?['codeVerifier'], 'verifier-xyz');
+
+      // Theme & deviceHash persist across clearUserData(); pending Google auth clears
       await cache.saveThemeMode(ThemeMode.dark);
       await cache.clearUserData();
       expect(await cache.getTickets(), isEmpty);
       expect(await cache.getCachedCv(), isNull);
       expect(await cache.getCachedRecordEntries(), isEmpty);
+      expect(await cache.getPendingGoogleAuth(), isNull);
       expect(await cache.getThemeMode(), ThemeMode.dark);
+      expect(await cache.getOrCreateDeviceHash(), hash1);
     }
 
     test('MemoryOfflineCache satisfies full offline cache contract', () async {

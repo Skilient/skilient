@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 
 import 'screens/account_deletion_screen.dart';
 import 'screens/agreement_screen.dart';
+import 'screens/google_callback_screen.dart';
 import 'screens/mfa_challenge_screen.dart';
 import 'screens/onboarding_done_screen.dart';
 import 'screens/onboarding_screen.dart';
@@ -11,8 +12,10 @@ import 'screens/sign_up_screen.dart';
 
 export 'data/auth_domain_helper.dart';
 export 'data/auth_repository.dart';
+export 'data/google_pkce.dart';
 export 'screens/account_deletion_screen.dart';
 export 'screens/agreement_screen.dart';
+export 'screens/google_callback_screen.dart';
 export 'screens/mfa_challenge_screen.dart';
 export 'screens/onboarding_done_screen.dart';
 export 'screens/onboarding_screen.dart';
@@ -34,6 +37,14 @@ List<RouteBase> authRoutes() => [
                 : null,
           );
         },
+      ),
+      GoRoute(
+        path: '/auth/google',
+        builder: (_, state) => GoogleCallbackScreen(
+          code: state.uri.queryParameters['code'] ?? '',
+          state: state.uri.queryParameters['state'] ?? '',
+          error: state.uri.queryParameters['error'] ?? '',
+        ),
       ),
       GoRoute(
         path: '/signup',

@@ -9,6 +9,7 @@ class ApiConfig {
     required this.apiBaseUrl,
     required this.realtimeUrl,
     required this.mediaBaseUrl,
+    this.googleClientId,
   });
 
   factory ApiConfig.fromEnvironment() {
@@ -24,16 +25,22 @@ class ApiConfig {
       'MEDIA_BASE_URL',
       defaultValue: 'http://10.0.2.2:58100',
     );
+    const googleId = String.fromEnvironment(
+      'GOOGLE_CLIENT_ID',
+      defaultValue: '',
+    );
     return ApiConfig(
       apiBaseUrl: _trimTrailingSlash(api),
       realtimeUrl: _trimTrailingSlash(rt),
       mediaBaseUrl: _trimTrailingSlash(media),
+      googleClientId: googleId.trim().isEmpty ? null : googleId.trim(),
     );
   }
 
   final String apiBaseUrl;
   final String realtimeUrl;
   final String mediaBaseUrl;
+  final String? googleClientId;
 
   Uri rpcUri(String service, String method) =>
       Uri.parse('$apiBaseUrl/api/mobile/rpc/$service/$method');

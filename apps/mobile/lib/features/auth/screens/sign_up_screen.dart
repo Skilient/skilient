@@ -40,6 +40,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   String? _selectedUniversityId;
   bool _agreedToTerms = false;
   bool _submitting = false;
+  bool _googlePending = false;
   bool _awaitingVerification = false;
   bool _resending = false;
   bool _showResendCaptcha = false;
@@ -126,6 +127,41 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       _emailError = null;
       _bannerError = null;
     });
+  }
+
+  Future<void> _startGoogleSignUp() async {
+    setState(() {
+      _agreementError = null;
+      _bannerError = null;
+    });
+    if (!_agreedToTerms) {
+      setState(() {
+        _agreementError =
+            'Accept the Skilient User Agreement and Privacy Notice to continue.';
+      });
+      return;
+    }
+    setState(() => _googlePending = true);
+    final repo = ref.read(authRepositoryProvider);
+    try {
+      var version = _agreement?.version ?? 0;
+      if (version <= 0) {
+        final fetched = await repo.currentAgreementVersion(withText: false);
+        version = fetched.version;
+      }
+      await repo.startGoogleOAuth(
+        launcher: ref.read(googleAuthLauncherProvider),
+        emailHint: _emailController.text.trim(),
+        agreementVersion: version,
+      );
+      if (mounted) setState(() => _googlePending = false);
+    } catch (err) {
+      if (!mounted) return;
+      setState(() {
+        _googlePending = false;
+        _bannerError = readableAuthError(err);
+      });
+    }
   }
 
   Future<void> _submitSignUp() async {
@@ -655,9 +691,42 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
               expand: true,
               size: SkilientButtonSize.large,
               loading: _submitting,
-              onPressed: (_captchaToken == null || _captchaToken!.isEmpty)
+              onPressed: (_googlePending ||
+                      _captchaToken == null ||
+                      _captchaToken!.isEmpty)
                   ? null
                   : _submitSignUp,
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                const Expanded(child: Divider()),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    'or',
+                    style: context.sklText.bodySmall?.copyWith(color: c.muted),
+                  ),
+                ),
+                const Expanded(child: Divider()),
+              ],
+            ),
+            const SizedBox(height: 16),
+            SkilientButton(
+              key: const Key('signup-google-btn'),
+              label: 'Continue with Google',
+              icon: SkilientIcons.globe,
+              variant: SkilientButtonVariant.secondary,
+              size: SkilientButtonSize.large,
+              expand: true,
+              loading: _googlePending,
+              onPressed: _submitting ? null : _startGoogleSignUp,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Only your university Google account works.',
+              textAlign: TextAlign.center,
+              style: context.sklText.bodySmall?.copyWith(color: c.muted),
             ),
           ],
         ),

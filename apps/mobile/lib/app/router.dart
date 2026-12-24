@@ -34,8 +34,29 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     refreshListenable: refreshNotifier,
     redirect: (context, state) {
       final session = ref.read(sessionProvider);
-      final path = state.uri.path;
-      final fullLocation = state.uri.toString();
+      final uri = state.uri;
+      final path = uri.path;
+
+      // Normalize custom scheme `skilient://auth/google?code=...&state=...`
+      // (where Dart Uri parses host='auth', path='/google') to `/auth/google?...`.
+      if (path == '/google' &&
+          (uri.host == 'auth' ||
+              uri.queryParameters.containsKey('code') ||
+              uri.queryParameters.containsKey('error') ||
+              uri.queryParameters.containsKey('state'))) {
+        final normalized = Uri(
+          path: '/auth/google',
+          queryParameters:
+              uri.queryParameters.isEmpty ? null : uri.queryParameters,
+        ).toString();
+        if (session.status == SessionStatus.loading) {
+          pendingDeepLink = normalized;
+          return '/splash';
+        }
+        return normalized;
+      }
+
+      final fullLocation = uri.toString();
 
       if (session.status == SessionStatus.loading) {
         if (path != '/splash') {
@@ -54,13 +75,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final decision = session.gateDecision;
       final isPublic = _isPublicMobilePath(path);
       final isResetPassword = path == '/reset-password';
+      final isGoogleCallback = path == '/auth/google';
       final isAuthPage = path == '/signin' ||
           path == '/signup' ||
           path == '/forgot-password';
 
       if (decision.kind == GateDestinationKind.unauthenticated ||
           decision.kind == GateDestinationKind.signOutInvalidAccount) {
-        if (isPublic || isAuthPage || isResetPassword) return null;
+        if (isPublic || isAuthPage || isResetPassword || isGoogleCallback) {
+          return null;
+        }
         return '/signin';
       }
 
@@ -96,6 +120,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (isResetPassword) return null;
       if (path == '/splash' ||
           isAuthPage ||
+          isGoogleCallback ||
           path == '/signin/mfa' ||
           path == '/agreement' ||
           (path.startsWith('/onboarding/') && path != '/onboarding/done')) {

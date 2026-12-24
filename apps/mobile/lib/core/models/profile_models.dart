@@ -444,6 +444,7 @@ class MobileHealth {
     this.mediaConfigured = false,
     this.mediaUrl,
     this.turnstileSiteKey,
+    this.googleClientId,
   });
 
   final bool ok;
@@ -452,6 +453,7 @@ class MobileHealth {
   final bool mediaConfigured;
   final String? mediaUrl;
   final String? turnstileSiteKey;
+  final String? googleClientId;
 
   factory MobileHealth.fromJson(Map<String, dynamic> json) => MobileHealth(
         ok: readBool(json, 'ok'),
@@ -463,6 +465,11 @@ class MobileHealth {
           json,
           'turnstileSiteKey',
           snake: 'turnstile_site_key',
+        ),
+        googleClientId: readNullableString(
+          json,
+          'googleClientId',
+          snake: 'google_client_id',
         ),
       );
 }

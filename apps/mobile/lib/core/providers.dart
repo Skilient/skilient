@@ -34,6 +34,12 @@ final offlineCacheProvider = Provider<OfflineCache>(
   (ref) => SharedPreferencesOfflineCache(),
 );
 
+/// Stable 64-character lowercase hex device hash persisted per install
+/// (required by `identity/SignInPassword`, `SignInWithCode`, `SignInWithGoogle`).
+final deviceHashProvider = FutureProvider<String>(
+  (ref) => ref.watch(offlineCacheProvider).getOrCreateDeviceHash(),
+);
+
 /// Central RPC client for `POST /api/mobile/rpc/{service}/{Method}`.
 final rpcClientProvider = Provider<SkilientRpcClient>((ref) {
   final config = ref.watch(apiConfigProvider);

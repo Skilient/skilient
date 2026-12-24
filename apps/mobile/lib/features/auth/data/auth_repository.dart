@@ -1,13 +1,37 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/models/auth_models.dart';
 import '../../../core/models/json_helpers.dart';
 import '../../../core/models/openings_models.dart';
 import '../../../core/models/profile_models.dart';
+import '../../../core/network/api_config.dart';
+import '../../../core/network/skilient_exception.dart';
 import '../../../core/network/skilient_rpc_client.dart';
 import '../../../core/providers.dart';
+import '../../../core/storage/offline_cache.dart';
 import 'auth_domain_helper.dart';
+import 'google_pkce.dart';
+
+/// Overridable external browser launcher for Google OAuth PKCE (tests can
+/// override without launching a real browser).
+typedef GoogleAuthLauncher = Future<bool> Function(Uri uri);
+
+final googleAuthLauncherProvider = Provider<GoogleAuthLauncher>(
+  (ref) => (uri) => launchUrl(uri, mode: LaunchMode.externalApplication),
+);
+
+@immutable
+class SignInGoogleResult {
+  const SignInGoogleResult({
+    required this.tokens,
+    required this.newAccount,
+  });
+
+  final SessionTokens tokens;
+  final bool newAccount;
+}
 
 @immutable
 class SignInPasswordResult {
@@ -195,9 +219,23 @@ class SkillsStepData {
 
 /// Typed RPC adapter for Auth, MFA, Agreement, Onboarding, and Account Deletion.
 class AuthRepository {
-  const AuthRepository(this._rpc);
+  const AuthRepository(
+    this._rpc, {
+    required this.cache,
+    required this.config,
+  });
 
   final SkilientRpcClient _rpc;
+  final OfflineCache cache;
+  final ApiConfig config;
+
+  static final RegExp _hex64Re = RegExp(r'^[0-9a-f]{64}$');
+
+  Future<String> _resolveDeviceHash(String provided) async {
+    final trimmed = provided.trim().toLowerCase();
+    if (_hex64Re.hasMatch(trimmed)) return trimmed;
+    return cache.getOrCreateDeviceHash();
+  }
 
   // ---- Sign-In ----
 
@@ -214,13 +252,14 @@ class AuthRepository {
     String deviceHash = '',
     String captchaToken = '',
   }) async {
+    final effectiveDeviceHash = await _resolveDeviceHash(deviceHash);
     final res = await _rpc.publicCall(
       'identity',
       'SignInPassword',
       {
         'email': normalizeEmail(email),
         'password': password,
-        'deviceHash': deviceHash,
+        'deviceHash': effectiveDeviceHash,
         'captchaToken': captchaToken,
       },
       true,
@@ -258,18 +297,118 @@ class AuthRepository {
     required String code,
     String deviceHash = '',
   }) async {
+    final effectiveDeviceHash = await _resolveDeviceHash(deviceHash);
     final res = await _rpc.publicCall(
       'identity',
       'SignInWithCode',
       {
         'email': normalizeEmail(email),
         'code': code.trim(),
-        'deviceHash': deviceHash,
+        'deviceHash': effectiveDeviceHash,
       },
       true,
     );
     final sessionMap = readMap(res, 'session') ?? res;
     return SessionTokens.fromRpcSession(sessionMap);
+  }
+
+  // ---- Google OAuth PKCE ----
+
+  /// Resolves the public Google OAuth Client ID from compile-time config or
+  /// `GET /api/mobile/health`.
+  Future<String?> resolveGoogleClientId() async {
+    final fromConfig = config.googleClientId?.trim();
+    if (fromConfig != null && fromConfig.isNotEmpty) {
+      return fromConfig;
+    }
+    try {
+      final health = await _rpc.checkHealth();
+      final fromHealth = health.googleClientId?.trim();
+      if (fromHealth != null && fromHealth.isNotEmpty) {
+        return fromHealth;
+      }
+    } catch (_) {
+      // Surface unavailable cleanly to caller.
+    }
+    return null;
+  }
+
+  /// Prepares PKCE verifier/state, persists them in `OfflineCache`, and opens
+  /// Google's authorize screen in the system browser.
+  Future<Uri> startGoogleOAuth({
+    required GoogleAuthLauncher launcher,
+    String emailHint = '',
+    int agreementVersion = 0,
+  }) async {
+    final clientId = await resolveGoogleClientId();
+    if (clientId == null || clientId.isEmpty) {
+      throw const SkilientRefusalException(
+        statusCode: 503,
+        code: 'unavailable',
+        reason: 'google_unavailable',
+        message:
+            'Google sign-in is not available right now. Sign in with your university email instead.',
+      );
+    }
+
+    final verifier = generatePkceVerifier();
+    final state = generateMobileGoogleState();
+    final baseUrl = config.apiBaseUrl.replaceAll(RegExp(r'/$'), '');
+    final redirectUri = '$baseUrl/auth/callback';
+    final hostedDomain = extractEmailDomain(emailHint);
+
+    final pending = PendingGoogleAuth(
+      state: state,
+      codeVerifier: verifier,
+      redirectUri: redirectUri,
+      agreementVersion: agreementVersion,
+      createdAtMs: DateTime.now().toUtc().millisecondsSinceEpoch,
+    );
+    await cache.savePendingGoogleAuth(pending.toJson());
+
+    final authorizeUri = buildGoogleAuthorizeUri(
+      clientId: clientId,
+      redirectUri: redirectUri,
+      state: state,
+      codeVerifier: verifier,
+      hostedDomain: hostedDomain,
+    );
+
+    final launched = await launcher(authorizeUri);
+    if (!launched) {
+      await cache.clearPendingGoogleAuth();
+      throw const SkilientNetworkException(
+        'Could not open a browser for Google sign-in. Try signing in with your email instead.',
+      );
+    }
+    return authorizeUri;
+  }
+
+  Future<SignInGoogleResult> signInWithGoogle({
+    required String code,
+    required String codeVerifier,
+    required String redirectUri,
+    int agreementVersion = 0,
+    String deviceHash = '',
+  }) async {
+    final effectiveDeviceHash = await _resolveDeviceHash(deviceHash);
+    final res = await _rpc.publicCall(
+      'identity',
+      'SignInWithGoogle',
+      {
+        'code': code.trim(),
+        'codeVerifier': codeVerifier,
+        'redirectUri': redirectUri,
+        'deviceHash': effectiveDeviceHash,
+        'agreementVersion': agreementVersion,
+      },
+      true,
+    );
+    final sessionMap = readMap(res, 'session') ?? res;
+    return SignInGoogleResult(
+      tokens: SessionTokens.fromRpcSession(sessionMap),
+      newAccount: readBool(res, 'newAccount', snake: 'new_account'),
+    );
   }
 
   // ---- Sign-Up & Domain Directory ----
@@ -656,5 +795,9 @@ class AuthRepository {
 }
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
-  return AuthRepository(ref.watch(rpcClientProvider));
+  return AuthRepository(
+    ref.watch(rpcClientProvider),
+    cache: ref.watch(offlineCacheProvider),
+    config: ref.watch(apiConfigProvider),
+  );
 });

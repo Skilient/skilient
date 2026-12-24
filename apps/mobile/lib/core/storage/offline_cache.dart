@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -6,8 +7,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/events_models.dart';
 import '../models/profile_models.dart';
 
+final _deviceHashRe = RegExp(r'^[0-9a-f]{64}$');
+
+String _generateRandomHex64() {
+  final rng = Random.secure();
+  final buf = StringBuffer();
+  for (var i = 0; i < 32; i++) {
+    buf.write(rng.nextInt(256).toRadixString(16).padLeft(2, '0'));
+  }
+  return buf.toString();
+}
+
 /// Persistent offline cache for QR tickets, per-thread chat drafts,
-/// cached Verified CV & Record snapshots, and theme preference.
+/// cached Verified CV & Record snapshots, device hash, pending OAuth PKCE state,
+/// and theme preference.
 abstract class OfflineCache {
   Future<List<EventTicket>> getTickets();
   Future<void> saveTickets(List<EventTicket> tickets);
@@ -27,6 +40,15 @@ abstract class OfflineCache {
   Future<ThemeMode?> getThemeMode();
   Future<void> saveThemeMode(ThemeMode mode);
 
+  /// Stable 64-char lowercase hex device identifier persisted per app install
+  /// (required by `identity/SignInPassword`, `SignInWithCode`, `SignInWithGoogle`).
+  Future<String> getOrCreateDeviceHash();
+
+  /// Crash-safe storage for pending Google OAuth PKCE `{codeVerifier, state, agreementVersion}`.
+  Future<Map<String, dynamic>?> getPendingGoogleAuth();
+  Future<void> savePendingGoogleAuth(Map<String, dynamic> payload);
+  Future<void> clearPendingGoogleAuth();
+
   Future<void> clearUserData();
 }
 
@@ -39,6 +61,8 @@ class SharedPreferencesOfflineCache implements OfflineCache {
   static const _cvKey = 'skl_cached_cv_v1';
   static const _recordKey = 'skl_cached_record_v1';
   static const _themeKey = 'skl_theme_mode_v1';
+  static const _deviceHashKey = 'skl_device_hash_v1';
+  static const _pendingGoogleAuthKey = 'skl_pending_google_auth_v1';
 
   final Future<SharedPreferences> _prefsFuture;
 
@@ -183,11 +207,48 @@ class SharedPreferencesOfflineCache implements OfflineCache {
   }
 
   @override
+  Future<String> getOrCreateDeviceHash() async {
+    final prefs = await _prefs;
+    final existing = prefs.getString(_deviceHashKey);
+    if (existing != null && _deviceHashRe.hasMatch(existing)) {
+      return existing;
+    }
+    final fresh = _generateRandomHex64();
+    await prefs.setString(_deviceHashKey, fresh);
+    return fresh;
+  }
+
+  @override
+  Future<Map<String, dynamic>?> getPendingGoogleAuth() async {
+    final prefs = await _prefs;
+    final raw = prefs.getString(_pendingGoogleAuthKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) return Map<String, dynamic>.from(decoded);
+    } catch (_) {}
+    return null;
+  }
+
+  @override
+  Future<void> savePendingGoogleAuth(Map<String, dynamic> payload) async {
+    final prefs = await _prefs;
+    await prefs.setString(_pendingGoogleAuthKey, jsonEncode(payload));
+  }
+
+  @override
+  Future<void> clearPendingGoogleAuth() async {
+    final prefs = await _prefs;
+    await prefs.remove(_pendingGoogleAuthKey);
+  }
+
+  @override
   Future<void> clearUserData() async {
     final prefs = await _prefs;
     await prefs.remove(_ticketsKey);
     await prefs.remove(_cvKey);
     await prefs.remove(_recordKey);
+    await prefs.remove(_pendingGoogleAuthKey);
     final keys = prefs.getKeys().where((k) => k.startsWith(_draftsPrefix)).toList();
     for (final key in keys) {
       await prefs.remove(key);
@@ -202,6 +263,8 @@ class MemoryOfflineCache implements OfflineCache {
   VerifiedCvSummary? _cv;
   List<RecordEntry> _recordEntries = [];
   ThemeMode? _themeMode;
+  String? _deviceHash;
+  Map<String, dynamic>? _pendingGoogleAuth;
 
   @override
   Future<List<EventTicket>> getTickets() async => List.unmodifiable(_tickets);
@@ -267,10 +330,36 @@ class MemoryOfflineCache implements OfflineCache {
   }
 
   @override
+  Future<String> getOrCreateDeviceHash() async {
+    final existing = _deviceHash;
+    if (existing != null && _deviceHashRe.hasMatch(existing)) {
+      return existing;
+    }
+    final fresh = _generateRandomHex64();
+    _deviceHash = fresh;
+    return fresh;
+  }
+
+  @override
+  Future<Map<String, dynamic>?> getPendingGoogleAuth() async =>
+      _pendingGoogleAuth == null ? null : Map<String, dynamic>.from(_pendingGoogleAuth!);
+
+  @override
+  Future<void> savePendingGoogleAuth(Map<String, dynamic> payload) async {
+    _pendingGoogleAuth = Map<String, dynamic>.from(payload);
+  }
+
+  @override
+  Future<void> clearPendingGoogleAuth() async {
+    _pendingGoogleAuth = null;
+  }
+
+  @override
   Future<void> clearUserData() async {
     _tickets.clear();
     _drafts.clear();
     _cv = null;
     _recordEntries = [];
+    _pendingGoogleAuth = null;
   }
 }

@@ -254,6 +254,7 @@ void main() {
             'mediaConfigured': true,
             'mediaUrl': 'https://media.skilient.com',
             'turnstileSiteKey': '0x4AAAAAAFFbJwq6Iyo1_JPY',
+            'googleClientId': '123456.apps.googleusercontent.com',
           }),
           200,
         );
@@ -271,6 +272,7 @@ void main() {
       expect(health.realtimeUrl, 'wss://realtime.skilient.com/realtime');
       expect(health.mediaConfigured, isTrue);
       expect(health.turnstileSiteKey, '0x4AAAAAAFFbJwq6Iyo1_JPY');
+      expect(health.googleClientId, '123456.apps.googleusercontent.com');
     });
   });
 }

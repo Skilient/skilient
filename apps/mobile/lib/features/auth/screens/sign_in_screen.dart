@@ -39,6 +39,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   final TextEditingController _codeController = TextEditingController();
 
   bool _submitting = false;
+  bool _googlePending = false;
   bool _resending = false;
   bool _codeSent = false;
   bool _verifyingUnconfirmedEmail = false;
@@ -108,6 +109,27 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         setState(() => _resendCooldown -= 1);
       }
     });
+  }
+
+  Future<void> _startGoogleSignIn() async {
+    setState(() {
+      _googlePending = true;
+      _bannerError = null;
+      _notice = null;
+    });
+    try {
+      await ref.read(authRepositoryProvider).startGoogleOAuth(
+            launcher: ref.read(googleAuthLauncherProvider),
+            emailHint: _emailController.text.trim(),
+          );
+      if (mounted) setState(() => _googlePending = false);
+    } catch (err) {
+      if (!mounted) return;
+      setState(() {
+        _googlePending = false;
+        _bannerError = readableAuthError(err);
+      });
+    }
   }
 
   Future<void> _submitPasswordSignIn() async {
@@ -375,6 +397,31 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            SkilientButton(
+              key: const Key('signin-google-btn'),
+              label: 'Continue with Google',
+              icon: SkilientIcons.globe,
+              variant: SkilientButtonVariant.secondary,
+              size: SkilientButtonSize.large,
+              expand: true,
+              loading: _googlePending,
+              onPressed: _submitting ? null : _startGoogleSignIn,
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                const Expanded(child: Divider()),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    'or with your email',
+                    style: context.sklText.bodySmall?.copyWith(color: c.muted),
+                  ),
+                ),
+                const Expanded(child: Divider()),
+              ],
+            ),
+            const SizedBox(height: 16),
             _buildModeTabs(context),
             const SizedBox(height: 18),
             if (_notice != null) ...[

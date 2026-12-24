@@ -897,24 +897,39 @@ export interface MobileHealthPayload {
   realtimeUrl: string | null;
   mediaConfigured: boolean;
   mediaUrl: string | null;
+  turnstileSiteKey: string | null;
 }
 
 /**
  * Builds the `GET /api/mobile/health` payload from environment configuration.
+ * Reads literal `process.env.NEXT_PUBLIC_*` when `env` is omitted so Next.js/Turbopack
+ * statically inlines Docker build-args into the standalone server bundle.
  */
-export function buildMobileHealth(env: Record<string, string | undefined> = process.env): MobileHealthPayload {
-  const rawRealtime = (env.NEXT_PUBLIC_REALTIME_URL ?? env.REALTIME_URL ?? "").trim();
+export function buildMobileHealth(env?: Record<string, string | undefined>): MobileHealthPayload {
+  const rawRealtime = (
+    env
+      ? (env.NEXT_PUBLIC_REALTIME_URL ?? env.REALTIME_URL ?? "")
+      : (process.env.NEXT_PUBLIC_REALTIME_URL ?? process.env.REALTIME_URL ?? "")
+  ).trim();
   let realtimeUrl: string | null = null;
   if (rawRealtime) {
     const base = rawRealtime.replace(/\/+$/, "").replace(/^http/i, "ws");
     realtimeUrl = base.endsWith("/realtime") ? base : `${base}/realtime`;
   }
-  const rawMedia = (env.NEXT_PUBLIC_MEDIA_URL ?? "").trim().replace(/\/+$/, "");
+  const rawMedia = (env ? (env.NEXT_PUBLIC_MEDIA_URL ?? "") : (process.env.NEXT_PUBLIC_MEDIA_URL ?? ""))
+    .trim()
+    .replace(/\/+$/, "");
+  const rawTurnstile = (
+    env
+      ? (env.TURNSTILE_SITE_KEY ?? env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "")
+      : (process.env.TURNSTILE_SITE_KEY ?? process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "")
+  ).trim();
   return {
     ok: true,
     apiVersion: MOBILE_API_VERSION,
     realtimeUrl,
     mediaConfigured: rawMedia.length > 0,
     mediaUrl: rawMedia.length > 0 ? rawMedia : null,
+    turnstileSiteKey: rawTurnstile.length > 0 ? rawTurnstile : null,
   };
 }

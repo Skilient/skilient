@@ -682,11 +682,12 @@ describe("mobile-gateway refusal & ConnectError mapping", () => {
 });
 
 describe("GET /api/mobile/health", () => {
-  it("normalizes HTTP realtime URL to ws/wss /realtime and reports mediaConfigured", () => {
+  it("normalizes HTTP realtime URL to ws/wss /realtime, reports mediaConfigured, and exposes turnstileSiteKey", () => {
     expect(
       buildMobileHealth({
         NEXT_PUBLIC_REALTIME_URL: "https://realtime.skilient.com/",
         NEXT_PUBLIC_MEDIA_URL: "https://media.skilient.com/",
+        NEXT_PUBLIC_TURNSTILE_SITE_KEY: "0x4AAAAAAFFbJwq6Iyo1_JPY",
       }),
     ).toEqual({
       ok: true,
@@ -694,11 +695,13 @@ describe("GET /api/mobile/health", () => {
       realtimeUrl: "wss://realtime.skilient.com/realtime",
       mediaConfigured: true,
       mediaUrl: "https://media.skilient.com",
+      turnstileSiteKey: "0x4AAAAAAFFbJwq6Iyo1_JPY",
     });
 
     expect(
       buildMobileHealth({
         REALTIME_URL: "http://10.0.2.2:18111/realtime",
+        TURNSTILE_SITE_KEY: "0x4TESTKEY",
       }),
     ).toEqual({
       ok: true,
@@ -706,6 +709,16 @@ describe("GET /api/mobile/health", () => {
       realtimeUrl: "ws://10.0.2.2:18111/realtime",
       mediaConfigured: false,
       mediaUrl: null,
+      turnstileSiteKey: "0x4TESTKEY",
+    });
+
+    expect(buildMobileHealth({})).toEqual({
+      ok: true,
+      apiVersion: 1,
+      realtimeUrl: null,
+      mediaConfigured: false,
+      mediaUrl: null,
+      turnstileSiteKey: null,
     });
   });
 
@@ -719,6 +732,80 @@ describe("GET /api/mobile/health", () => {
     expect(body.ok).toBe(true);
     expect(body.apiVersion).toBe(1);
     expect(typeof body.mediaConfigured).toBe("boolean");
+    expect("turnstileSiteKey" in body).toBe(true);
+  });
+});
+
+describe("GET /api/mobile/turnstile & /.well-known/assetlinks.json", () => {
+  const originalSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+  const originalTurnstileKey = process.env.TURNSTILE_SITE_KEY;
+  const originalAppLinks = process.env.ANDROID_APP_LINK_SHA256_FINGERPRINTS;
+
+  afterEach(() => {
+    if (originalSiteKey === undefined) delete process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+    else process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY = originalSiteKey;
+    if (originalTurnstileKey === undefined) delete process.env.TURNSTILE_SITE_KEY;
+    else process.env.TURNSTILE_SITE_KEY = originalTurnstileKey;
+    if (originalAppLinks === undefined) delete process.env.ANDROID_APP_LINK_SHA256_FINGERPRINTS;
+    else process.env.ANDROID_APP_LINK_SHA256_FINGERPRINTS = originalAppLinks;
+  });
+
+  it("renders Turnstile HTML host page with CSP nonce, theme, sanitized action, and JS channel bridge", async () => {
+    process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY = "0x4AAAAAAFFbJwq6Iyo1_JPY";
+    const { GET } = await import("@/app/api/mobile/turnstile/route");
+    const res = await GET(
+      new Request("http://localhost:3000/api/mobile/turnstile?theme=dark&action=email_code", {
+        headers: { "x-nonce": "abc123XYZ+==", "x-request-id": "ts_req_01" },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(res.headers.get("x-request-id")).toBe("ts_req_01");
+    const html = await res.text();
+    expect(html).toContain('nonce="abc123XYZ+=="');
+    expect(html).toContain("0x4AAAAAAFFbJwq6Iyo1_JPY");
+    expect(html).toContain('"email_code"');
+    expect(html).toContain("#09090D");
+    expect(html).toContain("SkilientTurnstile.postMessage");
+    expect(html).toContain("https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit");
+  });
+
+  it("sanitizes invalid theme/action/nonce query inputs on /api/mobile/turnstile", async () => {
+    process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY = "0x4TEST";
+    const { GET } = await import("@/app/api/mobile/turnstile/route");
+    const res = await GET(
+      new Request("http://localhost:3000/api/mobile/turnstile?theme=light&action=<script>alert(1)</script>", {
+        headers: { "x-nonce": '"><script>' },
+      }),
+    );
+    const html = await res.text();
+    expect(html).toContain("#F3F5FA");
+    expect(html).not.toContain("<script>alert(1)</script>");
+    expect(html).not.toContain('nonce=""><script>');
+    expect(html).toContain('"signin"');
+  });
+
+  it("serves valid Android Digital Asset Links JSON with default + env SHA-256 fingerprints", async () => {
+    const extraFp = "11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00";
+    process.env.ANDROID_APP_LINK_SHA256_FINGERPRINTS = `${extraFp.toLowerCase()}, invalid-fp`;
+    const { GET } = await import("@/app/.well-known/assetlinks.json/route");
+    const res = await GET();
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("application/json");
+    expect(isPublicPath("/.well-known/assetlinks.json")).toBe(true);
+    const body = (await res.json()) as {
+      relation: string[];
+      target: { namespace: string; package_name: string; sha256_cert_fingerprints: string[] };
+    }[];
+    expect(body).toHaveLength(1);
+    expect(body[0]?.relation).toEqual(["delegate_permission/common.handle_all_urls"]);
+    expect(body[0]?.target.namespace).toBe("android_app");
+    expect(body[0]?.target.package_name).toBe("com.skilient.skilient_mobile");
+    expect(body[0]?.target.sha256_cert_fingerprints).toEqual([
+      "E8:4E:D6:B2:FD:E4:36:FE:0A:6C:53:55:7F:44:14:57:B7:25:C1:3D:AE:F5:CB:F7:81:11:BE:2C:FE:DD:5D:54",
+      extraFp,
+    ]);
   });
 });
 

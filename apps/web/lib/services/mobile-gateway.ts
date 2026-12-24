@@ -17,7 +17,7 @@ import { TrustService } from "@skilient/contracts/trust/v1/trust_pb";
 import { WorkService } from "@skilient/contracts/work/v1/work_pb";
 import { logger } from "@/lib/log";
 import { newRequestId, REQUEST_ID_HEADER } from "@/lib/request-id";
-import { hashIp } from "@/lib/security/hash";
+import { hashIp, sha256Hex } from "@/lib/security/hash";
 import { clientIp, userAgent } from "@/lib/security/request-meta";
 import { NO_SESSION_MESSAGE, translate, UNAVAILABLE_MESSAGE } from "./refusals";
 import { bind, ServiceError, toServiceError } from "./transport";
@@ -696,17 +696,35 @@ const IDENTITY_USER_AGENT_METHODS = new Set([
   "LogSecurityEvent",
 ]);
 
+const IDENTITY_DEVICE_HASH_METHODS = new Set([
+  "SignInPassword",
+  "SignInWithCode",
+  "SignInWithGoogle",
+]);
+
+const DEVICE_HASH_RE = /^[0-9a-f]{64}$/;
+
 /**
- * Overwrites server-derived security metadata on identity requests so clients cannot spoof IP throttling.
+ * Overwrites server-derived security metadata on identity requests so clients cannot spoof IP throttling,
+ * and fills a deterministic 64-hex deviceHash fallback when older clients omit it.
  */
 function applyServerRequestMetadata(resolved: ResolvedMobileRpc, message: Message, headers: Headers): void {
   if (resolved.serviceName !== "identity") return;
   const record = message as unknown as Record<string, unknown>;
+  const resolvedIpHash = hashIp(clientIp(headers)) ?? "";
   if (IDENTITY_IP_HASH_METHODS.has(resolved.method.name)) {
-    record.ipHash = hashIp(clientIp(headers)) ?? "";
+    record.ipHash = resolvedIpHash;
   }
+  const resolvedUserAgent = userAgent(headers);
   if (IDENTITY_USER_AGENT_METHODS.has(resolved.method.name) && !record.userAgent) {
-    record.userAgent = userAgent(headers);
+    record.userAgent = resolvedUserAgent;
+  }
+  if (IDENTITY_DEVICE_HASH_METHODS.has(resolved.method.name)) {
+    const existing = typeof record.deviceHash === "string" ? record.deviceHash : "";
+    if (!DEVICE_HASH_RE.test(existing)) {
+      const ua = typeof record.userAgent === "string" ? record.userAgent : resolvedUserAgent;
+      record.deviceHash = sha256Hex(`skilient-mobile-device:${resolvedIpHash}:${ua}`);
+    }
   }
 }
 
@@ -898,6 +916,7 @@ export interface MobileHealthPayload {
   mediaConfigured: boolean;
   mediaUrl: string | null;
   turnstileSiteKey: string | null;
+  googleClientId: string | null;
 }
 
 /**
@@ -924,6 +943,11 @@ export function buildMobileHealth(env?: Record<string, string | undefined>): Mob
       ? (env.TURNSTILE_SITE_KEY ?? env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "")
       : (process.env.TURNSTILE_SITE_KEY ?? process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "")
   ).trim();
+  const rawGoogleClientId = (
+    env
+      ? (env.GOOGLE_CLIENT_ID ?? env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? "")
+      : (process.env.GOOGLE_CLIENT_ID ?? process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? "")
+  ).trim();
   return {
     ok: true,
     apiVersion: MOBILE_API_VERSION,
@@ -931,5 +955,6 @@ export function buildMobileHealth(env?: Record<string, string | undefined>): Mob
     mediaConfigured: rawMedia.length > 0,
     mediaUrl: rawMedia.length > 0 ? rawMedia : null,
     turnstileSiteKey: rawTurnstile.length > 0 ? rawTurnstile : null,
+    googleClientId: rawGoogleClientId.length > 0 ? rawGoogleClientId : null,
   };
 }

@@ -19,7 +19,7 @@ import { LeaderboardMeResponseSchema } from "@skilient/contracts/ranking/v1/rank
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isPublicPath } from "@/lib/auth/gate";
 import { setLogSink } from "@/lib/log";
-import { hashIp } from "@/lib/security/hash";
+import { hashIp, sha256Hex } from "@/lib/security/hash";
 import {
   buildMobileHealth,
   extractBearerToken,
@@ -336,7 +336,10 @@ describe("mobile-gateway auth & header forwarding", () => {
     expect(res.requestId).toBe("mob_req_12345");
     expect(invoker).toHaveBeenCalledOnce();
     const [, reqMsg, meta] = invoker.mock.calls[0]!;
-    expect(reqMsg).toMatchObject(create(SignInPasswordRequestSchema, { email: "student@lums.edu.pk", password: "secret" }));
+    expect(reqMsg).toMatchObject({
+      ...create(SignInPasswordRequestSchema, { email: "student@lums.edu.pk", password: "secret" }),
+      deviceHash: expect.stringMatching(/^[0-9a-f]{64}$/),
+    });
     expect(meta).toEqual({
       requestId: "mob_req_12345",
       userToken: null,
@@ -427,11 +430,29 @@ describe("mobile-gateway auth & header forwarding", () => {
       invoker: signInInvoker,
     });
     const [, signInMsg] = signInInvoker.mock.calls[0]!;
+    const expectedIpHash = hashIp("203.0.113.42") ?? "";
     expect(signInMsg).toMatchObject({
       email: "student@lums.edu.pk",
-      ipHash: hashIp("203.0.113.42"),
+      ipHash: expectedIpHash,
       userAgent: "SkilientMobile/1.0 (Android)",
+      deviceHash: sha256Hex(`skilient-mobile-device:${expectedIpHash}:SkilientMobile/1.0 (Android)`),
     });
+
+    // Preserves a valid client-supplied 64-hex deviceHash untouched
+    const validDeviceHash = "a".repeat(64);
+    await invokeMobileRpc({
+      service: "identity",
+      method: "SignInPassword",
+      rawBody: JSON.stringify({
+        email: "student@lums.edu.pk",
+        password: "secret",
+        deviceHash: validDeviceHash,
+      }),
+      headers: new Headers({ "x-forwarded-for": "203.0.113.42" }),
+      invoker: signInInvoker,
+    });
+    const [, secondSignInMsg] = signInInvoker.mock.calls[1]!;
+    expect(secondSignInMsg).toMatchObject({ deviceHash: validDeviceHash });
 
     const agreementInvoker = vi.fn<RpcInvoker>(async () => create(AcceptAgreementResponseSchema, {}));
     await invokeMobileRpc({
@@ -682,12 +703,13 @@ describe("mobile-gateway refusal & ConnectError mapping", () => {
 });
 
 describe("GET /api/mobile/health", () => {
-  it("normalizes HTTP realtime URL to ws/wss /realtime, reports mediaConfigured, and exposes turnstileSiteKey", () => {
+  it("normalizes HTTP realtime URL to ws/wss /realtime, reports mediaConfigured, turnstileSiteKey, and googleClientId", () => {
     expect(
       buildMobileHealth({
         NEXT_PUBLIC_REALTIME_URL: "https://realtime.skilient.com/",
         NEXT_PUBLIC_MEDIA_URL: "https://media.skilient.com/",
         NEXT_PUBLIC_TURNSTILE_SITE_KEY: "0x4AAAAAAFFbJwq6Iyo1_JPY",
+        GOOGLE_CLIENT_ID: "79517431048-test.apps.googleusercontent.com",
       }),
     ).toEqual({
       ok: true,
@@ -696,12 +718,14 @@ describe("GET /api/mobile/health", () => {
       mediaConfigured: true,
       mediaUrl: "https://media.skilient.com",
       turnstileSiteKey: "0x4AAAAAAFFbJwq6Iyo1_JPY",
+      googleClientId: "79517431048-test.apps.googleusercontent.com",
     });
 
     expect(
       buildMobileHealth({
         REALTIME_URL: "http://10.0.2.2:18111/realtime",
         TURNSTILE_SITE_KEY: "0x4TESTKEY",
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: "pub-google-id",
       }),
     ).toEqual({
       ok: true,
@@ -710,6 +734,7 @@ describe("GET /api/mobile/health", () => {
       mediaConfigured: false,
       mediaUrl: null,
       turnstileSiteKey: "0x4TESTKEY",
+      googleClientId: "pub-google-id",
     });
 
     expect(buildMobileHealth({})).toEqual({
@@ -719,6 +744,7 @@ describe("GET /api/mobile/health", () => {
       mediaConfigured: false,
       mediaUrl: null,
       turnstileSiteKey: null,
+      googleClientId: null,
     });
   });
 
@@ -733,6 +759,50 @@ describe("GET /api/mobile/health", () => {
     expect(body.apiVersion).toBe(1);
     expect(typeof body.mediaConfigured).toBe("boolean");
     expect("turnstileSiteKey" in body).toBe(true);
+    expect("googleClientId" in body).toBe(true);
+  });
+});
+
+describe("GET /auth/callback mobile Google OAuth bounce", () => {
+  it("bounces mob_* OAuth state with code to skilient://auth/google with CSP nonce and fallback link", async () => {
+    const { NextRequest } = await import("next/server");
+    const { GET } = await import("@/app/auth/callback/route");
+    const req = new NextRequest(
+      "https://skilient.com/auth/callback?state=mob_teststate1234567890&code=4%2F0AfJohX_code",
+      { headers: { "x-nonce": "nonceVal123+==", "x-request-id": "oauth_mob_1" } },
+    );
+    const res = await GET(req);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(res.headers.get("x-request-id")).toBe("oauth_mob_1");
+    const html = await res.text();
+    expect(html).toContain('nonce="nonceVal123+=="');
+    expect(html).toContain("skilient://auth/google?state=mob_teststate1234567890&amp;code=4%2F0AfJohX_code");
+    expect(html).toContain("Return to Skilient");
+  });
+
+  it("bounces mob_* OAuth error to skilient://auth/google with error param", async () => {
+    const { NextRequest } = await import("next/server");
+    const { GET } = await import("@/app/auth/callback/route");
+    const req = new NextRequest(
+      "https://skilient.com/auth/callback?state=mob_teststate1234567890&error=access_denied",
+    );
+    const res = await GET(req);
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain("skilient://auth/google?state=mob_teststate1234567890&amp;error=access_denied");
+  });
+
+  it("keeps non-mob web OAuth errors redirecting to /signin untouched", async () => {
+    const { NextRequest } = await import("next/server");
+    const { GET } = await import("@/app/auth/callback/route");
+    const req = new NextRequest("https://skilient.com/auth/callback?state=webstate1234567890&error=access_denied", {
+      headers: { host: "skilient.com", "x-forwarded-proto": "https" },
+    });
+    const res = await GET(req);
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe("https://skilient.com/signin?error=google");
   });
 });
 

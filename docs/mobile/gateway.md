@@ -26,13 +26,15 @@ A refusal is an ordinary Connect error whose metadata has:
 - `x-refusal-values`: the JSON array of values, unchanged;
 - `x-request-id`.
 
+The allowlist (`apps/web/lib/app-gateway/allowlist.ts`) gives each method one of three tags: `public` (no token needed: what the sign-up screens read, such as `ListUniversities` and the agreement), `preGate` (any signed-in student: the gate state, the agreement, onboarding, two-factor, account deletion, `MyAccount`) or `app` (a student whose stage is `ready`).
+
 The gateway's own refusals (`x-refusal-service: app`):
 
 | Reason | Code | When | Values |
 | --- | --- | --- | --- |
 | `token_invalid` | `unauthenticated` | No token, or one that is expired, forged or revoked. The app refreshes once and repeats the call. | none |
 | `gate` | `failed_precondition` | An `app` method while the account's stage isn't `ready`. | the stage (`appStage` in `apps/web/lib/app-gateway/gate.ts`) |
-| `use_website` | `permission_denied` | Any method but the signed-out ones, for an account that isn't a student. | none |
+| `use_website` | `permission_denied` | A `preGate` or `app` method, for an account that isn't a student. | none |
 | `not_available` | `unimplemented` | The method isn't in the allowlist. | none |
 
 A service's `user_token_invalid` is passed on as `unauthenticated` with the service's own reason: the app treats every `unauthenticated` the same way.
@@ -58,6 +60,7 @@ JSON in and out, at most 16 KB. The gateway adds the IP hash, the device hash (s
 - **Agreement:** the gateway asks identity for the current version and sends that when `accept_agreement` is true, as web does.
 - **Nonce:** the app makes a new random value for each attempt, gives Google its SHA-256 in lower-case hex, and sends the value itself in `nonce`.
 - **Refresh:** identity rotates the token; an old one is refused after ten seconds and ends the session. `401` with reason `session_ended` means sign in again; `503` means keep the tokens and try later.
+- **Integrity:** the token is bound to its request by a hash, the SHA-256 in lower-case hex of `<email, trimmed and lower-cased>:<action>`. The actions are `sign_up`, `sign_in`, `email_code` and `password_reset`, one for each of identity's methods that takes a captcha token.
 - Two-factor (`VerifyTotp`, `UseBackupCode`) goes through `rpc`: its reply carries the new session.
 
 An error has the status that fits (400, 401, 403, 409, 412, 429, 503) and the body:
@@ -85,3 +88,12 @@ No token. Cached for a minute.
 ## Realtime
 
 Not through the gateway: the app opens `wss://<realtime_url host>/realtime` and speaks the protocol at the top of `services/realtime/src/hub.ts`, with the access token in the `auth` frame.
+
+## The app's native channel
+
+`MethodChannel('com.skilient.app/platform')`: W-ci writes the Kotlin side, W-core the Dart side.
+
+| Method | Arguments | Result |
+| --- | --- | --- |
+| `googleIdToken` | `serverClientId`, `nonce` (already hashed) | the ID token, or null when the person closed the picker; error `unavailable` when the phone has no Google account or Play services |
+| `integrityToken` | `cloudProjectNumber` (string), `requestHash` | the token; error `unavailable` when Play Integrity can't answer |

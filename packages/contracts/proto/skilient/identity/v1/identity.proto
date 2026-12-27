@@ -104,6 +104,9 @@ service IdentityService {
   rpc SignInPassword(SignInPasswordRequest) returns (SignInPasswordResponse);
   // SignInWithGoogle completes Google sign-in for a university Google account.
   rpc SignInWithGoogle(SignInWithGoogleRequest) returns (SignInWithGoogleResponse);
+  // SignInWithGoogleIdToken completes Google sign-in in the Android app, which holds a Google ID token instead of an
+  // authorization code. Same account rules as SignInWithGoogle; refused as google_unavailable without a client id.
+  rpc SignInWithGoogleIdToken(SignInWithGoogleIdTokenRequest) returns (SignInWithGoogleIdTokenResponse);
   // Refresh rotates the refresh token; reuse within 10 s returns the same next session, reuse after ends the session family.
   rpc Refresh(RefreshRequest) returns (RefreshResponse);
   // SignOut ends this device's session (local), every other session (others) or every session (global).
@@ -497,6 +500,24 @@ message SignInWithGoogleRequest {
 }
 
 message SignInWithGoogleResponse {
+  Session session = 1;
+  bool new_account = 2;
+}
+
+message SignInWithGoogleIdTokenRequest {
+  // The ID token from Android Credential Manager; its audience is the web client id.
+  string id_token = 1;
+  // The app's one-time random value. Google is given its SHA-256 in lower-case hex, which the token must carry, so
+  // a token seen on its own can't be used.
+  string nonce = 2;
+  string device_hash = 3;
+  string ip_hash = 4;
+  string user_agent = 5;
+  // The agreement version ticked before choosing Google, if any.
+  uint32 agreement_version = 6;
+}
+
+message SignInWithGoogleIdTokenResponse {
   Session session = 1;
   bool new_account = 2;
 }

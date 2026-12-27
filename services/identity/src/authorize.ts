@@ -34,6 +34,7 @@ export const callers: CallerPolicy<typeof IdentityService> = {
   signInWithCode: WEB,
   signInPassword: WEB,
   signInWithGoogle: WEB,
+  signInWithGoogleIdToken: WEB,
   refresh: WEB,
   signOut: WEB,
   securityNotMe: WEB,

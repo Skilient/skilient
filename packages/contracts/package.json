@@ -8,8 +8,10 @@
     "./*": "./gen/skilient/*.ts"
   },
   "scripts": {
-    "gen": "buf generate && node scripts/index.mjs",
-    "check": "buf lint && buf format --diff --exit-code && pnpm gen && git diff --exit-code -- gen",
+    "gen": "pnpm gen:ts && pnpm gen:dart",
+    "gen:ts": "buf generate && node scripts/index.mjs",
+    "gen:dart": "node scripts/dart.mjs",
+    "check": "buf lint && buf format --diff --exit-code && pnpm gen:ts && git diff --exit-code -- gen && node scripts/dart.mjs --check",
     "breaking": "node scripts/breaking.mjs",
     "typecheck": "tsc --noEmit -p .",
     "lint": "eslint --max-warnings=0 .",

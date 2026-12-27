@@ -68,6 +68,10 @@
     "p95Ms": 400,
     "dbTrips": 8
   },
+  "skilient.identity.v1.IdentityService/SignInWithGoogleIdToken": {
+    "p95Ms": 400,
+    "dbTrips": 8
+  },
   "skilient.identity.v1.IdentityService/Refresh": {
     "p95Ms": 60,
     "dbTrips": 6
@@ -1433,6 +1437,14 @@
     "dbTrips": 5
   },
   "skilient.notify.v1.NotifyService/DeletePushSubscription": {
+    "p95Ms": 40,
+    "dbTrips": 4
+  },
+  "skilient.notify.v1.NotifyService/SaveAppDevice": {
+    "p95Ms": 40,
+    "dbTrips": 5
+  },
+  "skilient.notify.v1.NotifyService/DeleteAppDevice": {
     "p95Ms": 40,
     "dbTrips": 4
   },

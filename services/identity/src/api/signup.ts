@@ -370,6 +370,11 @@ export function signupApi(deps: ApiDeps): Partial<ServiceImpl<typeof IdentitySer
       return reply;
     },
 
+    // The Android app's Google sign-in (docs/mobile/plan.md §4). A stub until W-identity builds it.
+    async signInWithGoogleIdToken() {
+      throw refuse("unavailable", "not_implemented");
+    },
+
     async acceptAgreement(req, ctx) {
       const user = callOf(ctx).user;
       if (!user) throw refuse("not_signed_in", "not signed in");

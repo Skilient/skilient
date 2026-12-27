@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file skilient/notify/v1/notify.proto.
  */
 export const file_skilient_notify_v1_notify: GenFile = /*@__PURE__*/
-  fileDesc("Ch9za2lsaWVudC9ub3RpZnkvdjEvbm90aWZ5LnByb3RvEhJza2lsaWVudC5ub3RpZnkudjEi4QEKDE5vdGlmaWNhdGlvbhIKCgJpZBgBIAEoCRIMCgR0eXBlGAIgASgJEhAKCGNhdGVnb3J5GAMgASgJEhYKDmFjdG9yX3VzZXJuYW1lGAQgASgJEhIKCmFjdG9yX25hbWUYBSABKAkSGQoRYWN0b3JfYXZhdGFyX3BhdGgYBiABKAkSEwoLZW50aXR5X3R5cGUYByABKAkSEQoJZW50aXR5X2lkGAggASgJEhEKCWRhdGFfanNvbhgJIAEoCRIPCgdyZWFkX2F0GAogASgJEhIKCmNyZWF0ZWRfYXQYCyABKAkiNwoWTXlOb3RpZmljYXRpb25zUmVxdWVzdBIOCgZiZWZvcmUYASABKAkSDQoFbGltaXQYAiABKAUiUgoXTXlOb3RpZmljYXRpb25zUmVzcG9uc2USNwoNbm90aWZpY2F0aW9ucxgBIAMoCzIgLnNraWxpZW50Lm5vdGlmeS52MS5Ob3RpZmljYXRpb24iFAoSVW5yZWFkQ291bnRSZXF1ZXN0IiQKE1VucmVhZENvdW50UmVzcG9uc2USDQoFY291bnQYASABKAUiHQoPTWFya1JlYWRSZXF1ZXN0EgoKAmlkGAEgASgJIhIKEE1hcmtSZWFkUmVzcG9uc2UiFAoSTWFya0FsbFJlYWRSZXF1ZXN0IiQKE01hcmtBbGxSZWFkUmVzcG9uc2USDQoFY291bnQYASABKAUiFgoUVG91Y2hBY3Rpdml0eVJlcXVlc3QiFwoVVG91Y2hBY3Rpdml0eVJlc3BvbnNlIhMKEU15U2V0dGluZ3NSZXF1ZXN0IuYBChJNeVNldHRpbmdzUmVzcG9uc2USQwoKY2F0ZWdvcmllcxgBIAMoCzIvLnNraWxpZW50Lm5vdGlmeS52MS5NeVNldHRpbmdzUmVzcG9uc2UuQ2F0ZWdvcnkaigEKCENhdGVnb3J5EhAKCGNhdGVnb3J5GAEgASgJEg0KBWxhYmVsGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEjEKB2NoYW5uZWwYBCABKA4yIC5za2lsaWVudC5ub3RpZnkudjEuRW1haWxDaGFubmVsEhUKDWFsbG93X2luc3RhbnQYBSABKAgiVQoOU2V0UHJlZlJlcXVlc3QSEAoIY2F0ZWdvcnkYASABKAkSMQoHY2hhbm5lbBgCIAEoDjIgLnNraWxpZW50Lm5vdGlmeS52MS5FbWFpbENoYW5uZWwiEQoPU2V0UHJlZlJlc3BvbnNlIhYKFFB1c2hQdWJsaWNLZXlSZXF1ZXN0IisKFVB1c2hQdWJsaWNLZXlSZXNwb25zZRISCgpwdWJsaWNfa2V5GAEgASgJIhcKFU15UHVzaFNldHRpbmdzUmVxdWVzdCKtAQoWTXlQdXNoU2V0dGluZ3NSZXNwb25zZRIPCgdkZXZpY2VzGAEgASgFEkcKCmNhdGVnb3JpZXMYAiADKAsyMy5za2lsaWVudC5ub3RpZnkudjEuTXlQdXNoU2V0dGluZ3NSZXNwb25zZS5DYXRlZ29yeRo5CghDYXRlZ29yeRIQCghjYXRlZ29yeRgBIAEoCRINCgVsYWJlbBgCIAEoCRIMCgRwdXNoGAMgASgIIjIKElNldFB1c2hQcmVmUmVxdWVzdBIQCghjYXRlZ29yeRgBIAEoCRIKCgJvbhgCIAEoCCIVChNTZXRQdXNoUHJlZlJlc3BvbnNlImEKG1NhdmVQdXNoU3Vic2NyaXB0aW9uUmVxdWVzdBIQCghlbmRwb2ludBgBIAEoCRIOCgZwMjU2ZGgYAiABKAkSDAoEYXV0aBgDIAEoCRISCgp1c2VyX2FnZW50GAQgASgJIh4KHFNhdmVQdXNoU3Vic2NyaXB0aW9uUmVzcG9uc2UiMQodRGVsZXRlUHVzaFN1YnNjcmlwdGlvblJlcXVlc3QSEAoIZW5kcG9pbnQYASABKAkiIAoeRGVsZXRlUHVzaFN1YnNjcmlwdGlvblJlc3BvbnNlInQKFFF1ZXVlT3BzQWxlcnRSZXF1ZXN0EgsKA2tleRgBIAEoCRINCgVzdGF0ZRgCIAEoCRINCgV0aXRsZRgDIAEoCRIOCgZkZXRhaWwYBCABKAkSDQoFc2luY2UYBSABKAkSEgoKcmVjaXBpZW50cxgGIAMoCSIXChVRdWV1ZU9wc0FsZXJ0UmVzcG9uc2UisQEKGFNlbmRUcmFuc2FjdGlvbmFsUmVxdWVzdBIQCgh0ZW1wbGF0ZRgBIAEoCRIKCgJ0bxgCIAEoCRJICgZwYXJhbXMYAyADKAsyOC5za2lsaWVudC5ub3RpZnkudjEuU2VuZFRyYW5zYWN0aW9uYWxSZXF1ZXN0LlBhcmFtc0VudHJ5Gi0KC1BhcmFtc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiKwoZU2VuZFRyYW5zYWN0aW9uYWxSZXNwb25zZRIOCgZxdWV1ZWQYASABKAgiJQoRTGFzdEFjdGl2ZVJlcXVlc3QSEAoIdXNlcl9pZHMYASADKAkigwEKEkxhc3RBY3RpdmVSZXNwb25zZRI7CgV1c2VycxgBIAMoCzIsLnNraWxpZW50Lm5vdGlmeS52MS5MYXN0QWN0aXZlUmVzcG9uc2UuRW50cnkaMAoFRW50cnkSDwoHdXNlcl9pZBgBIAEoCRIWCg5sYXN0X2FjdGl2ZV9hdBgCIAEoCSp/CgxFbWFpbENoYW5uZWwSHQoZRU1BSUxfQ0hBTk5FTF9VTlNQRUNJRklFRBAAEh8KG0VNQUlMX0NIQU5ORUxfSU5TVEFOVF9FTUFJTBABEhgKFEVNQUlMX0NIQU5ORUxfRElHRVNUEAISFQoRRU1BSUxfQ0hBTk5FTF9PRkYQAzKiDAoNTm90aWZ5U2VydmljZRJvCg9NeU5vdGlmaWNhdGlvbnMSKi5za2lsaWVudC5ub3RpZnkudjEuTXlOb3RpZmljYXRpb25zUmVxdWVzdBorLnNraWxpZW50Lm5vdGlmeS52MS5NeU5vdGlmaWNhdGlvbnNSZXNwb25zZSIDkAIBEmMKC1VucmVhZENvdW50EiYuc2tpbGllbnQubm90aWZ5LnYxLlVucmVhZENvdW50UmVxdWVzdBonLnNraWxpZW50Lm5vdGlmeS52MS5VbnJlYWRDb3VudFJlc3BvbnNlIgOQAgESVQoITWFya1JlYWQSIy5za2lsaWVudC5ub3RpZnkudjEuTWFya1JlYWRSZXF1ZXN0GiQuc2tpbGllbnQubm90aWZ5LnYxLk1hcmtSZWFkUmVzcG9uc2USXgoLTWFya0FsbFJlYWQSJi5za2lsaWVudC5ub3RpZnkudjEuTWFya0FsbFJlYWRSZXF1ZXN0Gicuc2tpbGllbnQubm90aWZ5LnYxLk1hcmtBbGxSZWFkUmVzcG9uc2USZAoNVG91Y2hBY3Rpdml0eRIoLnNraWxpZW50Lm5vdGlmeS52MS5Ub3VjaEFjdGl2aXR5UmVxdWVzdBopLnNraWxpZW50Lm5vdGlmeS52MS5Ub3VjaEFjdGl2aXR5UmVzcG9uc2USYAoKTXlTZXR0aW5ncxIlLnNraWxpZW50Lm5vdGlmeS52MS5NeVNldHRpbmdzUmVxdWVzdBomLnNraWxpZW50Lm5vdGlmeS52MS5NeVNldHRpbmdzUmVzcG9uc2UiA5ACARJSCgdTZXRQcmVmEiIuc2tpbGllbnQubm90aWZ5LnYxLlNldFByZWZSZXF1ZXN0GiMuc2tpbGllbnQubm90aWZ5LnYxLlNldFByZWZSZXNwb25zZRJpCg1QdXNoUHVibGljS2V5Eiguc2tpbGllbnQubm90aWZ5LnYxLlB1c2hQdWJsaWNLZXlSZXF1ZXN0Gikuc2tpbGllbnQubm90aWZ5LnYxLlB1c2hQdWJsaWNLZXlSZXNwb25zZSIDkAIBEmwKDk15UHVzaFNldHRpbmdzEikuc2tpbGllbnQubm90aWZ5LnYxLk15UHVzaFNldHRpbmdzUmVxdWVzdBoqLnNraWxpZW50Lm5vdGlmeS52MS5NeVB1c2hTZXR0aW5nc1Jlc3BvbnNlIgOQAgESXgoLU2V0UHVzaFByZWYSJi5za2lsaWVudC5ub3RpZnkudjEuU2V0UHVzaFByZWZSZXF1ZXN0Gicuc2tpbGllbnQubm90aWZ5LnYxLlNldFB1c2hQcmVmUmVzcG9uc2USeQoUU2F2ZVB1c2hTdWJzY3JpcHRpb24SLy5za2lsaWVudC5ub3RpZnkudjEuU2F2ZVB1c2hTdWJzY3JpcHRpb25SZXF1ZXN0GjAuc2tpbGllbnQubm90aWZ5LnYxLlNhdmVQdXNoU3Vic2NyaXB0aW9uUmVzcG9uc2USfwoWRGVsZXRlUHVzaFN1YnNjcmlwdGlvbhIxLnNraWxpZW50Lm5vdGlmeS52MS5EZWxldGVQdXNoU3Vic2NyaXB0aW9uUmVxdWVzdBoyLnNraWxpZW50Lm5vdGlmeS52MS5EZWxldGVQdXNoU3Vic2NyaXB0aW9uUmVzcG9uc2USZAoNUXVldWVPcHNBbGVydBIoLnNraWxpZW50Lm5vdGlmeS52MS5RdWV1ZU9wc0FsZXJ0UmVxdWVzdBopLnNraWxpZW50Lm5vdGlmeS52MS5RdWV1ZU9wc0FsZXJ0UmVzcG9uc2UScAoRU2VuZFRyYW5zYWN0aW9uYWwSLC5za2lsaWVudC5ub3RpZnkudjEuU2VuZFRyYW5zYWN0aW9uYWxSZXF1ZXN0Gi0uc2tpbGllbnQubm90aWZ5LnYxLlNlbmRUcmFuc2FjdGlvbmFsUmVzcG9uc2USWwoKTGFzdEFjdGl2ZRIlLnNraWxpZW50Lm5vdGlmeS52MS5MYXN0QWN0aXZlUmVxdWVzdBomLnNraWxpZW50Lm5vdGlmeS52MS5MYXN0QWN0aXZlUmVzcG9uc2ViBnByb3RvMw");
+  fileDesc("Ch9za2lsaWVudC9ub3RpZnkvdjEvbm90aWZ5LnByb3RvEhJza2lsaWVudC5ub3RpZnkudjEi4QEKDE5vdGlmaWNhdGlvbhIKCgJpZBgBIAEoCRIMCgR0eXBlGAIgASgJEhAKCGNhdGVnb3J5GAMgASgJEhYKDmFjdG9yX3VzZXJuYW1lGAQgASgJEhIKCmFjdG9yX25hbWUYBSABKAkSGQoRYWN0b3JfYXZhdGFyX3BhdGgYBiABKAkSEwoLZW50aXR5X3R5cGUYByABKAkSEQoJZW50aXR5X2lkGAggASgJEhEKCWRhdGFfanNvbhgJIAEoCRIPCgdyZWFkX2F0GAogASgJEhIKCmNyZWF0ZWRfYXQYCyABKAkiNwoWTXlOb3RpZmljYXRpb25zUmVxdWVzdBIOCgZiZWZvcmUYASABKAkSDQoFbGltaXQYAiABKAUiUgoXTXlOb3RpZmljYXRpb25zUmVzcG9uc2USNwoNbm90aWZpY2F0aW9ucxgBIAMoCzIgLnNraWxpZW50Lm5vdGlmeS52MS5Ob3RpZmljYXRpb24iFAoSVW5yZWFkQ291bnRSZXF1ZXN0IiQKE1VucmVhZENvdW50UmVzcG9uc2USDQoFY291bnQYASABKAUiHQoPTWFya1JlYWRSZXF1ZXN0EgoKAmlkGAEgASgJIhIKEE1hcmtSZWFkUmVzcG9uc2UiFAoSTWFya0FsbFJlYWRSZXF1ZXN0IiQKE01hcmtBbGxSZWFkUmVzcG9uc2USDQoFY291bnQYASABKAUiFgoUVG91Y2hBY3Rpdml0eVJlcXVlc3QiFwoVVG91Y2hBY3Rpdml0eVJlc3BvbnNlIhMKEU15U2V0dGluZ3NSZXF1ZXN0IuYBChJNeVNldHRpbmdzUmVzcG9uc2USQwoKY2F0ZWdvcmllcxgBIAMoCzIvLnNraWxpZW50Lm5vdGlmeS52MS5NeVNldHRpbmdzUmVzcG9uc2UuQ2F0ZWdvcnkaigEKCENhdGVnb3J5EhAKCGNhdGVnb3J5GAEgASgJEg0KBWxhYmVsGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEjEKB2NoYW5uZWwYBCABKA4yIC5za2lsaWVudC5ub3RpZnkudjEuRW1haWxDaGFubmVsEhUKDWFsbG93X2luc3RhbnQYBSABKAgiVQoOU2V0UHJlZlJlcXVlc3QSEAoIY2F0ZWdvcnkYASABKAkSMQoHY2hhbm5lbBgCIAEoDjIgLnNraWxpZW50Lm5vdGlmeS52MS5FbWFpbENoYW5uZWwiEQoPU2V0UHJlZlJlc3BvbnNlIhYKFFB1c2hQdWJsaWNLZXlSZXF1ZXN0IisKFVB1c2hQdWJsaWNLZXlSZXNwb25zZRISCgpwdWJsaWNfa2V5GAEgASgJIhcKFU15UHVzaFNldHRpbmdzUmVxdWVzdCKtAQoWTXlQdXNoU2V0dGluZ3NSZXNwb25zZRIPCgdkZXZpY2VzGAEgASgFEkcKCmNhdGVnb3JpZXMYAiADKAsyMy5za2lsaWVudC5ub3RpZnkudjEuTXlQdXNoU2V0dGluZ3NSZXNwb25zZS5DYXRlZ29yeRo5CghDYXRlZ29yeRIQCghjYXRlZ29yeRgBIAEoCRINCgVsYWJlbBgCIAEoCRIMCgRwdXNoGAMgASgIIjIKElNldFB1c2hQcmVmUmVxdWVzdBIQCghjYXRlZ29yeRgBIAEoCRIKCgJvbhgCIAEoCCIVChNTZXRQdXNoUHJlZlJlc3BvbnNlImEKG1NhdmVQdXNoU3Vic2NyaXB0aW9uUmVxdWVzdBIQCghlbmRwb2ludBgBIAEoCRIOCgZwMjU2ZGgYAiABKAkSDAoEYXV0aBgDIAEoCRISCgp1c2VyX2FnZW50GAQgASgJIh4KHFNhdmVQdXNoU3Vic2NyaXB0aW9uUmVzcG9uc2UiMQodRGVsZXRlUHVzaFN1YnNjcmlwdGlvblJlcXVlc3QSEAoIZW5kcG9pbnQYASABKAkiIAoeRGVsZXRlUHVzaFN1YnNjcmlwdGlvblJlc3BvbnNlIm4KFFNhdmVBcHBEZXZpY2VSZXF1ZXN0EhAKCHBsYXRmb3JtGAEgASgJEhEKCWZjbV90b2tlbhgCIAEoCRIOCgZwMjU2ZGgYAyABKAkSDAoEYXV0aBgEIAEoCRITCgthcHBfdmVyc2lvbhgFIAEoCSIXChVTYXZlQXBwRGV2aWNlUmVzcG9uc2UiKwoWRGVsZXRlQXBwRGV2aWNlUmVxdWVzdBIRCglmY21fdG9rZW4YASABKAkiGQoXRGVsZXRlQXBwRGV2aWNlUmVzcG9uc2UidAoUUXVldWVPcHNBbGVydFJlcXVlc3QSCwoDa2V5GAEgASgJEg0KBXN0YXRlGAIgASgJEg0KBXRpdGxlGAMgASgJEg4KBmRldGFpbBgEIAEoCRINCgVzaW5jZRgFIAEoCRISCgpyZWNpcGllbnRzGAYgAygJIhcKFVF1ZXVlT3BzQWxlcnRSZXNwb25zZSKxAQoYU2VuZFRyYW5zYWN0aW9uYWxSZXF1ZXN0EhAKCHRlbXBsYXRlGAEgASgJEgoKAnRvGAIgASgJEkgKBnBhcmFtcxgDIAMoCzI4LnNraWxpZW50Lm5vdGlmeS52MS5TZW5kVHJhbnNhY3Rpb25hbFJlcXVlc3QuUGFyYW1zRW50cnkaLQoLUGFyYW1zRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASIrChlTZW5kVHJhbnNhY3Rpb25hbFJlc3BvbnNlEg4KBnF1ZXVlZBgBIAEoCCIlChFMYXN0QWN0aXZlUmVxdWVzdBIQCgh1c2VyX2lkcxgBIAMoCSKDAQoSTGFzdEFjdGl2ZVJlc3BvbnNlEjsKBXVzZXJzGAEgAygLMiwuc2tpbGllbnQubm90aWZ5LnYxLkxhc3RBY3RpdmVSZXNwb25zZS5FbnRyeRowCgVFbnRyeRIPCgd1c2VyX2lkGAEgASgJEhYKDmxhc3RfYWN0aXZlX2F0GAIgASgJKn8KDEVtYWlsQ2hhbm5lbBIdChlFTUFJTF9DSEFOTkVMX1VOU1BFQ0lGSUVEEAASHwobRU1BSUxfQ0hBTk5FTF9JTlNUQU5UX0VNQUlMEAESGAoURU1BSUxfQ0hBTk5FTF9ESUdFU1QQAhIVChFFTUFJTF9DSEFOTkVMX09GRhADMvQNCg1Ob3RpZnlTZXJ2aWNlEm8KD015Tm90aWZpY2F0aW9ucxIqLnNraWxpZW50Lm5vdGlmeS52MS5NeU5vdGlmaWNhdGlvbnNSZXF1ZXN0Gisuc2tpbGllbnQubm90aWZ5LnYxLk15Tm90aWZpY2F0aW9uc1Jlc3BvbnNlIgOQAgESYwoLVW5yZWFkQ291bnQSJi5za2lsaWVudC5ub3RpZnkudjEuVW5yZWFkQ291bnRSZXF1ZXN0Gicuc2tpbGllbnQubm90aWZ5LnYxLlVucmVhZENvdW50UmVzcG9uc2UiA5ACARJVCghNYXJrUmVhZBIjLnNraWxpZW50Lm5vdGlmeS52MS5NYXJrUmVhZFJlcXVlc3QaJC5za2lsaWVudC5ub3RpZnkudjEuTWFya1JlYWRSZXNwb25zZRJeCgtNYXJrQWxsUmVhZBImLnNraWxpZW50Lm5vdGlmeS52MS5NYXJrQWxsUmVhZFJlcXVlc3QaJy5za2lsaWVudC5ub3RpZnkudjEuTWFya0FsbFJlYWRSZXNwb25zZRJkCg1Ub3VjaEFjdGl2aXR5Eiguc2tpbGllbnQubm90aWZ5LnYxLlRvdWNoQWN0aXZpdHlSZXF1ZXN0Gikuc2tpbGllbnQubm90aWZ5LnYxLlRvdWNoQWN0aXZpdHlSZXNwb25zZRJgCgpNeVNldHRpbmdzEiUuc2tpbGllbnQubm90aWZ5LnYxLk15U2V0dGluZ3NSZXF1ZXN0GiYuc2tpbGllbnQubm90aWZ5LnYxLk15U2V0dGluZ3NSZXNwb25zZSIDkAIBElIKB1NldFByZWYSIi5za2lsaWVudC5ub3RpZnkudjEuU2V0UHJlZlJlcXVlc3QaIy5za2lsaWVudC5ub3RpZnkudjEuU2V0UHJlZlJlc3BvbnNlEmkKDVB1c2hQdWJsaWNLZXkSKC5za2lsaWVudC5ub3RpZnkudjEuUHVzaFB1YmxpY0tleVJlcXVlc3QaKS5za2lsaWVudC5ub3RpZnkudjEuUHVzaFB1YmxpY0tleVJlc3BvbnNlIgOQAgESbAoOTXlQdXNoU2V0dGluZ3MSKS5za2lsaWVudC5ub3RpZnkudjEuTXlQdXNoU2V0dGluZ3NSZXF1ZXN0Giouc2tpbGllbnQubm90aWZ5LnYxLk15UHVzaFNldHRpbmdzUmVzcG9uc2UiA5ACARJeCgtTZXRQdXNoUHJlZhImLnNraWxpZW50Lm5vdGlmeS52MS5TZXRQdXNoUHJlZlJlcXVlc3QaJy5za2lsaWVudC5ub3RpZnkudjEuU2V0UHVzaFByZWZSZXNwb25zZRJ5ChRTYXZlUHVzaFN1YnNjcmlwdGlvbhIvLnNraWxpZW50Lm5vdGlmeS52MS5TYXZlUHVzaFN1YnNjcmlwdGlvblJlcXVlc3QaMC5za2lsaWVudC5ub3RpZnkudjEuU2F2ZVB1c2hTdWJzY3JpcHRpb25SZXNwb25zZRJ/ChZEZWxldGVQdXNoU3Vic2NyaXB0aW9uEjEuc2tpbGllbnQubm90aWZ5LnYxLkRlbGV0ZVB1c2hTdWJzY3JpcHRpb25SZXF1ZXN0GjIuc2tpbGllbnQubm90aWZ5LnYxLkRlbGV0ZVB1c2hTdWJzY3JpcHRpb25SZXNwb25zZRJkCg1TYXZlQXBwRGV2aWNlEiguc2tpbGllbnQubm90aWZ5LnYxLlNhdmVBcHBEZXZpY2VSZXF1ZXN0Gikuc2tpbGllbnQubm90aWZ5LnYxLlNhdmVBcHBEZXZpY2VSZXNwb25zZRJqCg9EZWxldGVBcHBEZXZpY2USKi5za2lsaWVudC5ub3RpZnkudjEuRGVsZXRlQXBwRGV2aWNlUmVxdWVzdBorLnNraWxpZW50Lm5vdGlmeS52MS5EZWxldGVBcHBEZXZpY2VSZXNwb25zZRJkCg1RdWV1ZU9wc0FsZXJ0Eiguc2tpbGllbnQubm90aWZ5LnYxLlF1ZXVlT3BzQWxlcnRSZXF1ZXN0Gikuc2tpbGllbnQubm90aWZ5LnYxLlF1ZXVlT3BzQWxlcnRSZXNwb25zZRJwChFTZW5kVHJhbnNhY3Rpb25hbBIsLnNraWxpZW50Lm5vdGlmeS52MS5TZW5kVHJhbnNhY3Rpb25hbFJlcXVlc3QaLS5za2lsaWVudC5ub3RpZnkudjEuU2VuZFRyYW5zYWN0aW9uYWxSZXNwb25zZRJbCgpMYXN0QWN0aXZlEiUuc2tpbGllbnQubm90aWZ5LnYxLkxhc3RBY3RpdmVSZXF1ZXN0GiYuc2tpbGllbnQubm90aWZ5LnYxLkxhc3RBY3RpdmVSZXNwb25zZWIGcHJvdG8z");
 
 /**
  * @generated from message skilient.notify.v1.Notification
@@ -549,6 +549,92 @@ export const DeletePushSubscriptionResponseSchema: GenMessage<DeletePushSubscrip
   messageDesc(file_skilient_notify_v1_notify, 24);
 
 /**
+ * @generated from message skilient.notify.v1.SaveAppDeviceRequest
+ */
+export type SaveAppDeviceRequest = Message<"skilient.notify.v1.SaveAppDeviceRequest"> & {
+  /**
+   * android
+   *
+   * @generated from field: string platform = 1;
+   */
+  platform: string;
+
+  /**
+   * @generated from field: string fcm_token = 2;
+   */
+  fcmToken: string;
+
+  /**
+   * The device's public key (P-256, uncompressed) and authentication secret, base64url without padding, as in Web Push.
+   *
+   * @generated from field: string p256dh = 3;
+   */
+  p256dh: string;
+
+  /**
+   * @generated from field: string auth = 4;
+   */
+  auth: string;
+
+  /**
+   * @generated from field: string app_version = 5;
+   */
+  appVersion: string;
+};
+
+/**
+ * Describes the message skilient.notify.v1.SaveAppDeviceRequest.
+ * Use `create(SaveAppDeviceRequestSchema)` to create a new message.
+ */
+export const SaveAppDeviceRequestSchema: GenMessage<SaveAppDeviceRequest> = /*@__PURE__*/
+  messageDesc(file_skilient_notify_v1_notify, 25);
+
+/**
+ * @generated from message skilient.notify.v1.SaveAppDeviceResponse
+ */
+export type SaveAppDeviceResponse = Message<"skilient.notify.v1.SaveAppDeviceResponse"> & {
+};
+
+/**
+ * Describes the message skilient.notify.v1.SaveAppDeviceResponse.
+ * Use `create(SaveAppDeviceResponseSchema)` to create a new message.
+ */
+export const SaveAppDeviceResponseSchema: GenMessage<SaveAppDeviceResponse> = /*@__PURE__*/
+  messageDesc(file_skilient_notify_v1_notify, 26);
+
+/**
+ * @generated from message skilient.notify.v1.DeleteAppDeviceRequest
+ */
+export type DeleteAppDeviceRequest = Message<"skilient.notify.v1.DeleteAppDeviceRequest"> & {
+  /**
+   * Empty: every phone of the caller's.
+   *
+   * @generated from field: string fcm_token = 1;
+   */
+  fcmToken: string;
+};
+
+/**
+ * Describes the message skilient.notify.v1.DeleteAppDeviceRequest.
+ * Use `create(DeleteAppDeviceRequestSchema)` to create a new message.
+ */
+export const DeleteAppDeviceRequestSchema: GenMessage<DeleteAppDeviceRequest> = /*@__PURE__*/
+  messageDesc(file_skilient_notify_v1_notify, 27);
+
+/**
+ * @generated from message skilient.notify.v1.DeleteAppDeviceResponse
+ */
+export type DeleteAppDeviceResponse = Message<"skilient.notify.v1.DeleteAppDeviceResponse"> & {
+};
+
+/**
+ * Describes the message skilient.notify.v1.DeleteAppDeviceResponse.
+ * Use `create(DeleteAppDeviceResponseSchema)` to create a new message.
+ */
+export const DeleteAppDeviceResponseSchema: GenMessage<DeleteAppDeviceResponse> = /*@__PURE__*/
+  messageDesc(file_skilient_notify_v1_notify, 28);
+
+/**
  * @generated from message skilient.notify.v1.QueueOpsAlertRequest
  */
 export type QueueOpsAlertRequest = Message<"skilient.notify.v1.QueueOpsAlertRequest"> & {
@@ -592,7 +678,7 @@ export type QueueOpsAlertRequest = Message<"skilient.notify.v1.QueueOpsAlertRequ
  * Use `create(QueueOpsAlertRequestSchema)` to create a new message.
  */
 export const QueueOpsAlertRequestSchema: GenMessage<QueueOpsAlertRequest> = /*@__PURE__*/
-  messageDesc(file_skilient_notify_v1_notify, 25);
+  messageDesc(file_skilient_notify_v1_notify, 29);
 
 /**
  * @generated from message skilient.notify.v1.QueueOpsAlertResponse
@@ -605,7 +691,7 @@ export type QueueOpsAlertResponse = Message<"skilient.notify.v1.QueueOpsAlertRes
  * Use `create(QueueOpsAlertResponseSchema)` to create a new message.
  */
 export const QueueOpsAlertResponseSchema: GenMessage<QueueOpsAlertResponse> = /*@__PURE__*/
-  messageDesc(file_skilient_notify_v1_notify, 26);
+  messageDesc(file_skilient_notify_v1_notify, 30);
 
 /**
  * @generated from message skilient.notify.v1.SendTransactionalRequest
@@ -636,7 +722,7 @@ export type SendTransactionalRequest = Message<"skilient.notify.v1.SendTransacti
  * Use `create(SendTransactionalRequestSchema)` to create a new message.
  */
 export const SendTransactionalRequestSchema: GenMessage<SendTransactionalRequest> = /*@__PURE__*/
-  messageDesc(file_skilient_notify_v1_notify, 27);
+  messageDesc(file_skilient_notify_v1_notify, 31);
 
 /**
  * @generated from message skilient.notify.v1.SendTransactionalResponse
@@ -655,7 +741,7 @@ export type SendTransactionalResponse = Message<"skilient.notify.v1.SendTransact
  * Use `create(SendTransactionalResponseSchema)` to create a new message.
  */
 export const SendTransactionalResponseSchema: GenMessage<SendTransactionalResponse> = /*@__PURE__*/
-  messageDesc(file_skilient_notify_v1_notify, 28);
+  messageDesc(file_skilient_notify_v1_notify, 32);
 
 /**
  * @generated from message skilient.notify.v1.LastActiveRequest
@@ -674,7 +760,7 @@ export type LastActiveRequest = Message<"skilient.notify.v1.LastActiveRequest"> 
  * Use `create(LastActiveRequestSchema)` to create a new message.
  */
 export const LastActiveRequestSchema: GenMessage<LastActiveRequest> = /*@__PURE__*/
-  messageDesc(file_skilient_notify_v1_notify, 29);
+  messageDesc(file_skilient_notify_v1_notify, 33);
 
 /**
  * @generated from message skilient.notify.v1.LastActiveResponse
@@ -691,7 +777,7 @@ export type LastActiveResponse = Message<"skilient.notify.v1.LastActiveResponse"
  * Use `create(LastActiveResponseSchema)` to create a new message.
  */
 export const LastActiveResponseSchema: GenMessage<LastActiveResponse> = /*@__PURE__*/
-  messageDesc(file_skilient_notify_v1_notify, 30);
+  messageDesc(file_skilient_notify_v1_notify, 34);
 
 /**
  * @generated from message skilient.notify.v1.LastActiveResponse.Entry
@@ -713,7 +799,7 @@ export type LastActiveResponse_Entry = Message<"skilient.notify.v1.LastActiveRes
  * Use `create(LastActiveResponse_EntrySchema)` to create a new message.
  */
 export const LastActiveResponse_EntrySchema: GenMessage<LastActiveResponse_Entry> = /*@__PURE__*/
-  messageDesc(file_skilient_notify_v1_notify, 30, 0);
+  messageDesc(file_skilient_notify_v1_notify, 34, 0);
 
 /**
  * @generated from enum skilient.notify.v1.EmailChannel
@@ -876,6 +962,28 @@ export const NotifyService: GenService<{
     methodKind: "unary";
     input: typeof DeletePushSubscriptionRequestSchema;
     output: typeof DeletePushSubscriptionResponseSchema;
+  },
+  /**
+   * SaveAppDevice: the caller's phone for app pushes (Firebase Cloud Messaging); at most 10 devices; a shared device
+   * moves to whoever signed in last. The payload is encrypted to the device's key, so Google can't read it. The reply
+   * is not kept for retries (the token is personal data).
+   *
+   * @generated from rpc skilient.notify.v1.NotifyService.SaveAppDevice
+   */
+  saveAppDevice: {
+    methodKind: "unary";
+    input: typeof SaveAppDeviceRequestSchema;
+    output: typeof SaveAppDeviceResponseSchema;
+  },
+  /**
+   * DeleteAppDevice: one phone (fcm_token) or all of the caller's (empty fcm_token).
+   *
+   * @generated from rpc skilient.notify.v1.NotifyService.DeleteAppDevice
+   */
+  deleteAppDevice: {
+    methodKind: "unary";
+    input: typeof DeleteAppDeviceRequestSchema;
+    output: typeof DeleteAppDeviceResponseSchema;
   },
   /**
    * QueueOpsAlert: an operational alert to the given addresses (trust's watchdog, W10). Never held by the cap.

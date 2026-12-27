@@ -28,7 +28,7 @@ import {
   TouchActivityResponseSchema,
   UnreadCountResponseSchema,
 } from "@skilient/contracts/notify/v1/notify_pb";
-import { callOf, enqueue, from, withWrite, type Logger } from "@skilient/platform";
+import { callOf, enqueue, from, refuse, withWrite, type Logger } from "@skilient/platform";
 import type postgres from "postgres";
 import { z } from "zod";
 import type { Ports } from "../ports";
@@ -209,6 +209,13 @@ export function createApi(deps: ApiDeps): ServiceImpl<typeof NotifyService> {
       );
     },
     /** LastActive (market, W11): when each account was last active, for the talent index and university stats. One trip. */
+    // The Android app's phones (docs/mobile/plan.md §6). Stubs until W-notify builds them.
+    async saveAppDevice() {
+      throw refuse("unavailable", "not_implemented");
+    },
+    async deleteAppDevice() {
+      throw refuse("unavailable", "not_implemented");
+    },
     async lastActive(req) {
       const ids = parse(z.array(z.uuid()).max(500), req.userIds);
       const rows = await deps.sql<{ user_id: string; at: Date }[]>`select user_id::text, last_active_at as at from notify.activity where user_id = any(${ids}::uuid[])`;

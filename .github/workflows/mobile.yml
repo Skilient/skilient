@@ -1,0 +1,53 @@
+# The Android app (docs/mobile/plan.md §2). Skeleton: analyze, test and the generated-code checks. The signed preview
+# APK, its host guard, App Distribution and the pull request comment come with W-ci.
+name: Mobile
+
+on:
+  pull_request:
+    paths:
+      - "apps/mobile/**"
+      - "apps/web/lib/app-gateway/**"
+      - "apps/web/app/api/app/**"
+      - "apps/web/app/styles/tokens.css"
+      - "packages/contracts/**"
+      - "services/identity/**"
+      - "services/notify/**"
+      - ".github/workflows/mobile.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: "3.47.1"
+
+jobs:
+  check:
+    name: Analyze, test and generated code
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: pnpm install --frozen-lockfile --filter @skilient/contracts
+      - name: Dart contracts up to date
+        run: pnpm --filter @skilient/contracts exec node scripts/dart.mjs --check
+      - run: flutter pub get --enforce-lockfile
+        working-directory: apps/mobile
+      - run: flutter analyze
+        working-directory: apps/mobile
+      - run: flutter test
+        working-directory: apps/mobile

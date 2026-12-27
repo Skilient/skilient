@@ -1,0 +1,87 @@
+# The app gateway's contract
+
+What the Android app and `apps/web/app/api/app/**` agree on. W-gateway builds the server side and W-core the client side from this page, so a change here is made by the lead, for both. The reasons are in `docs/mobile/plan.md` §4 and §6.
+
+Every route is under `https://<web host>/api/app` and answers 404 with no body unless `APP_GATEWAY=on`. The gateway reads the `Authorization` header only, never a cookie, and sets none.
+
+## Headers
+
+| Header | From | Meaning |
+| --- | --- | --- |
+| `authorization: Bearer <access token>` | app | Missing on the sign-in routes and `config`. |
+| `x-request-id` | app, echoed by the gateway | A UUID the app makes per call. An invalid or missing one is replaced. It is in the gateway's log line and in the services'. |
+| `idempotency-key` | app, on every write | A UUID that stays the same when the same action is retried. Passed through to the service. |
+| `user-agent` | app | `Skilient Android <version> (<model>)`. Cut to 512 characters. Shown in the person's device list, never trusted. |
+| `x-app-build` | app | The build number, for the log line only. |
+| `CF-Access-Client-Id`, `CF-Access-Client-Secret` | app, preview flavor only | Cloudflare Access takes them; the gateway never sees a reason to read them. |
+
+## `POST /api/app/rpc/<package.Service>/<Method>`
+
+The Connect protocol, unary, binary protobuf (JSON is accepted too, for tests). Reads may use POST only.
+
+A refusal is an ordinary Connect error whose metadata has:
+
+- `x-refusal`: the service's reason code, unchanged;
+- `x-refusal-service`: the service's name (`people`), or `app` for the gateway's own;
+- `x-refusal-values`: the JSON array of values, unchanged;
+- `x-request-id`.
+
+The gateway's own refusals (`x-refusal-service: app`):
+
+| Reason | Code | When | Values |
+| --- | --- | --- | --- |
+| `token_invalid` | `unauthenticated` | No token, or one that is expired, forged or revoked. The app refreshes once and repeats the call. | none |
+| `gate` | `failed_precondition` | An `app` method while the account's stage isn't `ready`. | the stage (`appStage` in `apps/web/lib/app-gateway/gate.ts`) |
+| `use_website` | `permission_denied` | Any method but the signed-out ones, for an account that isn't a student. | none |
+| `not_available` | `unimplemented` | The method isn't in the allowlist. | none |
+
+A service's `user_token_invalid` is passed on as `unauthenticated` with the service's own reason: the app treats every `unauthenticated` the same way.
+
+## `POST /api/app/auth/*`
+
+JSON in and out, at most 16 KB. The gateway adds the IP hash, the device hash (sha256 of `install_id`) and the user agent. Field names are snake_case. `integrity_token` is empty, or `pi1:<token>` once Play Integrity is on; it is passed on as the captcha token.
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `password` | `email`, `password`, `install_id`, `integrity_token` | session |
+| `code/request` | `email`, `integrity_token`, `verify` (true resends the sign-up code) | `{}` |
+| `code/confirm` | `email`, `code`, `install_id` | session |
+| `signup` | `full_name`, `email`, `password`, `university_id` (or empty), `accept_agreement` (must be true), `integrity_token` | `{}` |
+| `verify-email` | `email`, `code` | session |
+| `google` | `id_token`, `nonce`, `accept_agreement`, `install_id` | session, plus `new_account` |
+| `reset/request` | `email`, `integrity_token` | `{}` |
+| `reset/confirm` | `token`, `new_password` | session |
+| `refresh` | `refresh_token` | session |
+| `signout` | none; needs the access token | `{}` |
+
+- **Session:** `{"session": {"access_token": "...", "refresh_token": "...", "expires_in_seconds": 600}}`.
+- **Agreement:** the gateway asks identity for the current version and sends that when `accept_agreement` is true, as web does.
+- **Nonce:** the app makes a new random value for each attempt, gives Google its SHA-256 in lower-case hex, and sends the value itself in `nonce`.
+- **Refresh:** identity rotates the token; an old one is refused after ten seconds and ends the session. `401` with reason `session_ended` means sign in again; `503` means keep the tokens and try later.
+- Two-factor (`VerifyTotp`, `UseBackupCode`) goes through `rpc`: its reply carries the new session.
+
+An error has the status that fits (400, 401, 403, 409, 412, 429, 503) and the body:
+
+```json
+{ "error": { "service": "identity", "reason": "invalid_credentials", "message": "That email and password don't match.", "values": [], "retry_after_seconds": 0 }, "request_id": "..." }
+```
+
+`message` is web's wording for the same case (`apps/web/lib/actions/auth.ts`), so the app shows it as it is and decides on `reason`. Reasons that need the app to do something: `email_not_confirmed` (go to the code screen; the gateway has already asked for a new code), `slow_down` (wait `retry_after_seconds`), `choose_university` (`values` is empty; the app lists them with `ListUniversities`), `already_registered`, `breached_password`, `captcha_required`, `account_banned`, `too_many_attempts`, `invalid_code`, `google_domain`, `google_unavailable`, `invalid_input` (`values` names the fields).
+
+Passwords, codes and tokens are never logged.
+
+## `POST /api/app/upload?kind=post|chat|avatar|cover&thread=<uuid>`
+
+The body is the image's bytes (JPEG, PNG or WebP, at most 5 MB; 8 MB for a cover) with its `content-type`. `thread` is required for `chat`. The access token must be a ready student's, or for `avatar` and `cover` one who is still onboarding. Answers `{"path": "...", "width": 1200, "height": 800}`; errors have the same shape as above with service `app` and reason `not_an_image`, `too_large` or `upload_failed`.
+
+## `GET /api/app/config`
+
+No token. Cached for a minute.
+
+```json
+{ "realtime_url": "https://pr-1-rt.skilient.com", "media_url": "https://...", "min_build": 0, "portals": { "recruiter": false, "university": false } }
+```
+
+## Realtime
+
+Not through the gateway: the app opens `wss://<realtime_url host>/realtime` and speaks the protocol at the top of `services/realtime/src/hub.ts`, with the access token in the `auth` frame.

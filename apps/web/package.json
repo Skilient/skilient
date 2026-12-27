@@ -23,7 +23,8 @@
     "size": "size-limit",
     "universities:sync": "node scripts/universities.mjs --write",
     "skills:sync": "node scripts/skills.mjs --write",
-    "refusals:sync": "tsx scripts/refusals.mts"
+    "refusals:sync": "tsx scripts/refusals.mts",
+    "gate:vectors": "tsx scripts/gate-vectors.mts"
   },
   "dependencies": {
     "@bufbuild/protobuf": "2.17.0",

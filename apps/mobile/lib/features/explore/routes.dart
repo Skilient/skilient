@@ -1,7 +1,9 @@
 import 'package:go_router/go_router.dart';
-import 'package:skilient/core/ui/coming_soon.dart';
+import 'package:skilient/features/explore/explore_screen.dart';
+import 'package:skilient/features/explore/leaderboard.dart';
 
-/// Search. Full screen.
+/// Search, and the leaderboard. Full screen.
 final exploreRoutes = <RouteBase>[
-  GoRoute(path: '/explore', builder: (context, state) => const ComingSoon('Explore')),
+  GoRoute(path: '/explore', builder: (context, state) => ExploreScreen(initialQuery: state.uri.queryParameters['q'] ?? '')),
+  GoRoute(path: '/leaderboard', builder: (context, state) => const LeaderboardScreen()),
 ];

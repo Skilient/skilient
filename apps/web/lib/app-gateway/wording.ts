@@ -85,6 +85,13 @@ export const slowDown = (seconds: number) =>
 export const confirmEmail = (email: string, sent: boolean) =>
   sent ? `Confirm your email first. We sent a new code to ${email}.` : "Confirm your email first. Use the code in your inbox or request a new one shortly.";
 
+/** The gateway's own refusals on its JSON routes. */
+export const GATE_WORDING = {
+  token_invalid: SESSION_ENDED,
+  use_website: "This kind of account works on skilient.com. Open it in your browser.",
+  gate: "Finish setting up your account first.",
+} as const;
+
 /** Uploads, for one image; web's composer and profile settings say the same (lib/images/store-images.ts, lib/actions/profile.ts). */
 export const UPLOAD_WORDING = {
   not_an_image: "That file isn't an image we can read. Use JPEG, PNG or WebP.",

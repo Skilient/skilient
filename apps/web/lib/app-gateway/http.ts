@@ -56,7 +56,7 @@ export function appRoute(name: string, handlers: Partial<Record<Method, AppHandl
     try {
       response = await handler(call);
     } catch (error) {
-      response = refusal(call, new AppRefusal(503, "app", "unavailable", UNAVAILABLE), error instanceof Error ? error.name : "unknown");
+      response = refusal(call, error instanceof AppRefusal ? error : unavailable(error instanceof Error ? error.name : "unknown"));
     }
     response.headers.set(REQUEST_ID_HEADER, call.requestId);
     if (!response.headers.has("cache-control")) response.headers.set("cache-control", "no-store");
@@ -67,24 +67,33 @@ export function appRoute(name: string, handlers: Partial<Record<Method, AppHandl
   return Object.fromEntries(METHODS.map((m) => [m, guard(m)])) as ReturnType<typeof appRoute>;
 }
 
-/** An error a JSON route answers with. `message` is web's wording; the app decides on `reason`. */
+/** What a JSON route throws to refuse. `message` is web's wording; the app decides on `reason`. */
 export class AppRefusal extends Error {
   constructor(
     readonly status: number,
     readonly service: string,
     readonly reason: string,
     message: string,
-    readonly extra: { values?: readonly (string | number)[]; retryAfterSeconds?: number } = {},
+    readonly extra: {
+      values?: readonly (string | number)[];
+      retryAfterSeconds?: number;
+      /** For the log line, when the reason alone wouldn't say what happened. */
+      logAs?: string;
+    } = {},
   ) {
     super(message);
     this.name = "AppRefusal";
   }
 }
 
-/** The answer for a refusal, noted for the log line: `code` when the reason alone wouldn't say enough. */
-export function refusal(call: AppCall, r: AppRefusal, code = r.reason): Response {
+/** Our side is down or broken: the app keeps what it has and offers to try again. */
+export function unavailable(logAs: string): AppRefusal {
+  return new AppRefusal(503, "app", "unavailable", UNAVAILABLE, { logAs });
+}
+
+function refusal(call: AppCall, r: AppRefusal): Response {
   call.outcome = r.status === 503 ? "error" : "refused";
-  call.fields.error_code = code;
+  call.fields.error_code = r.extra.logAs ?? r.reason;
   return Response.json(
     {
       error: { service: r.service, reason: r.reason, message: r.message, values: r.extra.values ?? [], retry_after_seconds: r.extra.retryAfterSeconds ?? 0 },

@@ -8,6 +8,7 @@ import 'package:skilient/core/ui/image_source.dart';
 import 'package:skilient/core/ui/ui.dart';
 import 'package:skilient/features/post/post_screen.dart';
 import 'package:skilient/features/post/posts.dart';
+import 'package:skilient/gen/skilient/content/v1/content.pb.dart' show Media;
 import 'package:skilient/providers.dart';
 
 const _ground = Color(0xff0b0a09);
@@ -36,7 +37,8 @@ class _PhotoScreenState extends ConsumerState<PhotoScreen> with SingleTickerProv
   late int _index = widget.start - 1;
 
   /// Settles a photo that was let go before it was dragged far enough.
-  late final AnimationController _back = AnimationController(vsync: this, duration: SkDurations.base)..addListener(() => setState(() => _drag = _from * (1 - Curves.easeOut.transform(_back.value))));
+  late final AnimationController _back = AnimationController(vsync: this, duration: SkDurations.base)
+    ..addListener(() => setState(() => _drag = _from * (1 - Curves.easeOut.transform(_back.value))));
   double _drag = 0, _from = 0;
   int _fingers = 0;
   bool _zoomed = false;
@@ -82,7 +84,7 @@ class _PhotoScreenState extends ConsumerState<PhotoScreen> with SingleTickerProv
   Widget build(BuildContext context) {
     final post = ref.watch(postsProvider.select((posts) => posts[widget.postId]));
     final load = post == null ? ref.watch(postLoadProvider(widget.postId)) : null;
-    final photos = post?.card.media ?? const [];
+    final photos = post?.card.media ?? const <Media>[];
     final Widget body;
     if (post == null || photos.isEmpty) {
       body = Center(

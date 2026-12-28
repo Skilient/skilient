@@ -9,6 +9,7 @@ import 'package:skilient/features/events/events_data.dart';
 import 'package:skilient/features/events/feedback_form.dart';
 import 'package:skilient/features/events/register_sheet.dart';
 import 'package:skilient/features/me/shared/parts.dart';
+import 'package:skilient/features/tickets/saved_tickets.dart';
 import 'package:skilient/providers.dart';
 import 'package:skilient/shared/linked_text.dart';
 import 'package:skilient/shared/report_sheet.dart';
@@ -216,6 +217,9 @@ class _Bar extends ConsumerWidget {
   Future<void> _register(BuildContext context, WidgetRef ref) async {
     final registered = await showRegisterSheet(context, event);
     if (!registered || !context.mounted) return;
+    // A copy from an earlier registration, since cancelled, would show first.
+    await ref.read(savedTicketsProvider).drop(event.id);
+    if (!context.mounted) return;
     eventsChanged(ref);
     await context.push('/events/${event.id}/ticket');
   }

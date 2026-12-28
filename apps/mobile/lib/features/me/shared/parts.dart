@@ -310,7 +310,11 @@ class SavedPills<T extends Object> extends StatelessWidget {
             label: '$name: $label',
             excludeSemantics: true,
             onTap: () => choose(value),
-            child: SkChoice(label: label, selected: value == chosen, onChanged: (_) => choose(value)),
+            // A short word makes a pill narrower than a finger.
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 48),
+              child: SkChoice(label: label, selected: value == chosen, onChanged: (_) => choose(value)),
+            ),
           ),
       ],
     ),

@@ -54,10 +54,10 @@ String deviceLabel(String userAgent) {
   return system == null ? browser : '$browser on $system';
 }
 
-/// Changing the password and passing two-factor both answer with a new session, which takes this phone's place.
-Future<void> keepSession(WidgetRef ref, Session session) => ref
-    .read(sessionStoreProvider)
-    .save(phone.Session(accessToken: session.accessToken, refreshToken: session.refreshToken, expiresAt: DateTime.now().add(Duration(seconds: session.expiresInSeconds))));
+/// Changing the password and passing two-factor both answer with a new session, which takes this phone's place. The
+/// store is read before the call: the old session may be over, so this has to happen even if the page is gone by then.
+Future<void> keepSession(phone.SessionStore store, Session session) =>
+    store.save(phone.Session(accessToken: session.accessToken, refreshToken: session.refreshToken, expiresAt: DateTime.now().add(Duration(seconds: session.expiresInSeconds))));
 
 /// A refusal in web's words for that page; anything else as it is.
 Never refuseAs(Object error, String Function(String reason) words) {

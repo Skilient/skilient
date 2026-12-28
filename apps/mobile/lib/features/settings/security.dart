@@ -92,9 +92,10 @@ class _ChangePasswordState extends ConsumerState<_ChangePassword> with Submits {
     });
     if ((_currentWrong ?? _nextWrong ?? _againWrong) != null) return;
     final identity = ref.read(apiClientProvider).identity;
+    final store = ref.read(sessionStoreProvider);
     final changed = await submit(() async {
       final reply = await identity.changePassword(ChangePasswordRequest(currentPassword: _current.text, newPassword: _next.text), headers: UserAction().headers);
-      await keepSession(ref, reply.session);
+      await keepSession(store, reply.session);
     });
     if (!mounted) return;
     if (!changed) return setState(_place);

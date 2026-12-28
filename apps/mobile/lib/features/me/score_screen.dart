@@ -220,6 +220,7 @@ class _Part extends StatelessWidget {
           const SizedBox(height: 8),
           Text('${part.hint}${delta == null || delta.round() == 0 ? '' : ' This week: ${signed(delta)}.'}', style: text.bodySm),
           if (part.lines.isEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(part.empty, style: text.bodySm.copyWith(color: t.textPrimary))),
+          const SizedBox(height: 10),
           for (final line in part.lines) _Evidence(line),
         ],
       ),

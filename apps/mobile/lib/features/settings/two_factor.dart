@@ -75,12 +75,15 @@ class _TwoFactorSectionState extends ConsumerState<TwoFactorSection> with Submit
   /// [first] is whether this turns two-factor on: only then are backup codes made.
   Future<void> _confirm({required bool first}) async {
     if (_code.text.length != 6) return;
+    // All read now: what follows the code is done even if the person has left the page.
     final auth = ref.read(authRepositoryProvider);
+    final store = ref.read(sessionStoreProvider);
+    final identity = _identity;
     List<String>? codes;
     final confirmed = await submit(() async {
       try {
-        final reply = await _identity.verifyTotp(VerifyTotpRequest(factorId: _enrolling!.factorId, code: _code.text), headers: UserAction().headers);
-        await keepSession(ref, reply.session);
+        final reply = await identity.verifyTotp(VerifyTotpRequest(factorId: _enrolling!.factorId, code: _code.text), headers: UserAction().headers);
+        await keepSession(store, reply.session);
       } catch (error) {
         refuseAs(
           error,
@@ -91,8 +94,8 @@ class _TwoFactorSectionState extends ConsumerState<TwoFactorSection> with Submit
         );
       }
       // It is on from here: nothing below may say otherwise.
-      await settled(_identity.logSecurityEvent(LogSecurityEventRequest(kind: 'mfa_enrolled'), headers: UserAction().headers));
-      if (first) codes = await _makeCodes().then<List<String>?>((codes) => codes, onError: (Object _) => null);
+      await settled(identity.logSecurityEvent(LogSecurityEventRequest(kind: 'mfa_enrolled'), headers: UserAction().headers));
+      if (first) codes = await _makeCodes(identity).then<List<String>?>((codes) => codes, onError: (Object _) => null);
       await settled(auth.refreshGate());
     });
     if (!confirmed || !mounted) return;
@@ -106,12 +109,13 @@ class _TwoFactorSectionState extends ConsumerState<TwoFactorSection> with Submit
     if (first && codes == null) showSkToast(context, "Two-factor is on, but backup codes couldn't be made. Make them below.");
   }
 
-  Future<List<String>> _makeCodes() async => (await _identity.createBackupCodes(CreateBackupCodesRequest(), headers: UserAction().headers)).codes;
+  static Future<List<String>> _makeCodes(IdentityServiceClient identity) async => (await identity.createBackupCodes(CreateBackupCodesRequest(), headers: UserAction().headers)).codes;
 
   Future<void> _newCodes(UserAction _) async {
     try {
-      final codes = await _makeCodes();
-      if (mounted) setState(() => _codes = codes);
+      final codes = await _makeCodes(_identity);
+      if (!mounted) return;
+      setState(() => _codes = codes);
       ref.invalidate(twoFactorProvider);
     } catch (error) {
       refuseAs(
@@ -135,6 +139,7 @@ class _TwoFactorSectionState extends ConsumerState<TwoFactorSection> with Submit
       );
     }
     await settled(auth.refreshGate());
+    if (!mounted) return;
     ref
       ..invalidate(twoFactorProvider)
       ..invalidate(securityEventsProvider);

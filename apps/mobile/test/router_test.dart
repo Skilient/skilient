@@ -24,6 +24,16 @@ void main() {
     }
   });
 
+  test('where someone was going survives two-factor and the agreement', () {
+    const mfa = AppStage(StageKind.twoFactor), agreement = AppStage(StageKind.agreement);
+    expect(go(mfa, '/signin?next=%2Fchat%2F1'), '/signin/mfa?next=%2Fchat%2F1');
+    expect(go(mfa, '/signin/mfa?next=%2Fchat%2F1'), isNull);
+    expect(go(agreement, '/signin/mfa?next=%2Fchat%2F1'), '/agreement?next=%2Fchat%2F1');
+    expect(go(AppStage.ready, '/agreement?next=%2Fchat%2F1'), '/chat/1');
+    expect(go(mfa, '/post/1'), '/signin/mfa?next=%2Fpost%2F1');
+    expect(go(mfa, '/signin?next=%2F%2Fevil.test'), '/signin/mfa');
+  });
+
   test('onboarding goes back but not ahead', () {
     const stage = AppStage(StageKind.onboarding, onboardingStep: 'github');
     expect(go(stage, '/feed'), '/onboarding/github');

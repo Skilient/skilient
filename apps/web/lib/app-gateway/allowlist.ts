@@ -90,7 +90,8 @@ export const ALLOWLIST: readonly AllowedService[] = [
     listFriendRequests: "app",
     pendingFriendRequestCount: "app",
     friendshipState: "app",
-    sendFriendRequest: "app",
+    // The last onboarding step offers classmates to add, as web's does.
+    sendFriendRequest: "preGate",
     respondFriendRequest: "app",
     cancelFriendRequest: "app",
     unfriend: "app",

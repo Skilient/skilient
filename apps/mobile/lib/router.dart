@@ -61,25 +61,33 @@ final routerProvider = Provider<GoRouter>((ref) {
 
 const _signedOutPages = ['/welcome', '/signin', '/signup', '/forgot-password', '/reset-password'];
 
+/// The pages someone only sees on the way in: never a place to come back to.
+const _between = [..._signedOutPages, '/onboarding', '/agreement', '/account-deleting', '/use-website'];
+
+String? _safeNext(String? next) => next != null && next.startsWith('/') && !next.startsWith('//') ? next : null;
+
 bool _under(String path, String prefix) => path == prefix || path.startsWith('$prefix/');
 
 /// Where [uri] sends someone at [stage], or null to stay (web's `decideRoute` for the app's screens). The place they
 /// were going is kept in `next` through sign-in.
 String? redirectFor(AppStage stage, Uri uri) {
   final path = uri.path;
-  String? hold(String page) => path == page ? null : page;
+  // Kept through sign-in, two-factor and the agreement; web forgets it at onboarding, and so does this.
+  final next = _safeNext(uri.queryParameters['next']) ?? (path == '/' || path == '/feed' || _between.any((p) => _under(path, p)) ? null : '$uri');
+  String keep(String page) => next == null ? page : Uri(path: page, queryParameters: {'next': next}).toString();
+  String? hold(String page) => path == page ? null : keep(page);
   switch (stage.kind) {
     case StageKind.signedOut || StageKind.emailNotAllowed || StageKind.portalClosed:
       if (path != '/signin/mfa' && _signedOutPages.any((p) => _under(path, p))) return null;
-      return path == '/feed' || path == '/' ? '/welcome' : Uri(path: '/welcome', queryParameters: {'next': '$uri'}).toString();
+      return keep('/welcome');
     case StageKind.twoFactor:
       return hold('/signin/mfa');
     case StageKind.agreement:
       return hold('/agreement');
     case StageKind.deleting:
-      return hold('/account-deleting');
+      return path == '/account-deleting' ? null : '/account-deleting';
     case StageKind.useWebsite:
-      return hold('/use-website');
+      return path == '/use-website' ? null : '/use-website';
     case StageKind.onboarding:
       final current = '/onboarding/${stage.onboardingStep}';
       if (!_under(path, '/onboarding')) return current;
@@ -88,9 +96,6 @@ String? redirectFor(AppStage stage, Uri uri) {
       return step >= 0 && step <= onboardingSteps.indexOf(stage.onboardingStep ?? '') ? null : current;
     case StageKind.ready:
       if (path == '/onboarding/done') return null;
-      final gone = [..._signedOutPages, '/onboarding', '/agreement', '/account-deleting', '/use-website'].any((p) => _under(path, p));
-      if (!gone && path != '/') return null;
-      final next = uri.queryParameters['next'];
-      return next != null && next.startsWith('/') && !next.startsWith('//') ? next : '/feed';
+      return path == '/' || _between.any((p) => _under(path, p)) ? next ?? '/feed' : null;
   }
 }

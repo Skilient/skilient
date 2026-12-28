@@ -2768,3 +2768,7 @@ One PR: the chat crash, Openings cards, the sidebar's second tier, Your progress
 - **2026-12-28: the app compiles against Android SDK 37 with AGP 9.1.1**, above Flutter 3.47's own 36, because `flutter_local_notifications` 23.2 asks for it. The target stays Flutter's.
 - **2026-12-28: in the app, a password alone never reaches past the two-factor step.** The gateway lets an account that owes its code call four methods only, so account deletion and the agreement wait for it. Web's pages do the same by redirecting.
 - **2026-12-28: the gateway doesn't pass on the app's deadline or a dropped connection.** They would count as a service's failures in the circuit breaker that web's process shares with every page.
+- **2026-12-28: the app registers with Firebase's token (`getToken`), which the plugin marks deprecated.** Its replacement gives an installation id, which would change `SaveAppDevice` and notify's sender; worth doing before the token API goes away.
+- **2026-12-28: turning pushes off or signing out deletes the phone's push key before anything else**, so pushes become unreadable at once, even without a connection.
+- **2026-12-28: "Continue with Google" works without ticking the agreement.** An existing account needs no tick, and a new one accepts on the agreement page, which nobody can pass without accepting.
+- **2026-12-28: a notification or link that arrives before someone is signed in waits, and opens once they are in**; where they were going also survives two-factor and the agreement, as on the web.

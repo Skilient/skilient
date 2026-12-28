@@ -58,7 +58,7 @@ void main() {
   testWidgets('slow_down counts down, and a code still works', (tester) async {
     final app = TestApp();
     await app.start(tester, at: '/signin');
-    app.auth.failures['signInWithPassword'] = refusal('slow_down', 'Too many wrong passwords. Wait 3 seconds and try again, or sign in with an emailed code.');
+    app.auth.failures['signInWithPassword'] = refusal('slow_down', 'Too many wrong passwords. Wait 3 seconds and try again, or sign in with an emailed code.', retryAfter: const Duration(seconds: 3));
     await signIn(tester);
     expect(find.text('Try again in 3s'), findsOneWidget);
     expect(tester.widget<SkButton>(find.widgetWithText(SkButton, 'Try again in 3s')).onPressed, isNull);

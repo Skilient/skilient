@@ -94,6 +94,5 @@ class SessionEndedNotice extends Notifier<String?> {
   }
 }
 
-/// How many seconds a `slow_down` asks for. Read from web's sentence ("Wait 12 seconds") until `ApiFailure` carries
-/// the gateway's `retry_after_seconds`.
-int waitSeconds(ApiFailure failure) => int.tryParse(RegExp(r'(\d+) second').firstMatch(failure.message)?.group(1) ?? '') ?? 10;
+/// How many seconds a `slow_down` asks for.
+int waitSeconds(ApiFailure failure) => failure.retryAfter > Duration.zero ? failure.retryAfter.inSeconds : 10;

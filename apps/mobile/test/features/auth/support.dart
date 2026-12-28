@@ -142,8 +142,8 @@ class TestAuth extends FakeAuthRepository {
   }
 }
 
-ApiFailure refusal(String reason, String message, {List<Object> values = const []}) =>
-    ApiFailure(kind: FailureKind.refused, service: 'identity', reason: reason, message: message, values: values);
+ApiFailure refusal(String reason, String message, {List<Object> values = const [], Duration retryAfter = Duration.zero}) =>
+    ApiFailure(kind: FailureKind.refused, service: 'identity', reason: reason, message: message, values: values, retryAfter: retryAfter);
 
 const outage = ApiFailure(kind: FailureKind.unavailable, message: ApiFailure.unavailableMessage, requestId: '12345678-0000');
 

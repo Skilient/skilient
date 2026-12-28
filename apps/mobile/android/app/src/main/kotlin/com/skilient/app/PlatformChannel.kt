@@ -48,7 +48,7 @@ class PlatformChannel(private val activity: Activity) : MethodChannel.MethodCall
         }
     }
 
-    private fun googleIdToken(serverClientId: String, nonce: String, result: MethodChannel.Result) {
+    private fun googleIdToken(serverClientId: String, nonce: String, reply: MethodChannel.Result) {
         val option = GetSignInWithGoogleOption.Builder(serverClientId).setNonce(nonce).build()
         CredentialManager.create(activity).getCredentialAsync(
             activity,
@@ -56,17 +56,17 @@ class PlatformChannel(private val activity: Activity) : MethodChannel.MethodCall
             null,
             { activity.runOnUiThread(it) },
             object : CredentialManagerCallback<GetCredentialResponse, GetCredentialException> {
-                override fun onResult(response: GetCredentialResponse) {
-                    val token = idToken(response.credential)
-                    if (token == null) result.unavailable("google", "unexpected credential") else result.success(token)
+                override fun onResult(result: GetCredentialResponse) {
+                    val token = idToken(result.credential)
+                    if (token == null) reply.unavailable("google", "unexpected credential") else reply.success(token)
                 }
 
                 override fun onError(e: GetCredentialException) {
-                    if (e !is GetCredentialCancellationException) return result.unavailable("google", "${e.type}: ${e.errorMessage}")
+                    if (e !is GetCredentialCancellationException) return reply.unavailable("google", "${e.type}: ${e.errorMessage}")
                     // Google also answers "cancelled" when this build's signing key isn't registered with it
                     // (docs/mobile/README.md, "When something doesn't work"), so the reason is worth a line.
                     Log.w(TAG, "google: closed: ${e.errorMessage}")
-                    result.success(null)
+                    reply.success(null)
                 }
             },
         )
@@ -81,22 +81,22 @@ class PlatformChannel(private val activity: Activity) : MethodChannel.MethodCall
         }
     }
 
-    private fun integrityToken(project: Long, requestHash: String, result: MethodChannel.Result) {
+    private fun integrityToken(project: Long, requestHash: String, reply: MethodChannel.Result) {
         val held = integrityProvider?.takeIf { it.first == project }?.second
-        if (held == null) return prepareIntegrity(project, requestHash, result)
+        if (held == null) return prepareIntegrity(project, requestHash, reply)
         held.request(tokenRequest(requestHash))
-            .addOnSuccessListener { result.success(it.token()) }
+            .addOnSuccessListener { reply.success(it.token()) }
             .addOnFailureListener { e ->
                 // A provider held for long expires; a new one is asked for once.
                 if (e is StandardIntegrityException && e.errorCode == StandardIntegrityErrorCode.INTEGRITY_TOKEN_PROVIDER_INVALID) {
-                    prepareIntegrity(project, requestHash, result)
+                    prepareIntegrity(project, requestHash, reply)
                 } else {
-                    result.unavailable("integrity", integrityReason(e))
+                    reply.unavailable("integrity", integrityReason(e))
                 }
             }
     }
 
-    private fun prepareIntegrity(project: Long, requestHash: String, result: MethodChannel.Result) {
+    private fun prepareIntegrity(project: Long, requestHash: String, reply: MethodChannel.Result) {
         integrityProvider = null
         IntegrityManagerFactory.createStandard(activity.applicationContext)
             .prepareIntegrityToken(PrepareIntegrityTokenRequest.builder().setCloudProjectNumber(project).build())
@@ -104,8 +104,8 @@ class PlatformChannel(private val activity: Activity) : MethodChannel.MethodCall
                 integrityProvider = project to provider
                 provider.request(tokenRequest(requestHash))
             }
-            .addOnSuccessListener { result.success(it.token()) }
-            .addOnFailureListener { result.unavailable("integrity", integrityReason(it)) }
+            .addOnSuccessListener { reply.success(it.token()) }
+            .addOnFailureListener { reply.unavailable("integrity", integrityReason(it)) }
     }
 
     private fun tokenRequest(requestHash: String) = StandardIntegrityTokenRequest.builder().setRequestHash(requestHash).build()

@@ -33,6 +33,7 @@ class PersonTile extends ConsumerWidget {
         children: [
           Expanded(
             child: Semantics(
+              container: true,
               button: true,
               child: InkWell(
                 onTap: () {

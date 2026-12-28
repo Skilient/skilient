@@ -79,7 +79,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
             Wrap(
               spacing: 8,
               children: [
-                for (final (value, label) in [('', 'All'), for (final k in kinds) (k, recordKinds[k]!), if (revoked) ('revoked', 'Revoked')])
+                for (final (value, label) in [('', 'All entries'), for (final k in kinds) (k, recordKinds[k]!), if (revoked) ('revoked', 'Revoked')])
                   SkChoice(label: label, selected: filter == value, onChanged: (_) => setState(() => _filter = value)),
               ],
             ),
@@ -190,6 +190,7 @@ class _EntryRow extends StatelessWidget {
       _ => (Ph.hourglass, t.textSecondary),
     };
     return Semantics(
+      container: true,
       button: true,
       child: InkWell(
         onTap: () => showSkSheet<void>(context, title: e.title, builder: (context) => _EntryDetails(e)),

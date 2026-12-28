@@ -97,6 +97,7 @@ class OpenRow extends ConsumerWidget {
     final text = context.skText;
     final below = [?subtitle, if (web != null) 'Opens the website'].join(' · ');
     return Semantics(
+      container: true,
       button: true,
       child: InkWell(
         onTap: web == null ? onTap : () => openWeb(context, ref, web!),
@@ -302,6 +303,7 @@ class SavedPills<T extends Object> extends StatelessWidget {
       children: [
         for (final MapEntry(key: value, value: label) in options.entries)
           Semantics(
+            container: true,
             button: true,
             inMutuallyExclusiveGroup: true,
             selected: value == chosen,

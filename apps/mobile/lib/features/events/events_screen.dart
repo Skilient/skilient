@@ -67,7 +67,7 @@ class _EventList extends ConsumerWidget {
           child: ListView(
             scrollDirection: Axis.horizontal,
             children: [
-              for (final MapEntry(key: value, value: label) in {'': 'All', ...eventTypes}.entries)
+              for (final MapEntry(key: value, value: label) in {'': 'All types', ...eventTypes}.entries)
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: SkChoice(label: label, selected: list.type == value, onChanged: (_) => onType(value)),

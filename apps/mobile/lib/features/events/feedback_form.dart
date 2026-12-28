@@ -75,6 +75,7 @@ class _FeedbackFormState extends ConsumerState<FeedbackForm> with Submits {
             children: [
               for (var n = 1; n <= 5; n++)
                 Semantics(
+                  container: true,
                   label: '$n out of 5',
                   button: true,
                   inMutuallyExclusiveGroup: true,

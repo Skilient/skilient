@@ -18,6 +18,7 @@ class EventTile extends StatelessWidget {
     final seats = e.availability(DateTime.now());
     final mine = e.status == 'cancelled' ? null : registrationTag(e.myStatus);
     return Semantics(
+      container: true,
       button: true,
       child: SkCard(
         onTap: onTap,

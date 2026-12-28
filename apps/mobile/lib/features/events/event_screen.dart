@@ -179,6 +179,7 @@ class _HostLine extends ConsumerWidget {
     );
     if (!web && host.username.isEmpty) return line;
     return Semantics(
+      container: true,
       button: true,
       hint: web ? 'Opens the society on the website' : 'Opens their profile',
       child: InkWell(

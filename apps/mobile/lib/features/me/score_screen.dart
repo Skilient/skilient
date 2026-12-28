@@ -257,6 +257,7 @@ class _Evidence extends ConsumerWidget {
     );
     if (line.path.isEmpty) return row;
     return Semantics(
+      container: true,
       button: true,
       hint: line.web ? 'Opens the website' : null,
       child: InkWell(onTap: () => line.web ? openWeb(context, ref, line.path) : context.push(line.path), child: row),

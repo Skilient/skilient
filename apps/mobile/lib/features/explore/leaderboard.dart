@@ -74,13 +74,33 @@ final boardFiltersProvider = FutureProvider.autoDispose<({List<String> departmen
   return (departments: [for (final hash in filters.departmentHashes) ?byHash[hash]]..sort(), batches: [...filters.batches]);
 });
 
-/// "▲ 3" and how TalkBack says it.
-({String text, String spoken}) weeklyChange(int? change) => switch (change) {
-  null => (text: 'New', spoken: 'new this week'),
-  0 => (text: '–', spoken: 'no change this week'),
-  > 0 => (text: '▲ $change', spoken: 'up $change this week'),
-  _ => (text: '▼ ${-change}', spoken: 'down ${-change} this week'),
-};
+/// How far someone moved since last week: "New", "–", or a count beside an arrow. Read out in words.
+class WeeklyChange extends StatelessWidget {
+  const WeeklyChange(this.change, {super.key});
+
+  /// Null for someone who wasn't on the board a week ago.
+  final int? change;
+
+  @override
+  Widget build(BuildContext context) {
+    final by = change;
+    final style = context.skText.mono;
+    if (by == null) return Text('New', semanticsLabel: 'new this week', style: style);
+    if (by == 0) return Text('–', semanticsLabel: 'no change this week', style: style);
+    return Semantics(
+      label: '${by > 0 ? 'up' : 'down'} ${by.abs()} this week',
+      excludeSemantics: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(by > 0 ? Ph.caretUpFill : Ph.caretDownFill, size: 14, color: by > 0 ? context.sk.successInk : context.sk.errorInk),
+          const SizedBox(width: 3),
+          Text('${by.abs()}', style: style),
+        ],
+      ),
+    );
+  }
+}
 
 /// /leaderboard: rank, tier and the week's change only. It comes from the nightly run, so it doesn't move under you.
 class LeaderboardScreen extends ConsumerStatefulWidget {
@@ -146,7 +166,7 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
         const SizedBox(height: 8),
         if (!few)
           if (value.value case final list? when list.items.isNotEmpty) ...[
-            for (final line in list.items) _BoardLine(line, key: ValueKey(line.row.userId)),
+            for (final line in list.items) _BoardLine(line, showUniversity: _board.global, key: ValueKey(line.row.userId)),
             MoreButton(list, onPressed: () => ref.read(rows.notifier).loadMore()),
           ] else
             SkAsync(
@@ -173,7 +193,6 @@ class _MyPlace extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = context.skText;
-    final change = weeklyChange(me.hasWeeklyChange() ? me.weeklyChange.toInt() : null);
     final where = global ? 'on Skilient' : 'at your university';
     return SkCard(
       child: Column(
@@ -197,7 +216,7 @@ class _MyPlace extends StatelessWidget {
                 Text(me.hasRank() ? '#${me.rank}' : '–', semanticsLabel: me.hasRank() ? 'You are number ${me.rank}' : null, style: text.h2),
                 Text('of ${me.size} on this board', style: text.bodySm),
                 if (me.tier.isNotEmpty) TierTag(me.tier),
-                Text(change.text, semanticsLabel: change.spoken, style: text.mono),
+                WeeklyChange(me.hasWeeklyChange() ? me.weeklyChange.toInt() : null),
               ],
             ),
           const SizedBox(height: 12),
@@ -212,9 +231,12 @@ class _MyPlace extends StatelessWidget {
 }
 
 class _BoardLine extends StatelessWidget {
-  const _BoardLine(this.line, {super.key});
+  const _BoardLine(this.line, {super.key, required this.showUniversity});
 
   final BoardLine line;
+
+  /// Only where it can differ.
+  final bool showUniversity;
 
   @override
   Widget build(BuildContext context) {
@@ -222,8 +244,8 @@ class _BoardLine extends StatelessWidget {
     final row = line.row;
     final person = line.person;
     final open = person != null && person.username.isNotEmpty;
-    final change = weeklyChange(row.hasWeeklyChange() ? row.weeklyChange.toInt() : null);
     return Semantics(
+      container: true,
       button: open,
       child: InkWell(
         onTap: open ? () => context.push('/profile/${person.username}') : null,
@@ -248,13 +270,13 @@ class _BoardLine extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('${person?.name ?? 'A student'}${row.isMe ? ' (you)' : ''}', style: text.h4.copyWith(fontSize: 16)),
-                    if (person != null && person.university.isNotEmpty) Text(person.university, style: text.caption),
+                    if (showUniversity && person != null && person.university.isNotEmpty) Text(person.university, style: text.caption),
                     if (row.tier.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: TierTag(row.tier)),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              Text(change.text, semanticsLabel: change.spoken, style: text.mono),
+              WeeklyChange(row.hasWeeklyChange() ? row.weeklyChange.toInt() : null),
             ],
           ),
         ),

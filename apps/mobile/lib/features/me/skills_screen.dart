@@ -93,6 +93,7 @@ class _SkillRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final info = skillLevels[skill.at.clamp(1, 4)]!;
     return Semantics(
+      container: true,
       button: true,
       label: '${skill.name}, level ${skill.at}: ${info.own}${skill.level.peerVerified ? ', peer-verified' : ''}',
       excludeSemantics: true,
@@ -369,6 +370,7 @@ class _ClaimedState extends ConsumerState<_Claimed> with Submits {
           children: [
             for (final s in skills)
               Semantics(
+                container: true,
                 button: true,
                 label: 'Remove ${s.name}',
                 excludeSemantics: true,

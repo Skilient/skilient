@@ -84,7 +84,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final count = [active.department.isNotEmpty, active.batch > 0, active.skill.isNotEmpty, active.university.isNotEmpty].where((on) => on).length;
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: 0,
+        titleSpacing: Navigator.canPop(context) ? 0 : 16,
         title: Semantics(
           label: 'Search people, projects and startups',
           child: TextField(
@@ -94,7 +94,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
             onSubmitted: _search,
             inputFormatters: [LengthLimitingTextInputFormatter(100)],
             style: context.skText.body,
+            textAlignVertical: TextAlignVertical.center,
             decoration: InputDecoration(
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(vertical: 12),
               hintText: 'Name, department or title',
               hintStyle: context.skText.body.copyWith(color: t.textSecondary),
               border: InputBorder.none,
@@ -153,6 +156,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
             children: [
               Expanded(
                 child: Semantics(
+                  container: true,
                   button: true,
                   child: InkWell(
                     onTap: () => _search(search),
@@ -287,6 +291,7 @@ class _ActiveFilters extends ConsumerWidget {
           if (f.university.isNotEmpty) (university(), f.copyWith(university: '')),
         ])
           Semantics(
+            container: true,
             button: true,
             label: 'Remove the filter $label',
             excludeSemantics: true,
@@ -386,6 +391,7 @@ class _VentureTile extends ConsumerWidget {
     final names = {for (final s in ref.watch(skillCatalogueProvider).value ?? const <SkillCatalogueResponse_Skill>[]) s.id: s.name};
     final skills = [for (final id in v.skillIds) ?names[id]].take(4);
     return Semantics(
+      container: true,
       button: true,
       hint: 'Opens the website',
       child: SkCard(

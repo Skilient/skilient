@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:skilient/core/api/api_client.dart';
+import 'package:skilient/core/api/api_failure.dart';
 import 'package:skilient/core/auth/auth_repository.dart';
 import 'package:skilient/core/config/app_config.dart';
 import 'package:skilient/core/config/app_env.dart';
@@ -100,6 +101,10 @@ class AppConfigNotifier extends Notifier<AppConfig?> {
 
 /// True when this build is too old for the server.
 final updateRequiredProvider = Provider<bool>((ref) => (ref.watch(appConfigProvider)?.minBuild ?? 0) > ref.watch(buildNumberProvider));
+
+/// A read that failed for want of a connection or on our side is tried twice more by itself. A refusal never is: asking
+/// again would only get the same answer, or hold off a limit from clearing.
+Duration? retryRead(int count, Object error) => count < 2 && ApiFailure.from(error).canRetry ? Duration(seconds: 1 + 2 * count) : null;
 
 /// Bridges a provider to go_router's `refreshListenable`.
 class ProviderListenable<T> extends ChangeNotifier {

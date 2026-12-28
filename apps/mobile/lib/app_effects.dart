@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:skilient/core/gate/gate.dart';
+import 'package:skilient/features/me/shared/phone_data.dart';
 import 'package:skilient/providers.dart';
 import 'package:skilient/router.dart';
 
@@ -28,6 +29,8 @@ class _AppEffectsState extends ConsumerState<AppEffects> {
   @override
   void initState() {
     super.initState();
+    // From here on it deletes the saved tickets and searches when the session ends, however it ends.
+    ref.read(personalDataProvider);
     final push = ref.read(pushClientProvider);
     _subscriptions
       ..add(push.opens.listen(_open))

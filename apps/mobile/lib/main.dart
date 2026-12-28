@@ -13,6 +13,6 @@ Future<void> main() async {
   final env = AppEnv.fromDefines();
   await runMonitored(env, () async {
     final core = await LiveCore.start(env);
-    runApp(ProviderScope(overrides: liveOverrides(core, links: AppLinks().uriLinkStream), child: const SkilientApp()));
+    runApp(ProviderScope(overrides: liveOverrides(core, links: AppLinks().uriLinkStream), retry: retryRead, child: const SkilientApp()));
   });
 }

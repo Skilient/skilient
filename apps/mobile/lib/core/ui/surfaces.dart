@@ -72,7 +72,7 @@ class SkChoice extends StatelessWidget {
       button: true,
       selected: selected,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
+        constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
         child: Center(
           widthFactor: 1,
           heightFactor: 1,

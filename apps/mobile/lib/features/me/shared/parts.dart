@@ -252,6 +252,102 @@ class _SavedSwitchState extends ConsumerState<SavedSwitch> with Submits {
       SkSwitchRow(title: widget.title, subtitle: widget.subtitle, value: _on, onChanged: widget.enabled && !busy ? (on) => _set(on, UserAction()) : null);
 }
 
+/// One choice of a few, saved as soon as it is made. It moves at once, and goes back when saving fails.
+class SavedChoice<T extends Object> extends StatelessWidget {
+  const SavedChoice({super.key, required this.options, required this.value, required this.save});
+
+  final List<({T value, String title, String? subtitle})> options;
+
+  /// What is saved now.
+  final T value;
+  final Future<void> Function(T value, UserAction action) save;
+
+  @override
+  Widget build(BuildContext context) => _Saved<T>(
+    value: value,
+    save: save,
+    builder: (context, chosen, choose) => RadioGroup<T>(
+      groupValue: chosen,
+      onChanged: (value) => value == null ? null : choose(value),
+      child: Column(
+        children: [
+          for (final o in options)
+            RadioListTile<T>(
+              value: o.value,
+              title: Text(o.title, style: context.skText.body),
+              subtitle: o.subtitle == null ? null : Text(o.subtitle!, style: context.skText.bodySm),
+              activeColor: context.sk.accentFill,
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// The same with pills, for short options; [name] is what they are about.
+class SavedPills<T extends Object> extends StatelessWidget {
+  const SavedPills({super.key, required this.name, required this.options, required this.value, required this.save});
+
+  final String name;
+  final Map<T, String> options;
+  final T value;
+  final Future<void> Function(T value, UserAction action) save;
+
+  @override
+  Widget build(BuildContext context) => _Saved<T>(
+    value: value,
+    save: save,
+    builder: (context, chosen, choose) => Wrap(
+      spacing: 8,
+      children: [
+        for (final MapEntry(key: value, value: label) in options.entries)
+          Semantics(
+            button: true,
+            inMutuallyExclusiveGroup: true,
+            selected: value == chosen,
+            label: '$name: $label',
+            excludeSemantics: true,
+            onTap: () => choose(value),
+            child: SkChoice(label: label, selected: value == chosen, onChanged: (_) => choose(value)),
+          ),
+      ],
+    ),
+  );
+}
+
+class _Saved<T extends Object> extends ConsumerStatefulWidget {
+  const _Saved({required this.value, required this.save, required this.builder});
+
+  final T value;
+  final Future<void> Function(T value, UserAction action) save;
+  final Widget Function(BuildContext context, T chosen, ValueChanged<T> choose) builder;
+
+  @override
+  ConsumerState<_Saved<T>> createState() => _SavedState<T>();
+}
+
+class _SavedState<T extends Object> extends ConsumerState<_Saved<T>> with Submits {
+  late T _chosen = widget.value;
+
+  @override
+  void didUpdateWidget(_Saved<T> old) {
+    super.didUpdateWidget(old);
+    if (!busy && old.value != widget.value) _chosen = widget.value;
+  }
+
+  Future<void> _set(T value, UserAction action) async {
+    final before = _chosen;
+    if (busy || value == before) return;
+    setState(() => _chosen = value);
+    if (await submit(() => widget.save(value, action)) || !mounted) return;
+    setState(() => _chosen = before);
+    showSkFailure(context, problem!, onRetry: () => _set(value, action));
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _chosen, (value) => _set(value, UserAction()));
+}
+
 enum Tone { neutral, info, success, warning, error }
 
 /// A status in words, with a colour to match.

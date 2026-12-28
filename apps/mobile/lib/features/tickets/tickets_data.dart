@@ -5,6 +5,7 @@ import 'package:skilient/core/api/api_client.dart';
 import 'package:skilient/core/api/api_failure.dart';
 import 'package:skilient/features/events/event_models.dart';
 import 'package:skilient/features/me/shared/json_doc.dart';
+import 'package:skilient/features/me/shared/phone_data.dart' show clockProvider;
 import 'package:skilient/features/tickets/saved_tickets.dart';
 import 'package:skilient/gen/skilient/community/v1/community.pb.dart' show EventTicketRequest, MyTicketsRequest;
 import 'package:skilient/providers.dart';
@@ -118,7 +119,7 @@ class TicketNotifier extends AsyncNotifier<TicketView> {
       if (ApiFailure.from(error).reason == 'ticket_not_found') await tickets.drop(eventId);
       rethrow;
     }
-    final now = DateTime.now();
+    final now = ref.read(clockProvider)();
     await tickets.keep(eventId, doc, now);
     return (ticket: Ticket(doc), updatedAt: now, saved: false, failure: null);
   }
@@ -150,5 +151,5 @@ final myTicketsProvider = FutureProvider.autoDispose<MyTickets>((ref) async {
 /// The tickets kept on the phone, for when the list can't be loaded.
 final ticketsOnPhoneProvider = FutureProvider.autoDispose<List<SavedTicket>>((ref) => ref.watch(savedTicketsProvider).all());
 
-/// "Updated 28 Dec, 14:30".
+/// "Last updated 28 Dec, 14:30".
 String updatedLabel(DateTime at) => 'Last updated ${dayAndTime(at)}';

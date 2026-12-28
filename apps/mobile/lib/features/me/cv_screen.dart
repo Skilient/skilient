@@ -6,6 +6,7 @@ import 'package:skilient/core/ui/ui.dart';
 import 'package:skilient/features/me/cv_data.dart';
 import 'package:skilient/features/me/record_data.dart' show formatCode;
 import 'package:skilient/features/me/shared/parts.dart';
+import 'package:skilient/features/me/shared/phone_data.dart' show clockProvider;
 import 'package:skilient/features/me/shared/share_links.dart';
 import 'package:skilient/gen/skilient/credentials/v1/credentials.pb.dart' show CreateCvShareLinkRequest, IssueCvRequest, RevokeCvShareLinkRequest;
 import 'package:skilient/providers.dart';
@@ -76,7 +77,7 @@ class _Cv extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                "Your CV refreshes on ${nextRefreshLabel(DateTime.now())} with the month's new work, if anything changed. Each refresh gets a new code; older codes show Superseded.",
+                "Your CV refreshes on ${nextRefreshLabel(ref.watch(clockProvider)())} with the month's new work, if anything changed. Each refresh gets a new code; older codes show Superseded.",
                 style: text.bodySm,
               ),
               const SizedBox(height: 8),

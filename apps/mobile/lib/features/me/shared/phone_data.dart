@@ -6,6 +6,9 @@ import 'package:skilient/core/session/session.dart';
 import 'package:skilient/core/storage/key_value_store.dart';
 import 'package:skilient/providers.dart';
 
+/// The time, so that a test can say what it is.
+final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
 /// Ordinary settings of this phone (the theme). Kept when someone signs out.
 final phoneSettingsProvider = Provider<KeyValueStore>((ref) => PreferencesStore());
 

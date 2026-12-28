@@ -22,7 +22,7 @@ enum FailureKind {
 /// Why a call didn't work, in words a person can be shown. Every failure the app handles is one of these: catch an
 /// `Object` and call `ApiFailure.from`.
 class ApiFailure implements Exception {
-  const ApiFailure({required this.kind, required this.message, this.service = '', this.reason = '', this.values = const [], this.requestId = '', this.code});
+  const ApiFailure({required this.kind, required this.message, this.service = '', this.reason = '', this.values = const [], this.requestId = '', this.code, this.retryAfter = Duration.zero});
 
   final FailureKind kind;
 
@@ -38,6 +38,9 @@ class ApiFailure implements Exception {
   final List<Object> values;
   final String requestId;
   final connect.Code? code;
+
+  /// How long to wait before trying again (`slow_down`); zero when the server didn't say.
+  final Duration retryAfter;
 
   bool get canRetry => kind == FailureKind.offline || kind == FailureKind.unavailable;
 

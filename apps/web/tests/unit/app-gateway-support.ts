@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import type { DescService } from "@bufbuild/protobuf";
 import { Code, ConnectError, createClient, type Client, type HandlerContext, type Interceptor } from "@connectrpc/connect";
 import { connectNodeAdapter } from "@connectrpc/connect-node";
-import { createFetchClient } from "@connectrpc/connect/protocol";
+import { readAllBytes, universalClientResponseFromFetch } from "@connectrpc/connect/protocol";
 import { createTransport } from "@connectrpc/connect/protocol-connect";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { serviceKeysFrom, verifyServiceToken } from "@skilient/platform/service-token";
@@ -124,8 +124,14 @@ export async function startWorld(): Promise<World> {
 
 export type RouteHandler = (request: Request) => Promise<Response>;
 
-/** The app's Connect client over one route handler: binary protobuf, as the app sends it. */
-export function appClient<S extends DescService>(service: S, handler: RouteHandler, headers: Record<string, string> = {}, seen: (response: Response) => void = () => {}): Client<S> {
+/** The app's Connect client over the gateway: binary protobuf, as the app sends it. */
+export function appClient<S extends DescService>(
+  service: S,
+  handler: RouteHandler,
+  headers: Record<string, string> = {},
+  seen: (response: Response) => void = () => {},
+  baseUrl = "https://pr-1.skilient.com/api/app/rpc",
+): Client<S> {
   const addHeaders: Interceptor = (next) => (req) => {
     for (const [k, v] of Object.entries(headers)) req.header.set(k, v);
     return next(req);
@@ -133,14 +139,14 @@ export function appClient<S extends DescService>(service: S, handler: RouteHandl
   return createClient(
     service,
     createTransport({
-      baseUrl: "https://pr-1.skilient.com/api/app/rpc",
-      httpClient: createFetchClient(async (input, init) => {
-        // Node asks for `duplex` on a request with a streamed body; Connect's fetch client leaves it out.
-        const request = input instanceof Request ? input : new Request(input, init);
-        const response = await handler(request);
+      baseUrl,
+      // Connect's own fetch client streams the body, which Node's Request refuses without `duplex`.
+      httpClient: async (req) => {
+        const body = req.body ? await readAllBytes(req.body, 1 << 24) : null;
+        const response = await handler(new Request(req.url, { method: req.method, headers: req.header, body: body && new Uint8Array(body) }));
         seen(response.clone());
-        return response;
-      }),
+        return universalClientResponseFromFetch(response);
+      },
       useBinaryFormat: true,
       interceptors: [addHeaders],
       acceptCompression: [],

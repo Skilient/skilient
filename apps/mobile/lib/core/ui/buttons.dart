@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:skilient/core/theme/theme.dart';
-import 'package:skilient/core/theme/tokens.g.dart';
 
 enum SkButtonVariant { primary, secondary, ghost, danger }
 

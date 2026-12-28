@@ -92,7 +92,7 @@ export async function startWorld(): Promise<World> {
   const mine = await generateKeyPair("EdDSA", { crv: "Ed25519", extractable: true });
   const other = await generateKeyPair("EdDSA", { crv: "Ed25519", extractable: true });
   const jwks = { keys: [{ ...(await exportJWK(mine.publicKey)), kid: "unit", alg: "EdDSA", use: "sig" }] };
-  Object.assign(process.env, { APP_GATEWAY: "on", SERVICE_TOKEN_KEY: serviceKey, CORE_A_URL: url, CORE_B_URL: url, USER_TOKEN_JWKS: JSON.stringify(jwks) });
+  Object.assign(process.env, { APP_GATEWAY: "on", IP_HASH_SECRET: "unit", SERVICE_TOKEN_KEY: serviceKey, CORE_A_URL: url, CORE_B_URL: url, USER_TOKEN_JWKS: JSON.stringify(jwks) });
 
   const sign = (key: CryptoKey, claims: Record<string, unknown>, sub: string, exp: number) =>
     new SignJWT(claims).setProtectedHeader({ alg: "EdDSA", kid: "unit" }).setIssuer("skilient-identity").setAudience("skilient").setSubject(sub).setExpirationTime(exp).sign(key);

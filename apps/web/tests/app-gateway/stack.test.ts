@@ -111,13 +111,10 @@ describe("the app gateway on the E2E stack", () => {
     expect(created).toEqual({ status: 200, body: {} });
     const early = await post("/auth/password", { email, password: PASSWORD, install_id: INSTALL });
     expect([early.status, early.body.error?.reason]).toEqual([412, "email_not_confirmed"]);
+    // Signing in didn't send another code: the one from sign-up still works.
     const { subject } = await latestEmail(email, since);
-    let verified = await post("/auth/verify-email", { email, code: codeFrom(subject) });
-    // Signing in early asked for a second code, which replaces the first once its email arrives.
-    for (let i = 0; i < 10 && verified.status !== 200; i++) {
-      await new Promise((r) => setTimeout(r, 1000));
-      verified = await post("/auth/verify-email", { email, code: codeFrom((await latestEmail(email, since)).subject) });
-    }
+    const verified = await post("/auth/verify-email", { email, code: codeFrom(subject) });
+    expect(verified.status).toBe(200);
     const token = verified.body.session!.access_token;
     expect(await refusalOf(rpc(PeopleService, token).listFriends({}))).toMatchObject({ code: Code.FailedPrecondition, reason: "gate", service: "app", values: '["onboarding:university"]' });
     expect((await rpc(IdentityService, token).getGateState({})).agreementAccepted).toBe(true);

@@ -12,7 +12,7 @@ import { refreshSession } from "@/lib/services/refresh";
 import { verifyAccessToken } from "@/lib/services/session";
 import { bind, toServiceError, type ServiceError } from "@/lib/services/transport";
 import { AppRefusal, readBody, unavailable, type AppCall } from "./http";
-import { AUTH_WORDING, confirmEmail, SESSION_ENDED, slowDown } from "./wording";
+import { AUTH_WORDING, SESSION_ENDED, slowDown } from "./wording";
 
 /**
  * `POST /api/app/auth/*` (docs/mobile/gateway.md): signing up, in and out for the Android app, through identity as
@@ -25,7 +25,8 @@ const MAX_BODY_BYTES = 16 * 1024;
 const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
 const code = z.string().trim().regex(/^\d{6}$/);
 const installId = z.string().regex(/^[A-Za-z0-9_-]{16,128}$/);
-const integrityToken = z.string().max(4096).default("");
+/** Play Integrity's tokens are long; identity takes up to this. */
+const integrityToken = z.string().max(12_000).default("");
 
 const identity = (call: AppCall, userToken: string | null = null) => bind(IdentityService, { requestId: call.requestId, userToken });
 
@@ -102,10 +103,6 @@ export async function password(call: AppCall): Promise<Response> {
   } catch (error) {
     if (error instanceof AppRefusal) throw error;
     const e = toServiceError("identity", error);
-    if (e.reason === "email_not_confirmed") {
-      const sent = await id.requestEmailCode({ email: body.email, captchaToken: "", verify: true }).then(() => true, () => false);
-      throw new AppRefusal(412, "identity", e.reason, confirmEmail(body.email, sent));
-    }
     if (e.reason === "invalid_credentials" || e.reason === "retry_later") {
       const seconds = await wait().catch(() => 0);
       throw seconds > 0 ? slow(seconds) : new AppRefusal(401, "identity", "invalid_credentials", wording.invalid_credentials);
@@ -192,7 +189,7 @@ export async function verifyEmail(call: AppCall): Promise<Response> {
   return signedIn(call, reply.session);
 }
 
-const googleInput = z.object({ id_token: z.string().min(1).max(8192), nonce: z.string().min(16).max(256), accept_agreement: z.boolean().default(false), install_id: installId });
+const googleInput = z.object({ id_token: z.string().min(1).max(4096), nonce: z.string().min(16).max(256), accept_agreement: z.boolean().default(false), install_id: installId });
 
 export async function google(call: AppCall): Promise<Response> {
   const wording = AUTH_WORDING.google;

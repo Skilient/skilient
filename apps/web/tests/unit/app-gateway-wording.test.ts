@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { AUTH_WORDING, confirmEmail, SESSION_ENDED, slowDown, UNAVAILABLE } from "@/lib/app-gateway/wording";
+import { AUTH_WORDING, SESSION_ENDED, slowDown, UNAVAILABLE } from "@/lib/app-gateway/wording";
 import { NO_SESSION_MESSAGE } from "@/lib/services/refusals";
 
 // Web's own sentences, where it says them.
@@ -14,9 +14,6 @@ describe("the app gateway's sign-in wording", () => {
   });
 
   it("is web's where a sentence holds a value", () => {
-    const template = (text: string, value: string, code: string) => text.replace(value, code);
-    expect(web).toContain(template(slowDown(5), "5 seconds", '${seconds} second${seconds === 1 ? "" : "s"}'));
-    expect(web).toContain(template(confirmEmail("a@b.pk", true), "a@b.pk", "${input.email}"));
-    expect(web).toContain(confirmEmail("a@b.pk", false));
+    expect(web).toContain(slowDown(5).replace("5 seconds", '${seconds} second${seconds === 1 ? "" : "s"}'));
   });
 });

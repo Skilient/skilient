@@ -17,6 +17,8 @@ export const AUTH_WORDING = {
   password: {
     invalid_input: "Enter your email and password.",
     invalid_credentials: "That email and password don't match.",
+    // Only the first half of web's sentence: the app asks for the new code itself, so nothing has been sent yet.
+    email_not_confirmed: "Confirm your email first.",
     account_banned: SUSPENDED,
     captcha_required: "Complete the check that you're human, then sign in.",
     rate_limited: "Too many attempts. Wait a few minutes, or sign in with an emailed code.",
@@ -80,10 +82,6 @@ export const AUTH_WORDING = {
 /** Web's `waitMessage`: never a lockout, only a wait of seconds. */
 export const slowDown = (seconds: number) =>
   `Too many wrong passwords. Wait ${seconds} second${seconds === 1 ? "" : "s"} and try again, or sign in with an emailed code.`;
-
-/** Signing in before the address is confirmed: the gateway has just asked for a new code, unless that was refused. */
-export const confirmEmail = (email: string, sent: boolean) =>
-  sent ? `Confirm your email first. We sent a new code to ${email}.` : "Confirm your email first. Use the code in your inbox or request a new one shortly.";
 
 /** The gateway's own refusals on its JSON routes. */
 export const GATE_WORDING = {

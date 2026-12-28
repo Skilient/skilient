@@ -73,19 +73,22 @@ describe("POST /api/app/auth/password", () => {
     expect(error(slowed).message).toContain("Wait 1 second and");
   });
 
-  it("asks for a new code when the address isn't confirmed, and says whether one was sent", async () => {
+  it("says the address isn't confirmed, and leaves asking for a code to the app", async () => {
     world.fakes["IdentityService/SigninStatus"] = () => ({});
     world.fakes["IdentityService/SignInPassword"] = () => {
       throw refusal(Code.FailedPrecondition, "email_not_confirmed");
     };
-    world.fakes["IdentityService/RequestEmailCode"] = () => ({});
-    const sent = await postJson(password, "/auth/password", body);
-    expect([sent.status, error(sent).reason, error(sent).message]).toEqual([412, "email_not_confirmed", `Confirm your email first. We sent a new code to ${EMAIL}.`]);
-    expect(world.callsTo("IdentityService/RequestEmailCode")[0]!.message).toMatchObject({ email: EMAIL, verify: true, captchaToken: "" });
-    world.fakes["IdentityService/RequestEmailCode"] = () => {
-      throw refusal(Code.ResourceExhausted, "rate_limited");
-    };
-    expect(error(await postJson(password, "/auth/password", body)).message).toBe("Confirm your email first. Use the code in your inbox or request a new one shortly.");
+    const reply = await postJson(password, "/auth/password", body);
+    expect([reply.status, error(reply).reason, error(reply).message]).toEqual([412, "email_not_confirmed", "Confirm your email first."]);
+    expect(world.callsTo("IdentityService/RequestEmailCode")).toEqual([]);
+  });
+
+  it("takes an integrity token as long as identity does", async () => {
+    world.fakes["IdentityService/SigninStatus"] = () => ({});
+    world.fakes["IdentityService/SignInPassword"] = () => ({ session: SESSION });
+    const token = `pi1:${"x".repeat(11_996)}`;
+    expect((await postJson(password, "/auth/password", { ...body, integrity_token: token })).status).toBe(200);
+    expect(error(await postJson(password, "/auth/password", { ...body, integrity_token: `${token}x` })).values).toEqual(["integrity_token"]);
   });
 
   it("gives both captcha refusals one reason, and a ban its own", async () => {

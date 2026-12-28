@@ -1,7 +1,13 @@
 package com.skilient.app
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.util.Log
+import androidx.browser.customtabs.CustomTabsClient
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.credentials.Credential
 import androidx.credentials.CredentialManager
 import androidx.credentials.CredentialManagerCallback
@@ -23,8 +29,9 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
 /**
- * The app's native channel (the table at the end of docs/mobile/gateway.md): Google's ID token and Play Integrity.
- * Tokens go to Dart only. Nothing here writes one, or a nonce or hash, to the log.
+ * The app's native channel (the table at the end of docs/mobile/gateway.md): Google's ID token, Play Integrity and
+ * opening the website in a browser. Tokens go to Dart only. Nothing here writes one, a nonce, a hash or an address
+ * (some hold a token) to the log.
  */
 class PlatformChannel(private val activity: Activity) : MethodChannel.MethodCallHandler {
     /** Preparing one takes seconds and Play allows five a minute, so it is kept and used again. */
@@ -43,6 +50,11 @@ class PlatformChannel(private val activity: Activity) : MethodChannel.MethodCall
                 val requestHash = call.argument<String>("requestHash")
                 if (project == null || requestHash.isNullOrEmpty()) return result.invalid(call.method)
                 integrityToken(project, requestHash, result)
+            }
+            "openInBrowser" -> {
+                val url = call.argument<String>("url")?.let(Uri::parse)
+                if (url == null || url.scheme != "https" || url.host.isNullOrEmpty()) return result.invalid(call.method)
+                result.success(openInBrowser(url))
             }
             else -> result.notImplemented()
         }
@@ -111,6 +123,29 @@ class PlatformChannel(private val activity: Activity) : MethodChannel.MethodCall
     private fun tokenRequest(requestHash: String) = StandardIntegrityTokenRequest.builder().setRequestHash(requestHash).build()
 
     private fun integrityReason(e: Exception) = if (e is StandardIntegrityException) "code ${e.errorCode}" else e.javaClass.simpleName
+
+    /** A browser without Custom Tabs ignores what makes this one, and opens the page as usual. */
+    private fun openInBrowser(url: Uri): Boolean {
+        val tab = CustomTabsIntent.Builder().setShowTitle(true).build()
+        // Without a name, Android gives a verified link of ours (/events/<id>) back to this app.
+        tab.intent.setPackage(browser() ?: return false)
+        return try {
+            tab.launchUrl(activity, url)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        }
+    }
+
+    private fun browser(): String? {
+        // An address with no host is one only browsers take: this app, or any other that opens one site's links, does not.
+        val anyPage = Intent(Intent.ACTION_VIEW, Uri.fromParts("https", "", null)).addCategory(Intent.CATEGORY_BROWSABLE)
+        val packages = activity.packageManager
+        val browsers = packages.queryIntentActivities(anyPage, PackageManager.MATCH_ALL).map { it.activityInfo.packageName }
+        // With several browsers and none chosen, Android names its own chooser here, which is not one of them.
+        val chosen = packages.resolveActivity(anyPage, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+        return chosen?.takeIf { it in browsers } ?: CustomTabsClient.getPackageName(activity, browsers, true) ?: browsers.firstOrNull()
+    }
 
     private fun MethodChannel.Result.invalid(method: String) = error("invalid_arguments", "$method: missing or malformed arguments", null)
 

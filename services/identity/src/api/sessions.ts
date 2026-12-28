@@ -12,7 +12,7 @@ import {
 } from "@skilient/contracts/identity/v1/identity_pb";
 import { callOf, refuse, uuidv7, withWrite } from "@skilient/platform";
 import { z } from "zod";
-import { appUrl, requireCaptcha } from "../captcha";
+import { appUrl, requireHumanCheck } from "../captcha";
 import type { ApiDeps, Email } from "../deps";
 import { hashPassword, needsRehash, verifyPassword } from "../domain/password";
 import { issueSession, refreshSession, revokeAllSessions, revokeSession, type SessionTokens } from "../store/sessions";
@@ -57,7 +57,7 @@ export function sessionsApi(deps: ApiDeps): Partial<ServiceImpl<typeof IdentityS
             refusal = { kind: "too_many", reason: "retry_later" };
             return create(SignInPasswordResponseSchema);
           }
-          if (status.captcha_required) await requireCaptcha(deps.turnstileSecret, req.captchaToken, ip);
+          if (status.captcha_required) await requireHumanCheck(deps, { token: req.captchaToken, email: input.email, action: "sign_in" }, ip);
           const [user] = await tx<{ id: string; banned: boolean; confirmed: boolean; hash: string | null }[]>`
             select u.id, coalesce(u.banned_until > now(), false) as banned, u.email_confirmed_at is not null as confirmed, p.hash
               from identity.users u left join identity.password_credentials p on p.user_id = u.id

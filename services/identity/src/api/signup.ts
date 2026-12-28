@@ -12,6 +12,8 @@ import {
   RequestEmailCodeResponseSchema,
   SignInWithCodeRequestSchema,
   SignInWithCodeResponseSchema,
+  SignInWithGoogleIdTokenRequestSchema,
+  SignInWithGoogleIdTokenResponseSchema,
   SignInWithGoogleRequestSchema,
   SignInWithGoogleResponseSchema,
   SignUpRequestSchema,
@@ -21,8 +23,9 @@ import {
   type IdentityService,
 } from "@skilient/contracts/identity/v1/identity_pb";
 import { callOf, Refusal, refuse, withWrite, type RefusalKind } from "@skilient/platform";
+import type postgres from "postgres";
 import { z } from "zod";
-import { appUrl, requireCaptcha } from "../captcha";
+import { appUrl, CaptchaToken, requireHumanCheck } from "../captcha";
 import type { ApiDeps, Email } from "../deps";
 import { isBreachedPassword } from "../domain/breached";
 import { emailDomain } from "../domain/email";
@@ -31,7 +34,7 @@ import { validateSignup, type AccountRole } from "../domain/signup-gate";
 import { hashPassword } from "../domain/password";
 import { checkAddressCode, CODE_PATTERN, consumeCode, emailKey, issueAddressCode, issueCode, type CodePurpose } from "../store/email-codes";
 import { loadGateData, readGateState, readGateStateWithHistory } from "../store/gate";
-import { findGoogleAccount, googleVerifier, linkGoogle, touchGoogle } from "../store/google";
+import { findGoogleAccount, googleIdTokenVerifier, googleVerifier, linkGoogle, touchGoogle, spendGoogleNonce, type GoogleProfile } from "../store/google";
 import { rateLimit } from "../store/rate-limit";
 import { issueSession } from "../store/sessions";
 import { recordSignIn } from "../store/signin";
@@ -57,7 +60,7 @@ const SignUpInput = z.object({
   universityId: z.union([z.uuid(), z.literal("")]),
   fullName: z.string().trim().max(60),
   agreementVersion: z.number().int().min(0),
-  captchaToken: z.string().max(4096),
+  captchaToken: CaptchaToken,
 });
 const CodeInput = z.object({ email: EmailAddress, code: z.string().trim().regex(CODE_PATTERN) });
 const Device = z.object({ deviceHash: z.string().regex(Hex64), ipHash: z.string().max(64), userAgent: z.string().max(1024) });
@@ -65,6 +68,11 @@ const GoogleInput = Device.extend({
   code: z.string().min(1).max(2048),
   codeVerifier: z.string().regex(/^[A-Za-z0-9._~-]{43,128}$/),
   redirectUri: z.url().max(2048),
+  agreementVersion: z.number().int().min(0),
+});
+const GoogleIdTokenInput = Device.extend({
+  idToken: z.string().min(1).max(4096),
+  nonce: z.string().min(16).max(256),
   agreementVersion: z.number().int().min(0),
 });
 const UserIds = z.array(z.uuid()).max(500);
@@ -111,11 +119,49 @@ function codeEmail(to: string, purpose: CodePurpose, code: string): Email {
 export function signupApi(deps: ApiDeps): Partial<ServiceImpl<typeof IdentityService>> {
   const { sql, mailer, refreshPepper } = deps;
   const sessionCtx = () => ({ keys: deps.keys, refreshPepper: deps.refreshPepper, gateFlags: deps.gateFlags });
-  const google = deps.google ? googleVerifier(deps.google) : null;
+  const google = deps.google?.clientSecret ? googleVerifier({ ...deps.google, clientSecret: deps.google.clientSecret }) : null;
+  const googleIdToken = deps.google ? googleIdTokenVerifier(deps.google) : null;
 
   async function send(outbox: Email[]): Promise<void> {
     for (const email of outbox)
       await mailer.send(email).catch((e: unknown) => deps.logger.warn("mail.failed", { action: `mail.${email.kind}`, outcome: "error", error_code: String(e).slice(0, 60) }));
+  }
+
+  /** Signs a verified Google identity in, for both flows: its account, a link to one with that address, or a new one behind the gates. */
+  async function googleSession(tx: postgres.TransactionSql, profile: GoogleProfile, input: z.infer<typeof Device> & { agreementVersion: number }, outbox: Email[]) {
+    let found = await findGoogleAccount(tx, profile);
+    let newAccount = false;
+    if (!found) {
+      // A new Google account is a student (Google sign-ups never choose a role), behind the same gate.
+      const gate = await loadGateData(tx, [emailDomain(profile.email)]);
+      const refused = validateSignup(gate, profile.email, "student", null);
+      if (refused) throw refuse("not_allowed", "google_domain");
+      const { userId } = await createAccount(tx, {
+        email: profile.email,
+        provider: "google",
+        fullName: profile.name,
+        agreementVersion: input.agreementVersion || null,
+        confirmed: true,
+      });
+      await linkGoogle(tx, userId, profile);
+      found = { userId, linked: true };
+      newAccount = true;
+    } else if (!found.linked) {
+      await linkGoogle(tx, found.userId, profile);
+    } else {
+      await touchGoogle(tx, profile);
+    }
+    const [user] = await tx<{ banned: boolean }[]>`select coalesce(banned_until > now(), false) as banned from identity.users where id = ${found.userId}`;
+    if (user!.banned) throw refuse("not_allowed", "account_banned");
+    // Today's callback signs out an account whose email no longer fits its role.
+    if (!newAccount && !(await readGateState(tx, found.userId)).email_allowed) throw refuse("not_allowed", "google_domain");
+    const seen = await recordSignIn(tx, found.userId, input.deviceHash, ipOrNull(input.ipHash), input.userAgent, "google");
+    if (seen.alert_token) {
+      const [u] = await tx<{ email: string }[]>`select email from identity.users where id = ${found.userId}`;
+      outbox.push(newDeviceEmail(u!.email, seen.alert_token));
+    }
+    const session = await issueSession(tx, sessionCtx(), { userId: found.userId, aal: "aal1", userAgent: input.userAgent, ipHash: ipOrNull(input.ipHash) });
+    return { session: toSession(session), newAccount };
   }
 
   /** A refusal decided inside a transaction that must still commit (a counted wrong code). */
@@ -153,7 +199,7 @@ export function signupApi(deps: ApiDeps): Partial<ServiceImpl<typeof IdentitySer
     async signUp(req, ctx) {
       const input = parse(SignUpInput, req);
       const role = ROLE_IN[input.role]!;
-      await requireCaptcha(deps.turnstileSecret, input.captchaToken, null);
+      await requireHumanCheck(deps, { token: input.captchaToken, email: input.email, action: "sign_up" });
       // Hashed before the transaction, for new and existing addresses alike (same time either way).
       const [hash, breached] = await Promise.all([hashPassword(input.password), isBreachedPassword(input.password, { logger: deps.logger })]);
       if (breached) throw refuse("invalid_input", "breached_password");
@@ -219,7 +265,7 @@ export function signupApi(deps: ApiDeps): Partial<ServiceImpl<typeof IdentitySer
 
     async requestEmailCode(req, ctx) {
       const email = parse(EmailAddress, req.email);
-      await requireCaptcha(deps.turnstileSecret, parse(z.string().max(4096), req.captchaToken), null);
+      await requireHumanCheck(deps, { token: parse(CaptchaToken, req.captchaToken), email, action: "email_code" });
       const outbox: Email[] = [];
       const reply = await withWrite(ctx, sql, { input: RequestEmailCodeRequestSchema, output: RequestEmailCodeResponseSchema }, req, async (tx) => {
         if (req.verify) {
@@ -329,50 +375,32 @@ export function signupApi(deps: ApiDeps): Partial<ServiceImpl<typeof IdentitySer
         sql,
         { input: SignInWithGoogleRequestSchema, output: SignInWithGoogleResponseSchema },
         req,
-        async (tx) => {
-          let found = await findGoogleAccount(tx, profile);
-          let newAccount = false;
-          if (!found) {
-            // A new Google account is a student (Google sign-ups never choose a role), behind the same gate.
-            const gate = await loadGateData(tx, [emailDomain(profile.email)]);
-            const refused = validateSignup(gate, profile.email, "student", null);
-            if (refused) throw refuse("not_allowed", "google_domain");
-            const { userId } = await createAccount(tx, {
-              email: profile.email,
-              provider: "google",
-              fullName: profile.name,
-              agreementVersion: input.agreementVersion || null,
-              confirmed: true,
-            });
-            await linkGoogle(tx, userId, profile);
-            found = { userId, linked: true };
-            newAccount = true;
-          } else if (!found.linked) {
-            await linkGoogle(tx, found.userId, profile);
-          } else {
-            await touchGoogle(tx, profile);
-          }
-          const [user] = await tx<{ banned: boolean }[]>`select coalesce(banned_until > now(), false) as banned from identity.users where id = ${found.userId}`;
-          if (user!.banned) throw refuse("not_allowed", "account_banned");
-          // Today's callback signs out an account whose email no longer fits its role.
-          if (!newAccount && !(await readGateState(tx, found.userId)).email_allowed) throw refuse("not_allowed", "google_domain");
-          const seen = await recordSignIn(tx, found.userId, input.deviceHash, ipOrNull(input.ipHash), input.userAgent, "google");
-          if (seen.alert_token) {
-            const [u] = await tx<{ email: string }[]>`select email from identity.users where id = ${found.userId}`;
-            outbox.push(newDeviceEmail(u!.email, seen.alert_token));
-          }
-          const session = await issueSession(tx, sessionCtx(), { userId: found.userId, aal: "aal1", userAgent: input.userAgent, ipHash: ipOrNull(input.ipHash) });
-          return create(SignInWithGoogleResponseSchema, { session: toSession(session), newAccount });
-        },
+        async (tx) => create(SignInWithGoogleResponseSchema, await googleSession(tx, profile, input, outbox)),
         { storeReply: false },
       );
       await send(outbox);
       return reply;
     },
 
-    // The Android app's Google sign-in (docs/mobile/plan.md §4). A stub until W-identity builds it.
-    async signInWithGoogleIdToken() {
-      throw refuse("unavailable", "not_implemented");
+    // The Android app's Google sign-in (docs/mobile/plan.md §4): needs only the public client id.
+    async signInWithGoogleIdToken(req, ctx) {
+      const input = parse(GoogleIdTokenInput, req);
+      if (!googleIdToken) throw refuse("unavailable", "google_unavailable");
+      const { profile, nonceHash } = await googleIdToken({ idToken: input.idToken, nonce: input.nonce });
+      const outbox: Email[] = [];
+      const reply = await withWrite(
+        ctx,
+        sql,
+        { input: SignInWithGoogleIdTokenRequestSchema, output: SignInWithGoogleIdTokenResponseSchema },
+        req,
+        async (tx) => {
+          await spendGoogleNonce(tx, nonceHash);
+          return create(SignInWithGoogleIdTokenResponseSchema, await googleSession(tx, profile, input, outbox));
+        },
+        { storeReply: false },
+      );
+      await send(outbox);
+      return reply;
     },
 
     async acceptAgreement(req, ctx) {

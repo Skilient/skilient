@@ -98,6 +98,7 @@ void main() {
     await press(tester, 'Continue');
     expect(app.location, '/onboarding/profile');
     expect(find.text('Half a sentence'), findsOneWidget);
+    expect(app.auth.calls, isEmpty, reason: 'the next step was open already');
   });
 
   testWidgets("the phone's own Back goes one step back, not out of the app", (tester) async {

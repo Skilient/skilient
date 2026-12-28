@@ -124,6 +124,11 @@ mixin SavesStep<W extends ConsumerStatefulWidget> on Submits<W> {
   /// didn't work: [problem] says why, unless [explain] put it beside a field and returned true.
   Future<bool> saveStep(int step, Future<void> Function() save, {bool Function(ApiFailure failure)? explain}) async {
     final auth = ref.read(authRepositoryProvider);
+    bool nextIsOpen() {
+      final stage = ref.read(stageProvider);
+      return stage.kind != StageKind.onboarding || onboardingSteps.indexOf(stage.onboardingStep ?? '') >= step;
+    }
+
     final moved = await submit(() async {
       try {
         await save();
@@ -132,9 +137,10 @@ mixin SavesStep<W extends ConsumerStatefulWidget> on Submits<W> {
         if (ApiFailure.from(error).reason != 'already_onboarded') rethrow;
         return auth.refreshGate();
       }
+      // A step they came back to moves nothing: waiting for the gate would only hold them up.
+      if (nextIsOpen()) return;
       await auth.refreshGate();
-      final stage = ref.read(stageProvider);
-      if (stage.kind == StageKind.onboarding && onboardingSteps.indexOf(stage.onboardingStep ?? '') < step) throw _slow;
+      if (!nextIsOpen()) throw _slow;
     });
     if (moved && mounted && ref.read(stageProvider).kind == StageKind.onboarding) context.go('/onboarding/${onboardingSteps[step]}');
     if (!moved && mounted && problem != null && (explain?.call(ApiFailure.from(problem!)) ?? false)) setState(() => problem = null);

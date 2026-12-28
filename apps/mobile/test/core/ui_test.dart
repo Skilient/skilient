@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:skilient/core/api/api_failure.dart';
+import 'package:skilient/core/ui/coming_soon.dart';
 import 'package:skilient/core/ui/image_source.dart';
 import 'package:skilient/core/ui/ui.dart';
 
@@ -281,17 +282,28 @@ void main() {
   });
 
   testWidgets('content stays on screen while it is fetched again, or when that fails', (tester) async {
-    Widget show(AsyncValue<String> value) => Scaffold(
-      body: SkAsync<String>(value: value, loading: (_) => const Text('waiting'), builder: (_, data) => Text(data)),
+    var fails = false;
+    final greeting = FutureProvider<String>((ref) async => fails ? throw _offline : 'hello');
+    final screen = Consumer(
+      builder: (context, ref, _) => Scaffold(
+        body: SkAsync(value: ref.watch(greeting), loading: (_) => const Text('waiting'), builder: (_, data) => Text(data)),
+      ),
     );
-    const had = AsyncData('hello');
-    await pumpScreen(tester, show(const AsyncLoading<String>()));
+    await pumpScreen(tester, screen);
     expect(find.text('waiting'), findsOneWidget);
-    for (final value in [had, const AsyncLoading<String>().copyWithPrevious(had), const AsyncError<String>(_offline, StackTrace.empty).copyWithPrevious(had)]) {
-      await pumpScreen(tester, show(value));
-      expect(find.text('hello'), findsOneWidget);
-    }
-    await pumpScreen(tester, show(const AsyncError<String>(_offline, StackTrace.empty)));
+    await tester.pumpAndSettle();
+    expect(find.text('hello'), findsOneWidget);
+
+    fails = true;
+    ProviderScope.containerOf(tester.element(find.byType(Scaffold))).invalidate(greeting);
+    await tester.pump();
+    expect(find.text('hello'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('hello'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await pumpScreen(tester, screen);
+    await tester.pumpAndSettle();
     expect(find.text("You're offline"), findsOneWidget);
   });
 

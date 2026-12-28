@@ -394,11 +394,19 @@ void main() {
       }
       await pumpChat(tester, chat, at: '/chat/$dm');
       expect(find.text('New 69').hitTestable(), findsOneWidget);
-      await tester.tap(find.text('70 new messages'));
+      await tester.tap(find.widgetWithText(SkButton, '70 new messages'));
       await settle(tester);
+      expect(find.widgetWithText(SkButton, '70 new messages'), findsNothing);
       expect(find.text('New 0').hitTestable(), findsOneWidget);
       expect(find.text('70 new messages').hitTestable(), findsOneWidget);
       expect(tester.getTopLeft(find.text('70 new messages')).dy, lessThan(tester.getTopLeft(find.text('New 0')).dy));
+    });
+
+    testWidgets('there is nothing to jump to when the first new message is already in view', (tester) async {
+      final chat = FakeChat()..put(dm, ali, 'Hi');
+      await pumpChat(tester, chat, at: '/chat/$dm');
+      expect(find.text('1 new message'), findsOneWidget);
+      expect(find.widgetWithText(SkButton, '1 new message'), findsNothing);
     });
 
     testWidgets('a search result opens the chat there, and what follows it is read on the way down', (tester) async {

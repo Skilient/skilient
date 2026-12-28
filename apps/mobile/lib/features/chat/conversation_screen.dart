@@ -41,12 +41,17 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> with Wi
   late final _provider = conversationProvider(widget.threadId);
   late final VisibleChat _visibleChat = ref.read(visibleChatProvider);
   final _list = MessageListController();
+  final _newLine = GlobalKey(), _listBox = GlobalKey();
   bool _inFront = false, _resumed = true, _visible = false;
   bool _atNewest = true, _sentOne = false, _jumping = false;
   int _arrived = 0;
   ComposerTarget? _target;
   String? _highlighted;
   Timer? _highlight;
+
+  /// The first new message has been in view, so there is nothing to jump to. Of the chat's [_newFrom].
+  bool _seenNew = false;
+  String? _newFrom;
 
   /// The rows, made again only when what they are made of changes.
   List<ChatRow> _rows = const [];
@@ -143,6 +148,14 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> with Wi
     } catch (error) {
       if (mounted) showSkFailure(context, error);
     }
+  }
+
+  void _lookForNew() {
+    if (!mounted || _seenNew) return;
+    final line = _newLine.currentContext?.findRenderObject(), list = _listBox.currentContext?.findRenderObject();
+    if (line is! RenderBox || list is! RenderBox || !line.attached) return;
+    final at = line.localToGlobal(Offset.zero, ancestor: list).dy;
+    if (at >= 0 && at < list.size.height) setState(() => _seenNew = true);
   }
 
   // ---- Doing ----
@@ -276,12 +289,18 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> with Wi
       _rowsOf = of;
       _rows = chatRows(state.log, outgoing.where((m) => m.threadId == widget.threadId), me: me, unreadFrom: state.unreadFrom, unread: state.unread);
     }
+    if (state.unread > 0 && state.unreadFrom != _newFrom) {
+      _newFrom = state.unreadFrom;
+      _seenNew = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _lookForNew());
+    }
     final why = _whyNot(state);
     return Column(
       children: [
         const ConnectionBanner(),
         if (state.pins.isNotEmpty) _Pins(state.pins, name: (id) => _name(id, state), onTap: _jump),
         Expanded(
+          key: _listBox,
           child: Stack(
             children: [
               if (_rows.isEmpty)
@@ -290,12 +309,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> with Wi
                 _messages(state, thread, me),
               _Jumps(
                 unread: state.unread,
-                showUnread: state.unread > 0 && !_seenUnread,
+                showUnread: state.unread > 0 && !_seenNew,
                 atNewest: _atNewest,
                 arrived: _arrived,
                 busy: _jumping,
                 onUnread: () {
-                  setState(() => _seenUnread = true);
+                  setState(() => _seenNew = true);
                   unawaited(_toUnread());
                 },
                 onNewest: _list.toNewest,
@@ -324,8 +343,6 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> with Wi
     );
   }
 
-  bool _seenUnread = false;
-
   Widget _messages(ConversationState state, ChatThread thread, String me) {
     final rows = _rows;
     final newestMine = rows.lastWhere((r) => r is MessageRow && r.mine && r.outgoing == null && !r.message.deleted, orElse: () => const UnreadRow(0)).key;
@@ -333,47 +350,53 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> with Wi
     return Semantics(
       label: 'Messages',
       explicitChildNodes: true,
-      child: MessageList(
-        rows: rows,
-        controller: _list,
-        onAtNewest: (atNewest, arrived) {
-          _talk.setAtNewest(atNewest);
-          if (atNewest != _atNewest || arrived != _arrived) {
-            setState(() {
-              _atNewest = atNewest;
-              _arrived = arrived;
-            });
-          }
+      child: NotificationListener<ScrollUpdateNotification>(
+        onNotification: (_) {
+          _lookForNew();
+          return false;
         },
-        top: state.log.hasOlder ? _Fill(state.filling[ConversationState.older], label: 'Loading older messages', onLoad: () => _talk.loadOlder()) : const SizedBox(height: 8),
-        builder: (context, row, index) => switch (row) {
-          DayRow(:final label) => _Day(label),
-          UnreadRow(:final count) => _NewLine(count),
-          GapRow(:final after) => _Fill(state.filling[after.id], label: 'Loading messages', onLoad: () => _talk.fillGap(after, fromOlder: _list.isOlderSide(index))),
-          MessageRow(:final message, :final mine, :final outgoing) => MessageBubble(
-            row,
-            threadId: widget.threadId,
-            sender: state.people[message.senderId],
-            showSender: room && !mine,
-            quoted: message.replyTo == null ? '' : _quoted(message.replyTo!, state),
-            tick: !mine
-                ? null
-                : switch (outgoing?.status) {
-                    SendStatus.failed => Tick.failed,
-                    SendStatus.sending => Tick.sending,
-                    null => room ? Tick.sent : tickFor(message.createdAt, delivered: thread.otherDeliveredAt, read: thread.otherReadAt),
-                  },
-            newestMine: row.key == newestMine,
-            highlighted: row.key == _highlighted,
-            actions: MessageActions(
-              onMenu: () => _menu(row, state),
-              onReply: outgoing != null || message.deleted || !open ? null : () => _reply(message, state),
-              onReact: outgoing != null || message.deleted ? null : (emoji) => _try(() => _talk.toggleReaction(message.id, emoji)),
-              onJump: message.replyTo == null ? null : () => _jump(message.replyTo!.id),
-              onRetry: outgoing?.status == SendStatus.failed ? () => ref.read(outboxProvider.notifier).retry(outgoing!.id) : null,
+        child: MessageList(
+          rows: rows,
+          controller: _list,
+          onAtNewest: (atNewest, arrived) {
+            _talk.setAtNewest(atNewest);
+            if (atNewest != _atNewest || arrived != _arrived) {
+              setState(() {
+                _atNewest = atNewest;
+                _arrived = arrived;
+              });
+            }
+          },
+          top: state.log.hasOlder ? _Fill(state.filling[ConversationState.older], label: 'Loading older messages', onLoad: () => _talk.loadOlder()) : const SizedBox(height: 8),
+          builder: (context, row, index) => switch (row) {
+            DayRow(:final label) => _Day(label),
+            UnreadRow(:final count) => _NewLine(count, key: _newLine),
+            GapRow(:final after) => _Fill(state.filling[after.id], label: 'Loading messages', onLoad: () => _talk.fillGap(after, fromOlder: _list.isOlderSide(index))),
+            MessageRow(:final message, :final mine, :final outgoing) => MessageBubble(
+              row,
+              threadId: widget.threadId,
+              sender: state.people[message.senderId],
+              showSender: room && !mine,
+              quoted: message.replyTo == null ? '' : _quoted(message.replyTo!, state),
+              tick: !mine
+                  ? null
+                  : switch (outgoing?.status) {
+                      SendStatus.failed => Tick.failed,
+                      SendStatus.sending => Tick.sending,
+                      null => room ? Tick.sent : tickFor(message.createdAt, delivered: thread.otherDeliveredAt, read: thread.otherReadAt),
+                    },
+              newestMine: row.key == newestMine,
+              highlighted: row.key == _highlighted,
+              actions: MessageActions(
+                onMenu: () => _menu(row, state),
+                onReply: outgoing != null || message.deleted || !open ? null : () => _reply(message, state),
+                onReact: outgoing != null || message.deleted ? null : (emoji) => _try(() => _talk.toggleReaction(message.id, emoji)),
+                onJump: message.replyTo == null ? null : () => _jump(message.replyTo!.id),
+                onRetry: outgoing?.status == SendStatus.failed ? () => ref.read(outboxProvider.notifier).retry(outgoing!.id) : null,
+              ),
             ),
-          ),
-        },
+          },
+        ),
       ),
     );
   }
@@ -434,7 +457,7 @@ class _Bar extends ConsumerWidget implements PreferredSizeWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final thread = state.thread;
     // Its own, for a chat that opened with nothing under it.
-    final back = BackButton(onPressed: onBack);
+    final back = SkIconButton(icon: Ph.arrowLeft, label: 'Back', onPressed: onBack);
     if (thread == null || state.gone) return AppBar(toolbarHeight: 64, leading: back, title: Text(thread?.title ?? 'Chat'));
     final about = _about(thread);
     final typing = [
@@ -624,7 +647,7 @@ class _Day extends StatelessWidget {
 }
 
 class _NewLine extends StatelessWidget {
-  const _NewLine(this.count);
+  const _NewLine(this.count, {super.key});
 
   final int count;
 

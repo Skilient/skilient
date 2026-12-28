@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -195,6 +197,23 @@ void main() {
     await settle(tester);
     expect(find.text("You don't have any chats yet."), findsOneWidget);
     await expectAccessible(tester);
+  });
+
+  testWidgets("a first message to someone new that couldn't be sent is still findable", (tester) async {
+    final chat = FakeChat()..failures['sendMessage'] = FakeChat.offline;
+    final router = await pumpChat(tester, chat);
+    unawaited(router.push('/chat/$dm'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), 'Salaam');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pump(const Duration(seconds: 5));
+    router.pop();
+    await settle(tester);
+    expect(find.text('Message not sent'), findsOneWidget);
+    await tester.tap(find.text('Salaam'));
+    await settle(tester);
+    expect(router.state.uri.path, '/chat/$dm');
   });
 
   testWidgets('says when the connection is lost, and only if it stays so', (tester) async {

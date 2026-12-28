@@ -161,10 +161,8 @@ class _MessageListState extends State<MessageList> {
       return _Grow(key: ValueKey(r.key), animate: _growing.remove(r.key) && !context.reducedMotion, child: widget.builder(context, r, index));
     }
 
-    int? indexOf(Key key) {
-      final at = rows.lastIndexWhere((r) => ValueKey(r.key) == key);
-      return at < 0 ? null : at;
-    }
+    Map<String, int>? places;
+    int? indexOf(Key key) => (places ??= {for (final (i, r) in rows.indexed) r.key: i})[(key as ValueKey<String>).value];
 
     return NotificationListener<ScrollEndNotification>(
       onNotification: _ended,

@@ -140,6 +140,7 @@ class Conversation extends Notifier<ConversationState> {
   /// Nothing can have been missed since the newest message held.
   bool _joined = false;
   bool _reading = false, _readAgain = false;
+  DateTime? _peopleRead;
 
   /// On screen, with the app in front.
   bool _visible = false;
@@ -153,6 +154,7 @@ class Conversation extends Notifier<ConversationState> {
   @override
   ConversationState build() {
     final ref = this.ref;
+    _peopleRead = null;
     _me = ref.watch(viewerIdProvider) ?? '';
     final memory = ref.watch(conversationMemoryProvider);
     final realtime = ref.watch(realtimeClientProvider);
@@ -219,9 +221,12 @@ class Conversation extends Notifier<ConversationState> {
 
   Future<void> _readOnce(Ref ref) async {
     final api = ref.read(chatApiProvider);
-    final people = api.people(threadId), page = api.page(threadId, limit: pageSize);
+    final page = api.page(threadId, limit: pageSize);
+    // Opening reads twice, before and after the chat goes live; who is in it is the same both times.
+    final justNow = _peopleRead != null && DateTime.now().difference(_peopleRead!) < const Duration(minutes: 1);
+    final people = justNow ? null : api.people(threadId);
     // Each is awaited below, unless one before it fails.
-    people.ignore();
+    people?.ignore();
     page.ignore();
     try {
       final found = await api.thread(threadId);
@@ -257,14 +262,16 @@ class Conversation extends Notifier<ConversationState> {
       }
       return;
     }
-    await _readPeople(ref, people);
+    if (people != null) await _readPeople(ref, people);
     if (ref.mounted && !(state.thread?.isDm ?? true)) await _readPins();
   }
 
   Future<void> _readPeople(Ref ref, Future<List<ChatPerson>> asked) async {
     try {
       final people = await asked;
-      if (ref.mounted) _set(state.copyWith(people: {for (final p in people) p.userId: p}));
+      if (!ref.mounted) return;
+      _peopleRead = DateTime.now();
+      _set(state.copyWith(people: {for (final p in people) p.userId: p}));
     } on Object {
       // Names fill in with the next read.
     }

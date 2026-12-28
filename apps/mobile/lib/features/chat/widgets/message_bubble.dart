@@ -396,18 +396,22 @@ class _Reactions extends StatelessWidget {
           GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: onReact == null ? null : () => onReact!(r.emoji),
-            child: Container(
+            child: ConstrainedBox(
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              alignment: Alignment.topCenter,
-              padding: const EdgeInsets.fromLTRB(2, 3, 2, 0),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                decoration: BoxDecoration(
-                  color: r.mine ? t.selectedBg : t.surfaceHi,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: r.mine ? t.selectedBorder : t.borderDefault),
+              child: Align(
+                alignment: Alignment.topCenter,
+                widthFactor: 1,
+                heightFactor: 1,
+                child: Container(
+                  margin: const EdgeInsets.fromLTRB(2, 3, 2, 0),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: r.mine ? t.selectedBg : t.surfaceHi,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: r.mine ? t.selectedBorder : t.borderDefault),
+                  ),
+                  child: Text('${r.emoji} ${r.count}', style: context.skText.caption.copyWith(height: 1.4, color: t.textPrimary)),
                 ),
-                child: Text('${r.emoji} ${r.count}', style: context.skText.caption.copyWith(height: 1.4, color: t.textPrimary)),
               ),
             ),
           ),

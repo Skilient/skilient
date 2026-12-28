@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:skilient/core/ui/ui.dart';
 import 'package:skilient/features/chat/data/chat_life.dart';
 import 'package:skilient/features/chat/data/models.dart';
+import 'package:skilient/features/chat/data/outbox.dart';
 import 'package:skilient/features/chat/data/rules.dart';
 import 'package:skilient/features/chat/data/threads.dart';
 import 'package:skilient/features/chat/data/visible.dart';
@@ -119,6 +120,7 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
               )
             else ...[
               _Filters(threads.value ?? const [], selected: _filter, onSelected: (f) => setState(() => _filter = f)),
+              if (threads.value case final all?) _Unsent(known: {for (final t in all) t.id}, onOpen: _open),
               Expanded(
                 child: SkAsync(
                   value: threads,
@@ -235,6 +237,29 @@ class _Filters extends StatelessWidget {
             ),
       ],
     ),
+  );
+}
+
+/// A first message to someone new that couldn't be sent: a chat without messages has no row to say so.
+class _Unsent extends ConsumerWidget {
+  const _Unsent({required this.known, required this.onOpen});
+
+  final Set<String> known;
+  final void Function(String threadId) onOpen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Column(
+    children: [
+      for (final m in ref.watch(outboxProvider))
+        if (m.status == SendStatus.failed && !known.contains(m.threadId))
+          ListTile(
+            minTileHeight: 56,
+            leading: const TickIcon(Tick.failed, size: 24),
+            title: const Text('Message not sent'),
+            subtitle: Text(m.body.isEmpty ? 'Image' : m.body, maxLines: 1, overflow: TextOverflow.ellipsis),
+            onTap: () => onOpen(m.threadId),
+          ),
+    ],
   );
 }
 

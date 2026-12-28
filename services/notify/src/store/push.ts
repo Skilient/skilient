@@ -1,6 +1,6 @@
 import { startCall, type Logger } from "@skilient/platform";
 import { describeNotification } from "../domain/describe";
-import type { FcmSender, PushMessage } from "../domain/fcm";
+import type { FcmSender, Phone, PushMessage } from "../domain/fcm";
 import { isPushEndpoint, pushRequest, type VapidKeys } from "../domain/webpush";
 import type { Ports } from "../ports";
 import { BLOCKED, HAS_DEVICE, PUSHED, type Tx } from "./db";
@@ -119,8 +119,8 @@ export async function runPushDrain(opts: { tx: Tx; keys: VapidKeys | null; fcm: 
     ? await tx<{ id: string; user_id: string; endpoint: string; p256dh: string; auth: string; failures: number }[]>`
         select id::text, user_id::text, endpoint, p256dh, auth, failures from notify.push_subscriptions where user_id = any(${allUserIds}::uuid[])`
     : [];
-  let phones = allUserIds.length
-    ? await tx<{ id: string; user_id: string; fcm_token: string; p256dh: string; auth: string; failures: number }[]>`
+  let phones: (Phone & { id: string; user_id: string; failures: number })[] = allUserIds.length
+    ? await tx<(Phone & { id: string; user_id: string; failures: number })[]>`
         select id::text, user_id::text, fcm_token, p256dh, auth, failures from notify.push_devices where user_id = any(${allUserIds}::uuid[])`
     : [];
   if (!opts.keys && subs.length) {

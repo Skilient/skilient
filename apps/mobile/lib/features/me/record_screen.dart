@@ -344,13 +344,13 @@ class _ReportMistakeState extends ConsumerState<_ReportMistake> with Submits {
     setState(() => _short = note.length < 10 ? 'Say what is wrong in at least 10 characters.' : null);
     if (_short != null) return;
     final credentials = ref.read(apiClientProvider).credentials;
-    if (await submit(
+    final sent = await submit(
       () => credentials.reportRecordMistake(
         ReportRecordMistakeRequest(entryId: widget.entryId, note: note),
         headers: _action.headers,
       ),
-    ))
-      ref.invalidate(recordProvider);
+    );
+    if (sent) ref.invalidate(recordProvider);
   }
 
   @override

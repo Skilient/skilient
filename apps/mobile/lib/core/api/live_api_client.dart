@@ -15,12 +15,14 @@ typedef AccessToken = Future<String?> Function({bool forceRefresh});
 
 /// Calls through the app gateway (docs/mobile/gateway.md, "rpc").
 class LiveApiClient implements ApiClient {
-  LiveApiClient({required AppEnv env, required AppIdentity identity, required AccessToken accessToken, connect.HttpClient? httpClient, Duration? deadline})
-    : _env = env,
-      _identity = identity,
-      _accessToken = accessToken,
-      _deadline = deadline ?? defaultDeadline(env.flavor) {
-    transport = protocol.Transport(baseUrl: '${env.apiBase}/rpc', codec: const ProtoCodec(), httpClient: httpClient ?? connectHttpClient(env.apiBase), interceptors: [_intercept]);
+  LiveApiClient({required this._env, required this._identity, required this._accessToken, connect.HttpClient? httpClient, Duration? deadline})
+    : _deadline = deadline ?? defaultDeadline(_env.flavor) {
+    transport = protocol.Transport(
+      baseUrl: '${_env.apiBase}/rpc',
+      codec: const ProtoCodec(),
+      httpClient: httpClient ?? connectHttpClient(_env.apiBase),
+      interceptors: [_intercept],
+    );
   }
 
   /// A preview that has gone to sleep takes up to 20 seconds to answer its first call, and a local `next dev` compiles

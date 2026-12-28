@@ -12,7 +12,7 @@ import 'package:uuid/uuid.dart';
 /// The gateway's plain HTTP routes: `/auth/*`, `/config` and `/upload` (docs/mobile/gateway.md). Every failure is an
 /// [ApiFailure] with the gateway's own words.
 class GatewayHttp {
-  GatewayHttp({required this.env, required this.identity, required http.Client client, this.deadline = const Duration(seconds: 30)}) : _client = client;
+  GatewayHttp({required this.env, required this.identity, required this._client, this.deadline = const Duration(seconds: 30)});
 
   final AppEnv env;
   final AppIdentity identity;
@@ -119,7 +119,12 @@ class GatewayHttp {
       message: text('message').isEmpty ? fallback : text('message'),
       service: text('service'),
       reason: reason,
-      values: values is List ? [for (final v in values) if (v is String || v is num) v as Object] : const [],
+      values: values is List
+          ? [
+              for (final v in values)
+                if (v is String || v is num) v as Object,
+            ]
+          : const [],
       requestId: json?['request_id'] is String ? json!['request_id']! as String : requestId,
       retryAfter: Duration(seconds: wait is num ? wait.ceil() : 0),
     );

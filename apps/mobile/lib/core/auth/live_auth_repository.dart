@@ -17,20 +17,14 @@ import 'package:uuid/uuid.dart';
 class LiveAuthRepository implements AuthRepository {
   LiveAuthRepository({
     required this.env,
-    required SessionStore store,
-    required GatewayHttp gateway,
-    required ApiClient Function() api,
-    NativePlatform native = const NativePlatform(),
-    Future<void> Function()? unregisterPushes,
-    DateTime Function() now = DateTime.now,
+    required this._store,
+    required this._gateway,
+    required this._api,
+    this._native = const NativePlatform(),
+    this._unregisterPushes,
+    this._now = DateTime.now,
     Random? random,
-  }) : _store = store,
-       _gateway = gateway,
-       _api = api,
-       _native = native,
-       _unregisterPushes = unregisterPushes,
-       _now = now,
-       _random = random ?? Random.secure();
+  }) : _random = random ?? Random.secure();
 
   /// A token about to run out is replaced before it is used.
   static const _margin = Duration(seconds: 30);
@@ -83,8 +77,7 @@ class LiveAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> verifyEmail({required String email, required String code}) async =>
-      _start(await _gateway.post('auth/verify-email', {'email': email.trim(), 'code': code.trim()}));
+  Future<void> verifyEmail({required String email, required String code}) async => _start(await _gateway.post('auth/verify-email', {'email': email.trim(), 'code': code.trim()}));
 
   @override
   Future<void> resendVerification(String email) => _requestCode(email, verify: true);
@@ -228,6 +221,11 @@ class LiveAuthRepository implements AuthRepository {
     throw const ApiFailure(kind: FailureKind.unavailable, message: ApiFailure.unavailableMessage);
   }
 
-  Future<void> _save(String access, String refresh, int seconds) =>
-      _store.save(Session(accessToken: access, refreshToken: refresh, expiresAt: _now().add(Duration(seconds: seconds))));
+  Future<void> _save(String access, String refresh, int seconds) => _store.save(
+    Session(
+      accessToken: access,
+      refreshToken: refresh,
+      expiresAt: _now().add(Duration(seconds: seconds)),
+    ),
+  );
 }

@@ -17,10 +17,7 @@ typedef ShrinkImage = Future<ShrunkImage?> Function(Uint8List bytes, UploadKind 
 /// `POST /api/app/upload`, after shrinking the image on the phone (a photo straight from the camera is over the
 /// gateway's limits, and slow to send).
 class LiveMediaUploader implements MediaUploader {
-  LiveMediaUploader({required GatewayHttp gateway, required AccessToken accessToken, ShrinkImage shrink = shrinkImage})
-    : _gateway = gateway,
-      _accessToken = accessToken,
-      _shrink = shrink;
+  LiveMediaUploader({required this._gateway, required this._accessToken, this._shrink = shrinkImage});
 
   static const _mb = 1024 * 1024;
 
@@ -36,8 +33,7 @@ class LiveMediaUploader implements MediaUploader {
     if (image.bytes.length > (kind == UploadKind.cover ? 8 : 5) * _mb) throw _refused('too_large', 'That image is too large. Choose a smaller one.');
 
     final query = Uri(queryParameters: {'kind': kind.name, if (kind == UploadKind.chat) 'thread': threadId}).query;
-    Future<Map<String, Object?>> send(String? token) =>
-        _gateway.upload('upload?$query', image.bytes, contentType: image.contentType, token: token, onProgress: onProgress);
+    Future<Map<String, Object?>> send(String? token) => _gateway.upload('upload?$query', image.bytes, contentType: image.contentType, token: token, onProgress: onProgress);
     final token = await _accessToken();
     Map<String, Object?> reply;
     try {

@@ -35,7 +35,7 @@ class SecureSessionStore implements SessionStore {
     if (_known) return _current;
     _known = true;
     if (saved == null) {
-      if (raw != null) _write(() => _storage.delete(sessionKey));
+      if (raw != null) unawaited(_write(() => _storage.delete(sessionKey)));
       return null;
     }
     _changes.add(_current = saved);

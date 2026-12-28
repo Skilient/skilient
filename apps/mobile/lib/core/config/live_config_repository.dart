@@ -7,7 +7,7 @@ import 'package:skilient/core/storage/key_value_store.dart';
 
 /// `GET /api/app/config`, with the last answer kept on disk so the app starts without a connection.
 class LiveConfigRepository implements ConfigRepository {
-  LiveConfigRepository({required GatewayHttp gateway, required KeyValueStore storage}) : _gateway = gateway, _storage = storage;
+  LiveConfigRepository({required this._gateway, required this._storage});
 
   static const storageKey = 'app_config';
 

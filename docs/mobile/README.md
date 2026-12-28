@@ -84,7 +84,7 @@ Pull requests from forks and Dependabot get the checks, and no build.
 - **"Continue with Google" closes without signing in:** Google answers "cancelled" when it doesn't know the build's key. `adb logcat -s Skilient` then shows `google: closed: ...`. Compare the SHA-1 in the run's summary with the Android OAuth client (the checklist's Google step).
 - **A link to a post opens the browser:** Android opens the app only for a host whose `/.well-known/assetlinks.json` names the build's key. On a preview, Cloudflare Access hides that file until the checklist's optional step is done. By hand: the app's settings on the phone, Open by default, Add link.
 
-The app takes over links to the pages it has a screen for: `/post/<id>`, `/events/<id>`, `/events/<id>/ticket` and `/chat/<id>`. Everything else on the site stays in the browser. A wider pattern would catch `/events/new` or a guest's ticket too, and the app, which opens those on the website, would be handed them back by Android.
+The app takes over links to the pages it has a screen for: `/post/<id>`, `/events/<id>`, `/events/<id>/ticket` and `/chat/<id>`. Everything else on the site stays in the browser. When the app itself opens a page of the website, it names the browser (`openInBrowser` in `PlatformChannel.kt`), because Android would hand one of those links back to the app.
 
 ## How a release will be made
 

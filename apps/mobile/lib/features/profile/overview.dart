@@ -6,6 +6,7 @@ import 'package:skilient/core/api/api_client.dart';
 import 'package:skilient/core/ui/ui.dart';
 import 'package:skilient/features/onboarding/onboarding_options.dart' show lookingForOptions;
 import 'package:skilient/features/post/links.dart';
+import 'package:skilient/features/post/widgets/face.dart';
 import 'package:skilient/features/post/widgets/post_menu.dart' show firstName;
 import 'package:skilient/features/profile/profile_options.dart';
 import 'package:skilient/features/profile/profile_state.dart';
@@ -299,7 +300,7 @@ class _EndorsementRowState extends ConsumerState<_EndorsementRow> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      SkAvatar(name: e.name, imageUrl: e.avatarUrl, size: 32, decorative: true),
+                      Face(name: e.name, url: e.avatarUrl, size: 32),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(

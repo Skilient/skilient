@@ -16,5 +16,8 @@ void openPath(BuildContext context, String path) {
   }
 }
 
+/// A context that is still there when a sheet has closed or a card has gone, to say how something ended.
+BuildContext lastingContext(BuildContext context) => Navigator.of(context, rootNavigator: true).context;
+
 /// The time every label on these screens is written against. A provider, so that a test can stop it.
 final nowProvider = Provider<DateTime Function()>((ref) => DateTime.now);

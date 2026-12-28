@@ -7,8 +7,10 @@ import 'package:share_plus/share_plus.dart';
 import 'package:skilient/core/api/api_client.dart';
 import 'package:skilient/core/api/api_failure.dart';
 import 'package:skilient/core/ui/ui.dart';
+import 'package:skilient/features/post/links.dart';
 import 'package:skilient/features/post/post.dart';
 import 'package:skilient/features/post/retry.dart';
+import 'package:skilient/features/post/widgets/face.dart';
 import 'package:skilient/gen/skilient/messaging/v1/messaging.pb.dart';
 import 'package:skilient/providers.dart';
 
@@ -34,13 +36,13 @@ const undoShareFor = Duration(seconds: 15);
 /// Shares a post into up to five chats, or anywhere else as a link (apps/web/components/posts/share-sheet.tsx).
 /// Nothing on the post counts it.
 Future<void> showShareSheet(BuildContext context, String postId) async {
-  final messenger = ScaffoldMessenger.of(context);
+  final lasting = lastingContext(context);
   final container = ProviderScope.containerOf(context, listen: false);
   final sent = await showSkSheet<_Sent>(context, title: 'Share to a chat', builder: (_) => _ShareForm(postId));
-  if (sent == null || !messenger.mounted) return;
+  if (sent == null || !lasting.mounted) return;
   final left = undoShareFor - sent.took;
-  if (left <= Duration.zero) return showSkToast(messenger.context, sentTo(sent.names));
-  messenger
+  if (left <= Duration.zero) return showSkToast(lasting, sentTo(sent.names));
+  ScaffoldMessenger.of(lasting)
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
@@ -48,14 +50,14 @@ Future<void> showShareSheet(BuildContext context, String postId) async {
         duration: left,
         // Gone once it no longer works.
         persist: false,
-        action: SnackBarAction(label: 'Undo', onPressed: () => unawaited(_undo(messenger, container, sent.messageIds))),
+        action: SnackBarAction(label: 'Undo', onPressed: () => unawaited(_undo(lasting, container, sent.messageIds))),
       ),
     );
 }
 
 typedef _Sent = ({List<String> names, List<String> messageIds, Duration took});
 
-Future<void> _undo(ScaffoldMessengerState messenger, ProviderContainer container, List<String> messageIds) async {
+Future<void> _undo(BuildContext lasting, ProviderContainer container, List<String> messageIds) async {
   String said;
   try {
     await container.read(apiClientProvider).messaging.undoShare(UndoShareRequest(messageIds: messageIds), headers: UserAction().headers);
@@ -63,7 +65,7 @@ Future<void> _undo(ScaffoldMessengerState messenger, ProviderContainer container
   } catch (error) {
     said = ApiFailure.from(error).message;
   }
-  if (messenger.mounted) showSkToast(messenger.context, said);
+  if (lasting.mounted) showSkToast(lasting, said);
 }
 
 class _ShareForm extends ConsumerStatefulWidget {
@@ -130,11 +132,11 @@ class _ShareFormState extends ConsumerState<_ShareForm> {
   Uri get _address => postAddress(ref.read(appEnvProvider).webUrl, widget.postId);
 
   Future<void> _copy() async {
-    final messenger = ScaffoldMessenger.of(context);
+    final lasting = lastingContext(context);
     await Clipboard.setData(ClipboardData(text: '$_address'));
     if (!mounted) return;
     Navigator.pop(context);
-    if (messenger.mounted) showSkToast(messenger.context, 'Link copied');
+    if (lasting.mounted) showSkToast(lasting, 'Link copied');
   }
 
   static String _title(ShareTargetsResponse_Target t) => t.title.isEmpty ? 'Chat' : t.title;
@@ -228,7 +230,7 @@ class _ShareFormState extends ConsumerState<_ShareForm> {
     return CheckboxListTile(
       value: on,
       onChanged: _busy || (!on && _picked.length >= shareChatsMax) ? null : (value) => setState(() => value! ? _picked[target.id] = target : _picked.remove(target.id)),
-      secondary: SkAvatar(name: title, imageUrl: ref.watch(appConfigProvider)?.imageUrl('avatars', target.avatarPath), size: 36, decorative: true),
+      secondary: Face(name: title, url: ref.watch(appConfigProvider)?.imageUrl('avatars', target.avatarPath), size: 36),
       title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.skText.body),
       subtitle: Text(target.type == 'group' ? 'Venture chat' : 'DM', style: context.skText.caption),
       contentPadding: EdgeInsets.zero,

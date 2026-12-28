@@ -170,28 +170,31 @@ class PostListSliver extends StatelessWidget {
           itemBuilder: (context, i) => _Item(ids[i], key: ValueKey(ids[i])),
         ),
         if (list.loaded && list.ids.isEmpty) SliverToBoxAdapter(child: empty),
-        SliverToBoxAdapter(
-          child: list.moreError != null
-              ? Padding(
-                  padding: _gutter,
-                  child: _Notice(error: list.moreError!, onRetry: onMore),
-                )
-              : list.loaded && !list.atEnd
-              ? _MoreMark(onMore: onMore)
-              : list.atEnd
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (list.ids.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        child: Text("You're all caught up.", textAlign: TextAlign.center, style: context.skText.bodySm),
-                      ),
-                    ?footer,
-                  ],
-                )
-              : const SizedBox.shrink(),
-        ),
+        // A list of one, because a list builds only what is near the screen: a plain sliver would ask for every page at
+        // once, and for the footer's updates before anyone gets that far.
+        SliverList.builder(itemCount: 1, itemBuilder: (context, _) => _end(context)),
+      ],
+    );
+  }
+
+  Widget _end(BuildContext context) {
+    if (list.moreError case final error?) {
+      return Padding(
+        padding: _gutter,
+        child: _Notice(error: error, onRetry: onMore),
+      );
+    }
+    if (!list.loaded) return const SizedBox.shrink();
+    if (!list.atEnd) return _MoreMark(onMore: onMore);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (list.ids.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Text("You're all caught up.", textAlign: TextAlign.center, style: context.skText.bodySm),
+          ),
+        ?footer,
       ],
     );
   }

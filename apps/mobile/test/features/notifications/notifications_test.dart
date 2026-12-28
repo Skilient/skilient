@@ -156,6 +156,7 @@ void main() {
         ),
     ]);
     await Phone(api: notices.register).open(tester, '/notifications');
+    expect(notices.calls, ['read'], reason: 'older ones wait until someone comes near them');
     await tester.scrollUntilVisible(find.text('Friend 70 accepted your friend request.'), 600, scrollable: find.byType(Scrollable).first);
     expect(notices.calls, ['read', 'read ${notices.rows[49].createdAt}']);
     await tester.pumpWidget(const SizedBox());

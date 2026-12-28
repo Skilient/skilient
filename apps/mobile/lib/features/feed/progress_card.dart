@@ -185,14 +185,14 @@ class _ProgressDetailsState extends ConsumerState<ProgressDetails> {
         onPressed: _busy
             ? null
             : () {
-                final messenger = ScaffoldMessenger.of(context);
+                final lasting = lastingContext(context);
                 final notifier = ref.read(progressProvider.notifier);
                 unawaited(
                   _run((p) async {
                     await p.showChecklist(show: false);
-                    if (!messenger.mounted) return;
+                    if (!lasting.mounted) return;
                     showSkToast(
-                      messenger.context,
+                      lasting,
                       'Getting started checklist hidden. You can turn it back on any time in Settings.',
                       actionLabel: 'Undo',
                       onAction: () => unawaited(notifier.showChecklist(show: true).catchError((Object _) {})),

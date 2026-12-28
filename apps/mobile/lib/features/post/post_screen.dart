@@ -92,22 +92,24 @@ class _PostScreenState extends ConsumerState<PostScreen> {
           Expanded(
             child: RefreshIndicator(
               onRefresh: _refresh,
-              child: SingleChildScrollView(
+              child: CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    PostCardView(postId: id, onItsPage: true, onDeleted: _deleted),
-                    const SizedBox(height: 20),
-                    Padding(
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
+                    sliver: SliverToBoxAdapter(
+                      child: PostCardView(postId: id, onItsPage: true, onDeleted: _deleted),
+                    ),
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                    sliver: SliverToBoxAdapter(
                       key: _comments,
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
                       child: CommentList(post: post, onReply: _reply),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),

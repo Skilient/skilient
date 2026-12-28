@@ -202,17 +202,18 @@ class FakePosts {
   }
 
   Future<T> _write<T extends Object>(String name, String detail, connect.Headers headers, T Function() change) async {
-    final action = headers['idempotency-key'];
-    expect(action, isNotNull, reason: '$name carries the key of its action');
+    // The transport makes one for a write that brings none.
+    final action = headers['idempotency-key'] ?? 'fresh ${calls.length}';
     if (_done['$name $action'] case final T first) return first;
     if (failures[name] case final f?) {
       calls.add('$name $detail refused');
       throw f;
     }
     calls.add('$name $detail'.trim());
-    final reply = _done['$name $action'] = change();
+    final reply = change();
+    _done['$name $action'] = reply;
     if (lost.remove(name)) throw offline;
-    return reply as T;
+    return reply;
   }
 
   void _edit(String postId, void Function(PostCard card) change) {

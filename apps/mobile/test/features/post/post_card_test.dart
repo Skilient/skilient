@@ -4,7 +4,6 @@ import 'package:skilient/core/fakes/fakes.dart';
 import 'package:skilient/core/ui/ui.dart';
 import 'package:skilient/gen/skilient/content/v1/content.pb.dart';
 
-import '../../support/pump.dart';
 import 'support.dart';
 
 /// Every kind of card, on its own at the top of the feed.
@@ -144,10 +143,11 @@ void main() {
     double shown() => tester.widget<AnimatedOpacity>(find.ancestor(of: find.text('Did you learn something?'), matching: find.byType(AnimatedOpacity)).first).opacity;
     expect(shown(), 0);
     await tester.tap(find.byTooltip('Yes: Did you learn something?'), warnIfMissed: false);
-    await tester.pump(const Duration(milliseconds: 1400));
+    // Settling the first screen took some of the 1.5 seconds.
+    await tester.pump(const Duration(milliseconds: 1000));
     expect(shown(), 0);
     expect(posts.named('answerSurvey'), isEmpty);
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 600));
     await tester.pumpAndSettle();
     expect(shown(), 1);
 

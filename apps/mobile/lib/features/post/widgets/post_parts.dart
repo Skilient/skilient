@@ -86,25 +86,30 @@ class PostImages extends ConsumerWidget {
         // A tall screenshot is cut so that the post still fits the screen; the viewer shows all of it.
         1 => photo(0, ratio: images[0].width > 0 && images[0].height > 0 ? (images[0].width / images[0].height).clamp(0.75, 2.4) : 4 / 3),
         2 => row(0),
-        3 => AspectRatio(
-          aspectRatio: 1.5,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(flex: 2, child: photo(0)),
-              const SizedBox(width: _gap),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(child: photo(1)),
-                    const SizedBox(height: _gap),
-                    Expanded(child: photo(2)),
-                  ],
+        // One large and two small, all filled: each is told the shape of its place.
+        3 => LayoutBuilder(
+          builder: (context, box) {
+            final height = box.maxWidth / 1.5, column = (box.maxWidth - _gap) / 3, half = (height - _gap) / 2;
+            return Row(
+              children: [
+                SizedBox(
+                  width: column * 2,
+                  child: photo(0, ratio: column * 2 / height),
                 ),
-              ),
-            ],
-          ),
+                const SizedBox(width: _gap),
+                SizedBox(
+                  width: column,
+                  child: Column(
+                    children: [
+                      photo(1, ratio: column / half),
+                      const SizedBox(height: _gap),
+                      photo(2, ratio: column / half),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
         ),
         _ => Column(
           mainAxisSize: MainAxisSize.min,

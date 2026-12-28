@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:skilient/core/ui/ui.dart';
 import 'package:skilient/features/post/links.dart';
 import 'package:skilient/features/post/post_list.dart';
+import 'package:skilient/features/post/widgets/filter_row.dart';
 import 'package:skilient/features/post/widgets/tier_badge.dart';
 import 'package:skilient/features/profile/actions.dart';
 import 'package:skilient/features/profile/overview.dart';
@@ -164,19 +165,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       PinnedHeaderSliver(
         child: ColoredBox(
           color: context.sk.bgPage,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Row(
-              children: [
-                for (final tab in ProfileTab.values)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: SkChoice(label: tab.label, selected: tab == _tab, onChanged: (_) => setState(() => _tab = tab)),
-                  ),
-              ],
-            ),
-          ),
+          child: FilterRow(options: ProfileTab.values, label: (t) => t.label, selected: _tab, onSelected: (t) => setState(() => _tab = t)),
         ),
       ),
       const SliverToBoxAdapter(child: SizedBox(height: 8)),

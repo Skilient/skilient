@@ -12,6 +12,7 @@ import 'package:skilient/features/post/widgets/post_menu.dart' show confirmBlock
 import 'package:skilient/features/post/widgets/post_parts.dart' show InlineProblem;
 import 'package:skilient/features/profile/profile_state.dart';
 import 'package:skilient/gen/skilient/messaging/v1/messaging.pb.dart' show GetOrCreateDmRequest;
+import 'package:skilient/gen/skilient/people/v1/people.connect.client.dart' show PeopleServiceClient;
 import 'package:skilient/gen/skilient/people/v1/people.pb.dart';
 import 'package:skilient/providers.dart';
 import 'package:skilient/shared/badges.dart';

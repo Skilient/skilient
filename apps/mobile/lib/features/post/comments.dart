@@ -11,6 +11,7 @@ import 'package:skilient/features/post/mentions.dart';
 import 'package:skilient/features/post/post.dart';
 import 'package:skilient/features/post/posts.dart';
 import 'package:skilient/features/post/retry.dart';
+import 'package:skilient/features/post/widgets/face.dart';
 import 'package:skilient/gen/skilient/content/v1/content.connect.client.dart' show ContentServiceClient;
 import 'package:skilient/gen/skilient/content/v1/content.pb.dart';
 import 'package:skilient/gen/skilient/people/v1/people.pb.dart' show ListFriendsRequest;
@@ -165,7 +166,7 @@ class _CommentRowState extends ConsumerState<_CommentRow> {
               constraints: const BoxConstraints(minHeight: 48),
               child: Row(
                 children: [
-                  SkAvatar(name: c.authorName, imageUrl: ref.watch(appConfigProvider)?.imageUrl('avatars', c.authorAvatarPath), size: 32, decorative: true),
+                  Face(name: c.authorName, url: ref.watch(appConfigProvider)?.imageUrl('avatars', c.authorAvatarPath), size: 32),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Wrap(
@@ -330,11 +331,9 @@ class _CommentBoxState extends ConsumerState<CommentBox> {
     final replyTo = widget.replyTo;
     final label = replyTo == null ? 'Add a comment' : 'Reply to ${replyTo.authorName}';
     final left = commentMax - _text.text.length;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: t.bgElevated,
-        border: Border(top: BorderSide(color: t.borderDefault)),
-      ),
+    return Material(
+      color: t.bgElevated,
+      shape: Border(top: BorderSide(color: t.borderDefault)),
       child: SafeArea(
         top: false,
         child: Column(
@@ -352,7 +351,7 @@ class _CommentBoxState extends ConsumerState<CommentBox> {
                       ListTile(
                         dense: true,
                         minTileHeight: 48,
-                        leading: SkAvatar(name: person.name, imageUrl: person.avatarUrl, size: 28, decorative: true),
+                        leading: Face(name: person.name, url: person.avatarUrl, size: 28),
                         title: Text(person.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.label.copyWith(fontSize: 14)),
                         subtitle: Text('@${person.username} · ${person.inThread ? 'In thread' : 'Friend'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: text.caption),
                         onTap: () => _mention(active!, person),

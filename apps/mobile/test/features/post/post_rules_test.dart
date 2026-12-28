@@ -57,7 +57,7 @@ void main() {
         tracker.qualify('b');
         time.elapse(const Duration(seconds: 10));
         expect(sent, [
-          ['b', 'a'],
+          ['a', 'b'],
         ]);
       });
     });

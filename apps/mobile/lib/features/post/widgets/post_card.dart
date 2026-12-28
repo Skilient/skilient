@@ -9,6 +9,7 @@ import 'package:skilient/features/post/post.dart';
 import 'package:skilient/features/post/post_views.dart';
 import 'package:skilient/features/post/posts.dart';
 import 'package:skilient/features/post/share_sheet.dart';
+import 'package:skilient/features/post/widgets/face.dart';
 import 'package:skilient/features/post/widgets/post_menu.dart';
 import 'package:skilient/features/post/widgets/post_parts.dart';
 import 'package:skilient/features/post/widgets/survey_strip.dart';
@@ -86,17 +87,7 @@ class _Content extends ConsumerWidget {
           ],
         ),
       if (card.body.isNotEmpty)
-        if (onItsPage)
-          LinkedText(card.body)
-        else
-          Semantics(
-            onTapHint: 'open the post',
-            child: InkWell(
-              onTap: openPost,
-              borderRadius: BorderRadius.circular(SkRadii.sm),
-              child: _TapHeight(child: LinkedText(card.body)),
-            ),
-          ),
+        if (onItsPage) LinkedText(card.body) else _TapHeight(onTap: openPost, child: LinkedText(card.body)),
       if (card.media.isNotEmpty) PostImages(images: card.media, onOpen: (n) => openPath(context, '/post/${post.id}/photo/$n${onItsPage ? '?from=post' : ''}')),
       if (card.hasEvent()) EventBlock(postId: post.id, event: card.event),
       if (card.hasPoll()) PollBlock(postId: post.id, poll: card.poll, isMine: card.isMine),
@@ -148,16 +139,26 @@ class _Content extends ConsumerWidget {
   }
 }
 
-/// Room for a finger over even one line of text.
+/// Words that open the post, with room for a finger over even one line of them.
 class _TapHeight extends StatelessWidget {
-  const _TapHeight({required this.child});
+  const _TapHeight({required this.onTap, required this.child});
 
+  final VoidCallback onTap;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => ConstrainedBox(
-    constraints: const BoxConstraints(minHeight: 48),
-    child: Align(alignment: Alignment.centerLeft, heightFactor: 1, child: child),
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    // TalkBack reads the words, and any link in them, on their own; the comments button leads to the same page.
+    excludeFromSemantics: true,
+    borderRadius: BorderRadius.circular(SkRadii.sm),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Align(alignment: Alignment.centerLeft, heightFactor: 1, child: child),
+      ),
+    ),
   );
 }
 
@@ -206,11 +207,7 @@ class _Byline extends ConsumerWidget {
             constraints: const BoxConstraints(minHeight: 48),
             child: Row(
               children: [
-                SkAvatar(
-                  name: post.byline,
-                  imageUrl: society == null ? config?.imageUrl('avatars', card.authorAvatarPath) : config?.imageUrl('society-media', society.logoPath),
-                  decorative: true,
-                ),
+                Face(name: post.byline, url: society == null ? config?.imageUrl('avatars', card.authorAvatarPath) : config?.imageUrl('society-media', society.logoPath)),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(

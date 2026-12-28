@@ -6,6 +6,8 @@ import 'package:skilient/core/api/api_failure.dart';
 import 'package:skilient/core/ui/ui.dart';
 import 'package:skilient/features/notifications/notifications_state.dart';
 import 'package:skilient/features/post/links.dart';
+import 'package:skilient/features/post/widgets/face.dart';
+import 'package:skilient/features/post/widgets/filter_row.dart';
 import 'package:skilient/providers.dart';
 import 'package:skilient/shared/badges.dart';
 import 'package:skilient/shared/time.dart';
@@ -84,20 +86,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
                 child: Semantics(liveRegion: true, child: Text(unread == 0 ? 'All caught up.' : '$unread unread.', style: context.skText.bodySm)),
               ),
-              if (state.notices.isNotEmpty)
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                  child: Row(
-                    children: [
-                      for (final group in NoticeGroup.values)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: SkChoice(label: group.label, selected: group == _group, onChanged: (_) => setState(() => _group = group)),
-                        ),
-                    ],
-                  ),
-                ),
+              if (state.notices.isNotEmpty) FilterRow(options: NoticeGroup.values, label: (g) => g.label, selected: _group, onSelected: (g) => setState(() => _group = g)),
             ],
           ),
         ),
@@ -134,7 +123,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
               ),
             ),
           ],
-        SliverToBoxAdapter(child: _end(context, state)),
+        // A list of one, so that it is built, and asks for older ones, only near the screen.
+        SliverList.builder(itemCount: 1, itemBuilder: (context, _) => _end(context, state)),
       ],
     );
   }
@@ -218,11 +208,7 @@ class _Row extends ConsumerWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SkAvatar(
-                    name: row.actorName.isEmpty ? 'Skilient' : row.actorName,
-                    imageUrl: ref.watch(appConfigProvider)?.imageUrl('avatars', row.actorAvatarPath),
-                    decorative: true,
-                  ),
+                  Face(name: row.actorName.isEmpty ? 'Skilient' : row.actorName, url: ref.watch(appConfigProvider)?.imageUrl('avatars', row.actorAvatarPath)),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(

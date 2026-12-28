@@ -10,6 +10,7 @@ import 'package:skilient/features/feed/progress.dart';
 import 'package:skilient/features/feed/progress_card.dart';
 import 'package:skilient/features/post/links.dart';
 import 'package:skilient/features/post/post_list.dart';
+import 'package:skilient/features/post/widgets/filter_row.dart';
 import 'package:skilient/shared/top_bar.dart';
 
 /// Home (apps/web/app/(app)/feed/page.tsx): the University and Global feeds, each with its filters.
@@ -62,13 +63,21 @@ class _FeedScreenState extends ConsumerState<FeedScreen> with SingleTickerProvid
           tabs: [for (final scope in FeedScope.values) Tab(child: Text(scope.label, semanticsLabel: '${scope.label} Feed'))],
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => openPath(context, '/post/new'),
-        tooltip: 'Write a post',
-        backgroundColor: context.sk.accentFill,
-        foregroundColor: context.sk.textOnPrimary,
-        icon: const Icon(Ph.pencilSimple, size: 22),
-        label: Text('Post', style: context.skText.label.copyWith(fontSize: 15, color: context.sk.textOnPrimary)),
+      floatingActionButton: DecoratedBox(
+        decoration: ShapeDecoration(shape: const StadiumBorder(), shadows: context.sk.accentGlow),
+        child: FloatingActionButton.extended(
+          onPressed: () => openPath(context, '/post/new'),
+          tooltip: 'Write a post',
+          elevation: 0,
+          focusElevation: 0,
+          hoverElevation: 0,
+          highlightElevation: 0,
+          shape: const StadiumBorder(),
+          backgroundColor: context.sk.accentFill,
+          foregroundColor: context.sk.textOnPrimary,
+          icon: const Icon(Ph.pencilSimple, size: 22),
+          label: Text('Post', style: context.skText.label.copyWith(fontSize: 15, color: context.sk.textOnPrimary)),
+        ),
       ),
       body: _FeedPane(key: ValueKey(key), feed: key, onFilter: (filter) => setState(() => _filters[_scope] = filter)),
     );
@@ -133,19 +142,8 @@ class _FeedPaneState extends ConsumerState<_FeedPane> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                      child: Row(
-                        children: [
-                          for (final filter in FeedFilter.values)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: SkChoice(label: filter.label, selected: filter == feed.filter, onChanged: (_) => widget.onFilter(filter)),
-                            ),
-                        ],
-                      ),
-                    ),
+                    const SizedBox(height: 4),
+                    FilterRow(options: FeedFilter.values, label: (f) => f.label, selected: feed.filter, onSelected: widget.onFilter),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                       child: Text(feedAudienceNote(feed.scope), style: context.skText.caption),

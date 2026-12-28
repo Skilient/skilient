@@ -83,7 +83,8 @@ class FeedController extends PostListController {
     ]);
     final page = results.first as FeedPageResponse;
     final pins = results.length > 1 ? (results[1] as PostCardsResponse).cards : const <PostCard>[];
-    if (!ref.mounted) return (ids: const <String>[], next: '', pinned: const <String>[]);
+    // Signed out, or someone else in, while it was on its way: nothing of it is shown or kept.
+    if (!ref.mounted || viewer != ref.read(viewerIdProvider)) return (ids: const <String>[], next: '', pinned: const <String>[]);
     // Tiers and surveys for the whole page in one call each.
     await ref.read(postsProvider.notifier).add([...pins, ...page.cards]);
     if (first) {

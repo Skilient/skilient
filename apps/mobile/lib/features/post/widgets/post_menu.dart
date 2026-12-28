@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:skilient/core/api/api_client.dart';
 import 'package:skilient/core/api/api_failure.dart';
 import 'package:skilient/core/ui/ui.dart';
+import 'package:skilient/features/post/links.dart';
 import 'package:skilient/features/post/post.dart';
 import 'package:skilient/features/post/posts.dart';
 import 'package:skilient/features/post/retry.dart';
@@ -77,7 +78,7 @@ class PostMenu extends ConsumerWidget {
   Future<void> _run(BuildContext context, WidgetRef ref, _Choice choice) async {
     final posts = ref.read(postsProvider.notifier);
     // The card this menu is on may be gone by the time an answer comes.
-    final messenger = ScaffoldMessenger.of(context);
+    final lasting = lastingContext(context);
     try {
       switch (choice) {
         case _Choice.hide:
@@ -87,7 +88,7 @@ class PostMenu extends ConsumerWidget {
         case _Choice.block:
           if (!await confirmBlock(context, post.card.authorName)) return;
           await posts.block(post);
-          if (messenger.mounted) showSkToast(messenger.context, 'You blocked ${firstName(post.card.authorName)}.');
+          if (lasting.mounted) showSkToast(lasting, 'You blocked ${firstName(post.card.authorName)}.');
         case _Choice.report:
           await showReportSheet(context, target: ReportTarget.post, id: post.id);
         case _Choice.edit:
@@ -102,7 +103,7 @@ class PostMenu extends ConsumerWidget {
           );
       }
     } catch (error) {
-      if (messenger.mounted) showSkFailure(messenger.context, error);
+      if (lasting.mounted) showSkFailure(lasting, error);
     }
   }
 }

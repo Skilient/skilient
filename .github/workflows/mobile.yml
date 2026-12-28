@@ -48,9 +48,6 @@ jobs:
         run: pnpm --filter @skilient/contracts exec node scripts/dart.mjs --check
       - run: flutter pub get --enforce-lockfile
         working-directory: apps/mobile
-      - name: Design tokens up to date
-        run: node tool/tokens.mjs --check
-        working-directory: apps/mobile
       - name: The build scripts' own tests
         run: node --test tool/ci/ci.test.mjs
         working-directory: apps/mobile

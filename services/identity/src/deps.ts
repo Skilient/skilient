@@ -1,5 +1,6 @@
 import type { ClientFactory, Logger } from "@skilient/platform";
 import type postgres from "postgres";
+import type { PlayIntegrityCheck } from "./domain/play-integrity";
 import type { SigningKeys } from "./keys";
 
 /**
@@ -18,10 +19,12 @@ export interface ApiDeps {
   totpKey: Buffer;
   /** Gate flags carried in access tokens (decision Q1); set by the gate module, empty until then. */
   gateFlags: (tx: postgres.TransactionSql, userId: string) => Promise<Record<string, unknown>>;
-  /** Google OAuth client (Google sign-in); undefined when not configured. */
-  google?: { clientId: string; clientSecret: string; tokenUrl: string; jwksUrl: string; issuer: string };
+  /** Google OAuth client (Google sign-in); undefined when not configured. Without the secret only the app's ID-token flow works. */
+  google?: { clientId: string; clientSecret?: string; tokenUrl: string; jwksUrl: string; issuer: string };
   /** Cloudflare Turnstile secret; when absent outside production, captcha checks are skipped (as today). */
   turnstileSecret?: string;
+  /** Checks the Android app's `pi1:` tokens (Key Vault `identity-play-integrity`); undefined when not configured. */
+  playIntegrity?: PlayIntegrityCheck;
 }
 
 // ---------------------------------------------------------------------------

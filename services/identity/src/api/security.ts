@@ -23,7 +23,7 @@ import {
 } from "@skilient/contracts/identity/v1/identity_pb";
 import { callOf, refuse, withWrite, type RefusalKind } from "@skilient/platform";
 import { z } from "zod";
-import { appUrl } from "../captcha";
+import { appUrl, checkIntegrityToken } from "../captcha";
 import type { ApiDeps, Email } from "../deps";
 import { isBreachedPassword } from "../domain/breached";
 import { applyNewPassword, checkCurrentPassword, consumeResetToken, createResetToken, newPasswordProblem, PASSWORD_MAX, RESET_TOKEN } from "../store/passwords";
@@ -206,6 +206,8 @@ export function securityApi(deps: ApiDeps): Partial<ServiceImpl<typeof IdentityS
     async requestPasswordReset(req, ctx) {
       const email = ResetEmail.safeParse(req.email);
       if (!email.success) throw refuse("invalid_input", "invalid_email");
+      // Web sends no token here and none is asked for; one the Android app does send has to be good.
+      await checkIntegrityToken(deps, { token: req.captchaToken, email: email.data, action: "password_reset" });
       let token: string | null = null;
       const reply = await withWrite(ctx, sql, { input: RequestPasswordResetRequestSchema, output: RequestPasswordResetResponseSchema }, req, async (tx) => {
         token = (await createResetToken(tx, email.data))?.token ?? null;

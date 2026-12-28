@@ -213,7 +213,7 @@ void main() {
 
   testWidgets('the board pages from the last place, by department and globally', (tester) async {
     final explore = FakeExplore();
-    await pumpScreen(tester, const LeaderboardScreen(), overrides: explore.campus.overrides, size: const Size(390, 6000));
+    await pumpScreen(tester, const LeaderboardScreen(), overrides: explore.campus.overrides, size: const Size(390, 9000));
     await tester.pumpAndSettle();
     expect(find.text('#7'), findsOneWidget);
     expect(find.text('Student 7 (you)'), findsOneWidget);

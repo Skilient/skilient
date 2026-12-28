@@ -28,7 +28,8 @@ class TicketScreen extends ConsumerWidget {
       title: 'Your ticket',
       onRefresh: ref.read(provider.notifier).refresh,
       children: [
-        if (value.hasError && !value.hasValue && ApiFailure.from(value.error!).reason == 'ticket_not_found')
+        // Even over a copy that was on screen: it is gone.
+        if (value.hasError && ApiFailure.from(value.error!).reason == 'ticket_not_found')
           SkEmpty(
             icon: Ph.ticket,
             title: "You don't have a ticket",
@@ -193,7 +194,9 @@ class TicketCard extends StatelessWidget {
               children: [
                 if (ticket.payload.isNotEmpty && !ticket.eventCancelled) ...[
                   Semantics(
+                    container: true,
                     label: 'Ticket code ${ticket.code}',
+                    excludeSemantics: true,
                     image: true,
                     // Dark on white in both themes, with its quiet zone: door scanners need the contrast.
                     child: Container(

@@ -210,7 +210,9 @@ class CvPaper extends StatelessWidget {
                 Expanded(child: Text('${cv.issued}\nEvidence for every item: ${cv.verifyUrl}', style: muted.copyWith(fontSize: 12))),
                 const SizedBox(width: 12),
                 Semantics(
+                  container: true,
                   label: 'QR code of the verify link',
+                  excludeSemantics: true,
                   image: true,
                   child: QrImageView(data: cv.verifyUrl, size: 84, padding: EdgeInsets.zero, eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: Colors.black), dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: Colors.black)),
                 ),

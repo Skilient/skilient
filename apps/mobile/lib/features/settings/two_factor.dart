@@ -254,7 +254,9 @@ class _TwoFactorSectionState extends ConsumerState<TwoFactorSection> with Submit
         const SizedBox(height: 10),
         Center(
           child: Semantics(
+            container: true,
             label: 'QR code for your authenticator app',
+            excludeSemantics: true,
             image: true,
             child: Container(
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(SkRadii.md)),

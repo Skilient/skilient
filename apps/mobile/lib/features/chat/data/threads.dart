@@ -8,10 +8,12 @@ import 'package:skilient/core/realtime/realtime_client.dart';
 import 'package:skilient/features/chat/data/chat_api.dart';
 import 'package:skilient/features/chat/data/models.dart';
 import 'package:skilient/features/chat/data/rules.dart';
+import 'package:skilient/features/chat/data/visible.dart';
 import 'package:skilient/gen/skilient/messaging/v1/messaging.connect.client.dart';
 import 'package:skilient/gen/skilient/messaging/v1/messaging.pb.dart' as pb;
 import 'package:skilient/providers.dart';
 import 'package:skilient/shared/badges.dart';
+import 'package:skilient/shared/time.dart';
 
 /// Every chat this person is in, pinned ones first. Read again whenever a message arrives anywhere, and after a lost
 /// connection; what they do here shows at once and is put back if the server refuses it.
@@ -163,3 +165,29 @@ class Threads extends AsyncNotifier<List<ChatThread>> {
     }
   }
 }
+
+/// Keeps one row of the list current by itself while it is on screen, ahead of the list being read again. The hub also
+/// sends typing only to those listening to that very chat.
+final threadRowProvider = Provider.autoDispose.family<void, String>((ref, id) {
+  final me = ref.watch(viewerIdProvider);
+  final live = ref.watch(realtimeClientProvider).subscribe(threadTopic(id)).listen((message) {
+    final threads = ref.read(threadsProvider.notifier);
+    switch (message.event) {
+      case 'message.sent':
+        final sent = ChatMessage.fromLive(message.payload, (_) => null);
+        if (sent != null) threads.received(id, sent, visible: ref.read(visibleChatProvider).thread == id);
+      case 'delivered':
+        final at = message.payload['at'];
+        if (message.payload['user_id'] != me && at is String) threads.put(id, (t) => t.isDm ? t.copyWith(otherDeliveredAt: parseTime(at)) : t);
+      case 'read':
+        final thread = threads.find(id);
+        if (thread != null && thread.lastSenderIsMe && tickOf(thread) != Tick.seen) threads.refreshSoon();
+    }
+  });
+  ref.onDispose(live.cancel);
+});
+
+/// How far this person's own last message got, for its row; null when the last message is someone else's.
+Tick? tickOf(ChatThread thread) => !thread.lastSenderIsMe || thread.lastMessageAt == null
+    ? null
+    : (thread.isDm ? tickFor(thread.lastMessageAt!, delivered: thread.otherDeliveredAt, read: thread.otherReadAt) : Tick.sent);

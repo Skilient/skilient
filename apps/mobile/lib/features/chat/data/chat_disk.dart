@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/painting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -15,6 +16,9 @@ abstract interface class ChatDisk {
   /// Keeps an image and returns its address for [readImage].
   Future<String> keepImage(String id, Uint8List bytes);
   Future<Uint8List?> readImage(String address);
+
+  /// The same image, to draw.
+  ImageProvider imageAt(String address);
 
   /// Deletes the images whose address isn't in [keep].
   Future<void> dropImages({Set<String> keep = const {}});
@@ -72,6 +76,9 @@ class FileChatDisk implements ChatDisk {
       return null;
     }
   }
+
+  @override
+  ImageProvider imageAt(String address) => FileImage(File(address));
 
   @override
   Future<void> dropImages({Set<String> keep = const {}}) => _then(() async {

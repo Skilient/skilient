@@ -3,14 +3,15 @@ import 'dart:typed_data';
 
 import 'package:connectrpc/connect.dart' as connect;
 import 'package:connectrpc/test.dart' as connect_test;
+import 'package:flutter/painting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:skilient/core/fakes/fakes.dart';
 import 'package:skilient/core/realtime/realtime_client.dart';
 import 'package:skilient/features/chat/data/chat_disk.dart';
-import 'package:skilient/features/chat/data/rules.dart' show react;
 import 'package:skilient/features/chat/data/models.dart' show ChatMessage;
+import 'package:skilient/features/chat/data/rules.dart' show react;
 import 'package:skilient/gen/skilient/content/v1/content.connect.spec.dart' show ContentService;
 import 'package:skilient/gen/skilient/content/v1/content.pb.dart' show PostCard, PostCardsResponse;
 import 'package:skilient/gen/skilient/messaging/v1/messaging.connect.spec.dart';
@@ -349,6 +350,8 @@ class MemoryChatDisk implements ChatDisk {
 
   @override
   Future<Uint8List?> readImage(String address) async => images[address];
+  @override
+  ImageProvider imageAt(String address) => MemoryImage(images[address]!);
   @override
   Future<void> dropImages({Set<String> keep = const {}}) async => images.removeWhere((id, _) => !keep.contains(id));
   @override

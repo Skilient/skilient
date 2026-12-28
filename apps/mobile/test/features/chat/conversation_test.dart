@@ -12,7 +12,6 @@ import 'package:skilient/features/chat/data/presence.dart';
 import 'package:skilient/features/chat/data/rules.dart';
 import 'package:skilient/features/chat/data/threads.dart';
 import 'package:skilient/gen/skilient/messaging/v1/messaging.pb.dart' as pb;
-import 'package:skilient/providers.dart';
 import 'package:skilient/shared/badges.dart';
 
 import 'support.dart';

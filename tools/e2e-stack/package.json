@@ -9,6 +9,7 @@
   },
   "scripts": {
     "serve": "tsx src/up.ts",
+    "app-students": "tsx src/app-students.ts",
     "typecheck": "tsc --noEmit -p .",
     "lint": "eslint --max-warnings=0 .",
     "test": "vitest run --passWithNoTests",

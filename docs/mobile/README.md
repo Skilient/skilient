@@ -94,3 +94,16 @@ Nothing builds a release yet. What is in place:
 - `node tool/ci/settings.mjs --flavor prod --out <file>` writes the settings for https://skilient.com, without the Access token.
 
 Still to do, in milestone M5 of the plan and with Ahmed: the Play Console account, a release workflow, `APP_GATEWAY` in production, Play Integrity, the data safety form and the privacy notice. With Play App Signing, Google signs the app with its own key: that key's fingerprints, from Play Console, are the ones Google sign-in and App Links need.
+
+## The app against the real services
+
+`apps/mobile/test/live/` and `apps/mobile/test/features/chat/live/` drive the app's own core through the real gateway to every service: signing up with an emailed code, the gate, a post with a photo, a refusal, a refresh, live chat with its latency, and signing out. They are skipped without a stack. `mobile.yml` runs them in its job "The app on the real services"; on a computer with memory to spare:
+
+```bash
+pnpm --filter @skilient/e2e-stack serve                      # in one terminal, until it says it is ready
+# in another: the variables under webEnv in .e2e-stack.json, and APP_GATEWAY=on, then
+pnpm build && pnpm --filter web start --port 3100
+# in a third
+pnpm --filter @skilient/e2e-stack app-students http://127.0.0.1:3100 /tmp/live.json
+cd apps/mobile && flutter test --concurrency=1 --dart-define-from-file /tmp/live.json test/live test/features/chat/live
+```

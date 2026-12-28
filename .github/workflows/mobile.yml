@@ -56,6 +56,61 @@ jobs:
       - run: flutter test
         working-directory: apps/mobile
 
+  # What every other test stands in for with a fake: the app's own network code, through the real gateway, to every
+  # service. Neither the APK nor the testers wait for it.
+  live:
+    name: The app on the real services
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: pnpm install --frozen-lockfile
+      - name: Start the E2E stack (every service)
+        working-directory: tools/e2e-stack
+        run: |
+          nohup pnpm run serve > "$RUNNER_TEMP/e2e-stack.out" 2>&1 &
+          for i in $(seq 1 120); do
+            if grep -q "e2e stack ready" "$RUNNER_TEMP/e2e-stack.out"; then exit 0; fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/e2e-stack.out"
+          exit 1
+        env:
+          SIMULATED_GATEWAY_SECRET: e2e-simulated-gateway-signing-value-0001
+      # The stack's addresses and this run's throwaway keys, in a file so they aren't printed.
+      - name: Web with the app gateway on
+        run: |
+          node -e 'const s = require("./.e2e-stack.json"); for (const [k, v] of Object.entries(s.webEnv)) console.log(`export ${k}=${JSON.stringify(v)}`)' > "$RUNNER_TEMP/web.env"
+          . "$RUNNER_TEMP/web.env"
+          export APP_GATEWAY=on NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3100
+          pnpm build
+          nohup pnpm --filter web start --port 3100 > "$RUNNER_TEMP/web.out" 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3100/api/app/config; then exit 0; fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/web.out"
+          exit 1
+      - run: pnpm --filter @skilient/e2e-stack app-students http://127.0.0.1:3100 "$RUNNER_TEMP/live.json"
+      - run: flutter pub get --enforce-lockfile
+        working-directory: apps/mobile
+      - name: The app's journey, and chat's latency
+        working-directory: apps/mobile
+        run: flutter test --concurrency=1 --dart-define-from-file "$RUNNER_TEMP/live.json" test/live test/features/chat/live
+      - name: What the servers said
+        if: failure()
+        run: tail -n 60 "$RUNNER_TEMP/web.out" "$RUNNER_TEMP/e2e-stack.out" || true
+
   # The checkouts keep their credentials (a token that can only read this public repository): dropping them makes
   # actions/checkout walk the submodules, which fails on a stray entry, .claude/worktrees/docs-stage-4, on main.
   build:

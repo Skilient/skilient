@@ -17,10 +17,20 @@ const heart = '❤️';
 const quickReactions = ['👍', heart, '😂', '🎉', '😮', '🙏'];
 const moreReactions = ['🔥', '🚀', '👏', '💯', '🙌', '🤩', '😭', '🤔', '👀', '🫡', '🤝', '⚡', '✅', '💡', '🎯', '🇵🇰', '💪', '✨'];
 
-final _pictograph = RegExp(r'\p{Extended_Pictographic}|\p{Regional_Indicator}{2}', unicode: true);
+/// Where Unicode keeps its pictographs. Ranges, and not a regular expression with `\p{Extended_Pictographic}`: the
+/// Dart tools disagree on whether that is one, and a phone that sided with the wrong one would fail on every reaction.
+const _pictographs = [
+  (0xA9, 0xA9), (0xAE, 0xAE), (0x203C, 0x203C), (0x2049, 0x2049), (0x2122, 0x2122), (0x2139, 0x2139), //
+  (0x2194, 0x21AA), (0x231A, 0x23FF), (0x24C2, 0x24C2), (0x25AA, 0x25FE), (0x2600, 0x27BF), (0x2934, 0x2935),
+  (0x2B05, 0x2B55), (0x3030, 0x3030), (0x303D, 0x303D), (0x3297, 0x3299), (0x1F000, 0x1F1E5), (0x1F200, 0x1FAFF),
+];
+bool _isPictograph(int rune) => _pictographs.any((range) => rune >= range.$1 && rune <= range.$2);
+bool _isFlagLetter(int rune) => rune >= 0x1F1E6 && rune <= 0x1F1FF;
 
-/// Messaging's own rule (services/messaging/src/domain/text.ts).
-bool isSingleEmoji(String text) => text.isNotEmpty && text.length <= 16 && !text.contains(RegExp(r'\s')) && text.characters.length == 1 && _pictograph.hasMatch(text);
+/// Messaging's own rule (services/messaging/src/domain/text.ts), which has the last word: one character that is a
+/// pictograph or a flag.
+bool isSingleEmoji(String text) =>
+    text.isNotEmpty && text.length <= 16 && text.characters.length == 1 && (text.runes.any(_isPictograph) || text.runes.where(_isFlagLetter).length == 2);
 
 /// The reactions after this person presses [emoji]: each person has one, and pressing it again takes it back.
 List<ChatReaction> react(List<ChatReaction> before, String emoji) {

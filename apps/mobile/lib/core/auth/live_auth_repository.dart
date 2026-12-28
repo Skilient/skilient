@@ -48,14 +48,27 @@ class LiveAuthRepository implements AuthRepository {
   bool get googleAvailable => env.googleClientId.isNotEmpty;
 
   @override
-  Future<void> signInWithPassword({required String email, required String password}) async => _start(
-    await _gateway.post('auth/password', {
-      'email': email.trim(),
-      'password': password,
-      'install_id': await _store.installId(),
-      'integrity_token': await _integrity(email, 'sign_in'),
-    }),
-  );
+  Future<void> signInWithPassword({required String email, required String password}) async {
+    try {
+      await _start(
+        await _gateway.post('auth/password', {
+          'email': email.trim(),
+          'password': password,
+          'install_id': await _store.installId(),
+          'integrity_token': await _integrity(email, 'sign_in'),
+        }),
+      );
+    } on ApiFailure catch (failure) {
+      if (failure.reason == 'email_not_confirmed') {
+        try {
+          await resendVerification(email);
+        } on ApiFailure {
+          // The code screen, which comes next either way, can ask again.
+        }
+      }
+      rethrow;
+    }
+  }
 
   @override
   Future<void> requestSignInCode(String email) => _requestCode(email, verify: false);

@@ -13,12 +13,12 @@ The plan is `docs/mobile/plan.md`; the gateway's contract is `docs/mobile/gatewa
 
 ## Not proven yet
 
-Everything above is tested against fakes, and the gateway also against the full local stack in CI. These need a phone and the set-up in `docs/azure/setup-checklist.md`, section 11:
+Every screen is tested against fakes. In CI (`mobile.yml`) the app's own network code also runs against the real gateway and services (sign-up, onboarding's gate, a post with a photo, refresh, live chat, sign-out), and the release build starts on an Android emulator and walks through the welcome pages. The rest needs a phone and the set-up in `docs/azure/setup-checklist.md`, section 11:
 
 - [ ] Signing up, in and out against a live preview, through Cloudflare Access.
 - [ ] Google sign-in with a real account.
 - [ ] A push arriving with the app closed, and opening its chat.
-- [ ] Chat's budget, under 300 ms from send to the other phone (p95): `apps/mobile/test/features/chat/live/latency_test.dart` measures it with two clients.
+- [ ] Chat's budget, under 300 ms from send to the other phone (p95), over a real network. In CI, with everything on one machine, it is about 34 ms.
 - [ ] Photos, haptics, the keyboard, Android's share sheet, links from other apps, a ticket scanned at a door, and TalkBack by ear.
 
 ## Before Play Integrity is switched on

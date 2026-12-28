@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The tile of brand/skilient-app-icon.svg. -->
+    <color name="icon_background">#0E0D0B</color>
+    <!-- bgPage in lib/core/theme/tokens.g.dart, so the first Flutter frame doesn't change the colour. -->
+    <color name="page">#F3F5FA</color>
+</resources>

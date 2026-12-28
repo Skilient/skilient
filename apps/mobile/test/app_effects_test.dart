@@ -37,6 +37,8 @@ void main() {
     addTearDown(container.dispose);
     await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const SkilientApp()));
     await tester.pumpAndSettle();
+    // Chat reads its list once more a moment after going live.
+    await tester.pump(const Duration(seconds: 1));
   }
 
   String location() => '${container.read(routerProvider).state.uri}';

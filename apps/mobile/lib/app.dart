@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:skilient/app_effects.dart';
 import 'package:skilient/core/theme/theme.dart';
 import 'package:skilient/core/ui/ui.dart';
+import 'package:skilient/features/chat/chat_effects.dart';
 import 'package:skilient/providers.dart';
 import 'package:skilient/router.dart';
 
@@ -16,7 +17,9 @@ class SkilientApp extends ConsumerWidget {
     theme: skTheme(Brightness.light),
     darkTheme: skTheme(Brightness.dark),
     routerConfig: ref.watch(routerProvider),
-    builder: (context, child) => ref.watch(updateRequiredProvider) ? const UpdateRequired() : AppEffects(child: child!),
+    builder: (context, child) => ref.watch(updateRequiredProvider)
+        ? const UpdateRequired()
+        : AppEffects(child: ChatEffects(onOpen: (path) => ref.read(routerProvider).push(path), child: child!)),
   );
 }
 

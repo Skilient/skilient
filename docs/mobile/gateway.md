@@ -99,3 +99,6 @@ Not through the gateway: the app opens `wss://<realtime_url host>/realtime` and 
 | --- | --- | --- |
 | `googleIdToken` | `serverClientId`, `nonce` (already hashed) | the ID token, or null when the person closed the picker; error `unavailable` when the phone has no Google account or Play services |
 | `integrityToken` | `cloudProjectNumber` (string), `requestHash` | the token; error `unavailable` when Play Integrity can't answer |
+| `openInBrowser` | `url` (https only) | true once a named browser has it, in a Custom Tab where it can; false when the phone has no browser. A plain view intent would send our own verified links (`/events/<uuid>`) straight back to the app |
+
+`integrityToken` has no timeout of its own: the Dart side gives it one. `googleIdToken` also answers null when the build's signing key isn't registered with Google, which reports it as "cancelled".

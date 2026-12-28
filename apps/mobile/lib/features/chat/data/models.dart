@@ -289,7 +289,7 @@ class ChatMessage {
 
   /// One line for a quote, a report or the list (messaging's `excerpt`).
   String get excerpt {
-    if (deleted) return 'Message deleted';
+    if (deleted) return deletedExcerpt;
     if (body.isEmpty) return shared ? 'Shared a post' : 'Image';
     return body.length > 140 ? body.substring(0, 140) : body;
   }
@@ -298,11 +298,10 @@ class ChatMessage {
     String? body,
     ChatImage? Function()? image,
     bool? edited,
-    bool? deleted,
+    ReplyTo? replyTo,
     List<ChatReaction>? reactions,
     bool? pinned,
     ChatLink? Function()? link,
-    bool? shared,
     String? localId,
   }) => ChatMessage(
     id: id,
@@ -311,15 +310,17 @@ class ChatMessage {
     body: body ?? this.body,
     image: image == null ? this.image : image(),
     edited: edited ?? this.edited,
-    deleted: deleted ?? this.deleted,
-    replyTo: replyTo,
+    deleted: deleted,
+    replyTo: replyTo ?? this.replyTo,
     reactions: reactions ?? this.reactions,
     pinned: pinned ?? this.pinned,
     link: link == null ? this.link : link(),
-    shared: shared ?? this.shared,
+    shared: shared,
     sharedPostId: sharedPostId,
     localId: localId ?? this.localId,
   );
+
+  static const deletedExcerpt = 'Message deleted';
 
   /// As the server leaves a deleted message: nothing of it but its place.
   ChatMessage blanked() => ChatMessage(id: id, senderId: senderId, createdAt: createdAt, deleted: true, replyTo: replyTo, reactions: reactions, localId: localId);

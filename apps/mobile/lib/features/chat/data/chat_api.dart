@@ -16,21 +16,24 @@ class ChatApi {
 
   Future<String? Function(String path)> _avatars() async {
     final config = _ref.read(appConfigProvider) ?? await _ref.read(configRepositoryProvider).load();
-    return (path) => config.imageUrl('avatars', path);
+    return (String path) => config.imageUrl('avatars', path);
   }
 
   Future<List<ChatThread>> threads() async {
-    final (reply, avatar) = await (_messaging.myThreads(pb.MyThreadsRequest()), _avatars()).wait;
+    final reply = await _messaging.myThreads(pb.MyThreadsRequest());
+    final avatar = await _avatars();
     return [for (final t in reply.threads) ChatThread.fromProto(t, avatar: avatar)];
   }
 
   Future<({ChatThread thread, bool canPin})> thread(String id) async {
-    final (reply, avatar) = await (_messaging.getThread(pb.GetThreadRequest(threadId: id)), _avatars()).wait;
+    final reply = await _messaging.getThread(pb.GetThreadRequest(threadId: id));
+    final avatar = await _avatars();
     return (thread: ChatThread.fromProto(reply.thread, avatar: avatar), canPin: reply.canPin);
   }
 
   Future<List<ChatPerson>> people(String id) async {
-    final (reply, avatar) = await (_messaging.threadPeople(pb.ThreadPeopleRequest(threadId: id)), _avatars()).wait;
+    final reply = await _messaging.threadPeople(pb.ThreadPeopleRequest(threadId: id));
+    final avatar = await _avatars();
     return [for (final p in reply.people) ChatPerson(userId: p.userId, name: p.name, username: p.username, avatarUrl: avatar(p.avatarPath), blocked: p.blocked, isMe: p.isMe)];
   }
 

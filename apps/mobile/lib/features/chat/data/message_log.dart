@@ -44,7 +44,7 @@ class MessageLog {
       // Nothing is older than [before].
       if (before == null) return MessageLog(messages: messages, hasOlder: false);
       final kept = [for (final m in messages) if (!m.createdAt.isBefore(before)) m];
-      return MessageLog(messages: kept, gaps: {for (final m in kept) if (gaps.contains(m.id)) m.id}, hasOlder: false);
+      return MessageLog(messages: kept, gaps: {for (final m in kept) if (this.gaps.contains(m.id)) m.id}, hasOlder: false);
     }
     final first = incoming.first, last = incoming.last;
     final held = {for (final m in messages) m.id: m};

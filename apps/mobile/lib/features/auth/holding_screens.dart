@@ -4,7 +4,6 @@ import 'package:intl/intl.dart';
 import 'package:skilient/core/api/api_client.dart';
 import 'package:skilient/core/api/api_failure.dart';
 import 'package:skilient/core/ui/ui.dart';
-import 'package:skilient/features/auth/auth_state.dart';
 import 'package:skilient/features/auth/mfa_screen.dart' show SignOutLink;
 import 'package:skilient/features/auth/widgets/agreement_text.dart';
 import 'package:skilient/features/auth/widgets/auth_fields.dart';

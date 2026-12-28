@@ -25,7 +25,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: o.overrides(),
-        child: MaterialApp(theme: skTheme(Brightness.light), home: const WelcomeMoment()),
+        child: MaterialApp(debugShowCheckedModeBanner: false, theme: skTheme(Brightness.light), home: const WelcomeMoment()),
       ),
     );
     await tester.pump();

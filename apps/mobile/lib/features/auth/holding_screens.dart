@@ -206,9 +206,7 @@ class _AccountDeletingScreenState extends ConsumerState<AccountDeletingScreen> w
                     text: deletionDay(day),
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
-                TextSpan(
-                  text: "${day == null ? '' : '.'} Until then it can't be used, and nobody else is told. Changed your mind? Keep it and everything is back as it was.",
-                ),
+                TextSpan(text: "${day == null ? '' : '.'} Until then it can't be used, and nobody else is told. Changed your mind? Keep it and everything is back as it was."),
               ],
             ),
             style: context.skText.body,

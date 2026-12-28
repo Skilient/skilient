@@ -16,7 +16,10 @@ final authRoutes = <RouteBase>[
   GoRoute(path: '/signup', builder: (context, state) => const SignupScreen()),
   GoRoute(path: '/signup/verify', builder: (context, state) => const VerifyEmailScreen()),
   GoRoute(path: '/forgot-password', builder: (context, state) => const ForgotPasswordScreen()),
-  GoRoute(path: '/reset-password', builder: (context, state) => ResetPasswordScreen(token: state.uri.queryParameters['token'])),
+  GoRoute(
+    path: '/reset-password',
+    builder: (context, state) => ResetPasswordScreen(token: state.uri.queryParameters['token']),
+  ),
   GoRoute(path: '/agreement', builder: (context, state) => const AgreementScreen()),
   GoRoute(path: '/use-website', builder: (context, state) => const UseWebsiteScreen()),
   GoRoute(path: '/account-deleting', builder: (context, state) => const AccountDeletingScreen()),

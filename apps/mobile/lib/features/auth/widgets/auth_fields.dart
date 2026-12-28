@@ -33,7 +33,11 @@ class _EmailFieldState extends ConsumerState<EmailField> {
   Widget build(BuildContext context) {
     // Set from elsewhere too: a suggested domain, or the screen on top of this one.
     ref.listen(typedEmailProvider, (_, email) {
-      if (email != _text.text) _text.value = TextEditingValue(text: email, selection: TextSelection.collapsed(offset: email.length));
+      if (email == _text.text) return;
+      _text.value = TextEditingValue(
+        text: email,
+        selection: TextSelection.collapsed(offset: email.length),
+      );
     });
     return SkField(
       label: 'University email',
@@ -206,7 +210,10 @@ class _CodeFieldState extends State<CodeField> {
         if (widget.error != null)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Semantics(liveRegion: true, child: Text(widget.error!, style: text.bodySm.copyWith(color: t.textError))),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(widget.error!, style: text.bodySm.copyWith(color: t.textError)),
+            ),
           ),
       ],
     );
@@ -254,12 +261,7 @@ class ResendButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final left = ref.watch(cooldownProvider(cooldown));
-    return SkButton(
-      label: left > 0 ? 'Send a new code in ${left}s' : 'Send a new code',
-      variant: SkButtonVariant.ghost,
-      loading: busy,
-      onPressed: left > 0 ? null : onPressed,
-    );
+    return SkButton(label: left > 0 ? 'Send a new code in ${left}s' : 'Send a new code', variant: SkButtonVariant.ghost, loading: busy, onPressed: left > 0 ? null : onPressed);
   }
 }
 
@@ -330,7 +332,9 @@ class PickField<T> extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   child: Row(
                     children: [
-                      Expanded(child: Text(chosen ?? placeholder, style: text.body.copyWith(color: chosen == null ? t.textSecondary : t.textPrimary))),
+                      Expanded(
+                        child: Text(chosen ?? placeholder, style: text.body.copyWith(color: chosen == null ? t.textSecondary : t.textPrimary)),
+                      ),
                       const SizedBox(width: 8),
                       Icon(Ph.caretDown, size: 18, color: t.textSecondary),
                     ],
@@ -343,10 +347,16 @@ class PickField<T> extends StatelessWidget {
         if (error != null)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Semantics(liveRegion: true, child: Text(error!, style: text.bodySm.copyWith(color: t.textError))),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(error!, style: text.bodySm.copyWith(color: t.textError)),
+            ),
           )
         else if (help != null)
-          Padding(padding: const EdgeInsets.only(top: 6), child: Text(help!, style: text.bodySm)),
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(help!, style: text.bodySm),
+          ),
       ],
     );
   }
@@ -388,7 +398,11 @@ class _PickListState<T> extends State<_PickList<T>> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.searchHint != null) ...[SkField(label: 'Search', hint: widget.searchHint, onChanged: (q) => setState(() => _query = q)), const SizedBox(height: 8)],
-        if (matches.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(widget.noMatch, style: context.skText.bodySm)),
+        if (matches.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text(widget.noMatch, style: context.skText.bodySm),
+          ),
         for (final option in matches)
           Semantics(
             button: true,
@@ -445,7 +459,11 @@ class TickRow extends StatelessWidget {
           ),
         ),
       ),
-      if (error != null) Semantics(liveRegion: true, child: Text(error!, style: context.skText.bodySm.copyWith(color: context.sk.textError))),
+      if (error != null)
+        Semantics(
+          liveRegion: true,
+          child: Text(error!, style: context.skText.bodySm.copyWith(color: context.sk.textError)),
+        ),
     ],
   );
 }

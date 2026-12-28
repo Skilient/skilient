@@ -91,7 +91,14 @@ class _SigninScreenState extends ConsumerState<SigninScreen> with Submits {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (ref.watch(authRepositoryProvider).googleAvailable) ...[
-              SkButton(label: 'Continue with Google', icon: Ph.googleLogo, variant: SkButtonVariant.secondary, expand: true, loading: busy && _google, onPressed: busy && !_google ? null : _continueWithGoogle),
+              SkButton(
+                label: 'Continue with Google',
+                icon: Ph.googleLogo,
+                variant: SkButtonVariant.secondary,
+                expand: true,
+                loading: busy && _google,
+                onPressed: busy && !_google ? null : _continueWithGoogle,
+              ),
               const SizedBox(height: 20),
               const OrDivider('or with your email'),
               const SizedBox(height: 20),
@@ -99,7 +106,12 @@ class _SigninScreenState extends ConsumerState<SigninScreen> with Submits {
             if (failure != null) ...[
               switch (failure.reason) {
                 'slow_down' || 'rate_limited' => AuthAlert.failure(failure, actionLabel: 'Email me a code', onAction: _emailCode),
-                'captcha_required' => AuthAlert.failure(failure, message: humanCheckMessage, actionLabel: 'Open skilient.com', onAction: () => ref.read(webOpenerProvider).open('/signin')),
+                'captcha_required' => AuthAlert.failure(
+                  failure,
+                  message: humanCheckMessage,
+                  actionLabel: 'Open skilient.com',
+                  onAction: () => ref.read(webOpenerProvider).open('/signin'),
+                ),
                 _ => AuthAlert.failure(failure),
               },
               const SizedBox(height: 16),

@@ -106,10 +106,6 @@ class SignOutLink extends ConsumerStatefulWidget {
 
 class _SignOutLinkState extends ConsumerState<SignOutLink> with Submits {
   @override
-  Widget build(BuildContext context) => SkButton(
-    label: widget.label,
-    variant: SkButtonVariant.ghost,
-    loading: busy,
-    onPressed: widget.enabled ? () => submit(ref.read(authRepositoryProvider).signOut) : null,
-  );
+  Widget build(BuildContext context) =>
+      SkButton(label: widget.label, variant: SkButtonVariant.ghost, loading: busy, onPressed: widget.enabled ? () => submit(ref.read(authRepositoryProvider).signOut) : null);
 }

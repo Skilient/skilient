@@ -44,7 +44,11 @@ class AgreementText extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (notice != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: AuthAlert(notice, tone: AlertTone.note)),
+        if (notice != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: AuthAlert(notice, tone: AlertTone.note),
+          ),
         for (final block in blocks)
           if (block.startsWith('## '))
             Padding(
@@ -52,7 +56,10 @@ class AgreementText extends ConsumerWidget {
               child: Semantics(header: true, child: Text(block.substring(3), style: context.skText.h4)),
             )
           else
-            Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(block, style: context.skText.body.copyWith(color: context.sk.textSecondary))),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(block, style: context.skText.body.copyWith(color: context.sk.textSecondary)),
+            ),
       ],
     );
   }
@@ -86,7 +93,11 @@ class AgreementSkeleton extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      for (final width in const [160.0, null, null, 240.0, null, null, 200.0]) Padding(padding: const EdgeInsets.only(bottom: 12), child: SkSkeleton(width: width)),
+      for (final width in const [160.0, null, null, 240.0, null, null, 200.0])
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: SkSkeleton(width: width),
+        ),
     ],
   );
 }

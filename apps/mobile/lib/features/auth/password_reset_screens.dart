@@ -37,10 +37,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> wit
       description: const Text("Enter your university email and we'll send you a link to choose a new password."),
       footer: Center(child: AuthLink('Back to sign in', onPressed: () => swapPage(context, '/signin'))),
       child: _sentTo != null
-          ? AuthAlert(
-              "If an account exists for $_sentTo, we've sent a reset link. It works once, for one hour. Check spam if it doesn't arrive.",
-              tone: AlertTone.success,
-            )
+          ? AuthAlert("If an account exists for $_sentTo, we've sent a reset link. It works once, for one hour. Check spam if it doesn't arrive.", tone: AlertTone.success)
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

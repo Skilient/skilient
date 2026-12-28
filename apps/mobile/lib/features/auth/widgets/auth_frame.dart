@@ -31,7 +31,10 @@ class AuthFrame extends StatelessWidget {
                 Semantics(header: true, child: Text(title, style: context.skText.h1)),
                 if (description != null) ...[
                   const SizedBox(height: 8),
-                  DefaultTextStyle.merge(style: context.skText.body.copyWith(color: context.sk.textSecondary), child: description!),
+                  DefaultTextStyle.merge(
+                    style: context.skText.body.copyWith(color: context.sk.textSecondary),
+                    child: description!,
+                  ),
                 ],
                 const SizedBox(height: 24),
                 child,
@@ -103,7 +106,10 @@ class AuthAlert extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(padding: const EdgeInsets.only(top: 1), child: Icon(icon, size: 20, color: ink)),
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: Icon(icon, size: 20, color: ink),
+            ),
             const SizedBox(width: 8),
             Expanded(
               child: Column(
@@ -163,7 +169,10 @@ class OrDivider extends StatelessWidget {
     child: Row(
       children: [
         const Expanded(child: Divider()),
-        Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(label, style: context.skText.bodySm)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text(label, style: context.skText.bodySm),
+        ),
         const Expanded(child: Divider()),
       ],
     ),

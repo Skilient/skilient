@@ -19,7 +19,10 @@ class UniversityDirectory {
     if (personal.contains(domain)) return Detection(DetectionKind.personal, domain: domain);
     final owners = domains[domain] ?? const [];
     if (owners.isEmpty) return Detection(DetectionKind.unknown, domain: domain);
-    final live = [for (final u in owners) if (u.live) u];
+    final live = [
+      for (final u in owners)
+        if (u.live) u,
+    ];
     return live.isEmpty ? Detection(DetectionKind.notLive, domain: domain, universities: owners) : Detection(DetectionKind.match, domain: domain, universities: live);
   }
 
@@ -96,5 +99,4 @@ final universityDirectoryProvider = FutureProvider<UniversityDirectory>((ref) as
 
 /// The live universities that share an address's domain, for `choose_university`.
 Future<List<University>> universitiesFor(ApiClient api, String email) async =>
-    [...(await api.people.listUniversities(ListUniversitiesRequest(domain: emailDomain(email) ?? ''))).universities.where((u) => u.live)]
-      ..sort((a, b) => a.name.compareTo(b.name));
+    [...(await api.people.listUniversities(ListUniversitiesRequest(domain: emailDomain(email) ?? ''))).universities.where((u) => u.live)]..sort((a, b) => a.name.compareTo(b.name));

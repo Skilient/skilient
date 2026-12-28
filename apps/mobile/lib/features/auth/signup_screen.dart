@@ -86,13 +86,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> with Submits {
     if (failure.reason == 'choose_university') return _offerUniversities(address);
     final field = switch (failure.reason) {
       'breached_password' => 'password',
-      'already_registered' ||
-      'invalid_email' ||
-      'personal_email' ||
-      'university_not_on_skilient' ||
-      'wrong_university' ||
-      'role_not_open' ||
-      'signup_refused' => 'email',
+      'already_registered' || 'invalid_email' || 'personal_email' || 'university_not_on_skilient' || 'wrong_university' || 'role_not_open' || 'signup_refused' => 'email',
       _ => null,
     };
     // The gateway names the fields it refused; what this form checks itself can't be among them, short of a newer rule.
@@ -215,7 +209,14 @@ class _SignupScreenState extends ConsumerState<SignupScreen> with Submits {
               const SizedBox(height: 20),
               const OrDivider('or'),
               const SizedBox(height: 20),
-              SkButton(label: 'Continue with Google', icon: Ph.googleLogo, variant: SkButtonVariant.secondary, expand: true, loading: busy && _google, onPressed: busy && !_google ? null : _continueWithGoogle),
+              SkButton(
+                label: 'Continue with Google',
+                icon: Ph.googleLogo,
+                variant: SkButtonVariant.secondary,
+                expand: true,
+                loading: busy && _google,
+                onPressed: busy && !_google ? null : _continueWithGoogle,
+              ),
               const SizedBox(height: 8),
               Text('Only your university Google account works.', textAlign: TextAlign.center, style: context.skText.bodySm),
             ],
@@ -246,7 +247,10 @@ class _SigningUpAsState extends State<_SigningUpAs> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(padding: const EdgeInsets.only(top: 2), child: Icon(Ph.buildings, size: 18, color: t.textSecondary)),
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(Ph.buildings, size: 18, color: t.textSecondary),
+        ),
         const SizedBox(width: 8),
         Expanded(
           child: Column(

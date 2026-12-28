@@ -5,7 +5,6 @@ import 'package:connectrpc/connect.dart' as connect;
 import 'package:connectrpc/http2.dart' as h2;
 import 'package:connectrpc/io.dart' as h1;
 // connectrpc's own HTTP/2 library: its connection interface is written in these types.
-// ignore: depend_on_referenced_packages
 import 'package:http2/http2.dart' as http2;
 
 /// The connection failed before an answer came. [dropped] when it had been open: the call may work on a new one. It

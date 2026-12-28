@@ -31,7 +31,7 @@ class LiveCore {
   @visibleForTesting
   LiveCore({
     required this.env,
-    required AppIdentity identity,
+    required this.identity,
     required KeyValueStore secure,
     required KeyValueStore preferences,
     required http.Client client,
@@ -54,6 +54,7 @@ class LiveCore {
   }
 
   final AppEnv env;
+  final AppIdentity identity;
   final SecureSessionStore session;
   final LiveWebOpener web;
   final gate = const WebGate();

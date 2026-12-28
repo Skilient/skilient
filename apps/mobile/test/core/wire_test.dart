@@ -5,7 +5,6 @@ import 'dart:io';
 import 'package:connectrpc/http2.dart' as h2;
 import 'package:flutter_test/flutter_test.dart';
 // The other end of connectrpc's own HTTP/2 library.
-// ignore: depend_on_referenced_packages
 import 'package:http2/http2.dart' as http2;
 import 'package:skilient/core/api/api_client.dart';
 import 'package:skilient/core/api/api_failure.dart';

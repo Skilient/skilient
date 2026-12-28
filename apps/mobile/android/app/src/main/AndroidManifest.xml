@@ -49,6 +49,10 @@
                 <data android:pathPattern="/chat/...................................." />
             </intent-filter>
         </activity>
+        <!-- No Firebase token before the person turns pushes on (lib/core/push/live_push_client.dart). -->
+        <meta-data
+            android:name="firebase_messaging_auto_init_enabled"
+            android:value="false" />
         <!-- Don't delete: the Flutter tool reads it to write GeneratedPluginRegistrant.java. -->
         <meta-data
             android:name="flutterEmbedding"

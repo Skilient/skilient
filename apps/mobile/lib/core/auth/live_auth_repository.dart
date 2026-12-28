@@ -128,7 +128,7 @@ class LiveAuthRepository implements AuthRepository {
       _start(await _gateway.post('auth/reset/confirm', {'token': token, 'new_password': newPassword}));
 
   @override
-  Future<void> verifyTwoFactor(String code) => _secondStep('That code didn\'t work. Try the newest code in your app.', () async {
+  Future<void> verifyTwoFactor(String code) => _secondStep("That code didn't work. Try the newest code in your app.", () async {
     final reply = await _api().identity.verifyTotp(identity.VerifyTotpRequest(code: code.trim()), headers: UserAction().headers);
     return reply.hasSession() ? reply.session : null;
   });
@@ -205,7 +205,12 @@ class LiveAuthRepository implements AuthRepository {
   }
 
   Future<void> _sayGoodbye() async {
-    final token = _store.current == null ? null : await accessToken();
+    String? token;
+    try {
+      token = await accessToken();
+    } on ApiFailure {
+      // Offline, or already ended: the phone's own part still has to be done.
+    }
     try {
       await _unregisterPushes?.call();
     } on Object {

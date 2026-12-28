@@ -1,6 +1,8 @@
 import { create, type DescMessage, type MessageInitShape, type MessageShape } from "@bufbuild/protobuf";
 import type { HandlerContext, ServiceImpl } from "@connectrpc/connect";
 import {
+  DeleteAppDeviceRequestSchema,
+  DeleteAppDeviceResponseSchema,
   DeletePushSubscriptionRequestSchema,
   DeletePushSubscriptionResponseSchema,
   EmailChannel,
@@ -16,6 +18,8 @@ import {
   QueueOpsAlertRequestSchema,
   LastActiveResponseSchema,
   QueueOpsAlertResponseSchema,
+  SaveAppDeviceRequestSchema,
+  SaveAppDeviceResponseSchema,
   SavePushSubscriptionRequestSchema,
   SavePushSubscriptionResponseSchema,
   SendTransactionalRequestSchema,
@@ -28,7 +32,7 @@ import {
   TouchActivityResponseSchema,
   UnreadCountResponseSchema,
 } from "@skilient/contracts/notify/v1/notify_pb";
-import { callOf, enqueue, from, refuse, withWrite, type Logger } from "@skilient/platform";
+import { callOf, enqueue, from, withWrite, type Logger } from "@skilient/platform";
 import type postgres from "postgres";
 import { z } from "zod";
 import type { Ports } from "../ports";
@@ -76,6 +80,8 @@ const CHANNEL_IN: Partial<Record<EmailChannel, "instant_email" | "digest" | "off
   [EmailChannel.OFF]: "off",
 };
 const iso = (d: Date | null) => (d ? new Date(d).toISOString() : "");
+/** Google calls the token opaque: only its length is held, and that it is one printable word. */
+const FcmToken = z.string().regex(/^[\x21-\x7e]{1,1000}$/);
 const Category = z.string().regex(/^[a-z_]{2,40}$/);
 
 /** `can_view_profile(actor)` for the reader: people's ProfileCards and Relations, one call each (decisions.md, W9). */
@@ -208,14 +214,39 @@ export function createApi(deps: ApiDeps): ServiceImpl<typeof NotifyService> {
         { storeReply: false },
       );
     },
+    async saveAppDevice(req, ctx) {
+      const user = me(ctx);
+      const { platform, token } = parse(z.object({ platform: z.enum(["android"]), token: FcmToken }), { platform: req.platform, token: req.fcmToken });
+      return write(
+        deps,
+        ctx,
+        SaveAppDeviceRequestSchema,
+        SaveAppDeviceResponseSchema,
+        req,
+        async (tx) => {
+          await B.saveAppDevice(tx, user, { platform, token, p256dh: req.p256dh, auth: req.auth, appVersion: req.appVersion });
+          return {};
+        },
+        { storeReply: false },
+      );
+    },
+    async deleteAppDevice(req, ctx) {
+      const user = me(ctx);
+      const token = req.fcmToken === "" ? null : parse(FcmToken, req.fcmToken);
+      return write(
+        deps,
+        ctx,
+        DeleteAppDeviceRequestSchema,
+        DeleteAppDeviceResponseSchema,
+        req,
+        async (tx) => {
+          await B.deleteAppDevice(tx, user, token);
+          return {};
+        },
+        { storeReply: false },
+      );
+    },
     /** LastActive (market, W11): when each account was last active, for the talent index and university stats. One trip. */
-    // The Android app's phones (docs/mobile/plan.md §6). Stubs until W-notify builds them.
-    async saveAppDevice() {
-      throw refuse("unavailable", "not_implemented");
-    },
-    async deleteAppDevice() {
-      throw refuse("unavailable", "not_implemented");
-    },
     async lastActive(req) {
       const ids = parse(z.array(z.uuid()).max(500), req.userIds);
       const rows = await deps.sql<{ user_id: string; at: Date }[]>`select user_id::text, last_active_at as at from notify.activity where user_id = any(${ids}::uuid[])`;

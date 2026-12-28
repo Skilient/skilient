@@ -1,6 +1,6 @@
 import { enqueue, publishRealtime, uuidv7 } from "@skilient/platform";
 import type { Op } from "../domain/notices";
-import { blockedBetween, CHANNEL, PUSHED, publishCounts, type Tx } from "./db";
+import { blockedBetween, CHANNEL, hasDevice, PUSHED, publishCounts, type Tx } from "./db";
 
 /**
  * `private.notify(user, actor, type, entity_type, entity_id, data)`: the one place notifications are made. Skips a
@@ -22,7 +22,7 @@ export async function notify(tx: Tx, n: { user: string; actor: string | null; ty
          left join notify.prefs p on p.user_id = ${n.user} and p.category = t.category where t.type = ${n.type}) as channel,
       (select ${tx.unsafe(PUSHED)} from notify.types t join notify.categories c on c.category = t.category
          left join notify.push_prefs pp on pp.user_id = ${n.user} and pp.category = t.category where t.type = ${n.type})
-        and exists (select 1 from notify.push_subscriptions s where s.user_id = ${n.user}) as pushed`;
+        and ${hasDevice(tx, n.user)} as pushed`;
   if (!r) return null;
   if (r.channel === "instant_email") await tx`insert into notify.email_queue (kind, payload) values ('instant', ${JSON.stringify({ notification_id: id })}::text::jsonb)`;
   if (r.pushed) await tx`insert into notify.push_queue (notification_id) values (${id})`;
@@ -55,7 +55,7 @@ export async function apply(tx: Tx, ops: readonly Op[]): Promise<{ made: number 
         if (updated[0]) {
           // A collapsed chat notice still pushes the new message (the device replaces it by thread).
           const [on] = await tx<{ on: boolean }[]>`
-            select ${tx.unsafe(PUSHED)} and exists (select 1 from notify.push_subscriptions s where s.user_id = ${op.user}) as on
+            select ${tx.unsafe(PUSHED)} and ${hasDevice(tx, op.user)} as on
               from notify.types t join notify.categories c on c.category = t.category
               left join notify.push_prefs pp on pp.user_id = ${op.user} and pp.category = t.category
              where t.type = 'chat_message'`;
@@ -74,7 +74,7 @@ export async function apply(tx: Tx, ops: readonly Op[]): Promise<{ made: number 
         if (op.actor && op.user === op.actor) break;
         const [on] = await tx<{ on: boolean }[]>`
           select ${tx.unsafe(PUSHED)}
-                 and exists (select 1 from notify.push_subscriptions s where s.user_id = ${op.user})
+                 and ${hasDevice(tx, op.user)}
                  and ${op.actor ? tx`not ${blockedBetween(tx, op.user, op.actor)}` : tx`true`} as on
             from notify.types t join notify.categories c on c.category = t.category
             left join notify.push_prefs pp on pp.user_id = ${op.user} and pp.category = t.category

@@ -1,14 +1,17 @@
+import { generateKeyPairSync, verify } from "node:crypto";
 import { expect } from "vitest";
+import { fcmSender, parseFcmSecret, type FcmSender } from "../src/domain/fcm";
 import { b64urlDecode, b64urlEncode, decryptPayload, type VapidKeys } from "../src/domain/webpush";
 
 type CryptoKey = import("node:crypto").webcrypto.CryptoKey;
 type CryptoKeyPair = import("node:crypto").webcrypto.CryptoKeyPair;
 
 /**
- * Test doubles for notify's two outside services, ported from apps/web's notify-worker and notify-push tests: a push
- * service that checks each VAPID signature and decrypts each message with the device's own keys (so what a phone
- * would show is what's asserted), and Azure Communication Services Email answering from a script. Keys are made here, per test file; they are
- * passed to the service through TransportOptions.secrets and never written anywhere.
+ * Test doubles for notify's outside services. Two are ported from apps/web's notify-worker and notify-push tests: a
+ * push service that checks each VAPID signature and decrypts each message with the device's own keys (so what a phone
+ * would show is what's asserted), and Azure Communication Services Email answering from a script. The third is Firebase
+ * Cloud Messaging, for the app. Keys are made here, per test file; they are passed to the service through
+ * TransportOptions.secrets and never written anywhere.
  */
 export async function makeVapid(): Promise<{ keys: VapidKeys; verify: CryptoKey; secret: string }> {
   const pair = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"])) as CryptoKeyPair;
@@ -58,6 +61,95 @@ export function fakePushService(vapid: { keys: VapidKeys; verify: CryptoKey }, d
     return new Response(null, { status });
   }) as typeof fetch;
   return { impl, delivered };
+}
+
+export interface Phone {
+  token: string;
+  privateKey: CryptoKey;
+  raw: Uint8Array;
+  auth: Uint8Array;
+  p256dh: string;
+  authB64: string;
+}
+
+/** The app on a phone: its Firebase token, and the keys only it holds. */
+export async function makePhone(tag: string): Promise<Phone> {
+  const { privateKey, raw, auth, p256dh, authB64 } = await makeDevice(tag);
+  return { token: `fcm-${tag}:APA91b-notify_test`, privateKey, raw, auth, p256dh, authB64 };
+}
+
+export interface AppDelivered {
+  token: string;
+  /** Bytes of the data's names and values: Google takes 4,096. */
+  size: number;
+  android: { priority: string; ttl: string; collapse_key: string };
+  /** What the phone shows, opened with its own keys. */
+  message: { title: string; body: string; url: string; tag: string };
+}
+
+/** A refusal in FCM's own words. */
+export const fcmError = (status: number, errorCode?: string) => ({
+  status,
+  body: { error: { code: status, details: errorCode ? [{ "@type": "type.googleapis.com/google.firebase.fcm.v1.FcmError", errorCode }] : [] } },
+});
+
+/**
+ * Firebase Cloud Messaging for the given phones, with a service account made for the run: checks the account's signed
+ * request for an access token, then each send's token, project and shape, and opens the payload as the phone would.
+ * Answers with the queued refusals first; anything asked of another address fails.
+ */
+export function fakeFcm(phones: Phone[], answers: { status: number; body?: unknown }[] = []) {
+  const account = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const email = "push@skilient-test.iam.gserviceaccount.com";
+  const secret = JSON.stringify({
+    type: "service_account",
+    project_id: "skilient-test",
+    private_key_id: "sa1",
+    private_key: account.privateKey.export({ type: "pkcs8", format: "pem" }),
+    client_email: email,
+    client_id: "1",
+    token_uri: "https://elsewhere.test/token",
+  });
+  const delivered: AppDelivered[] = [];
+  const tokens: string[] = [];
+  const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  const impl = (async (input: string | URL | Request, init?: RequestInit) => {
+    expect(init?.redirect).toBe("error");
+    if (String(input) === "https://oauth2.googleapis.com/token") {
+      const form = init!.body as URLSearchParams;
+      expect(form.get("grant_type")).toBe("urn:ietf:params:oauth:grant-type:jwt-bearer");
+      const [h, c, sig] = form.get("assertion")!.split(".");
+      expect(verify("RSA-SHA256", Buffer.from(`${h}.${c}`), account.publicKey, Buffer.from(sig!, "base64url"))).toBe(true);
+      const open = (part: string) => JSON.parse(Buffer.from(part, "base64url").toString()) as Record<string, unknown>;
+      expect(open(h!)).toEqual({ alg: "RS256", typ: "JWT", kid: "sa1" });
+      const claims = open(c!);
+      expect(claims).toMatchObject({ iss: email, aud: "https://oauth2.googleapis.com/token", scope: "https://www.googleapis.com/auth/firebase.messaging" });
+      expect(Number(claims["exp"]) - Number(claims["iat"])).toBe(3600);
+      tokens.push(`access-${tokens.length + 1}`);
+      return json(200, { access_token: tokens.at(-1), expires_in: 3599, token_type: "Bearer" });
+    }
+    expect(String(input)).toBe("https://fcm.googleapis.com/v1/projects/skilient-test/messages:send");
+    expect(new Headers(init?.headers).get("authorization")).toBe(`Bearer ${tokens.at(-1)}`);
+    const { message } = JSON.parse(String(init?.body)) as { message: { token: string; data: Record<string, string>; android: AppDelivered["android"] } };
+    expect(Object.keys(message).sort()).toEqual(["android", "data", "token"]);
+    expect(Object.keys(message.data).sort()).toEqual(["p", "v"]);
+    expect(message.data["v"]).toBe("1");
+    expect(message.data["p"]).toMatch(/^[A-Za-z0-9_-]+$/);
+    const phone = phones.find((p) => p.token === message.token);
+    if (!phone) throw new Error("push to an unknown phone");
+    const refusal = answers.shift();
+    if (refusal) return json(refusal.status, refusal.body ?? {});
+    const plain = await decryptPayload(b64urlDecode(message.data["p"]!), phone.privateKey, phone.raw, phone.auth);
+    delivered.push({
+      token: message.token,
+      size: Buffer.byteLength(Object.entries(message.data).flat().join("")),
+      android: message.android,
+      message: JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(plain)) as AppDelivered["message"],
+    });
+    return json(200, { name: `projects/skilient-test/messages/${delivered.length}` });
+  }) as typeof fetch;
+  const send: FcmSender = fcmSender(parseFcmSecret(secret)!, { fetch: impl });
+  return { impl, secret, send, delivered, tokens };
 }
 
 export interface Sent {

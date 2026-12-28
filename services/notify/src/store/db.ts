@@ -17,6 +17,14 @@ export const CHANNEL = `case when not t.emailed then 'off'
 /** `push_on(user, type)` without the device check, over `t`, `c` and `pp` (the user's push pref). */
 export const PUSHED = `(t.pushed and c.push_default is not null and coalesce(pp.push, c.push_default))`;
 
+/** Somewhere to push to, a browser or a phone with the app, for a user column. */
+export const HAS_DEVICE = (user: string) =>
+  `(exists (select 1 from notify.push_subscriptions s where s.user_id = ${user}) or exists (select 1 from notify.push_devices d where d.user_id = ${user}))`;
+
+/** The same for one person, as a fragment with parameters. */
+export const hasDevice = (db: Db, user: string) =>
+  db`(exists (select 1 from notify.push_subscriptions s where s.user_id = ${user}) or exists (select 1 from notify.push_devices d where d.user_id = ${user}))`;
+
 /** A block either way between two columns (people's blocks, copied from block.changed). */
 export const BLOCKED = (a: string, b: string) =>
   `exists (select 1 from notify.blocks k where (k.blocker_id = ${a} and k.blocked_id = ${b}) or (k.blocker_id = ${b} and k.blocked_id = ${a}))`;

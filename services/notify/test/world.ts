@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { createClientFactory, type Job } from "@skilient/platform";
 import type { TransportOptions } from "@skilient/testing";
 import type postgres from "postgres";
+import type { FcmSender } from "../src/domain/fcm";
 import type { VapidKeys } from "../src/domain/webpush";
 import { notifyJobs } from "../src/jobs";
 import { ports } from "../src/ports";
@@ -62,18 +63,22 @@ export async function settleNotify(p: NotifyParts, host: Host): Promise<void> {
   }
 }
 
-/** Runs notify's queued jobs of these kinds (as the worker would), each committed, against the given outside world. */
+/**
+ * Runs notify's queued jobs of these kinds (as the worker would), each committed, against the given outside world:
+ * the run's VAPID keys unless `vapid` says otherwise, and no Firebase unless `fcm` is given.
+ */
 export async function runNotifyJobs(
   p: NotifyParts,
   host: Host,
-  outside: { fetch: typeof fetch; now?: () => Date },
+  outside: { fetch: typeof fetch; now?: () => Date; fcm?: FcmSender; vapid?: VapidKeys | null },
   kinds: string[] = ["email-drain", "push-drain", "university-launch", "formula-notice"],
 ): Promise<number> {
   const handlers = notifyJobs({
     logger: quiet,
     ports: ports(host.clientsFor("notify")),
     email: { endpoint: EMAIL_ENDPOINT, token: async () => EMAIL_TOKEN, appUrl: "https://skilient.test", sendGapMs: 0 },
-    vapid: p.vapid.keys,
+    vapid: outside.vapid === undefined ? p.vapid.keys : outside.vapid,
+    fcm: outside.fcm ?? null,
     fetch: outside.fetch,
     ...(outside.now ? { now: outside.now } : {}),
   });

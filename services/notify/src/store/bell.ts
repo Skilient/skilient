@@ -112,12 +112,16 @@ export async function setPushPref(tx: Tx, me: string, category: string, on: bool
     on conflict (user_id, category) do update set push = excluded.push, updated_at = now()`;
 }
 
+/** A device's public key and authentication secret, base64url: what its pushes are encrypted to. */
+const goodKeys = (k: { p256dh: string; auth: string }) => /^[A-Za-z0-9_-]{80,100}$/.test(k.p256dh) && /^[A-Za-z0-9_-]{16,30}$/.test(k.auth);
+const MAX_DEVICES = 10;
+
 /** `save_push_subscription(endpoint, p256dh, auth, user_agent)`: a shared device moves to whoever subscribed last. */
 export async function savePushSubscription(tx: Tx, me: string, s: { endpoint: string; p256dh: string; auth: string; userAgent: string }): Promise<void> {
   if (!isPushEndpoint(s.endpoint)) throw refused("push_service");
-  if (!/^[A-Za-z0-9_-]{80,100}$/.test(s.p256dh) || !/^[A-Za-z0-9_-]{16,30}$/.test(s.auth)) throw refused("bad_subscription");
+  if (!goodKeys(s)) throw refused("bad_subscription");
   const [n] = await tx<{ n: number }[]>`select count(*)::int as n from notify.push_subscriptions where user_id = ${me} and endpoint <> ${s.endpoint}`;
-  if (n!.n >= 10) throw refused("push_devices");
+  if (n!.n >= MAX_DEVICES) throw refused("push_devices");
   const ua = s.userAgent.trim().slice(0, 200) || null;
   await tx`
     insert into notify.push_subscriptions (id, user_id, endpoint, p256dh, auth, user_agent)
@@ -132,6 +136,26 @@ export async function deletePushSubscription(tx: Tx, me: string, endpoint: strin
   await tx`delete from notify.push_subscriptions where user_id = ${me} and (${endpoint}::text is null or endpoint = ${endpoint})`;
 }
 
+/** The app's phone, by its Firebase token: a phone moves to whoever signed in on it last. */
+export async function saveAppDevice(tx: Tx, me: string, d: { platform: string; token: string; p256dh: string; auth: string; appVersion: string }): Promise<void> {
+  if (!goodKeys(d)) throw refused("bad_subscription");
+  const [n] = await tx<{ n: number }[]>`select count(*)::int as n from notify.push_devices where user_id = ${me} and fcm_token <> ${d.token}`;
+  if (n!.n >= MAX_DEVICES) throw refused("push_devices");
+  const version = d.appVersion.trim().slice(0, 40) || null;
+  await tx`
+    insert into notify.push_devices (id, user_id, platform, fcm_token, p256dh, auth, app_version)
+    values (${uuidv7()}, ${me}, ${d.platform}, ${d.token}, ${d.p256dh}, ${d.auth}, ${version})
+    on conflict (fcm_token) do update
+       set user_id = excluded.user_id, platform = excluded.platform, p256dh = excluded.p256dh, auth = excluded.auth,
+           app_version = excluded.app_version, failures = 0,
+           created_at = case when notify.push_devices.user_id = excluded.user_id then notify.push_devices.created_at else now() end`;
+}
+
+/** One phone, or all of the caller's (null). */
+export async function deleteAppDevice(tx: Tx, me: string, token: string | null): Promise<void> {
+  await tx`delete from notify.push_devices where user_id = ${me} and (${token}::text is null or fcm_token = ${token})`;
+}
+
 /** user.deleted: the user's notices, choices, devices, activity and blocks go; others' notices lose the actor. */
 export async function deleteUser(tx: Tx, userId: string): Promise<void> {
   await tx`delete from notify.notifications where user_id = ${userId}`;
@@ -139,6 +163,7 @@ export async function deleteUser(tx: Tx, userId: string): Promise<void> {
   await tx`delete from notify.prefs where user_id = ${userId}`;
   await tx`delete from notify.push_prefs where user_id = ${userId}`;
   await tx`delete from notify.push_subscriptions where user_id = ${userId}`;
+  await tx`delete from notify.push_devices where user_id = ${userId}`;
   await tx`delete from notify.activity where user_id = ${userId}`;
   await tx`delete from notify.blocks where blocker_id = ${userId} or blocked_id = ${userId}`;
   await tx`update notify.email_sends set user_id = null where user_id = ${userId}`;

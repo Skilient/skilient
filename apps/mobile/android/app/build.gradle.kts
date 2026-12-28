@@ -1,12 +1,36 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// The Flutter tool passes each dart-define on as base64; read here so the manifest and the Dart code name one host.
+val dartDefines: Map<String, String> =
+    (findProperty("dart-defines") as String?).orEmpty().split(",").filter { it.isNotEmpty() }
+        .map { String(Base64.getDecoder().decode(it)) }
+        .associate { it.substringBefore("=") to it.substringAfter("=") }
+val webHost: String = dartDefines["SK_WEB_URL"]?.let { uri(it).host } ?: "localhost"
+
+// Signing keys come from the environment, as a keystore file and its password (mobile.yml writes the file from a GitHub
+// secret). The key's alias is the flavor's name. Without one, preview builds are signed with this computer's debug key,
+// and a prod release refuses to build.
+class Keystore(val file: File, val password: String)
+
+fun keystore(flavor: String): Keystore? {
+    val prefix = "SK_${flavor.uppercase()}_KEYSTORE"
+    val path = System.getenv(prefix).orEmpty()
+    val password = System.getenv("${prefix}_PASSWORD").orEmpty()
+    return if (path.isEmpty() || password.isEmpty()) null else Keystore(file(path), password)
+}
+val previewKeystore = keystore("preview")
+val prodKeystore = keystore("prod")
+
 android {
     namespace = "com.skilient.app"
-    compileSdk = flutter.compileSdkVersion
+    // Above Flutter's own 36: flutter_local_notifications and the androidx.core it brings ask for 37.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -28,6 +52,20 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        listOf("preview" to previewKeystore, "prod" to prodKeystore).forEach { (flavor, keystore) ->
+            if (keystore != null) {
+                create(flavor) {
+                    storeFile = keystore.file
+                    storePassword = keystore.password
+                    keyAlias = flavor
+                    // A PKCS12 keystore, keytool's default, has one password for both.
+                    keyPassword = keystore.password
+                }
+            }
+        }
+    }
+
     // Which backend a build may talk to is decided by its flavor (docs/mobile/plan.md §1): preview builds only ever
     // name a pull request's preview hosts, and mobile.yml refuses one that names production.
     flavorDimensions += "env"
@@ -36,26 +74,25 @@ android {
             dimension = "env"
             applicationIdSuffix = ".dev"
             resValue("string", "app_name", "Skilient Dev")
+            manifestPlaceholders["appLinkHost"] = webHost
+            signingConfig = signingConfigs.getByName("debug")
         }
         create("preview") {
             dimension = "env"
             applicationIdSuffix = ".preview"
             resValue("string", "app_name", "Skilient Preview")
+            manifestPlaceholders["appLinkHost"] = webHost
+            signingConfig = signingConfigs.findByName("preview") ?: signingConfigs.getByName("debug")
         }
         create("prod") {
             dimension = "env"
             resValue("string", "app_name", "Skilient")
+            manifestPlaceholders["appLinkHost"] = "skilient.com"
+            signingConfig = signingConfigs.findByName("prod")
         }
     }
     buildFeatures {
         resValues = true
-    }
-
-    buildTypes {
-        release {
-            // Debug keys until W-ci adds the preview and release keystores.
-            signingConfig = signingConfigs.getByName("debug")
-        }
     }
 }
 
@@ -71,4 +108,17 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+    // PlatformChannel.kt: Google sign-in through Credential Manager, and Play Integrity. Each brings its own R8 rules.
+    implementation("androidx.credentials:credentials:1.6.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.2.1")
+    implementation("com.google.android.play:integrity:1.6.0")
 }
+
+val requireProdKeystore by tasks.registering {
+    val missing = prodKeystore == null
+    doLast {
+        if (missing) throw GradleException("A prod release needs SK_PROD_KEYSTORE and SK_PROD_KEYSTORE_PASSWORD (docs/mobile/README.md).")
+    }
+}
+tasks.matching { it.name == "preProdReleaseBuild" }.configureEach { dependsOn(requireProdKeystore) }

@@ -105,7 +105,7 @@ Read it top to bottom: traffic enters through Cloudflare, only `web` and `realti
 1. **One owner per table.** Only the owning service reads or writes a table. The database enforces it with a login role per service.
 2. **Calls for what the user waits on, events for the rest.** A page load is calls. A notification, a ranking update or an email is an event.
 3. **Services keep no state in memory that matters.** State lives in Postgres, Blob Storage and Key Vault, so any replica can serve any request.
-4. **One front door.** Only `web` and `realtime` accept traffic from outside. Webhooks from GitHub and payment gateways arrive at `web`, are verified, and become jobs.
+4. **One front door.** Only `web` and `realtime` accept traffic from outside. Webhooks from GitHub and payment gateways arrive at `web`, are verified, and become jobs. The Android app comes in the same way: its gateway is part of `web` (`/api/app/*`, `docs/mobile/gateway.md`), off unless `APP_GATEWAY=on`.
 5. **Warm where people wait, zero where they don't.** User-facing containers keep one replica running. Jobs cost nothing while idle.
 6. **Same code, hosted together or apart.** A service does not know whether its neighbour is in the same process or across the network.
 
@@ -290,7 +290,8 @@ Events use the log described under Data architecture. The main flows:
 ### Traffic in and out
 
 - **Webhooks in** (GitHub, payment gateways) reach `web`, have their signature checked, are stored once, and become a job.
-- **Calls out** (Azure email, GitHub, push services, PostHog, link previews) leave only from services and jobs, through the existing SSRF guard.
+- **The Android app in** (`docs/mobile/plan.md`): `web`'s app gateway checks the access token and the gate, passes an allowlist of student methods to the services, and re-encodes images. Its socket goes to `realtime`, as a browser's does.
+- **Calls out** (Azure email, GitHub, push services, PostHog, link previews) leave only from services and jobs, through the existing SSRF guard. For the app, `notify` also calls `fcm.googleapis.com` and `identity` calls `playintegrity.googleapis.com`, each with `oauth2.googleapis.com` for its access token; both are off until their Key Vault secret exists.
 
 ## Performance design
 

@@ -36,7 +36,7 @@ class _AgreementScreenState extends ConsumerState<AgreementScreen> with Submits 
     final action = UserAction();
     final accepted = await submit(() async {
       await api.identity.acceptAgreement(AcceptAgreementRequest(version: version), headers: action.headers);
-      await settleGate(api, auth, (gate) => gate.agreementAccepted);
+      await auth.refreshGate();
     });
     if (accepted || !mounted || problem == null || ApiFailure.from(problem!).kind != FailureKind.refused) return;
     // Identity only refuses a version that is no longer the current one.
@@ -64,6 +64,12 @@ class _AgreementScreenState extends ConsumerState<AgreementScreen> with Submits 
           builder: _content,
         ),
       ),
+      // With nothing to accept on the page, this is still the way out.
+      bottomNavigationBar: (agreement.value?.version ?? 0) > 0
+          ? null
+          : const SafeArea(
+              child: Padding(padding: EdgeInsets.all(12), child: SignOutLink()),
+            ),
     );
   }
 
@@ -145,7 +151,7 @@ class UseWebsiteScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => AuthFrame(
     title: 'Your account works on the website',
-    description: const Text('This app is for students. Recruiter, organiser and university accounts are on skilient.com, with everything they had before.'),
+    description: const Text('This app is for students. Recruiter, organiser and university accounts are on skilient.com.'),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -180,7 +186,7 @@ class _AccountDeletingScreenState extends ConsumerState<AccountDeletingScreen> w
     final action = UserAction();
     await submit(() async {
       await api.identity.cancelAccountDeletion(CancelAccountDeletionRequest(), headers: action.headers);
-      await settleGate(api, auth, (gate) => gate.status != 'deleting');
+      await auth.refreshGate();
     });
   }
 

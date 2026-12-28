@@ -219,8 +219,8 @@ class _UsernameFieldState extends ConsumerState<UsernameField> {
             _Check.available => null,
             _Check.idle => '$usernameHint This is your profile link.',
           },
-          prefix: Padding(
-            padding: const EdgeInsets.only(left: 16, right: 4),
+          prefix: Center(
+            widthFactor: 1,
             child: Text('@', style: text.body.copyWith(color: context.sk.textSecondary)),
           ),
           keyboardType: TextInputType.visiblePassword,

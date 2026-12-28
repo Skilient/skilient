@@ -10,10 +10,6 @@ import 'package:skilient/features/auth/widgets/auth_fields.dart';
 import 'package:skilient/features/auth/widgets/auth_frame.dart';
 import 'package:skilient/providers.dart';
 
-/// Said when the server wants proof that a person is there. The app proves it without a puzzle, so there is nothing
-/// to complete here: another try, or the website.
-const humanCheckMessage = "We couldn't check that this phone is genuine. Try again, or carry on at skilient.com.";
-
 /// /signin: Google, or a password, or a code by email (web's `SigninForm`).
 class SigninScreen extends ConsumerStatefulWidget {
   const SigninScreen({super.key});
@@ -54,7 +50,7 @@ class _SigninScreenState extends ConsumerState<SigninScreen> with Submits {
     if (failure == null || !mounted) return;
     switch (failure.reason) {
       case 'email_not_confirmed':
-        // The gateway has just asked for a new code.
+        // The repository has just asked for a new code.
         setState(() => problem = null);
         pending.set(normalizeEmail(email), notice: failure.message);
         ref.read(cooldownProvider('verify ${normalizeEmail(email)}').notifier).start(resendSeconds);
@@ -85,7 +81,7 @@ class _SigninScreenState extends ConsumerState<SigninScreen> with Submits {
     final failure = problem == null ? null : ApiFailure.from(problem!);
     return AuthFrame(
       title: 'Welcome back',
-      footer: Center(child: AuthLink('New to Skilient? Sign up with your university email', onPressed: busy ? null : () => swapPage(context, '/signup'))),
+      footer: Center(child: AuthLink('New to Skilient? Sign up', onPressed: busy ? null : () => swapPage(context, '/signup'))),
       child: AutofillGroup(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -106,12 +102,7 @@ class _SigninScreenState extends ConsumerState<SigninScreen> with Submits {
             if (failure != null) ...[
               switch (failure.reason) {
                 'slow_down' || 'rate_limited' => AuthAlert.failure(failure, actionLabel: 'Email me a code', onAction: _emailCode),
-                'captcha_required' => AuthAlert.failure(
-                  failure,
-                  message: humanCheckMessage,
-                  actionLabel: 'Open skilient.com',
-                  onAction: () => ref.read(webOpenerProvider).open('/signin'),
-                ),
+                'captcha_required' => AuthAlert.failure(failure, actionLabel: 'Open skilient.com', onAction: () => ref.read(webOpenerProvider).open('/signin')),
                 _ => AuthAlert.failure(failure),
               },
               const SizedBox(height: 16),
@@ -124,7 +115,7 @@ class _SigninScreenState extends ConsumerState<SigninScreen> with Submits {
             PasswordField(controller: _password, error: _passwordError, textInputAction: TextInputAction.done, onSubmitted: _signIn),
             Align(
               alignment: Alignment.centerRight,
-              child: AuthLink('Forgot password?', onPressed: busy ? null : () => context.push('/forgot-password')),
+              child: AuthLink('Forgot password?', dense: true, onPressed: busy ? null : () => context.push('/forgot-password')),
             ),
             const SizedBox(height: 8),
             SkButton(label: wait > 0 ? 'Try again in ${wait}s' : 'Sign in', expand: true, loading: busy && !_google, onPressed: wait > 0 || (busy && _google) ? null : _signIn),

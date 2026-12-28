@@ -114,22 +114,31 @@ class _WelcomeMomentState extends ConsumerState<WelcomeMoment> with SingleTicker
                               ),
                             ),
                             const SizedBox(height: 24),
-                            for (final (i, (icon, label)) in const [(Ph.hammer, 'Build real work'), (Ph.sealCheck, 'Get it verified'), (Ph.checkCircle, 'Carry the proof')].indexed)
-                              Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 4),
-                                child: _Arrive(
-                                  film: _film,
-                                  at: 4.6 + i * 0.2,
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(icon, size: 22, color: t.signalInk),
-                                      const SizedBox(width: 10),
-                                      Flexible(child: Text(label, style: text.h4)),
-                                    ],
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                for (final (i, (icon, label)) in const [
+                                  (Ph.hammer, 'Build real work'),
+                                  (Ph.sealCheck, 'Get it verified'),
+                                  (Ph.checkCircle, 'Carry the proof'),
+                                ].indexed)
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 4),
+                                    child: _Arrive(
+                                      film: _film,
+                                      at: 4.6 + i * 0.2,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(icon, size: 22, color: t.signalInk),
+                                          const SizedBox(width: 10),
+                                          Flexible(child: Text(label, style: text.h4)),
+                                        ],
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ),
+                              ],
+                            ),
                             const SizedBox(height: 16),
                             _Arrive(
                               film: _film,
@@ -141,7 +150,7 @@ class _WelcomeMomentState extends ConsumerState<WelcomeMoment> with SingleTicker
                             _Arrive(
                               film: _film,
                               at: 5.4,
-                              child: SkButton(label: 'Go to Home', icon: Ph.arrowRight, expand: true, onPressed: () => context.go('/feed')),
+                              child: SkButton(label: 'Go to Home', expand: true, onPressed: () => context.go('/feed')),
                             ),
                           ],
                         ),

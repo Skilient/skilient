@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:skilient/core/api/api_client.dart';
 import 'package:skilient/core/api/api_failure.dart';
 import 'package:skilient/core/ui/ui.dart';
-import 'package:skilient/features/auth/auth_state.dart';
 import 'package:skilient/features/auth/widgets/auth_fields.dart';
 import 'package:skilient/features/onboarding/onboarding_state.dart';
 import 'package:skilient/features/onboarding/widgets/wizard_frame.dart';
@@ -76,7 +75,7 @@ class _PeopleStepState extends ConsumerState<PeopleStep> with Submits, SavesStep
       }
       // The router leaves this page by itself once the gate opens; `next` makes it the welcome, not Home.
       router.go('/onboarding/people?next=%2Fonboarding%2Fdone');
-      await settleGate(api, auth, (gate) => gate.onboardingComplete);
+      await auth.refreshGate();
     });
   }
 
@@ -157,6 +156,11 @@ class _ClassmateState extends ConsumerState<_Classmate> with Submits {
   String? _status;
   final _action = UserAction();
 
+  static String _whyNot(Object error) {
+    final failure = ApiFailure.from(error);
+    return failure.reason == 'gate' ? 'Finish setting up first, then add them from Friends.' : failure.message;
+  }
+
   Future<void> _add() async {
     final people = ref.read(apiClientProvider).people;
     String? status;
@@ -198,7 +202,7 @@ class _ClassmateState extends ConsumerState<_Classmate> with Submits {
           if (problem != null)
             Semantics(
               liveRegion: true,
-              child: Text(ApiFailure.from(problem!).message, style: text.bodySm.copyWith(color: context.sk.textError)),
+              child: Text(_whyNot(problem!), style: text.bodySm.copyWith(color: context.sk.textError)),
             ),
         ],
       ),

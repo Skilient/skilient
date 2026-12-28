@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:connectrpc/connect.dart' as connect;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:skilient/core/fakes/fakes.dart';
@@ -33,7 +35,7 @@ void main() {
       expect(app.location, '/feed');
     });
 
-    testWidgets('waits for identity to show it before asking for a new token', (tester) async {
+    testWidgets('shows progress until the new token is here', (tester) async {
       final account = FakeAccount(gate: gate);
       final app = TestApp(
         store: FakeSessionStore(fakeSession(gate: gate)),
@@ -41,13 +43,14 @@ void main() {
         api: (b) => b.unary(IdentityService.acceptAgreement, (req, ctx) async => AcceptAgreementResponse()),
       );
       await app.start(tester);
+      app.auth.gateMoving = Completer();
       await tester.tap(find.text('I agree'));
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(app.auth.calls, isEmpty);
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.widget<SkButton>(find.widgetWithText(SkButton, 'I agree')).loading, isTrue);
+      expect(app.location, '/agreement');
       account.gate['agreement_accepted'] = true;
-      await tester.pump(const Duration(milliseconds: 200));
+      app.auth.gateMoving!.complete();
       await tester.pumpAndSettle();
-      expect(app.auth.calls, ['refreshGate']);
       expect(app.location, '/feed');
     });
 
@@ -88,6 +91,30 @@ void main() {
       overrides: () =>
           signedIn(gate, api: (b) => b.unary(IdentityService.currentAgreementVersion, (req, ctx) async => throw connect.ConnectException(connect.Code.unavailable, 'down'))),
     );
+  });
+
+  testWidgets('an agreement that will not load, or has nothing to accept, still lets the person out', (tester) async {
+    final gate = fakeGate(agreed: false);
+    final account = FakeAccount(gate: gate);
+    final app = TestApp(
+      store: FakeSessionStore(fakeSession(gate: gate)),
+      account: account,
+      api: (b) => b.unary(IdentityService.currentAgreementVersion, (req, ctx) async => CurrentAgreementVersionResponse()),
+    );
+    await app.start(tester);
+    expect(find.text('Sign out'), findsOneWidget);
+    account.gate['agreement_accepted'] = true;
+    await press(tester, 'Continue');
+    expect(app.location, '/feed');
+
+    final broken = TestApp(
+      store: FakeSessionStore(fakeSession(gate: gate)),
+      api: (b) => b.unary(IdentityService.currentAgreementVersion, (req, ctx) async => throw connect.ConnectException(connect.Code.unavailable, 'down')),
+    );
+    await broken.start(tester);
+    expect(find.text('Try again'), findsOneWidget);
+    await press(tester, 'Sign out');
+    expect(broken.location, startsWith('/welcome'));
   });
 
   testWidgets('an account that is not a student goes to the website', (tester) async {

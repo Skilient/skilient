@@ -2,13 +2,30 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:skilient/core/api/api_client.dart';
 import 'package:skilient/core/api/api_failure.dart';
+import 'package:skilient/core/gate/gate.dart';
 import 'package:skilient/core/ui/ui.dart';
 import 'package:skilient/features/auth/widgets/auth_fields.dart';
 import 'package:skilient/gen/skilient/credentials/v1/credentials.pb.dart' show ClaimRecordEntriesRequest, RecordWaitingRequest;
 import 'package:skilient/providers.dart';
 
-/// Certificates issued to this email before its owner joined.
-final recordWaitingProvider = FutureProvider.autoDispose<int>((ref) async => (await ref.watch(apiClientProvider).credentials.recordWaiting(RecordWaitingRequest())).count);
+/// The gateway's answer to a token from before onboarding was finished: not yet, rather than an error.
+bool _notYet(Object error) => ApiFailure.from(error).reason == 'gate';
+
+/// Certificates issued to this email before its owner joined. Asked for once the token says onboarding is finished, and
+/// again for a few seconds while the gateway says "not yet".
+final recordWaitingProvider = FutureProvider.autoDispose<int>((ref) async {
+  final credentials = ref.watch(apiClientProvider).credentials;
+  if (ref.watch(stageProvider).kind != StageKind.ready) return 0;
+  for (var i = 0; ; i++) {
+    try {
+      return (await credentials.recordWaiting(RecordWaitingRequest())).count;
+    } catch (error) {
+      if (!_notYet(error) || i == 5) rethrow;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    if (!ref.mounted) return 0;
+  }
+});
 
 /// "You have 2 certificates waiting" (web's `ClaimCard`). Nothing at all when there are none, or when it can't be
 /// known: the Record has the same card.
@@ -60,12 +77,14 @@ class _ClaimCardState extends ConsumerState<ClaimCard> with Submits {
               style: text.bodySm,
             ),
             if (claimed == null) ...[const SizedBox(height: 12), SkButton(label: 'Claim', loading: busy, onPressed: _claim)],
-            if (problem != null)
+            if (problem case final error?)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Semantics(
                   liveRegion: true,
-                  child: Text(ApiFailure.from(problem!).message, style: text.bodySm.copyWith(color: context.sk.textError)),
+                  child: _notYet(error)
+                      ? Text('Your Record is still being set up. Try again in a moment.', style: text.bodySm)
+                      : Text(ApiFailure.from(error).message, style: text.bodySm.copyWith(color: context.sk.textError)),
                 ),
               ),
           ],

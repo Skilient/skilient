@@ -37,6 +37,9 @@ class FakeOnboarding {
   List<PersonCard> classmates = const [];
   List<VentureSummary> ventures = const [];
   int waiting = 0;
+
+  /// How many times the Record is asked for before the gateway sees the new token.
+  int gatedReads = 0;
   bool complete = true;
 
   /// How many reads find no profile yet, as right after signing up.
@@ -50,8 +53,11 @@ class FakeOnboarding {
     if (failures[name] case final f?) throw f;
   }
 
+  /// Whether identity has yet to hear of what people saved.
+  bool identityLags = false;
+
   void _saved(int step) {
-    if ((account.gate['onboarding_step']! as int) <= step) account.gate['onboarding_step'] = step + 1;
+    if (!identityLags && (account.gate['onboarding_step']! as int) <= step) account.gate['onboarding_step'] = step + 1;
   }
 
   void register(Api b) {
@@ -142,7 +148,10 @@ class FakeOnboarding {
           ],
         ),
       )
-      ..unary(CredentialsService.recordWaiting, (req, ctx) async => RecordWaitingResponse(count: waiting))
+      ..unary(CredentialsService.recordWaiting, (req, ctx) async {
+        if (gatedReads-- > 0) throw fakeRefusal('app', 'gate', values: ['onboarding:people']);
+        return RecordWaitingResponse(count: waiting);
+      })
       ..unary(CredentialsService.claimRecordEntries, (req, ctx) async {
         _write('claimRecordEntries');
         return ClaimRecordEntriesResponse(claimed: waiting);

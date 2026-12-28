@@ -6,8 +6,6 @@ import 'package:skilient/features/welcome/welcome_screen.dart';
 import '../auth/support.dart';
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({'welcome_seen': false}));
-
   testWidgets('shows the pitch from the start on a first visit, and remembers that it did', (tester) async {
     final app = TestApp();
     await app.start(tester, seen: false);
@@ -16,7 +14,7 @@ void main() {
       expect(find.text(headline), findsOneWidget);
       await press(tester, 'Next');
     }
-    expect(find.text("Prove it. Don't claim it."), findsOneWidget);
+    expect(find.text("Prove it.\nDon't claim it."), findsOneWidget);
     expect(find.text('Next'), findsNothing);
     expect((await SharedPreferences.getInstance()).getBool('welcome_seen'), isTrue);
   });
@@ -33,7 +31,7 @@ void main() {
     final app = TestApp();
     await app.start(tester);
     expect(find.text('I have an account'), findsOneWidget);
-    await tester.fling(find.text("Prove it. Don't claim it."), const Offset(300, 0), 1000);
+    await tester.fling(find.text("Prove it.\nDon't claim it."), const Offset(300, 0), 1000);
     await tester.pumpAndSettle();
     expect(find.text('Your campus, in one place.'), findsOneWidget);
   });
@@ -74,7 +72,10 @@ void main() {
       'the $name page',
       'welcome_${i + 1}_$name',
       () => const WelcomeScreen(),
-      overrides: signedOut,
+      overrides: () {
+        SharedPreferences.setMockInitialValues({'welcome_seen': false});
+        return signedOut();
+      },
       settle: (tester) async {
         await tester.pumpAndSettle();
         for (var page = 0; page < i; page++) {

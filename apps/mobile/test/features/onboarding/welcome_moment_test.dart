@@ -45,6 +45,15 @@ void main() {
     expect(find.text('Skip intro'), findsNothing);
   });
 
+  testWidgets('the clouds part and the mark assembles on the way', (tester) async {
+    for (final (name, at) in const [('covered', 300), ('parting', 1500), ('assembling', 2700)]) {
+      await tester.pumpWidget(const SizedBox());
+      await play(tester, finished());
+      await tester.pump(Duration(milliseconds: at));
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/film_$name.png'));
+    }
+  });
+
   testWidgets('a tap goes to the end, and presses nothing that was not showing yet', (tester) async {
     await play(tester, finished());
     await tester.pump(const Duration(seconds: 1));
@@ -79,6 +88,23 @@ void main() {
     await press(tester, 'Claim');
     expect(find.text('2 certificates added to your Record'), findsOneWidget);
     expect(find.text('Claim'), findsNothing);
+  });
+
+  testWidgets('takes `gate` as not yet, when reading and when claiming', (tester) async {
+    final o = finished(waiting: 1)
+      ..gatedReads = 2
+      ..failures['claimRecordEntries'] = fakeRefusal('app', 'gate');
+    await pumpScreen(tester, const WelcomeMoment(), overrides: o.overrides());
+    await tester.pumpAndSettle();
+    expect(find.byType(SkCard), findsNothing);
+    await tester.pump(const Duration(milliseconds: 1000));
+    await tester.pumpAndSettle();
+    expect(find.text('You have 1 certificate waiting'), findsOneWidget);
+    await press(tester, 'Claim');
+    expect(find.text('Your Record is still being set up. Try again in a moment.'), findsOneWidget);
+    o.failures.clear();
+    await press(tester, 'Claim');
+    expect(find.text('1 certificate added to your Record'), findsOneWidget);
   });
 
   testWidgets('has no card when nothing is waiting', (tester) async {

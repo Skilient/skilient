@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:connectrpc/connect.dart' as connect;
 import 'package:connectrpc/test.dart' as connect_test;
 import 'package:flutter/material.dart';
@@ -129,9 +131,13 @@ class TestAuth extends FakeAuthRepository {
     await super.useBackupCode(code);
   }
 
+  /// Holds `refreshGate` back, as the real one does while it waits for identity.
+  Completer<void>? gateMoving;
+
   @override
   Future<void> refreshGate() async {
     await super.refreshGate();
+    await gateMoving?.future;
     if (account case final a?) await store.save(fakeSession(gate: {...a.gate}));
   }
 }
@@ -188,33 +194,28 @@ class TestApp {
     : store = store ?? FakeSessionStore(),
       web = FakeWebOpener() {
     auth = TestAuth(this.store, googleAvailable: google, account: account);
-    container = ProviderContainer(
-      retry: (_, _) => null,
-      overrides: [
-        sessionStoreProvider.overrideWithValue(this.store),
-        gateProvider.overrideWithValue(ClaimsGate()),
-        authRepositoryProvider.overrideWithValue(auth),
-        webOpenerProvider.overrideWithValue(web),
-        apiClientProvider.overrideWithValue(
-          FakeApiClient((b) {
-            signedOutApi(b);
-            account?.register(b);
-            api?.call(b);
-          }),
-        ),
-        ...overrides,
-      ],
-    );
-    addTearDown(container.dispose);
+    _overrides = [
+      sessionStoreProvider.overrideWithValue(this.store),
+      gateProvider.overrideWithValue(ClaimsGate()),
+      authRepositoryProvider.overrideWithValue(auth),
+      webOpenerProvider.overrideWithValue(web),
+      apiClientProvider.overrideWithValue(
+        FakeApiClient((b) {
+          signedOutApi(b);
+          account?.register(b);
+          api?.call(b);
+        }),
+      ),
+      ...overrides,
+    ];
   }
 
   final FakeSessionStore store;
   final FakeWebOpener web;
   final FakeAccount? account;
   late final TestAuth auth;
-  late final ProviderContainer container;
-
-  GoRouter get router => container.read(routerProvider);
+  late final List<Override> _overrides;
+  late GoRouter router;
 
   /// The page on top, pushed ones included.
   String get location => router.state.uri.toString();
@@ -227,7 +228,9 @@ class TestApp {
     addTearDown(tester.view.reset);
     tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
-    await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const SkilientApp()));
+    // A scope of its own even when a test starts a second app.
+    await tester.pumpWidget(ProviderScope(key: UniqueKey(), retry: (_, _) => null, overrides: _overrides, child: const SkilientApp()));
+    router = ProviderScope.containerOf(tester.element(find.byType(SkilientApp))).read(routerProvider);
     await tester.pumpAndSettle();
     if (at != null) {
       router.go(at);

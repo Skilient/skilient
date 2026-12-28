@@ -6,7 +6,6 @@ import 'package:skilient/core/api/api_failure.dart';
 import 'package:skilient/core/ui/ui.dart';
 import 'package:skilient/features/auth/auth_rules.dart';
 import 'package:skilient/features/auth/auth_state.dart';
-import 'package:skilient/features/auth/signin_screen.dart' show humanCheckMessage;
 import 'package:skilient/features/auth/universities.dart';
 import 'package:skilient/features/auth/widgets/agreement_text.dart';
 import 'package:skilient/features/auth/widgets/auth_fields.dart';
@@ -93,7 +92,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> with Submits {
     final refused = failure.reason == 'invalid_input' ? {for (final name in failure.values) ?_fieldNames['$name']: 'Check this.'} : const <String, String>{};
     if (field == null && refused.isEmpty) return;
     setState(() {
-      problem = null;
+      if (field != null) problem = null;
       _errors = field == null ? refused : {field: failure.message};
       _emailReason = field == 'email' ? failure.reason : '';
     });
@@ -141,7 +140,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> with Submits {
           children: [
             if (failure != null) ...[
               failure.reason == 'captcha_required'
-                  ? AuthAlert.failure(failure, message: humanCheckMessage, actionLabel: 'Open skilient.com', onAction: () => ref.read(webOpenerProvider).open('/signup'))
+                  ? AuthAlert.failure(failure, actionLabel: 'Open skilient.com', onAction: () => ref.read(webOpenerProvider).open('/signup'))
                   : AuthAlert.failure(failure),
               gap,
             ],

@@ -1,11 +1,9 @@
 import 'package:connectrpc/connect.dart' as connect;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:skilient/core/api/api_failure.dart';
 import 'package:skilient/core/config/app_config.dart';
 import 'package:skilient/core/fakes/fakes.dart';
-import 'package:skilient/core/ui/ui.dart';
 import 'package:skilient/features/onboarding/github_step.dart';
 import 'package:skilient/features/onboarding/onboarding_options.dart';
 import 'package:skilient/features/onboarding/onboarding_screen.dart';
@@ -132,16 +130,15 @@ void main() {
     final app = o.app();
     await app.start(tester);
     // The step is saved, but identity hears of it later than the app waits.
-    app.auth.failures.clear();
-    final frozen = {...o.account.gate};
+    o.identityLags = true;
     await tester.tap(find.text('Skip for now'));
     for (var i = 0; i < 20; i++) {
-      o.account.gate.addAll(frozen);
       await tester.pump(const Duration(milliseconds: 200));
     }
     await tester.pumpAndSettle();
     expect(app.location, '/onboarding/github');
     expect(find.textContaining('taking a moment to open'), findsOneWidget);
+    o.identityLags = false;
     await press(tester, 'Skip for now');
     expect(app.location, '/onboarding/skills');
   });

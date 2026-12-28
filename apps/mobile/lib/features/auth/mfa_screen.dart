@@ -48,7 +48,7 @@ class _MfaScreenState extends ConsumerState<MfaScreen> with Submits {
     if (failure.reason == 'invalid_code') {
       setState(() {
         problem = null;
-        _wrong = _useBackup ? "That backup code isn't right, or it was already used." : "That code didn't work. Try the newest code in your app.";
+        _wrong = failure.message;
       });
     }
     _code.clear();

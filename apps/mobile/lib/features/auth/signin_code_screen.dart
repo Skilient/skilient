@@ -5,7 +5,6 @@ import 'package:skilient/core/api/api_failure.dart';
 import 'package:skilient/core/ui/ui.dart';
 import 'package:skilient/features/auth/auth_rules.dart';
 import 'package:skilient/features/auth/auth_state.dart';
-import 'package:skilient/features/auth/signin_screen.dart' show humanCheckMessage;
 import 'package:skilient/features/auth/widgets/auth_fields.dart';
 import 'package:skilient/features/auth/widgets/auth_frame.dart';
 import 'package:skilient/providers.dart';
@@ -91,7 +90,7 @@ class CodeProblem extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final failure = ApiFailure.from(problem);
     return failure.reason == 'captcha_required'
-        ? AuthAlert.failure(failure, message: humanCheckMessage, actionLabel: 'Open skilient.com', onAction: () => ref.read(webOpenerProvider).open('/signin'))
+        ? AuthAlert.failure(failure, actionLabel: 'Open skilient.com', onAction: () => ref.read(webOpenerProvider).open('/signin'))
         : AuthAlert.failure(failure);
   }
 }

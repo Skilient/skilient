@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:skilient/core/fakes/fakes.dart';
-import 'package:skilient/core/ui/ui.dart';
 import 'package:skilient/features/auth/mfa_screen.dart';
 import 'package:skilient/features/auth/password_reset_screens.dart';
 import 'package:skilient/features/auth/widgets/auth_fields.dart';
@@ -23,7 +22,7 @@ void main() {
       expect(a.location, '/signin/mfa');
       await tester.enterText(codeField, '000000');
       await tester.pumpAndSettle();
-      expect(find.text("That code didn't work. Try the newest code in your app."), findsOneWidget);
+      expect(find.textContaining("That code isn't right"), findsOneWidget);
       expect(tester.widget<TextField>(codeField).controller!.text, isEmpty);
       await tester.enterText(codeField, '123456');
       await tester.pumpAndSettle();
@@ -35,7 +34,7 @@ void main() {
       await a.start(tester);
       await press(tester, 'Use a backup code instead');
       expect(find.textContaining('turns two-factor off'), findsOneWidget);
-      a.auth.failures['useBackupCode'] = refusal('invalid_code', 'No.');
+      a.auth.failures['useBackupCode'] = refusal('invalid_code', "That backup code isn't right, or it was already used.");
       await tester.enterText(field('Backup code'), 'ABCDE 12345');
       await press(tester, 'Continue');
       expect(find.text("That backup code isn't right, or it was already used."), findsOneWidget);

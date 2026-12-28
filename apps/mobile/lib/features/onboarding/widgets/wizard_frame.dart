@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:skilient/core/api/api_failure.dart';
 import 'package:skilient/core/gate/gate.dart';
 import 'package:skilient/core/ui/ui.dart';
-import 'package:skilient/features/auth/auth_state.dart';
 import 'package:skilient/features/auth/widgets/auth_fields.dart';
 import 'package:skilient/features/auth/widgets/auth_frame.dart';
 import 'package:skilient/providers.dart';
@@ -120,10 +119,10 @@ class WizardFrame extends ConsumerWidget {
 mixin SavesStep<W extends ConsumerStatefulWidget> on Submits<W> {
   static const _slow = ApiFailure(kind: FailureKind.unavailable, message: "That's saved, but the next step is taking a moment to open. Press the button again.");
 
-  /// Runs [save] for step [step] (from 1), waits until the gate has moved, then opens the next one. False when it
+  /// Runs [save] for step [step] (from 1), then opens the next one once the new token allows it (`refreshGate` waits for
+  /// the gate to move, and the button shows progress until then). False when it
   /// didn't work: [problem] says why, unless [explain] put it beside a field and returned true.
   Future<bool> saveStep(int step, Future<void> Function() save, {bool Function(ApiFailure failure)? explain}) async {
-    final api = ref.read(apiClientProvider);
     final auth = ref.read(authRepositoryProvider);
     final moved = await submit(() async {
       try {
@@ -133,7 +132,7 @@ mixin SavesStep<W extends ConsumerStatefulWidget> on Submits<W> {
         if (ApiFailure.from(error).reason != 'already_onboarded') rethrow;
         return auth.refreshGate();
       }
-      await settleGate(api, auth, (gate) => gate.onboardingComplete || gate.onboardingStep > step);
+      await auth.refreshGate();
       final stage = ref.read(stageProvider);
       if (stage.kind == StageKind.onboarding && onboardingSteps.indexOf(stage.onboardingStep ?? '') < step) throw _slow;
     });

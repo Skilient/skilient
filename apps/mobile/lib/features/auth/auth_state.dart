@@ -2,11 +2,8 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:skilient/core/api/api_client.dart';
 import 'package:skilient/core/api/api_failure.dart';
-import 'package:skilient/core/auth/auth_repository.dart';
 import 'package:skilient/core/gate/gate.dart';
-import 'package:skilient/gen/skilient/identity/v1/identity.pb.dart' show GetGateStateRequest, GetGateStateResponse;
 import 'package:skilient/providers.dart';
 
 /// What the sign-in screens keep between them. All of it is forgotten when someone signs in or out.
@@ -100,17 +97,3 @@ class SessionEndedNotice extends Notifier<String?> {
 /// How many seconds a `slow_down` asks for. Read from web's sentence ("Wait 12 seconds") until `ApiFailure` carries
 /// the gateway's `retry_after_seconds`.
 int waitSeconds(ApiFailure failure) => int.tryParse(RegExp(r'(\d+) second').firstMatch(failure.message)?.group(1) ?? '') ?? 10;
-
-/// Gets a token that shows what a call just changed. Identity hears of it from the other service a moment later, so
-/// this asks until it has, for up to 3 seconds (web's `refreshGate(until)`).
-Future<void> settleGate(ApiClient api, AuthRepository auth, bool Function(GetGateStateResponse gate) until) async {
-  for (var i = 0; i < 15; i++) {
-    try {
-      if (until(await api.identity.getGateState(GetGateStateRequest()))) break;
-    } on Object {
-      break;
-    }
-    await Future<void>.delayed(const Duration(milliseconds: 200));
-  }
-  await auth.refreshGate();
-}

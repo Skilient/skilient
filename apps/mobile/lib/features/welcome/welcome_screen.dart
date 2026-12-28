@@ -128,6 +128,8 @@ class _PagesState extends ConsumerState<_Pages> {
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
               child: Row(
                 children: [
+                  // As tall as the button beside it, so the dots stay put when that goes.
+                  const SizedBox(height: 48),
                   Expanded(
                     child: Align(
                       alignment: ending ? Alignment.center : Alignment.centerLeft,
@@ -293,10 +295,19 @@ class _WaysInState extends ConsumerState<_WaysIn> with Submits {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ExcludeSemantics(
-                child: Image.asset('assets/objects/terraces-${dark ? 'dark' : 'light'}.webp', height: box.maxHeight * 0.2, fit: BoxFit.contain, cacheWidth: 1080),
+                // The picture's shadow runs off its edges: fade it out.
+                child: ShaderMask(
+                  blendMode: BlendMode.dstIn,
+                  shaderCallback: const LinearGradient(begin: Alignment(0.94, 0), end: Alignment.centerRight, colors: [Colors.white, Colors.transparent]).createShader,
+                  child: ShaderMask(
+                    blendMode: BlendMode.dstIn,
+                    shaderCallback: const LinearGradient(begin: Alignment(0, 0.7), end: Alignment.bottomCenter, colors: [Colors.white, Colors.transparent]).createShader,
+                    child: Image.asset('assets/objects/terraces-${dark ? 'dark' : 'light'}.webp', fit: BoxFit.contain, cacheWidth: 1080),
+                  ),
+                ),
               ),
               const SizedBox(height: 20),
-              Semantics(header: true, child: Text("Prove it. Don't claim it.", style: text.display.copyWith(fontSize: 36))),
+              Semantics(header: true, child: Text("Prove it.\nDon't claim it.", style: text.display.copyWith(fontSize: 36))),
               const SizedBox(height: 10),
               Text('Join with your university email.', style: text.body.copyWith(fontSize: 17, color: context.sk.textSecondary)),
               const SizedBox(height: 20),

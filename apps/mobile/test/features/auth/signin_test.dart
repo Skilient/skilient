@@ -75,10 +75,10 @@ void main() {
   testWidgets('email_not_confirmed opens the code screen, with its reason', (tester) async {
     final app = TestApp();
     await app.start(tester, at: '/signin');
-    app.auth.failures['signInWithPassword'] = refusal('email_not_confirmed', 'Confirm your email first. We sent a new code to $email.');
+    app.auth.failures['signInWithPassword'] = refusal('email_not_confirmed', 'Confirm your email first.');
     await signIn(tester);
     expect(app.location, '/signup/verify');
-    expect(find.text('Confirm your email first. We sent a new code to $email.'), findsOneWidget);
+    expect(find.text('Confirm your email first.'), findsOneWidget);
     expect(find.text('Send a new code in 60s'), findsOneWidget);
   });
 
@@ -92,7 +92,7 @@ void main() {
 
     app.auth.failures['signInWithPassword'] = refusal('captcha_required', "Complete the check that you're human, then sign in.");
     await signIn(tester);
-    expect(find.text(humanCheckMessage), findsOneWidget);
+    expect(find.text("Complete the check that you're human, then sign in."), findsOneWidget);
     await press(tester, 'Open skilient.com');
     expect(app.web.opened, ['/signin']);
   });

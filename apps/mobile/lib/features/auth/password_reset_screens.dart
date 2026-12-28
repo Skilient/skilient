@@ -5,7 +5,6 @@ import 'package:skilient/core/api/api_failure.dart';
 import 'package:skilient/core/ui/ui.dart';
 import 'package:skilient/features/auth/auth_rules.dart';
 import 'package:skilient/features/auth/auth_state.dart';
-import 'package:skilient/features/auth/signin_screen.dart' show humanCheckMessage;
 import 'package:skilient/features/auth/widgets/auth_fields.dart';
 import 'package:skilient/features/auth/widgets/auth_frame.dart';
 import 'package:skilient/providers.dart';
@@ -43,12 +42,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> wit
               children: [
                 if (failure != null) ...[
                   failure.reason == 'captcha_required'
-                      ? AuthAlert.failure(
-                          failure,
-                          message: humanCheckMessage,
-                          actionLabel: 'Open skilient.com',
-                          onAction: () => ref.read(webOpenerProvider).open('/forgot-password'),
-                        )
+                      ? AuthAlert.failure(failure, actionLabel: 'Open skilient.com', onAction: () => ref.read(webOpenerProvider).open('/forgot-password'))
                       : AuthAlert.failure(failure),
                   const SizedBox(height: 16),
                 ],

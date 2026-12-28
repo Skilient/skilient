@@ -1,9 +1,7 @@
 import 'package:connectrpc/connect.dart' as connect;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:skilient/core/ui/ui.dart';
 import 'package:skilient/features/auth/auth_state.dart';
-import 'package:skilient/features/auth/signin_screen.dart' show humanCheckMessage;
 import 'package:skilient/features/auth/signup_screen.dart';
 import 'package:skilient/features/auth/verify_email_screen.dart';
 import 'package:skilient/features/auth/widgets/auth_fields.dart';
@@ -122,11 +120,13 @@ void main() {
 
     app.auth.failures['signUp'] = refusal('captcha_required', "Complete the check that you're human, then try again.");
     await press(tester, 'Create account');
-    expect(find.text(humanCheckMessage), findsOneWidget);
+    expect(find.text("Complete the check that you're human, then try again."), findsOneWidget);
+    expect(find.text('Open skilient.com'), findsOneWidget);
 
     app.auth.failures['signUp'] = refusal('invalid_input', 'Check the highlighted fields.', values: ['full_name']);
     await press(tester, 'Create account');
     expect(find.text('Check this.'), findsOneWidget);
+    expect(find.text('Check the highlighted fields.'), findsOneWidget);
 
     app.auth.failures['signUp'] = refusal('already_registered', 'This email already has an account.');
     await press(tester, 'Create account');
@@ -156,22 +156,22 @@ void main() {
     expect(find.textContaining('open to students only'), findsOneWidget);
   });
 
-  testWidgets('counts wrong confirmation codes, and a new code starts again', (tester) async {
+  testWidgets('a wrong confirmation code says so, and a new one can be sent', (tester) async {
     final app = TestApp();
     await app.start(tester, at: '/signup');
     await fill(tester);
     await press(tester, 'Create account');
     await tester.enterText(codeField, '000000');
     await tester.pumpAndSettle();
-    expect(find.text("That code isn't right (attempt 1 of 5). 4 attempts remaining."), findsOneWidget);
+    expect(find.text("That code isn't right. Check the email and try again."), findsOneWidget);
+    app.auth.failures['verifyEmail'] = refusal('too_many_attempts', 'Too many attempts. Send a new code or wait 15 minutes.');
     await press(tester, 'Confirm email');
-    expect(find.text("That code isn't right (attempt 2 of 5). 3 attempts remaining."), findsOneWidget);
+    expect(find.text('Too many attempts. Send a new code or wait 15 minutes.'), findsOneWidget);
+    expect(tester.widget<TextField>(codeField).controller!.text, isEmpty);
     await tester.pump(const Duration(seconds: 60));
     await press(tester, 'Send a new code');
     expect(app.auth.calls.last, 'resendVerification $email');
-    await tester.enterText(codeField, '000000');
-    await tester.pumpAndSettle();
-    expect(find.textContaining('attempt 1 of 5'), findsOneWidget);
+    expect(find.text('We sent a new code. Older codes stop working.'), findsOneWidget);
   });
 
   screenTests('sign-up', 'signup', () => const SignupScreen(), overrides: signedOut);
@@ -204,7 +204,7 @@ void main() {
     'confirming an address after signing in',
     'verify',
     () => const VerifyEmailScreen(),
-    overrides: () => [...signedOut(), pendingEmailProvider.overrideWithBuild((ref, notifier) => (email: email, notice: 'Confirm your email first. We sent a new code to $email.'))],
+    overrides: () => [...signedOut(), pendingEmailProvider.overrideWithBuild((ref, notifier) => (email: email, notice: 'Confirm your email first.'))],
   );
   screenTests(
     'a wrong confirmation code',

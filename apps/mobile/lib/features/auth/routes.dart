@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:go_router/go_router.dart';
 import 'package:skilient/features/auth/holding_screens.dart';
 import 'package:skilient/features/auth/mfa_screen.dart';
@@ -18,7 +19,8 @@ final authRoutes = <RouteBase>[
   GoRoute(path: '/forgot-password', builder: (context, state) => const ForgotPasswordScreen()),
   GoRoute(
     path: '/reset-password',
-    builder: (context, state) => ResetPasswordScreen(token: state.uri.queryParameters['token']),
+    // A newer link opened over an expired one starts afresh.
+    builder: (context, state) => ResetPasswordScreen(key: ValueKey(state.uri.queryParameters['token']), token: state.uri.queryParameters['token']),
   ),
   GoRoute(path: '/agreement', builder: (context, state) => const AgreementScreen()),
   GoRoute(path: '/use-website', builder: (context, state) => const UseWebsiteScreen()),

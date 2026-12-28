@@ -65,11 +65,8 @@ class _VerifyForm extends ConsumerStatefulWidget {
 }
 
 class _VerifyFormState extends ConsumerState<_VerifyForm> with Submits {
-  static const _maxAttempts = 5;
-
   final _code = TextEditingController();
   late String? _notice = widget.pending.notice;
-  int _wrong = 0;
   bool _resending = false;
 
   @override
@@ -84,27 +81,12 @@ class _VerifyFormState extends ConsumerState<_VerifyForm> with Submits {
     super.dispose();
   }
 
-  /// How many tries are left before the wait (web's `wrongCodeMessage`).
-  String get _wrongMessage {
-    final left = _maxAttempts - _wrong;
-    final tried = "That code isn't right (attempt $_wrong of $_maxAttempts).";
-    return switch (left) {
-      > 1 => '$tried $left attempts remaining.',
-      1 => '$tried 1 attempt remaining before a 15-minute wait.',
-      _ => '$tried No attempts remaining. Send a new code or wait 15 minutes.',
-    };
-  }
-
   Future<void> _confirm() async {
     if (_code.text.length != 6) return;
     setState(() => _notice = null);
-    if (await submit(() => ref.read(authRepositoryProvider).verifyEmail(email: widget.pending.email, code: _code.text)) || !mounted || problem == null) return;
-    final failure = ApiFailure.from(problem!);
-    if (failure.reason != 'invalid_code') return;
-    setState(() {
-      _wrong = (_wrong + 1).clamp(1, _maxAttempts);
-      problem = ApiFailure(kind: failure.kind, service: failure.service, reason: failure.reason, message: _wrongMessage);
-    });
+    if (await submit(() => ref.read(authRepositoryProvider).verifyEmail(email: widget.pending.email, code: _code.text))) return;
+    // No code works now but a new one.
+    if (mounted && problem != null && ApiFailure.from(problem!).reason == 'too_many_attempts') _code.clear();
   }
 
   Future<void> _resend() async {
@@ -121,10 +103,7 @@ class _VerifyFormState extends ConsumerState<_VerifyForm> with Submits {
     if (mounted) {
       setState(() {
         _resending = false;
-        if (sent) {
-          _wrong = 0;
-          _notice = 'We sent a new code. Older codes stop working.';
-        }
+        if (sent) _notice = 'We sent a new code. Older codes stop working.';
       });
     }
   }

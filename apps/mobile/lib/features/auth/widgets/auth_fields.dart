@@ -329,7 +329,7 @@ class PickField<T> extends StatelessWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 52),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                   child: Row(
                     children: [
                       Expanded(
@@ -460,9 +460,12 @@ class TickRow extends StatelessWidget {
         ),
       ),
       if (error != null)
-        Semantics(
-          liveRegion: true,
-          child: Text(error!, style: context.skText.bodySm.copyWith(color: context.sk.textError)),
+        Padding(
+          padding: const EdgeInsets.only(left: 44),
+          child: Semantics(
+            liveRegion: true,
+            child: Text(error!, style: context.skText.bodySm.copyWith(color: context.sk.textError)),
+          ),
         ),
     ],
   );

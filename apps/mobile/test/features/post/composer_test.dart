@@ -48,13 +48,6 @@ void main() {
     },
   );
 
-  Future<void> tap(WidgetTester tester, Finder target) async {
-    await tester.ensureVisible(target);
-    await tester.pumpAndSettle();
-    await tester.tap(target);
-    await tester.pumpAndSettle();
-  }
-
   final postButton = find.widgetWithText(SkButton, 'Post');
   bool canPost(WidgetTester tester) => tester.widget<SkButton>(postButton).onPressed != null;
 

@@ -22,9 +22,7 @@ void main() {
     () => Phone(api: withComments().register),
     address,
     then: (tester) async {
-      await tester.ensureVisible(find.text('Reply').first);
-      await tester.tap(find.text('Reply').first);
-      await tester.pumpAndSettle();
+      await tap(tester, find.text('Reply').first);
       await tester.enterText(find.byType(TextField), 'Thanks @s');
       await tester.pumpAndSettle();
     },
@@ -58,9 +56,7 @@ void main() {
     await Phone(api: posts.register).open(tester, address);
     // The reply under the first comment has no Reply of its own.
     expect(find.text('Reply'), findsNWidgets(2));
-    await tester.ensureVisible(find.text('Reply').first);
-    await tester.tap(find.text('Reply').first);
-    await tester.pumpAndSettle();
+    await tap(tester, find.text('Reply').first);
     expect(find.text('Replying to Sana Tariq'), findsOneWidget);
     await tester.enterText(box(), 'Ask @hi');
     await tester.pumpAndSettle();
@@ -77,13 +73,9 @@ void main() {
   testWidgets("the post's author pins, and comments are deleted after asking", (tester) async {
     final posts = withComments(mine: true);
     await Phone(api: posts.register).open(tester, address);
-    await tester.ensureVisible(find.text('Unpin'));
-    await tester.tap(find.text('Unpin'));
-    await tester.pumpAndSettle();
+    await tap(tester, find.text('Unpin'));
     expect(posts.named('pinComment'), ['pinComment false']);
-    await tester.ensureVisible(find.text('Delete').last);
-    await tester.tap(find.text('Delete').last);
-    await tester.pumpAndSettle();
+    await tap(tester, find.text('Delete').last);
     await tester.tap(find.text('Delete comment'));
     await tester.pumpAndSettle();
     expect(posts.named('deleteComment'), hasLength(1));

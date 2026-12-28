@@ -255,9 +255,7 @@ void main() {
     expect(find.text('Delete'), findsOneWidget);
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byTooltip('More for this post').last);
-    await tester.tap(find.byTooltip('More for this post').last);
-    await tester.pumpAndSettle();
+    await tap(tester, find.byTooltip('More for this post').last);
     expect(find.text('Delete'), findsNothing);
     expect(find.text('Insights'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());

@@ -133,9 +133,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('commented on your post'), findsOneWidget);
     expect(find.textContaining('friend request.'), findsNothing);
-    await tester.ensureVisible(find.text('Account'));
-    await tester.tap(find.text('Account'));
-    await tester.pumpAndSettle();
+    await tap(tester, find.text('Account'));
     expect(find.text('Nothing in this category'), findsOneWidget);
     await tester.tap(find.text('Show all'));
     await tester.pumpAndSettle();

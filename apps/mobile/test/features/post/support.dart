@@ -432,6 +432,8 @@ class Phone {
   /// These features' own routes at [at]; any other page says its address.
   Future<void> open(WidgetTester tester, String at, {Brightness brightness = Brightness.light, double textScale = 1, bool settle = true}) async {
     picturesFromHere();
+    // A tap that lands on nothing is a broken test, not a warning.
+    WidgetController.hitTestWarningShouldBeFatal = true;
     router = GoRouter(
       initialLocation: at,
       routes: [
@@ -481,6 +483,17 @@ void picturesFromHere() {
     _ => 'assets/objects/bulb.webp',
   });
   addTearDown(() => SkImages.provider = SkImages.plain);
+}
+
+/// Presses something, first bringing it to the middle of the screen: at the edge it can be under a bar.
+Future<void> tap(WidgetTester tester, Finder target) async {
+  // A field being typed in keeps scrolling itself back into view.
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
+  await Scrollable.ensureVisible(tester.element(target), alignment: 0.5);
+  await tester.pumpAndSettle();
+  await tester.tap(target);
+  await tester.pumpAndSettle();
 }
 
 /// Loads the pictures on screen, which a test otherwise leaves blank.

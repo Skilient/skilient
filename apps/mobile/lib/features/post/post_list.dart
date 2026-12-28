@@ -160,19 +160,18 @@ class PostListSliver extends StatelessWidget {
               child: _Notice(error: list.error!, onRetry: onRetry),
             ),
           ),
+        if (list.loaded && list.ids.isEmpty) SliverToBoxAdapter(child: empty),
         SliverList.builder(
-          itemCount: ids.length,
+          // The end is a row of the list, because only a row waits to be built until it is near the screen: anything
+          // after the list would ask for every page at once.
+          itemCount: ids.length + 1,
           // A card keeps its state when others arrive above it.
           findChildIndexCallback: (key) => switch (ids.indexOf((key as ValueKey<String>).value)) {
             -1 => null,
             final i => i,
           },
-          itemBuilder: (context, i) => _Item(ids[i], key: ValueKey(ids[i])),
+          itemBuilder: (context, i) => i == ids.length ? _end(context) : _Item(ids[i], key: ValueKey(ids[i])),
         ),
-        if (list.loaded && list.ids.isEmpty) SliverToBoxAdapter(child: empty),
-        // A list of one, because a list builds only what is near the screen: a plain sliver would ask for every page at
-        // once, and for the footer's updates before anyone gets that far.
-        SliverList.builder(itemCount: 1, itemBuilder: (context, _) => _end(context)),
       ],
     );
   }

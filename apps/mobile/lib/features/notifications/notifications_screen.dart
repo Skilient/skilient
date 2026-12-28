@@ -75,6 +75,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     }
 
     final fresh = shown.where(isToday).toList(), earlier = shown.where((n) => !isToday(n)).toList();
+    final rows = <Object>[if (fresh.isNotEmpty) 'Today', ...fresh, if (earlier.isNotEmpty) 'Earlier', ...earlier];
     return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
@@ -104,27 +105,31 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
               onAction: () => setState(() => _group = NoticeGroup.all),
             ),
           ),
-        for (final (title, notices) in [('Today', fresh), ('Earlier', earlier)])
-          if (notices.isNotEmpty) ...[
-            SliverToBoxAdapter(
-              child: Padding(
+        SliverList.builder(
+          // The end is a row of the list, so that it is built, and asks for older ones, only near the screen.
+          itemCount: rows.length + 1,
+          itemBuilder: (context, i) {
+            if (i == rows.length) return _end(context, state);
+            final row = rows[i];
+            if (row is! Notice) {
+              return Padding(
                 padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
-                child: Semantics(header: true, child: Text(title, style: context.skText.h4)),
-              ),
-            ),
-            SliverList.separated(
-              itemCount: notices.length,
-              separatorBuilder: (_, _) => const Divider(indent: 72),
-              itemBuilder: (context, i) => _Row(
-                key: ValueKey(notices[i].id),
-                notice: notices[i],
-                time: _time(notices[i], today: title == 'Today'),
-                onOpen: () => _open(notices[i]),
-              ),
-            ),
-          ],
-        // A list of one, so that it is built, and asks for older ones, only near the screen.
-        SliverList.builder(itemCount: 1, itemBuilder: (context, _) => _end(context, state)),
+                child: Semantics(header: true, child: Text('$row', style: context.skText.h4)),
+              );
+            }
+            return Column(
+              key: ValueKey(row.id),
+              children: [
+                if (rows[i - 1] is Notice) const Divider(indent: 72),
+                _Row(
+                  notice: row,
+                  time: _time(row, today: i <= fresh.length),
+                  onOpen: () => _open(row),
+                ),
+              ],
+            );
+          },
+        ),
       ],
     );
   }
@@ -185,7 +190,7 @@ class _OlderState extends State<_Older> {
 }
 
 class _Row extends ConsumerWidget {
-  const _Row({super.key, required this.notice, required this.time, required this.onOpen});
+  const _Row({required this.notice, required this.time, required this.onOpen});
 
   final Notice notice;
   final String time;

@@ -288,9 +288,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(phone.web.opened, ['/ventures']);
     await open();
-    await tester.ensureVisible(find.text('Hide until tomorrow'));
-    await tester.tap(find.text('Hide until tomorrow'));
-    await tester.pumpAndSettle();
+    await tap(tester, find.text('Hide until tomorrow'));
     expect(saved, ['progress_card_dismissed_on "2026-12-28"']);
     await tester.pumpWidget(const SizedBox());
   });

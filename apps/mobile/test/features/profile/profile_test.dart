@@ -352,9 +352,7 @@ void main() {
     () => Phone(api: FakeProfile(own: true).register),
     '/profile/ayesha/skills',
     then: (tester) async {
-      await tester.ensureVisible(find.text('Python'));
-      await tester.tap(find.text('Python'));
-      await tester.pumpAndSettle();
+      await tap(tester, find.text('Python'));
     },
   );
   screenStates('editing', 'profile_edit', () => Phone(api: FakeProfile(own: true).register), '/settings/profile');
@@ -363,13 +361,6 @@ void main() {
     final phone = Phone(api: profile.register);
     await phone.open(tester, at);
     return phone;
-  }
-
-  Future<void> tap(WidgetTester tester, Finder target) async {
-    await tester.ensureVisible(target);
-    await tester.pumpAndSettle();
-    await tester.tap(target);
-    await tester.pumpAndSettle();
   }
 
   Future<void> menu(WidgetTester tester, String choice) async {

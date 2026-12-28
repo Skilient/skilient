@@ -23,25 +23,15 @@ class GatewayHttp {
 
   Future<Map<String, Object?>> get(String path) => _send('GET', path, null);
 
-  /// [idempotencyKey] is the same when the same thing is sent again; a new one is made without it.
-  Future<Map<String, Object?>> post(String path, Map<String, Object?> body, {String? token, String? idempotencyKey}) =>
-      _send('POST', path, utf8.encode(jsonEncode(body)), contentType: 'application/json', token: token, idempotencyKey: idempotencyKey);
+  Future<Map<String, Object?>> post(String path, Map<String, Object?> body, {String? token}) =>
+      _send('POST', path, utf8.encode(jsonEncode(body)), contentType: 'application/json', token: token);
 
   /// Sends [bytes] as the body. [onProgress] counts what has left the app, from 0 to 1.
   Future<Map<String, Object?>> upload(String path, Uint8List bytes, {required String contentType, required String? token, void Function(double)? onProgress}) =>
       // 5 MB over a slow mobile connection takes more than a minute.
       _send('POST', path, bytes, contentType: contentType, token: token, onProgress: onProgress, limit: const Duration(minutes: 3));
 
-  Future<Map<String, Object?>> _send(
-    String method,
-    String path,
-    List<int>? body, {
-    String? contentType,
-    String? token,
-    String? idempotencyKey,
-    void Function(double)? onProgress,
-    Duration? limit,
-  }) async {
+  Future<Map<String, Object?>> _send(String method, String path, List<int>? body, {String? contentType, String? token, void Function(double)? onProgress, Duration? limit}) async {
     final requestId = const Uuid().v4();
     final stop = Completer<void>();
     final request = http.AbortableStreamedRequest(method, Uri.parse('${env.apiBase}/$path'), abortTrigger: stop.future)
@@ -54,7 +44,7 @@ class GatewayHttp {
         ...env.accessHeaders,
         'content-type': ?contentType,
         if (token != null) 'authorization': 'Bearer $token',
-        if (method == 'POST') 'idempotency-key': idempotencyKey ?? const Uuid().v4(),
+        if (method == 'POST') 'idempotency-key': const Uuid().v4(),
       });
     final timer = Timer(limit ?? deadline, stop.complete);
     try {
@@ -67,7 +57,8 @@ class GatewayHttp {
       final response = await http.Response.fromStream(await _client.send(request));
       final json = _object(response.body);
       if (response.statusCode >= 200 && response.statusCode < 300 && json != null) return json;
-      throw _failure(response.statusCode, json, requestId);
+      // The gateway names every answer; ours only labels a call that got none.
+      throw _failure(response.statusCode, json, response.headers['x-request-id'] ?? requestId);
     } on ApiFailure {
       rethrow;
     } on Exception catch (error) {

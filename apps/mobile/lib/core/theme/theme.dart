@@ -89,9 +89,12 @@ ThemeData skTheme(Brightness brightness) {
     ),
     listTileTheme: ListTileThemeData(iconColor: t.textSecondary, textColor: t.textPrimary, titleTextStyle: sk.text.body, subtitleTextStyle: sk.text.bodySm),
     switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? t.selectedText : t.textSecondary),
-      trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? t.selectedSolid : t.bgSubtle),
-      trackOutlineColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.transparent : t.textSecondary),
+      thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? t.selectedText : (s.contains(WidgetState.disabled) ? t.textDisabled : t.textSecondary)),
+      trackColor: WidgetStateProperty.resolveWith((s) {
+        if (!s.contains(WidgetState.selected)) return t.bgSubtle;
+        return s.contains(WidgetState.disabled) ? t.textDisabled : t.selectedSolid;
+      }),
+      trackOutlineColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.transparent : (s.contains(WidgetState.disabled) ? t.borderDefault : t.textSecondary)),
     ),
     checkboxTheme: CheckboxThemeData(
       fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? t.selectedSolid : Colors.transparent),

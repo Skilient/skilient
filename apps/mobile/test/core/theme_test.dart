@@ -45,6 +45,8 @@ void main() {
         'online dot': (t.success, t.bgPage),
         'switch, off': (t.textSecondary, t.bgSubtle),
       }, 3);
+      // Web's strongest line, a little under 3 to 1; the field's label and ground carry the rest.
+      check({'field on a page': (t.borderStrong, t.bgPage), 'field on a sheet': (t.borderStrong, t.bgElevated)}, 2.3);
     });
 
     test('a loading block shows on the page and on a card (${brightness.name})', () => check({'page': (t.borderMuted, t.bgPage), 'card': (t.borderMuted, t.surfaceHi)}, 1.15));

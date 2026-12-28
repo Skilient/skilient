@@ -11,7 +11,6 @@ import 'package:skilient/core/config/app_env.dart';
 import 'package:skilient/core/native/native_platform.dart';
 import 'package:skilient/core/session/session.dart';
 import 'package:skilient/gen/skilient/identity/v1/identity.pb.dart' as identity;
-import 'package:uuid/uuid.dart';
 
 /// Sign-in through the gateway's `/auth` routes (docs/mobile/gateway.md).
 class LiveAuthRepository implements AuthRepository {
@@ -31,6 +30,9 @@ class LiveAuthRepository implements AuthRepository {
 
   /// How long signing out waits for the server before it clears the phone anyway.
   static const _goodbye = Duration(seconds: 8);
+
+  /// About three seconds, as on the web.
+  static const _gateTries = 10, _gatePause = Duration(milliseconds: 200);
 
   final AppEnv env;
   final SessionStore _store;
@@ -174,11 +176,10 @@ class LiveAuthRepository implements AuthRepository {
     return _refreshing = _refresh(session).whenComplete(() => _refreshing = null);
   }
 
-  /// Identity replaces the refresh token each time, and an old one ends the session ten seconds later. So a refresh
-  /// whose answer got lost is sent again at once, with the same key.
+  /// Identity replaces the refresh token each time. For ten seconds the old one still gets the same new session, and
+  /// after that it ends it. So a refresh whose answer got lost is sent again at once.
   Future<String?> _refresh(Session session) async {
-    final key = const Uuid().v4();
-    Future<Map<String, Object?>> send() => _gateway.post('auth/refresh', {'refresh_token': session.refreshToken}, idempotencyKey: key);
+    Future<Map<String, Object?>> send() => _gateway.post('auth/refresh', {'refresh_token': session.refreshToken});
     try {
       final reply = await send().catchError((Object error) => send(), test: (error) => error is ApiFailure && error.kind == FailureKind.offline);
       // Signed out, or signed in as someone else, while this was out: its answer is nobody's now.
@@ -192,12 +193,33 @@ class LiveAuthRepository implements AuthRepository {
     }
   }
 
+  /// The gate is read from the token, and identity hears of the change by event within a moment: wait for it to show
+  /// before asking for the token (web's `refreshGate`, apps/web/lib/services/session-actions.ts).
   @override
   Future<void> refreshGate() async {
+    final before = _store.current?.claims;
+    if (before == null) return;
+    for (var i = 0; i < _gateTries; i++) {
+      if (i > 0) await Future<void>.delayed(_gatePause);
+      try {
+        if (_moved(before.gate, await _api().identity.getGateState(identity.GetGateStateRequest()))) break;
+      } on Object {
+        // The new token is worth having anyway.
+        break;
+      }
+    }
     // One already on its way may have been minted before the gate moved.
     await _refreshing?.then<void>((_) {}, onError: (Object _) {});
     await accessToken(forceRefresh: true);
   }
+
+  /// Whether identity's gate says anything the token doesn't yet, of what a person can change in the app.
+  static bool _moved(Map<String, Object?>? token, identity.GetGateStateResponse now) =>
+      token?['has_profile'] != now.hasProfile ||
+      token?['onboarding_complete'] != now.onboardingComplete ||
+      token?['onboarding_step'] != now.onboardingStep ||
+      token?['agreement_accepted'] != now.agreementAccepted ||
+      token?['status'] != now.status;
 
   @override
   Future<void> signOut() async {

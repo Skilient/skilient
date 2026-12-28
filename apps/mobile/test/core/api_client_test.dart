@@ -130,6 +130,11 @@ void main() {
     expect(failure.requestId, http.calls.single.headers['x-request-id']);
   });
 
+  test("an answer's own request id is the one shown", () async {
+    final http = FakeConnectHttp([(_) => connectRefusal(404, 'not_found', 'no_thread')..header['x-request-id'] = 'from-the-gateway']);
+    expect((await failureOf(client(http, Tokens()).messaging.myThreads(MyThreadsRequest()))).requestId, 'from-the-gateway');
+  });
+
   test("a refresh that can't be done is what the call fails with", () async {
     final http = FakeConnectHttp([unauthenticated]);
     const offline = ApiFailure(kind: FailureKind.offline, message: ApiFailure.offlineMessage);

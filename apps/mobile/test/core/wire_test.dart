@@ -71,17 +71,22 @@ void main() {
       server.listen((socket) {
         final connection = http2.ServerTransportConnection.viaSocket(socket);
         connection.incomingStreams.listen((stream) {
-          stream.incomingMessages.listen((message) {
-            if (message is http2.HeadersStreamMessage) requests.add({for (final h in message.headers) utf8.decode(h.name): utf8.decode(h.value)});
-            if (!message.endStream) return;
-            if (dropNext > 0) {
-              dropNext--;
-              return socket.destroy();
-            }
-            stream
-              ..sendHeaders([http2.Header.ascii(':status', '200'), http2.Header.ascii('content-type', 'application/proto')])
-              ..sendData(const [], endStream: true);
-          }, onError: (Object _) {});
+          stream.incomingMessages.listen(
+            (message) {
+              if (message is http2.HeadersStreamMessage) requests.add({for (final h in message.headers) utf8.decode(h.name): utf8.decode(h.value)});
+            },
+            onError: (Object _) {},
+            // An empty last frame isn't delivered as a message: only the end is.
+            onDone: () {
+              if (dropNext > 0) {
+                dropNext--;
+                return socket.destroy();
+              }
+              stream
+                ..sendHeaders([http2.Header.ascii(':status', '200'), http2.Header.ascii('content-type', 'application/proto')])
+                ..sendData(const [], endStream: true);
+            },
+          );
         }, onError: (Object _) {});
       });
     });

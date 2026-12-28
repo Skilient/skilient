@@ -116,6 +116,8 @@ void main() {
     test("an answer that isn't the gateway's is an outage; no answer is offline", () async {
       final page = await failureOf(repository(FakeGateway((_) => http.Response('<html>Sign in</html>', 403)), FakeSessionStore()).requestSignInCode('a@b.pk'));
       expect((page.kind, page.requestId.length), (FailureKind.unavailable, 36));
+      final named = await failureOf(repository(FakeGateway((_) => http.Response('', 502, headers: {'x-request-id': 'its-own'})), FakeSessionStore()).requestSignInCode('a@b.pk'));
+      expect(named.requestId, 'its-own');
       final none = await failureOf(repository(FakeGateway((_) => throw http.ClientException('Connection closed')), FakeSessionStore()).requestSignInCode('a@b.pk'));
       expect((none.kind, none.message), (FailureKind.offline, ApiFailure.offlineMessage));
     });
@@ -245,11 +247,10 @@ void main() {
       }
     });
 
-    test('a refresh whose answer got lost is sent again at once with the same key', () async {
+    test('a refresh whose answer got lost is sent again at once', () async {
       var calls = 0;
       final gateway = FakeGateway((_) => calls++ == 0 ? throw http.ClientException('gone') : sessionReply());
       expect(await repository(gateway, FakeSessionStore(session())).accessToken(forceRefresh: true), 'access-1');
-      expect(gateway.requests.map((r) => r.headers['idempotency-key']).toSet(), hasLength(1));
       expect(gateway.requests, hasLength(2));
     });
 
@@ -265,20 +266,63 @@ void main() {
       expect(store.current, isNull);
     });
 
-    test('moving the gate asks for a token minted after it moved', () async {
-      final first = Completer<http.Response>();
-      var calls = 0;
-      final gateway = FakeGateway((_) => calls++ == 0 ? first.future : sessionReply(access: 'access-2', refresh: 'refresh-2'));
-      final store = FakeSessionStore(session());
-      final auth = repository(gateway, store);
-      final early = auth.accessToken(forceRefresh: true);
-      final gate = auth.refreshGate();
-      await pumpEventQueue();
-      first.complete(sessionReply());
-      await gate;
-      expect(await early, 'access-1');
-      expect(store.current!.accessToken, 'access-2');
-      expect(gateway.body(1), {'refresh_token': 'refresh-1'});
+    group('after the gate moves', () {
+      final step2 = fakeSession(gate: fakeGate(onboarded: false, step: 2));
+      pb.GetGateStateResponse gate({int step = 2, bool agreed = true, String status = 'active'}) =>
+          pb.GetGateStateResponse(hasProfile: true, onboardingStep: step, agreementAccepted: agreed, emailAllowed: true, status: status);
+
+      /// Refreshes the gate while identity answers [answers] in turn; how often it was asked, how long it took, and the token held then.
+      (int, Duration, String?) run(List<pb.GetGateStateResponse Function()> answers, {FakeGateway? gateway}) {
+        var asked = 0;
+        final api = FakeApiClient((b) => b.unary(IdentityService.getGateState, (_, _) => answers[asked++ < answers.length ? asked - 1 : answers.length - 1]()));
+        final store = FakeSessionStore(step2);
+        var took = Duration.zero;
+        fakeAsync((async) {
+          var done = false;
+          repository(gateway ?? FakeGateway((_) => sessionReply()), store, api: api).refreshGate().then((_) => done = true);
+          while (!done && took < const Duration(seconds: 30)) {
+            async.elapse(const Duration(milliseconds: 100));
+            took = async.elapsed;
+          }
+          expect(done, isTrue);
+        });
+        return (asked, took, store.current?.accessToken);
+      }
+
+      test('waits until identity shows it, then asks for the token', () {
+        final (asked, took, token) = run([gate, gate, () => gate(step: 3)]);
+        expect((asked, token), (3, 'access-1'));
+        expect(took, lessThan(const Duration(seconds: 1)));
+      });
+
+      test('sees every change a person can make', () {
+        for (final moved in [gate(step: 3), gate(agreed: false), gate(status: 'deleting'), gate()..onboardingComplete = true, gate()..hasProfile = false]) {
+          expect(run([() => moved]).$1, 1);
+        }
+      });
+
+      test('asks for the token anyway when nothing shows, or identity cannot say', () {
+        final (asked, took, token) = run([gate]);
+        expect((asked, token), (10, 'access-1'));
+        expect(took, lessThan(const Duration(seconds: 3)));
+        expect(run([() => throw fakeRefusal('identity', 'unavailable', code: connect.Code.unavailable)]).$1, 1);
+      });
+
+      test('a refresh already on its way does not count', () async {
+        final first = Completer<http.Response>();
+        var calls = 0;
+        final gateway = FakeGateway((_) => calls++ == 0 ? first.future : sessionReply(access: 'access-2', refresh: 'refresh-2'));
+        final store = FakeSessionStore(step2);
+        final auth = repository(gateway, store, api: FakeApiClient((b) => b.unary(IdentityService.getGateState, (_, _) => gate(step: 3))));
+        final early = auth.accessToken(forceRefresh: true);
+        final moved = auth.refreshGate();
+        await pumpEventQueue();
+        first.complete(sessionReply());
+        await moved;
+        expect(await early, 'access-1');
+        expect(store.current!.accessToken, 'access-2');
+        expect(gateway.body(1), {'refresh_token': 'refresh-1'});
+      });
     });
   });
 

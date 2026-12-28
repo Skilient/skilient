@@ -95,7 +95,8 @@ class LiveApiClient implements ApiClient {
     _ => false,
   };
 
-  /// The same failure with the call's id on it, for the reference an error screen shows.
+  /// The same failure with an id on it, for the reference an error screen shows: the gateway's when it answered, and
+  /// the app's own for a call that got no answer.
   static Object _named(Object error, String requestId) {
     if (error is ApiFailure) return error;
     if (error is connect.ConnectException) return error..metadata['x-request-id'] ??= requestId;

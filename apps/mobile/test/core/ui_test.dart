@@ -1,3 +1,6 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,8 +19,13 @@ class _Swatch extends ImageProvider<_Swatch> {
   Future<_Swatch> obtainKey(ImageConfiguration configuration) => Future.value(this);
 
   @override
-  ImageStreamCompleter loadImage(_Swatch key, ImageDecoderCallback decode) =>
-      OneFrameImageStreamCompleter(createTestImage(width: 8, height: 6).then((image) => ImageInfo(image: image)));
+  ImageStreamCompleter loadImage(_Swatch key, ImageDecoderCallback decode) {
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder)
+      ..drawRect(const Rect.fromLTWH(0, 0, 80, 60), Paint()..color = const Color(0xff60a5fa))
+      ..drawCircle(const Offset(40, 30), 18, Paint()..color = const Color(0xfffacc15));
+    return OneFrameImageStreamCompleter(SynchronousFuture(ImageInfo(image: recorder.endRecording().toImageSync(80, 60))));
+  }
 }
 
 class _Missing extends ImageProvider<_Missing> {
@@ -160,7 +168,7 @@ final Map<String, (double, Widget Function())> _pages = {
     ),
   ),
   'photo': (
-    420,
+    460,
     () => _page([
       SkPhoto(url: '', label: 'Photo 1 of 2', aspectRatio: 16 / 9, image: const _Swatch(), onTap: () {}),
       const SkPhoto(url: '', label: 'Photo 2 of 2', aspectRatio: 16 / 9, image: _Missing()),
@@ -184,7 +192,7 @@ final Map<String, (double, Widget Function())> _pages = {
       body: SkError(error: _offline, onRetry: () {}),
     ),
   ),
-  'skeleton': (120, () => _page(const [SkSkeleton(height: 40, radius: 20, width: 40), SkSkeleton(), SkSkeleton(width: 220)])),
+  'skeleton': (140, () => _page(const [SkSkeleton(height: 40, radius: 20, width: 40), SkSkeleton(), SkSkeleton(width: 220)])),
   'coming_soon': (420, () => const ComingSoon('Events')),
 };
 

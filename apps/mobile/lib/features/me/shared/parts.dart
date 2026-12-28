@@ -215,6 +215,43 @@ class _ActButtonState extends ConsumerState<ActButton> with Submits {
   }
 }
 
+/// A setting that is on or off, saved as soon as it is pressed. It moves at once, and goes back when saving fails.
+class SavedSwitch extends ConsumerStatefulWidget {
+  const SavedSwitch({super.key, required this.title, required this.value, required this.save, this.subtitle, this.enabled = true});
+
+  final String title;
+  final String? subtitle;
+
+  /// What is saved now.
+  final bool value;
+  final bool enabled;
+  final Future<void> Function(bool on, UserAction action) save;
+
+  @override
+  ConsumerState<SavedSwitch> createState() => _SavedSwitchState();
+}
+
+class _SavedSwitchState extends ConsumerState<SavedSwitch> with Submits {
+  late bool _on = widget.value;
+
+  @override
+  void didUpdateWidget(SavedSwitch old) {
+    super.didUpdateWidget(old);
+    if (!busy && old.value != widget.value) _on = widget.value;
+  }
+
+  Future<void> _set(bool on, UserAction action) async {
+    setState(() => _on = on);
+    if (await submit(() => widget.save(on, action)) || !mounted) return;
+    setState(() => _on = !on);
+    showSkFailure(context, problem!, onRetry: () => _set(on, action));
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      SkSwitchRow(title: widget.title, subtitle: widget.subtitle, value: _on, onChanged: widget.enabled && !busy ? (on) => _set(on, UserAction()) : null);
+}
+
 enum Tone { neutral, info, success, warning, error }
 
 /// A status in words, with a colour to match.

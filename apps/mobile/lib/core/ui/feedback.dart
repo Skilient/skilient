@@ -11,6 +11,8 @@ void showSkToast(BuildContext context, String message, {String? actionLabel, Voi
       SnackBar(
         content: Text(message),
         duration: Duration(seconds: actionLabel == null ? 4 : 7),
+        // One with an action would otherwise stay until it is swiped away.
+        persist: false,
         action: actionLabel == null ? null : SnackBarAction(label: actionLabel, onPressed: onAction ?? () {}),
       ),
     );

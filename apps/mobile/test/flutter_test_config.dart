@@ -3,10 +3,15 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:skilient/providers.dart';
 
-/// Runs before every test file: loads the app's fonts, so golden images show real text and icons.
+import 'support/fake_core.dart';
+
+/// Runs before every test file: puts the fakes behind the core's providers, and loads the app's fonts, so golden images
+/// show real text and icons.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   TestWidgetsFlutterBinding.ensureInitialized();
+  testDefaults = const FakeCore();
   const fonts = {
     'SpaceGrotesk': ['SpaceGrotesk-Regular', 'SpaceGrotesk-Medium', 'SpaceGrotesk-SemiBold'],
     'Spectral': ['Spectral-Medium', 'Spectral-SemiBold'],

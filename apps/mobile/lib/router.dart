@@ -22,7 +22,7 @@ import 'package:skilient/shell.dart';
 final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     initialLocation: '/feed',
-    refreshListenable: ProviderListenable(ref, stageProvider),
+    refreshListenable: ProviderRefresh(ref, stageProvider),
     redirect: (context, state) => redirectFor(ref.read(stageProvider), state.uri),
     routes: [
       ...welcomeRoutes,

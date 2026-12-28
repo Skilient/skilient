@@ -492,47 +492,6 @@ const tiers = ['raw', 'spark', 'flare', 'shine', 'radiant', 'luminary'];
 /// "Spark"; empty for a tier this build doesn't know.
 String tierLabel(String? tier) => tier == null || !tiers.contains(tier) ? '' : '${tier[0].toUpperCase()}${tier.substring(1)}';
 
-/// A tier by name on its own finish, with the step every tier wears.
-class TierTag extends StatelessWidget {
-  const TierTag(this.tier, {super.key});
-
-  final String tier;
-
-  static const _ink = Color(0xFF0D1018);
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.sk;
-    if (!tiers.contains(tier)) return const SizedBox.shrink();
-    return Semantics(
-      label: '${tierLabel(tier)} tier',
-      excludeSemantics: true,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: switch (tier) {
-            'spark' => t.tierSpark,
-            'flare' => t.tierFlare,
-            'shine' => t.tierShine,
-            'radiant' => t.tierRadiant,
-            'luminary' => t.tierLuminary,
-            _ => t.tierRaw,
-          },
-          borderRadius: BorderRadius.circular(SkRadii.tag),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Ph.stairs, size: 14, color: _ink),
-            const SizedBox(width: 4),
-            Text(tierLabel(tier), style: context.skText.label.copyWith(fontSize: 12, height: 1.3, color: _ink)),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// Grey blocks the size of what is coming.
 class BlocksLoading extends StatelessWidget {
   const BlocksLoading(this.heights, {super.key});

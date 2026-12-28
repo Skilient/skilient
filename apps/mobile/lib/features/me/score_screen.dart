@@ -74,7 +74,7 @@ class _Score extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    if (s.tier case final tier?) TierTag(tier) else Text('Not ranked yet', style: text.label),
+                    if (s.tier case final tier?) TierBadge(tier) else Text('Not ranked yet', style: text.label),
                     const SizedBox(height: 8),
                     Text(s.summary, style: text.mono),
                   ],

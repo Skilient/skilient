@@ -21,6 +21,10 @@ void main() {
       await tester.pumpAndSettle();
     }
     await expectAccessible(tester);
+    // A page over the tabs moves every hero under it: two with one tag would throw.
+    await tester.tap(find.byTooltip('Notifications').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationBar), findsNothing);
 
     await store.clear();
     await tester.pumpAndSettle();

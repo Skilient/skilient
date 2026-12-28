@@ -9,3 +9,4 @@ export 'feedback.dart';
 export 'fields.dart';
 export 'states.dart';
 export 'surfaces.dart';
+export 'tier_badge.dart' show TierBadge, tierNames;

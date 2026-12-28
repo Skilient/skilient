@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:skilient/core/ui/ui.dart';
+import 'package:skilient/core/theme/theme.dart';
+import 'package:skilient/core/theme/tokens.g.dart';
 
 const tierNames = {'raw': 'Raw', 'spark': 'Spark', 'flare': 'Flare', 'shine': 'Shine', 'radiant': 'Radiant', 'luminary': 'Luminary'};
 

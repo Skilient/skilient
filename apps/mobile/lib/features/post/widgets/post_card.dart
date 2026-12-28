@@ -13,7 +13,6 @@ import 'package:skilient/features/post/widgets/face.dart';
 import 'package:skilient/features/post/widgets/post_menu.dart';
 import 'package:skilient/features/post/widgets/post_parts.dart';
 import 'package:skilient/features/post/widgets/survey_strip.dart';
-import 'package:skilient/features/post/widgets/tier_badge.dart';
 import 'package:skilient/providers.dart';
 import 'package:skilient/shared/linked_text.dart';
 import 'package:skilient/shared/time.dart';

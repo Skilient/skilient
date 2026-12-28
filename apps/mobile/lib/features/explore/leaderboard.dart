@@ -210,7 +210,7 @@ class _MyPlace extends StatelessWidget {
               children: [
                 Text(me.hasRank() ? '#${me.rank}' : '–', semanticsLabel: me.hasRank() ? 'You are number ${me.rank}' : null, style: text.h2),
                 Text('of ${me.size} on this board', style: text.bodySm),
-                if (me.tier.isNotEmpty) TierTag(me.tier),
+                if (me.tier.isNotEmpty) TierBadge(me.tier),
                 WeeklyChange(me.hasWeeklyChange() ? me.weeklyChange.toInt() : null),
               ],
             ),
@@ -270,7 +270,7 @@ class _BoardLine extends StatelessWidget {
                   children: [
                     Text('${person?.name ?? 'A student'}${row.isMe ? ' (you)' : ''}', style: text.h4.copyWith(fontSize: 16)),
                     if (showUniversity && person != null && person.university.isNotEmpty) Text(person.university, style: text.caption),
-                    if (row.tier.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: TierTag(row.tier)),
+                    if (row.tier.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: TierBadge(row.tier)),
                   ],
                 ),
               ),

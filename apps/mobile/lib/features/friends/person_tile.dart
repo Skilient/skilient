@@ -5,7 +5,6 @@ import 'package:skilient/core/api/api_client.dart';
 import 'package:skilient/core/ui/ui.dart';
 import 'package:skilient/features/auth/widgets/auth_fields.dart' show Submits;
 import 'package:skilient/features/friends/friends_data.dart';
-import 'package:skilient/features/me/shared/parts.dart';
 import 'package:skilient/gen/skilient/people/v1/people.pb.dart' show SendFriendRequestRequest;
 import 'package:skilient/providers.dart';
 
@@ -59,7 +58,7 @@ class PersonTile extends ConsumerWidget {
                                 crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
                                   Text(name, style: text.h4.copyWith(fontSize: 16)),
-                                  if (tier case final tier?) TierTag(tier),
+                                  if (tier case final tier?) TierBadge(tier),
                                 ],
                               ),
                               Text(meta.isEmpty ? '@$username' : '@$username · $meta', maxLines: 2, overflow: TextOverflow.ellipsis, style: text.bodySm.copyWith(height: 1.35)),

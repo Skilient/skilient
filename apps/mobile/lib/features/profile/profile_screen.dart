@@ -5,7 +5,6 @@ import 'package:skilient/core/ui/ui.dart';
 import 'package:skilient/features/post/links.dart';
 import 'package:skilient/features/post/post_list.dart';
 import 'package:skilient/features/post/widgets/filter_row.dart';
-import 'package:skilient/features/post/widgets/tier_badge.dart';
 import 'package:skilient/features/profile/actions.dart';
 import 'package:skilient/features/profile/overview.dart';
 import 'package:skilient/features/profile/profile_options.dart';

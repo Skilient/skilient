@@ -66,6 +66,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> with SingleTickerProvid
       floatingActionButton: DecoratedBox(
         decoration: ShapeDecoration(shape: const StadiumBorder(), shadows: context.sk.accentGlow),
         child: FloatingActionButton.extended(
+          heroTag: null,
           onPressed: () => openPath(context, '/post/new'),
           tooltip: 'Write a post',
           elevation: 0,

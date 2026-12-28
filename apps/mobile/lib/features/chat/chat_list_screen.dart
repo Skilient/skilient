@@ -43,7 +43,9 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
 
   void _open(String threadId, {ChatHit? at}) {
     FocusManager.instance.primaryFocus?.unfocus();
-    context.push(at == null ? '/chat/$threadId' : Uri(path: '/chat/$threadId', queryParameters: {'message': at.messageId, 'at': ?at.createdAt?.toIso8601String()}).toString()).ignore();
+    context
+        .push(at == null ? '/chat/$threadId' : Uri(path: '/chat/$threadId', queryParameters: {'message': at.messageId, 'at': ?at.createdAt?.toIso8601String()}).toString())
+        .ignore();
   }
 
   Future<void> _try(Future<void> Function(Threads threads) action, [String? done]) async {
@@ -85,7 +87,8 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
             SheetAction(
               icon: Ph.archive,
               label: t.archived ? 'Move back to your chats' : 'Archive',
-              onTap: () => choose(() => _try((threads) => threads.archive(t.id, !t.archived), t.archived ? 'Moved back to your chats.' : 'Archived. A new message brings it back.')),
+              onTap: () =>
+                  choose(() => _try((threads) => threads.archive(t.id, !t.archived), t.archived ? 'Moved back to your chats.' : 'Archived. A new message brings it back.')),
             ),
           ],
         );
@@ -106,7 +109,18 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
       },
       child: Scaffold(
         appBar: const TabBarTop(title: 'Chat'),
-        floatingActionButton: searching ? null : FloatingActionButton(onPressed: () => startChat(context), tooltip: 'New message', elevation: 0, highlightElevation: 0, backgroundColor: context.sk.accentFill, foregroundColor: context.sk.textOnPrimary, child: const Icon(Ph.notePencil)),
+        floatingActionButton: searching
+            ? null
+            : FloatingActionButton(
+                heroTag: null,
+                onPressed: () => startChat(context),
+                tooltip: 'New message',
+                elevation: 0,
+                highlightElevation: 0,
+                backgroundColor: context.sk.accentFill,
+                foregroundColor: context.sk.textOnPrimary,
+                child: const Icon(Ph.notePencil),
+              ),
         body: Column(
           children: [
             const ConnectionBanner(),
@@ -116,7 +130,12 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
             ),
             if (searching)
               Expanded(
-                child: ChatResults(query: _query, onThread: (t) => _open(t.id), onHit: (h) => _open(h.threadId, at: h), onFriend: (f) => _try((threads) async => _open(await threads.openDm(f.username)))),
+                child: ChatResults(
+                  query: _query,
+                  onThread: (t) => _open(t.id),
+                  onHit: (h) => _open(h.threadId, at: h),
+                  onFriend: (f) => _try((threads) async => _open(await threads.openDm(f.username))),
+                ),
               )
             else ...[
               _Filters(threads.value ?? const [], selected: _filter, onSelected: (f) => setState(() => _filter = f)),
@@ -126,7 +145,10 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
                   value: threads,
                   onRetry: () => ref.invalidate(threadsProvider),
                   loading: (_) => const _Loading(),
-                  builder: (context, all) => _list([for (final t in all) if (_filter.shows(t)) t]),
+                  builder: (context, all) => _list([
+                    for (final t in all)
+                      if (_filter.shows(t)) t,
+                  ]),
                 ),
               ),
             ],
@@ -148,7 +170,13 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
         ? ListView(
             children: [
               _filter == ThreadFilter.all
-                  ? SkEmpty(icon: Ph.chatCircle, title: _filter.empty, description: 'Message a friend, or join an event or a society and talk to everyone in it.', actionLabel: 'New message', onAction: () => startChat(context))
+                  ? SkEmpty(
+                      icon: Ph.chatCircle,
+                      title: _filter.empty,
+                      description: 'Message a friend, or join an event or a society and talk to everyone in it.',
+                      actionLabel: 'New message',
+                      onAction: () => startChat(context),
+                    )
                   : SkEmpty(icon: Ph.chatCircle, title: _filter.empty),
             ],
           )
@@ -165,7 +193,13 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
             },
             itemBuilder: (context, i) {
               final t = shown[i];
-              return ThreadTile(t, key: ValueKey(t.id), onOpen: () => _open(t.id), onMenu: () => _menu(t), onRespond: _filter == ThreadFilter.requests ? (accept) => _respond(t, accept) : null);
+              return ThreadTile(
+                t,
+                key: ValueKey(t.id),
+                onOpen: () => _open(t.id),
+                onMenu: () => _menu(t),
+                onRespond: _filter == ThreadFilter.requests ? (accept) => _respond(t, accept) : null,
+              );
             },
           ),
   );
@@ -181,7 +215,10 @@ class _SearchBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.sk;
-    OutlineInputBorder line(Color color, [double width = 1]) => OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide(color: color, width: width));
+    OutlineInputBorder line(Color color, [double width = 1]) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(24),
+      borderSide: BorderSide(color: color, width: width),
+    );
     return Semantics(
       label: 'Search people and messages',
       child: TextField(

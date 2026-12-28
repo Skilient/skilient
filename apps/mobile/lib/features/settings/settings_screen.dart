@@ -16,6 +16,7 @@ class SettingsScreen extends StatelessWidget {
       children: [
         RowsCard(
           children: [
+            OpenRow(icon: Ph.identificationCard, title: 'Edit profile', subtitle: 'Your photos, name and what others see', onTap: () => open('profile')),
             OpenRow(icon: Ph.userCircle, title: 'Account', subtitle: 'Your email, and deleting your account', onTap: () => open('account')),
             OpenRow(icon: Ph.shieldCheck, title: 'Security', subtitle: 'Password, two-factor and signed-in devices', onTap: () => open('security')),
             OpenRow(icon: Ph.lockSimple, title: 'Privacy', subtitle: 'Who sees you, leaderboards and blocked people', onTap: () => open('privacy')),
@@ -28,7 +29,6 @@ class SettingsScreen extends StatelessWidget {
         const Heading('On skilient.com'),
         const RowsCard(
           children: [
-            OpenRow(icon: Ph.identificationCard, title: 'Edit profile', web: '/settings/profile'),
             OpenRow(icon: Ph.githubLogo, title: 'GitHub', web: '/settings/github'),
             OpenRow(icon: Ph.creditCard, title: 'Billing', web: '/settings/billing'),
             OpenRow(icon: Ph.scales, title: 'Appeals', web: '/appeals'),

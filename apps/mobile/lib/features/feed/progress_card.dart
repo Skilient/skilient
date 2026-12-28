@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:skilient/core/ui/ui.dart';
 import 'package:skilient/features/feed/progress.dart';
 import 'package:skilient/features/post/links.dart';
-import 'package:skilient/features/post/widgets/tier_badge.dart';
 import 'package:skilient/gen/skilient/people/v1/people.pb.dart' show GettingStartedResponse_Item;
 
 /// The next step as one row above the feed; pressing it opens the whole card (web's `ProgressChip`).

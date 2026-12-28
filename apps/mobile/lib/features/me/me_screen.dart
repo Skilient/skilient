@@ -115,7 +115,7 @@ class _Card extends ConsumerWidget {
                   children: [
                     Semantics(header: true, child: Text(me.fullName, style: text.h2)),
                     Text([if (me.username.isNotEmpty) '@${me.username}', if (me.universityName.isNotEmpty) me.universityName].join(' · '), style: text.bodySm),
-                    if (score?.tier case final tier?) Padding(padding: const EdgeInsets.only(top: 6), child: TierTag(tier)),
+                    if (score?.tier case final tier?) Padding(padding: const EdgeInsets.only(top: 6), child: TierBadge(tier)),
                   ],
                 ),
               ),

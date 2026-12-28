@@ -8,7 +8,6 @@ import 'package:skilient/core/api/api_failure.dart';
 import 'package:skilient/core/auth/auth_repository.dart';
 import 'package:skilient/core/config/app_config.dart';
 import 'package:skilient/core/config/app_env.dart';
-import 'package:skilient/core/fakes/fakes.dart';
 import 'package:skilient/core/gate/gate.dart';
 import 'package:skilient/core/live.dart';
 import 'package:skilient/core/media/media_uploader.dart';
@@ -17,18 +16,38 @@ import 'package:skilient/core/realtime/realtime_client.dart';
 import 'package:skilient/core/session/session.dart';
 import 'package:skilient/core/web/web_opener.dart';
 
+/// What the providers below are in a test that doesn't override them.
+abstract interface class CoreDefaults {
+  ApiClient apiClient();
+  SessionStore sessionStore();
+  AuthRepository authRepository(SessionStore store);
+  Gate gate();
+  ConfigRepository configRepository();
+  RealtimeClient realtimeClient();
+  PushClient pushClient();
+  MediaUploader mediaUploader();
+  WebOpener webOpener();
+}
+
+/// The fakes, set by test/flutter_test_config.dart. Null in the app, which must bring every real one: one left out
+/// stops it at once instead of quietly running on a fake.
+@visibleForTesting
+CoreDefaults? testDefaults;
+
+CoreDefaults get _defaults => testDefaults ?? (throw StateError('Not wired: add it to liveOverrides in lib/providers.dart.'));
+
 /// Everything a feature takes from lib/core. Features read these and never build one themselves, so a test replaces
-/// any of them with an override. Without one they are the fakes: `main` replaces every one with [liveOverrides].
+/// any of them with an override; `main` replaces every one with [liveOverrides].
 final appEnvProvider = Provider<AppEnv>((ref) => AppEnv.fromDefines());
-final apiClientProvider = Provider<ApiClient>((ref) => FakeApiClient());
-final sessionStoreProvider = Provider<SessionStore>((ref) => FakeSessionStore());
-final authRepositoryProvider = Provider<AuthRepository>((ref) => FakeAuthRepository(ref.watch(sessionStoreProvider)));
-final gateProvider = Provider<Gate>((ref) => FakeGate());
-final configRepositoryProvider = Provider<ConfigRepository>((ref) => FakeConfigRepository());
-final realtimeClientProvider = Provider<RealtimeClient>((ref) => FakeRealtimeClient());
-final pushClientProvider = Provider<PushClient>((ref) => FakePushClient());
-final mediaUploaderProvider = Provider<MediaUploader>((ref) => FakeMediaUploader());
-final webOpenerProvider = Provider<WebOpener>((ref) => FakeWebOpener());
+final apiClientProvider = Provider<ApiClient>((ref) => _defaults.apiClient());
+final sessionStoreProvider = Provider<SessionStore>((ref) => _defaults.sessionStore());
+final authRepositoryProvider = Provider<AuthRepository>((ref) => _defaults.authRepository(ref.watch(sessionStoreProvider)));
+final gateProvider = Provider<Gate>((ref) => _defaults.gate());
+final configRepositoryProvider = Provider<ConfigRepository>((ref) => _defaults.configRepository());
+final realtimeClientProvider = Provider<RealtimeClient>((ref) => _defaults.realtimeClient());
+final pushClientProvider = Provider<PushClient>((ref) => _defaults.pushClient());
+final mediaUploaderProvider = Provider<MediaUploader>((ref) => _defaults.mediaUploader());
+final webOpenerProvider = Provider<WebOpener>((ref) => _defaults.webOpener());
 
 /// This build's number, compared with the oldest one that still works.
 final buildNumberProvider = Provider<int>((ref) => 0);
@@ -107,8 +126,8 @@ final updateRequiredProvider = Provider<bool>((ref) => (ref.watch(appConfigProvi
 Duration? retryRead(int count, Object error) => count < 2 && ApiFailure.from(error).canRetry ? Duration(seconds: 1 + 2 * count) : null;
 
 /// Bridges a provider to go_router's `refreshListenable`.
-class ProviderListenable<T> extends ChangeNotifier {
-  ProviderListenable(Ref ref, Provider<T> provider) {
+class ProviderRefresh<T> extends ChangeNotifier {
+  ProviderRefresh(Ref ref, Provider<T> provider) {
     ref.listen(provider, (_, _) => notifyListeners());
   }
 }

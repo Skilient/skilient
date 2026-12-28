@@ -127,11 +127,10 @@ class SkAvatar extends StatelessWidget {
     final t = context.sk;
     final provider = image ?? (imageUrl == null || imageUrl!.isEmpty ? null : SkImages.provider(imageUrl!));
     final fallback = Center(child: Text(initials(name), style: context.skText.label.copyWith(fontSize: size * 0.36, height: 1, color: t.textSecondary)));
-    return Semantics(
+    final avatar = Semantics(
       label: online ? '$name, online' : name,
       image: true,
       excludeSemantics: true,
-      hidden: decorative,
       child: SizedBox.square(
         dimension: size,
         child: Stack(
@@ -154,6 +153,8 @@ class SkAvatar extends StatelessWidget {
         ),
       ),
     );
+    // Left out altogether, or a control that merges what is in it would say the name twice.
+    return decorative ? ExcludeSemantics(child: avatar) : avatar;
   }
 }
 

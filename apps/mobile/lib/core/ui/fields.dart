@@ -74,7 +74,7 @@ class SkField extends StatelessWidget {
             maxLength: maxLength,
             inputFormatters: inputFormatters,
             textCapitalization: textCapitalization,
-            style: text.body,
+            style: enabled ? text.body : text.body.copyWith(color: t.textSecondary),
             decoration: InputDecoration(
               hintText: hint,
               hintStyle: text.body.copyWith(color: t.textSecondary),
@@ -83,7 +83,7 @@ class SkField extends StatelessWidget {
               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               prefixIcon: prefix,
               suffixIcon: suffix,
-              enabledBorder: line(error == null ? t.borderDefault : t.error),
+              enabledBorder: line(error == null ? t.borderStrong : t.error),
               disabledBorder: line(t.borderDefault),
               focusedBorder: line(error == null ? t.focusRing : t.error, 2),
               counterStyle: text.caption,
@@ -115,9 +115,8 @@ class SkSwitchRow extends StatelessWidget {
   Widget build(BuildContext context) => SwitchListTile(
     value: value,
     onChanged: onChanged,
-    title: Text(title, style: context.skText.body),
+    title: Text(title, style: onChanged == null ? context.skText.body.copyWith(color: context.sk.textDisabled) : context.skText.body),
     subtitle: subtitle == null ? null : Text(subtitle!, style: context.skText.bodySm),
-    activeTrackColor: context.sk.accentFill,
     contentPadding: const EdgeInsets.symmetric(horizontal: 16),
   );
 }

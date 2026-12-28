@@ -16,6 +16,7 @@ class AppEnv {
     this.firebaseSenderId = '',
     this.firebaseProjectId = '',
     this.sentryDsn = '',
+    this.integrityProject = '',
   }) {
     checkHost(flavor, webUrl.host);
   }
@@ -31,6 +32,7 @@ class AppEnv {
     firebaseSenderId: const String.fromEnvironment('SK_FIREBASE_SENDER_ID'),
     firebaseProjectId: const String.fromEnvironment('SK_FIREBASE_PROJECT_ID'),
     sentryDsn: const String.fromEnvironment('SK_SENTRY_DSN'),
+    integrityProject: const String.fromEnvironment('SK_INTEGRITY_PROJECT'),
   );
 
   final AppFlavor flavor;
@@ -47,6 +49,9 @@ class AppEnv {
   final String firebaseSenderId;
   final String firebaseProjectId;
   final String sentryDsn;
+
+  /// The Google Cloud project number Play Integrity answers for; empty until it is set up (docs/mobile/plan.md §4).
+  final String integrityProject;
 
   Uri get apiBase => webUrl.replace(path: '/api/app');
 

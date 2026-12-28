@@ -1,15 +1,17 @@
 import 'package:go_router/go_router.dart';
-import 'package:skilient/core/ui/coming_soon.dart';
+import 'package:skilient/features/me/cv_screen.dart';
+import 'package:skilient/features/me/me_screen.dart';
+import 'package:skilient/features/me/record_screen.dart';
+import 'package:skilient/features/me/score_screen.dart';
+import 'package:skilient/features/me/skills_screen.dart';
 
 /// The Me tab.
-final meTabRoutes = <RouteBase>[
-  GoRoute(path: '/me', builder: (context, state) => const ComingSoon('Me')),
-];
+final meTabRoutes = <RouteBase>[GoRoute(path: '/me', builder: (context, state) => const MeScreen())];
 
 /// What the Me tab opens, over the tabs.
 final meRoutes = <RouteBase>[
-  GoRoute(path: '/me/skills', builder: (context, state) => const ComingSoon('Skills')),
-  GoRoute(path: '/me/record', builder: (context, state) => const ComingSoon('The Record')),
-  GoRoute(path: '/me/score', builder: (context, state) => const ComingSoon('Score')),
-  GoRoute(path: '/me/cv', builder: (context, state) => const ComingSoon('CV')),
+  GoRoute(path: '/me/skills', builder: (context, state) => const SkillsScreen()),
+  GoRoute(path: '/me/record', builder: (context, state) => const RecordScreen()),
+  GoRoute(path: '/me/score', builder: (context, state) => const ScoreScreen()),
+  GoRoute(path: '/me/cv', builder: (context, state) => const CvScreen()),
 ];

@@ -9,7 +9,8 @@ import 'package:skilient/features/post/links.dart';
 import 'package:skilient/features/profile/profile_state.dart';
 import 'package:skilient/features/profile/skill_levels.dart';
 import 'package:skilient/features/profile/widgets.dart';
-import 'package:skilient/gen/skilient/work/v1/work.pb.dart' show GithubOverviewRequest, GithubOverviewResponse, SkillEvidenceResponse, SkillEvidenceResponse_Item, SkillEvidenceResponse_Proof;
+import 'package:skilient/gen/skilient/work/v1/work.pb.dart'
+    show GithubOverviewRequest, GithubOverviewResponse, SkillEvidenceResponse, SkillEvidenceResponse_Item, SkillEvidenceResponse_Proof;
 import 'package:skilient/providers.dart';
 import 'package:skilient/shared/linked_text.dart';
 import 'package:skilient/shared/time.dart';
@@ -61,7 +62,11 @@ class _Chip extends StatelessWidget {
     // Confirmed by other people from L3 up: a stronger edge.
     final proven = skill.level >= 3;
     void open() => unawaited(
-      showSkSheet<void>(context, title: skill.name, builder: (_) => SkillDetails(skill: skill, isOwner: isOwner, ownerName: ownerName)),
+      showSkSheet<void>(
+        context,
+        title: skill.name,
+        builder: (_) => SkillDetails(skill: skill, isOwner: isOwner, ownerName: ownerName),
+      ),
     );
     return Semantics(
       button: true,
@@ -86,7 +91,9 @@ class _Chip extends StatelessWidget {
                   children: [
                     Icon(skillLevelIcon(skill.level), size: 16, color: proven ? t.verified : t.textSecondary),
                     const SizedBox(width: 6),
-                    Flexible(child: Text(skill.name, style: text.label.copyWith(fontSize: 14, fontWeight: proven ? FontWeight.w600 : FontWeight.w500))),
+                    Flexible(
+                      child: Text(skill.name, style: text.label.copyWith(fontSize: 14, fontWeight: proven ? FontWeight.w600 : FontWeight.w500)),
+                    ),
                     const SizedBox(width: 6),
                     Text('L${skill.level}', style: text.mono),
                     if (skill.peerVerified) ...[const SizedBox(width: 4), Icon(Ph.checkCircleFill, size: 16, color: t.verified)],
@@ -285,7 +292,11 @@ class _Evidence extends ConsumerWidget {
     onRetry: () => ref.invalidate(skillEvidenceProvider(skillId)),
     loading: (_) => Column(
       children: [
-        for (var i = 0; i < 4; i++) const Padding(padding: EdgeInsets.symmetric(vertical: 6), child: SkSkeleton(height: 36, radius: SkRadii.md)),
+        for (var i = 0; i < 4; i++)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 6),
+            child: SkSkeleton(height: 36, radius: SkRadii.md),
+          ),
       ],
     ),
     builder: _list,
@@ -407,7 +418,10 @@ class SkillsTab extends ConsumerWidget {
     return SkAsync(
       value: ref.watch(profileSkillsProvider(of)),
       onRetry: () => ref.invalidate(profileSkillsProvider(of)),
-      loading: (_) => const Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: SkSkeleton(height: 220, radius: SkRadii.card)),
+      loading: (_) => const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 12),
+        child: SkSkeleton(height: 220, radius: SkRadii.card),
+      ),
       builder: (context, data) {
         final (:skills, :held) = data;
         if (skills.isEmpty) {
@@ -470,7 +484,10 @@ class _NoSkills extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => SkAsync(
     value: ref.watch(_githubProvider),
     onRetry: () => ref.invalidate(_githubProvider),
-    loading: (_) => const Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: SkSkeleton(height: 160, radius: SkRadii.card)),
+    loading: (_) => const Padding(
+      padding: EdgeInsets.symmetric(horizontal: 12),
+      child: SkSkeleton(height: 160, radius: SkRadii.card),
+    ),
     builder: (context, github) {
       void settings() => openPath(context, '/settings/github');
       if (!github.connected) {

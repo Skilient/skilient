@@ -221,7 +221,12 @@ class _FormState extends ConsumerState<_Form> with Submits {
                       onChanged: (_) => _changed(),
                     ),
                     gap,
-                    UsernameField(controller: _username, saved: p.username, error: _errors['username'], onChanged: (_) => _changed(() => _errors = {..._errors}..remove('username'))),
+                    UsernameField(
+                      controller: _username,
+                      saved: p.username,
+                      error: _errors['username'],
+                      onChanged: (_) => _changed(() => _errors = {..._errors}..remove('username')),
+                    ),
                     gap,
                     SkField(
                       label: 'Intro',

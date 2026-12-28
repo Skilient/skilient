@@ -190,11 +190,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           list: activity!,
           onMore: ref.read(activityProvider(p.userId).notifier).more,
           onRetry: ref.read(activityProvider(p.userId).notifier).refresh,
-          empty: SkEmpty(
-            icon: Ph.clockCounterClockwise,
-            title: 'No posts yet',
-            description: p.isOwner ? 'Your posts will show here.' : "${p.fullName}'s posts will show here.",
-          ),
+          empty: SkEmpty(icon: Ph.clockCounterClockwise, title: 'No posts yet', description: p.isOwner ? 'Your posts will show here.' : "${p.fullName}'s posts will show here."),
         ),
       },
       const SliverToBoxAdapter(child: SafeArea(top: false, child: SizedBox(height: 24))),
@@ -310,7 +306,10 @@ class _VenturesState extends ConsumerState<_Ventures> {
     return SkAsync(
       value: ref.watch(profileVenturesProvider(p.userId)),
       onRetry: () => ref.invalidate(profileVenturesProvider(p.userId)),
-      loading: (_) => const Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: SkSkeleton(height: 180, radius: SkRadii.card)),
+      loading: (_) => const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 12),
+        child: SkSkeleton(height: 180, radius: SkRadii.card),
+      ),
       builder: (context, all) {
         final hidden = all.where((v) => v.status == 'abandoned').length;
         final shown = _abandoned ? all : all.where((v) => v.status != 'abandoned').toList();

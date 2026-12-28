@@ -241,7 +241,9 @@ class FakePosts {
             if (p.authorId == req.authorId) p,
         ];
         final from = req.beforeId.isEmpty ? 0 : own.indexWhere((p) => p.id == req.beforeId) + 1;
-        return ListPostsResponse(posts: [for (final p in own.skip(from).take(req.limit)) ListPostsResponse_Entry(id: p.id, createdAt: p.createdAt)]);
+        return ListPostsResponse(
+          posts: [for (final p in own.skip(from).take(req.limit)) ListPostsResponse_Entry(id: p.id, createdAt: p.createdAt)],
+        );
       })
       ..unary(ContentService.postCards, (req, ctx) async {
         _read('postCards', req.postIds.map((i) => int.parse(i.substring(24))).join('+'));
@@ -264,7 +266,10 @@ class FakePosts {
               ..myVote = req.position
               ..total += 1
               ..options.clear()
-              ..options.addAll([PostCard_PollOption(position: 1, label: 'Main library', votes: 7 + (req.position == 1 ? 1 : 0)), PostCard_PollOption(position: 2, label: 'Cafe near Gate 2', votes: 5 + (req.position == 2 ? 1 : 0))]),
+              ..options.addAll([
+                PostCard_PollOption(position: 1, label: 'Main library', votes: 7 + (req.position == 1 ? 1 : 0)),
+                PostCard_PollOption(position: 2, label: 'Cafe near Gate 2', votes: 5 + (req.position == 2 ? 1 : 0)),
+              ]),
           );
           return VotePollResponse();
         }),
@@ -292,11 +297,12 @@ class FakePosts {
       )
       ..unary(
         ContentService.createPost,
-        (req, ctx) => _write('createPost', '${req.type} ${req.audience} ${req.body} ${req.media.map((m) => m.path).join('+')}${req.poll.options.join('|')}'.trim(), ctx.requestHeaders, () {
-          final n = 900 + posts.length;
-          posts[id(n)] = card(n, mine: true, body: req.body, age: Duration.zero, type: req.type, global: req.audience == 'global');
-          return CreatePostResponse(postId: id(n));
-        }),
+        (req, ctx) =>
+            _write('createPost', '${req.type} ${req.audience} ${req.body} ${req.media.map((m) => m.path).join('+')}${req.poll.options.join('|')}'.trim(), ctx.requestHeaders, () {
+              final n = 900 + posts.length;
+              posts[id(n)] = card(n, mine: true, body: req.body, age: Duration.zero, type: req.type, global: req.audience == 'global');
+              return CreatePostResponse(postId: id(n));
+            }),
       )
       ..unary(ContentService.postComments, (req, ctx) async {
         _read('postComments');
@@ -326,7 +332,9 @@ class FakePosts {
       )
       ..unary(ContentService.postInsights, (req, ctx) async {
         _read('postInsights');
-        return PostInsightsResponse(rows: [PostInsightsResponse_Row(dimension: 'informative', label: 'Informative', ticks: 14, crosses: 2)]);
+        return PostInsightsResponse(
+          rows: [PostInsightsResponse_Row(dimension: 'informative', label: 'Informative', ticks: 14, crosses: 2)],
+        );
       })
       ..unary(MessagingService.shareTargets, (req, ctx) async {
         _read('shareTargets', req.q);
@@ -334,18 +342,34 @@ class FakePosts {
       })
       ..unary(
         MessagingService.sharePost,
-        (req, ctx) => _write('sharePost', '${req.threadIds.join('+')} ${req.note}'.trim(), ctx.requestHeaders, () => SharePostResponse(messageIds: [for (final t in req.threadIds) 'message-$t'])),
+        (req, ctx) => _write(
+          'sharePost',
+          '${req.threadIds.join('+')} ${req.note}'.trim(),
+          ctx.requestHeaders,
+          () => SharePostResponse(messageIds: [for (final t in req.threadIds) 'message-$t']),
+        ),
       )
       ..unary(MessagingService.undoShare, (req, ctx) => _write('undoShare', req.messageIds.join('+'), ctx.requestHeaders, () => UndoShareResponse(removed: req.messageIds.length)))
       ..unary(PeopleService.muteUser, (req, ctx) => _write('muteUser', '${req.username} ${req.mute}', ctx.requestHeaders, MuteUserResponse.new))
       ..unary(PeopleService.blockUser, (req, ctx) => _write('blockUser', req.username, ctx.requestHeaders, BlockUserResponse.new))
       ..unary(
         PeopleService.listFriends,
-        (req, ctx) async => ListFriendsResponse(friends: [ListFriendsResponse_Friend(person: PersonCard(username: 'sana', fullName: 'Sana Tariq'))]),
+        (req, ctx) async => ListFriendsResponse(
+          friends: [
+            ListFriendsResponse_Friend(
+              person: PersonCard(username: 'sana', fullName: 'Sana Tariq'),
+            ),
+          ],
+        ),
       )
       ..unary(RankingService.tiersFor, (req, ctx) async {
         _read('tiersFor', '${req.userIds.length}');
-        return TiersForResponse(tiers: [for (final userId in req.userIds) if (tiers[userId] case final tier?) TiersForResponse_Entry(userId: userId, tier: tier)]);
+        return TiersForResponse(
+          tiers: [
+            for (final userId in req.userIds)
+              if (tiers[userId] case final tier?) UserTier(userId: userId, tier: tier),
+          ],
+        );
       });
   }
 }
@@ -415,7 +439,10 @@ class Phone {
         ...notificationRoutes,
         ...profileRoutes,
         for (final path in ['/chat/:id', '/events', '/me', '/me/score', '/settings/notifications', '/settings/github', '/friends', '/explore'])
-          GoRoute(path: path, builder: (context, state) => Scaffold(appBar: AppBar(), body: Text('page ${state.uri}'))),
+          GoRoute(
+            path: path,
+            builder: (context, state) => Scaffold(appBar: AppBar(), body: Text('page ${state.uri}')),
+          ),
       ],
       onException: (context, state, router) {
         unawaited(web.open('${state.uri}'));
@@ -447,7 +474,7 @@ class Phone {
 
 /// Photos come from the app's own pictures instead of the network.
 void picturesFromHere() {
-  SkImages.provider = (url) => AssetImage(switch (url.hashCode % 3) {
+  SkImages.provider = (url) => AssetImage(switch (url.codeUnits.fold(0, (sum, c) => sum + c) % 3) {
     0 => 'assets/objects/campus.webp',
     1 => 'assets/objects/chai.webp',
     _ => 'assets/objects/bulb.webp',

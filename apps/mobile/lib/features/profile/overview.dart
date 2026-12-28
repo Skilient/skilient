@@ -126,7 +126,9 @@ class OverviewTab extends ConsumerWidget {
                     'None yet. Signed event certificates from verified hosts appear here automatically, alongside certificates you upload and Skilient approves.',
                     style: text.bodySm,
                   )
-                : Column(children: [for (final (i, c) in certificates.indexed) _Credential(c, profile: p, first: i == 0)]),
+                : Column(
+                    children: [for (final (i, c) in certificates.indexed) _Credential(c, profile: p, first: i == 0)],
+                  ),
           ),
         if (studies.isNotEmpty)
           ProfileSection(
@@ -140,14 +142,21 @@ class OverviewTab extends ConsumerWidget {
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [Text(label, style: text.caption), Text(value, style: text.body)],
+                        children: [
+                          Text(label, style: text.caption),
+                          Text(value, style: text.body),
+                        ],
                       ),
                     ),
                   ),
               ],
             ),
           ),
-        if (openTo.isNotEmpty) ProfileSection(title: 'Open to', child: Text(openTo.join(', '), style: text.body)),
+        if (openTo.isNotEmpty)
+          ProfileSection(
+            title: 'Open to',
+            child: Text(openTo.join(', '), style: text.body),
+          ),
         if (p.isOwner && visibilityOptions[p.visibility] != null)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -203,12 +212,8 @@ class _Verify extends StatelessWidget {
   final String code, title;
 
   @override
-  Widget build(BuildContext context) => LinkRow(
-    icon: Ph.arrowSquareOut,
-    label: recordCode(code),
-    semanticsLabel: '${recordCode(code)}: verify $title',
-    onTap: () => openPath(context, '/verify/$code'),
-  );
+  Widget build(BuildContext context) =>
+      LinkRow(icon: Ph.arrowSquareOut, label: recordCode(code), semanticsLabel: '${recordCode(code)}: verify $title', onTap: () => openPath(context, '/verify/$code'));
 }
 
 class _EndorsedSkill extends StatelessWidget {
@@ -259,7 +264,13 @@ class _EndorsementRowState extends ConsumerState<_EndorsementRow> {
   Future<void> _hide(bool hidden) async {
     setState(() => _busy = true);
     try {
-      await ref.read(apiClientProvider).work.hideEndorsement(HideEndorsementRequest(endorsementId: widget.item.row.id, hidden: hidden), headers: UserAction().headers);
+      await ref
+          .read(apiClientProvider)
+          .work
+          .hideEndorsement(
+            HideEndorsementRequest(endorsementId: widget.item.row.id, hidden: hidden),
+            headers: UserAction().headers,
+          );
       ref.invalidate(endorsementsProvider(widget.profile.userId));
     } catch (error) {
       if (mounted) showSkFailure(context, error);
@@ -357,10 +368,7 @@ class _CredentialState extends ConsumerState<_Credential> {
         if (!widget.first) const Divider(),
         const SizedBox(height: 8),
         Text(c.title, style: text.body.copyWith(fontWeight: FontWeight.w600)),
-        Text(
-          [c.issuer, if (c.issued != null) 'issued ${dayLabel(c.issued!)}', if (c.expires != null) 'valid until ${dayLabel(c.expires!)}'].join(' · '),
-          style: text.bodySm,
-        ),
+        Text([c.issuer, if (c.issued != null) 'issued ${dayLabel(c.issued!)}', if (c.expires != null) 'valid until ${dayLabel(c.expires!)}'].join(' · '), style: text.bodySm),
         if (c.line.isNotEmpty) Text(c.line, style: text.caption),
         if (c.signed || c.recognised)
           Padding(

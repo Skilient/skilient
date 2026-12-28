@@ -23,10 +23,7 @@ class ProfileSection extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(title, style: serif ? context.skText.belief.copyWith(fontSize: 20) : context.skText.h4),
-                ),
+                child: Semantics(header: true, child: Text(title, style: serif ? context.skText.belief.copyWith(fontSize: 20) : context.skText.h4)),
               ),
               if (action != null) TextButton(onPressed: onAction, child: Text(action!)),
             ],
@@ -64,7 +61,9 @@ class LinkRow extends StatelessWidget {
           children: [
             Icon(icon, size: 18, color: context.sk.textSecondary),
             const SizedBox(width: 8),
-            Flexible(child: Text(label, style: context.skText.mono.copyWith(fontSize: 13, color: context.sk.infoInk))),
+            Flexible(
+              child: Text(label, style: context.skText.mono.copyWith(fontSize: 13, color: context.sk.infoInk)),
+            ),
           ],
         ),
       ),

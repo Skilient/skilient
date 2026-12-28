@@ -18,7 +18,10 @@ void main() {
 
   test('the vectors cover every type notify has today', () {
     final source = File('../../services/notify/src/domain/describe.ts').readAsStringSync();
-    final types = RegExp(r'^ {4}case "([a-z_]+)":', multiLine: true).allMatches(source.substring(source.indexOf('export function describeNotification'))).map((m) => m.group(1)).toList();
+    final types = RegExp(
+      r'^ {4}case "([a-z_]+)":',
+      multiLine: true,
+    ).allMatches(source.substring(source.indexOf('export function describeNotification'))).map((m) => m.group(1)).toList();
     expect(types, isNotEmpty);
     expect(file['types'], types, reason: 'run make_vectors.mjs again, and word the new notice in describe.dart');
   });

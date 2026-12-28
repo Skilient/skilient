@@ -214,7 +214,17 @@ String recordCode(String code) => code.length <= 5 ? code : '${code.substring(0,
 /// A certificate on a profile: uploaded and approved, or signed by the event's host.
 @immutable
 class ProfileCredential {
-  const ProfileCredential({required this.title, required this.issuer, required this.issued, this.expires, this.recognised = false, this.verifyUrl = '', this.code = '', this.entryId = '', this.line = ''});
+  const ProfileCredential({
+    required this.title,
+    required this.issuer,
+    required this.issued,
+    this.expires,
+    this.recognised = false,
+    this.verifyUrl = '',
+    this.code = '',
+    this.entryId = '',
+    this.line = '',
+  });
 
   final String title, issuer;
   final DateTime? issued, expires;
@@ -245,7 +255,8 @@ final profileCredentialsProvider = FutureProvider.autoDispose.family<List<Profil
   final signed = certificates();
   final uploaded = (await api.work.credentialsFor(CredentialsForRequest(userId: userId))).credentials;
   return [
-    for (final c in uploaded) ProfileCredential(title: c.title, issuer: c.issuer, issued: parseTime(c.issuedOn), expires: parseTime(c.expiresOn), recognised: c.recognised, verifyUrl: c.verifyUrl),
+    for (final c in uploaded)
+      ProfileCredential(title: c.title, issuer: c.issuer, issued: parseTime(c.issuedOn), expires: parseTime(c.expiresOn), recognised: c.recognised, verifyUrl: c.verifyUrl),
     for (final e in await signed)
       ProfileCredential(
         title: recordTitle(_text(e['kind']), _text(e['title'])),
@@ -266,7 +277,13 @@ final recordHighlightsProvider = FutureProvider.autoDispose.family<List<RecordHi
     final reply = await ref.watch(apiClientProvider).credentials.recordHighlights(RecordHighlightsRequest(userId: userId));
     return [
       for (final e in readObjects(reply.json))
-        (title: recordTitle(_text(e['kind']), _text(e['title'])), issuer: _text(e['issuer_name']), line: _text(e['line']), date: parseTime(_text(e['occurred_on'])), code: _text(e['code'])),
+        (
+          title: recordTitle(_text(e['kind']), _text(e['title'])),
+          issuer: _text(e['issuer_name']),
+          line: _text(e['line']),
+          date: parseTime(_text(e['occurred_on'])),
+          code: _text(e['code']),
+        ),
     ];
   } on Object {
     // The rest of the profile stands without them, as on web.
@@ -307,7 +324,12 @@ final profileVenturesProvider = FutureProvider.autoDispose.family<List<ProfileVe
         ].join(' · '),
       ),
     for (final v in former..sort((a, b) => a.title.compareTo(b.title)))
-      (id: v.ventureId, title: v.title, status: '', detail: 'Former member · ${summary[v.ventureId]!.verified} peer-verified ${summary[v.ventureId]!.verified == 1 ? 'contribution' : 'contributions'}'),
+      (
+        id: v.ventureId,
+        title: v.title,
+        status: '',
+        detail: 'Former member · ${summary[v.ventureId]!.verified} peer-verified ${summary[v.ventureId]!.verified == 1 ? 'contribution' : 'contributions'}',
+      ),
   ];
 });
 

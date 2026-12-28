@@ -113,10 +113,7 @@ class _RelationActionsState extends ConsumerState<RelationActions> with Submits 
             SkButton(label: 'Accept request', loading: busy, onPressed: () => _answer(requestId, accept: true)),
             SkButton(label: 'Decline', variant: SkButtonVariant.secondary, onPressed: busy ? null : () => _answer(requestId, accept: false)),
           ],
-          'friends' => [
-            SkButton(label: 'Message', icon: Ph.chatCircle, loading: busy, onPressed: _message),
-            const SkTag('Friends', icon: Ph.checkCircle),
-          ],
+          'friends' => [SkButton(label: 'Message', icon: Ph.chatCircle, loading: busy, onPressed: _message), const SkTag('Friends', icon: Ph.checkCircle)],
           _ => [
             SkButton(
               label: 'Add friend',
@@ -163,6 +160,10 @@ class _RelationActionsState extends ConsumerState<RelationActions> with Submits 
     );
   }
 
-  Future<void> _answer(String requestId, {required bool accept}) =>
-      _change((people, action) => people.respondFriendRequest(RespondFriendRequestRequest(requestId: requestId, accept: accept), headers: action.headers));
+  Future<void> _answer(String requestId, {required bool accept}) => _change(
+    (people, action) => people.respondFriendRequest(
+      RespondFriendRequestRequest(requestId: requestId, accept: accept),
+      headers: action.headers,
+    ),
+  );
 }

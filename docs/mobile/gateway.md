@@ -61,6 +61,8 @@ JSON in and out, at most 16 KB. The gateway adds the IP hash, the device hash (s
 - **Nonce:** the app makes a new random value for each attempt, gives Google its SHA-256 in lower-case hex, and sends the value itself in `nonce`.
 - **Refresh:** identity rotates the token; an old one is refused after ten seconds and ends the session. `401` with reason `session_ended` means sign in again; `503` means keep the tokens and try later.
 - **Integrity:** the token is bound to its request by a hash, the SHA-256 in lower-case hex of `<email, trimmed and lower-cased>:<action>`. The actions are `sign_up`, `sign_in`, `email_code` and `password_reset`, one for each of identity's methods that takes a captcha token.
+- The gateway never asks for a code on its own: once a captcha is configured, identity refuses a request without a token, and an integrity token made for `sign_in` isn't valid for `email_code`.
+- `password_reset` checks an integrity token only when one is sent, because web sends none today. The app always sends one when it has one.
 - Two-factor (`VerifyTotp`, `UseBackupCode`) goes through `rpc`: its reply carries the new session.
 
 An error has the status that fits (400, 401, 403, 409, 412, 429, 503) and the body:
@@ -69,7 +71,7 @@ An error has the status that fits (400, 401, 403, 409, 412, 429, 503) and the bo
 { "error": { "service": "identity", "reason": "invalid_credentials", "message": "That email and password don't match.", "values": [], "retry_after_seconds": 0 }, "request_id": "..." }
 ```
 
-`message` is web's wording for the same case (`apps/web/lib/actions/auth.ts`), so the app shows it as it is and decides on `reason`. Reasons that need the app to do something: `email_not_confirmed` (go to the code screen; the gateway has already asked for a new code), `slow_down` (wait `retry_after_seconds`), `choose_university` (`values` is empty; the app lists them with `ListUniversities`), `already_registered`, `breached_password`, `captcha_required`, `account_banned`, `too_many_attempts`, `invalid_code`, `google_domain`, `google_unavailable`, `invalid_input` (`values` names the fields).
+`message` is web's wording for the same case (`apps/web/lib/actions/auth.ts`), so the app shows it as it is and decides on `reason`. Reasons that need the app to do something: `email_not_confirmed` (the app asks for a new code itself, with `code/request` and `verify: true`, then opens the code screen), `slow_down` (wait `retry_after_seconds`), `choose_university` (`values` is empty; the app lists them with `ListUniversities`), `already_registered`, `breached_password`, `captcha_required`, `account_banned`, `too_many_attempts`, `invalid_code`, `google_domain`, `google_unavailable`, `invalid_input` (`values` names the fields).
 
 Passwords, codes and tokens are never logged.
 

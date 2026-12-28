@@ -3,7 +3,7 @@
 //   node tool/ci/settings.mjs --flavor dev --out env/dev.json                    for a phone or emulator on this computer
 // Everything beyond the host is optional and comes from the environment: PREVIEW_APP_ACCESS_ID and
 // PREVIEW_APP_ACCESS_SECRET, GOOGLE_CLIENT_ID, ANDROID_GOOGLE_SERVICES_JSON (the text of Firebase's google-services.json,
-// which has a client for each flavor's package) and MOBILE_SENTRY_DSN. It prints what is set, never a value.
+// which has a client for each flavor's package), MOBILE_SENTRY_DSN and, for prod, MOBILE_INTEGRITY_PROJECT. It prints what is set, never a value.
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
@@ -52,6 +52,8 @@ export function buildSettings(flavor, { pullRequest, env = {} } = {}) {
   if (env.GOOGLE_CLIENT_ID) settings.SK_GOOGLE_CLIENT_ID = env.GOOGLE_CLIENT_ID.trim();
   if (env.ANDROID_GOOGLE_SERVICES_JSON) Object.assign(settings, firebaseSettings(env.ANDROID_GOOGLE_SERVICES_JSON, PACKAGES[flavor]));
   if (env.MOBILE_SENTRY_DSN) settings.SK_SENTRY_DSN = env.MOBILE_SENTRY_DSN.trim();
+  // The Google Cloud project of Play Integrity. Play recognises only builds it distributes itself, so no other flavor asks.
+  if (flavor === "prod" && env.MOBILE_INTEGRITY_PROJECT) settings.SK_INTEGRITY_PROJECT = env.MOBILE_INTEGRITY_PROJECT.trim();
   return settings;
 }
 

@@ -52,9 +52,11 @@ test("only a preview build carries the Access token, and only a whole one", () =
 });
 
 test("every setting is one the app reads", () => {
-  const env = { PREVIEW_APP_ACCESS_ID: "id", PREVIEW_APP_ACCESS_SECRET: "secret", GOOGLE_CLIENT_ID: "client", ANDROID_GOOGLE_SERVICES_JSON: googleServices, MOBILE_SENTRY_DSN: "dsn" };
+  const env = { PREVIEW_APP_ACCESS_ID: "id", PREVIEW_APP_ACCESS_SECRET: "secret", GOOGLE_CLIENT_ID: "client", ANDROID_GOOGLE_SERVICES_JSON: googleServices, MOBILE_SENTRY_DSN: "dsn", MOBILE_INTEGRITY_PROJECT: "1" };
   const read = readFileSync(join(import.meta.dirname, "../../lib/core/config/app_env.dart"), "utf8").matchAll(/String\.fromEnvironment\('(\w+)'/g);
-  assert.deepEqual(Object.keys(buildSettings("preview", { pullRequest: "12", env })).sort(), [...read].map((m) => m[1]).sort());
+  const written = new Set(["preview", "prod"].flatMap((flavor) => Object.keys(buildSettings(flavor, { pullRequest: "12", env }))));
+  assert.deepEqual([...written].sort(), [...read].map((m) => m[1]).sort());
+  assert.equal("SK_INTEGRITY_PROJECT" in buildSettings("preview", { pullRequest: "12", env }), false);
 });
 
 const hosts = productionHosts();

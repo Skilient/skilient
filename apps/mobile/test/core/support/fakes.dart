@@ -39,7 +39,7 @@ class MemoryStore implements KeyValueStore {
 /// The gateway's plain routes, answered by [handler]; every request is kept in [requests].
 class FakeGateway {
   FakeGateway(this.handler, {AppEnv? env}) {
-    http = GatewayHttp(
+    gateway = GatewayHttp(
       env: env ?? previewEnv,
       identity: testIdentity,
       client: MockClient((request) async {
@@ -49,21 +49,19 @@ class FakeGateway {
     );
   }
 
-  late final GatewayHttp http;
-  final FutureOr<_Response> Function(_Request request) handler;
-  final requests = <_Request>[];
+  late final GatewayHttp gateway;
+  final FutureOr<http.Response> Function(http.Request request) handler;
+  final requests = <http.Request>[];
 
   Iterable<String> get paths => requests.map((r) => r.url.path.replaceFirst('/api/app/', ''));
   Map<String, Object?> body(int i) => jsonDecode(requests[i].body) as Map<String, Object?>;
 }
 
-typedef _Request = http.Request;
-typedef _Response = http.Response;
-
 http.Response json(Object body, [int status = 200]) => http.Response(jsonEncode(body), status, headers: {'content-type': 'application/json'});
 
-http.Response sessionReply({String access = 'access-1', String refresh = 'refresh-1', int seconds = 600}) =>
-    json({'session': {'access_token': access, 'refresh_token': refresh, 'expires_in_seconds': seconds}});
+http.Response sessionReply({String access = 'access-1', String refresh = 'refresh-1', int seconds = 600}) => json({
+  'session': {'access_token': access, 'refresh_token': refresh, 'expires_in_seconds': seconds},
+});
 
 http.Response refusal(int status, String reason, {String service = 'identity', String message = 'Refused.', int retryAfter = 0}) => json({
   'error': {'service': service, 'reason': reason, 'message': message, 'values': <Object>[], 'retry_after_seconds': retryAfter},

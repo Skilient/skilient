@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:connectrpc/connect.dart' as connect;
-import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:skilient/core/api/api_client.dart';
 import 'package:skilient/core/api/api_failure.dart';
@@ -12,6 +11,7 @@ import 'package:skilient/core/config/app_env.dart';
 import 'package:skilient/gen/skilient/messaging/v1/messaging.pb.dart';
 import 'package:skilient/gen/skilient/notify/v1/notify.pb.dart';
 
+import 'support/fake_time.dart';
 import 'support/fakes.dart';
 
 /// Hands out `token-1`, then the next one for each refresh.
@@ -60,7 +60,7 @@ void main() {
     expect(write.headers['x-request-id'], isNot(read.headers['x-request-id']));
   });
 
-  test("a local build sends no Access headers, and someone signed out no token", () async {
+  test('a local build sends no Access headers, and someone signed out no token', () async {
     final http = FakeConnectHttp([(_) => protoReply()]);
     final env = AppEnv(flavor: AppFlavor.dev, webUrl: Uri.parse('http://localhost:3000'), accessId: 'id', accessSecret: 'secret');
     await client(http, Tokens()..signedOut = true, env: env).messaging.myThreads(MyThreadsRequest());

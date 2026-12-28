@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:fake_async/fake_async.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:skilient/core/api/api_failure.dart';
@@ -11,6 +10,8 @@ import 'package:skilient/core/config/app_env.dart';
 import 'package:skilient/core/fakes/fakes.dart';
 import 'package:skilient/core/realtime/live_realtime_client.dart';
 import 'package:skilient/core/realtime/realtime_client.dart';
+
+import 'support/fake_time.dart';
 
 const _thread = '00000000-0000-4000-8000-0000000000c1';
 const _topic = 'thread:$_thread';
@@ -323,13 +324,9 @@ void main() {
     expect(w.socket.of('subscribe'), hasLength(2));
   });
 
-  world(
-    'a preview build never opens a socket to production',
-    (w, async) {
-      w.client.connect();
-      async.elapse(const Duration(minutes: 1));
-      expect((w.sockets, w.tokenCalls), (isEmpty, isEmpty));
-    },
-    config: AppConfig(realtimeUrl: Uri.parse('https://realtime.skilient.com'), mediaUrl: Uri.parse('https://m.test')),
-  );
+  world('a preview build never opens a socket to production', (w, async) {
+    w.client.connect();
+    async.elapse(const Duration(minutes: 1));
+    expect((w.sockets, w.tokenCalls), (isEmpty, isEmpty));
+  }, config: AppConfig(realtimeUrl: Uri.parse('https://realtime.skilient.com'), mediaUrl: Uri.parse('https://m.test')));
 }

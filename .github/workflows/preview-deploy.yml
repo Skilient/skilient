@@ -144,7 +144,8 @@ jobs:
                webImage="ghcr.io/skilient/web:$TAG" serviceImage="ghcr.io/skilient/services:$TAG" \
                seedImage="ghcr.io/skilient/preview-seed:$TAG" \
                ghcrUsername="${{ vars.PREVIEW_GHCR_USERNAME }}" \
-               identitySigningKids="${{ vars.PREVIEW_IDENTITY_SIGNING_KIDS }}"
+               identitySigningKids="${{ vars.PREVIEW_IDENTITY_SIGNING_KIDS }}" \
+               googleClientId="${{ vars.GOOGLE_CLIENT_ID }}"
 
       - name: Reset the database
         if: inputs.reset

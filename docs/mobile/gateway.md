@@ -9,7 +9,7 @@ Every route is under `https://<web host>/api/app` and answers 404 with no body u
 | Header | From | Meaning |
 | --- | --- | --- |
 | `authorization: Bearer <access token>` | app | Missing on the sign-in routes and `config`. |
-| `x-request-id` | app, echoed by the gateway | A UUID the app makes per call. An invalid or missing one is replaced. It is in the gateway's log line and in the services'. |
+| `x-request-id` | gateway, on every answer | The id in the gateway's log line and in the services'. `proxy.ts` makes it and replaces one the app sends, so the app shows the id from the answer; its own only labels a call that got none. |
 | `idempotency-key` | app, on every write | A UUID that stays the same when the same action is retried. Passed through to the service. |
 | `user-agent` | app | `Skilient Android <version> (<model>)`. Cut to 512 characters. Shown in the person's device list, never trusted. |
 | `x-app-build` | app | The build number, for the log line only. |
@@ -36,6 +36,10 @@ The gateway's own refusals (`x-refusal-service: app`):
 | `gate` | `failed_precondition` | An `app` method while the account's stage isn't `ready`. | the stage (`appStage` in `apps/web/lib/app-gateway/gate.ts`) |
 | `use_website` | `permission_denied` | A `preGate` or `app` method, for an account that isn't a student. | none |
 | `not_available` | `unimplemented` | The method isn't in the allowlist. | none |
+
+An account that still owes its two-factor code may call only `GetGateState`, `MyAccount`, `VerifyTotp` and `UseBackupCode`: every other `preGate` method answers `gate` with `two_factor`, so a password alone can't delete an account. `DeleteAppDevice` is `preGate`, so sign-out can always stop pushes; the app calls it before `signout`.
+
+The gate is read from the token, so after a call that moves it (the agreement, a finished onboarding, a deletion) the app reads `GetGateState` until the change shows, then refreshes. The gateway fills in `ip_hash` and `user_agent` wherever a request has them, whatever the app sent.
 
 A service's `user_token_invalid` is passed on as `unauthenticated` with the service's own reason: the app treats every `unauthenticated` the same way.
 
@@ -73,7 +77,7 @@ An error has the status that fits (400, 401, 403, 409, 412, 429, 503) and the bo
 
 `message` is web's wording for the same case (`apps/web/lib/actions/auth.ts`), so the app shows it as it is and decides on `reason`. Reasons that need the app to do something: `email_not_confirmed` (the app asks for a new code itself, with `code/request` and `verify: true`, then opens the code screen), `slow_down` (wait `retry_after_seconds`), `choose_university` (`values` is empty; the app lists them with `ListUniversities`), `already_registered`, `breached_password`, `captcha_required`, `account_banned`, `too_many_attempts`, `invalid_code`, `google_domain`, `google_unavailable`, `invalid_input` (`values` names the fields).
 
-Passwords, codes and tokens are never logged.
+Passwords, codes and tokens are never logged. The idempotency key is passed on for `signup`, `code/request` and `reset/request`, and not for the routes that answer with a session: identity never repeats one.
 
 ## `POST /api/app/upload?kind=post|chat|avatar|cover&thread=<uuid>`
 

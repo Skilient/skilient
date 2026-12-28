@@ -235,6 +235,10 @@ jobs:
           echo "GITHUB_APP_CLIENT_ID=Iv1.e2e" >> "$GITHUB_ENV"
           echo "GITHUB_WEBHOOK_SECRET=e2e-webhook-signing-value" >> "$GITHUB_ENV"
           echo "SIMULATED_GATEWAY_SECRET=e2e-simulated-gateway-signing-value-0001" >> "$GITHUB_ENV"
+      # One shard is enough: these call the routes in their own process, without a browser or a web server.
+      - name: The Android app's gateway against the stack
+        if: matrix.shard == 3
+        run: pnpm exec vitest run --config vitest.app-gateway.config.mts
       # Aggressive caching (decisions.md 2026-10-08): every shard was rebuilding from cold and
       # re-downloading Chromium from scratch. Both caches are shared across shards by key, so a
       # cache miss on shard 1 still leaves 2 and 3 a warm cache once shard 1's post-job save runs

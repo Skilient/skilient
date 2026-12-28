@@ -1,6 +1,6 @@
 // The checks of this folder's scripts: node --test tool/ci/ci.test.mjs
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -49,6 +49,12 @@ test("only a preview build carries the Access token, and only a whole one", () =
   assert.equal(buildSettings("preview", { pullRequest: "12", env }).SK_ACCESS_ID, "id");
   assert.equal("SK_ACCESS_ID" in buildSettings("prod", { env }), false);
   assert.equal("SK_ACCESS_ID" in buildSettings("preview", { pullRequest: "12", env: { PREVIEW_APP_ACCESS_ID: "id" } }), false);
+});
+
+test("every setting is one the app reads", () => {
+  const env = { PREVIEW_APP_ACCESS_ID: "id", PREVIEW_APP_ACCESS_SECRET: "secret", GOOGLE_CLIENT_ID: "client", ANDROID_GOOGLE_SERVICES_JSON: googleServices, MOBILE_SENTRY_DSN: "dsn" };
+  const read = readFileSync(join(import.meta.dirname, "../../lib/core/config/app_env.dart"), "utf8").matchAll(/String\.fromEnvironment\('(\w+)'/g);
+  assert.deepEqual(Object.keys(buildSettings("preview", { pullRequest: "12", env })).sort(), [...read].map((m) => m[1]).sort());
 });
 
 const hosts = productionHosts();
@@ -135,6 +141,8 @@ const run = {
 test("the comment for a build with everything set up", () => {
   const body = comment(run);
   assert.ok(body.startsWith(MARKER));
+  // mobile.yml finds its own comment by it.
+  assert.ok(readFileSync(join(import.meta.dirname, "../../../../.github/workflows/mobile.yml"), "utf8").includes(`startswith("${MARKER}")`));
   assert.match(body, /build 57/);
   assert.match(body, /example\.org\/testers/);
   assert.match(body, /repository is public/);

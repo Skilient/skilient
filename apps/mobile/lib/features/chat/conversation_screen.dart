@@ -257,7 +257,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> with Wi
       });
     final state = ref.watch(_provider);
     return Scaffold(
-      appBar: _Bar(state, onSearch: _searchHere, onMute: _mute, onLeave: _leave),
+      appBar: _Bar(state, onBack: _leaveScreen, onSearch: _searchHere, onMute: _mute, onLeave: _leave),
       body: SafeArea(child: _body(state)),
     );
   }
@@ -414,10 +414,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> with Wi
 }
 
 class _Bar extends ConsumerWidget implements PreferredSizeWidget {
-  const _Bar(this.state, {required this.onSearch, required this.onMute, required this.onLeave});
+  const _Bar(this.state, {required this.onBack, required this.onSearch, required this.onMute, required this.onLeave});
 
   final ConversationState state;
-  final VoidCallback onSearch, onLeave;
+  final VoidCallback onBack, onSearch, onLeave;
   final void Function(bool muted) onMute;
 
   @override
@@ -433,7 +433,9 @@ class _Bar extends ConsumerWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final thread = state.thread;
-    if (thread == null || state.gone) return AppBar(toolbarHeight: 64, title: Text(thread?.title ?? 'Chat'));
+    // Its own, for a chat that opened with nothing under it.
+    final back = BackButton(onPressed: onBack);
+    if (thread == null || state.gone) return AppBar(toolbarHeight: 64, leading: back, title: Text(thread?.title ?? 'Chat'));
     final about = _about(thread);
     final typing = [
       if (inFront(context))
@@ -476,6 +478,7 @@ class _Bar extends ConsumerWidget implements PreferredSizeWidget {
     );
     return AppBar(
       toolbarHeight: 64,
+      leading: back,
       titleSpacing: 0,
       title: Semantics(
         header: true,

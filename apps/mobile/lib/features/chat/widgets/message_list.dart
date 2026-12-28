@@ -85,8 +85,8 @@ class _MessageListState extends State<MessageList> {
       if (added.length > 20) return;
     }
     if (added.isEmpty) return;
-    // Someone who writes wants to see it, wherever they were.
-    if (_atNewest || (added.first.outgoing != null && added.first.mine)) {
+    // Someone who writes wants to see it, wherever they were. It may be sent already by the time it is drawn.
+    if (_atNewest || (added.first.mine && added.first.message.localId != null)) {
       _growing.addAll(added.map((r) => r.key));
       _afterFrame(_toNewest);
     } else {

@@ -105,7 +105,7 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
       },
       child: Scaffold(
         appBar: const TabBarTop(title: 'Chat'),
-        floatingActionButton: searching ? null : FloatingActionButton(onPressed: () => startChat(context), tooltip: 'New message', backgroundColor: context.sk.accentFill, foregroundColor: context.sk.textOnPrimary, child: const Icon(Ph.notePencil)),
+        floatingActionButton: searching ? null : FloatingActionButton(onPressed: () => startChat(context), tooltip: 'New message', elevation: 0, highlightElevation: 0, backgroundColor: context.sk.accentFill, foregroundColor: context.sk.textOnPrimary, child: const Icon(Ph.notePencil)),
         body: Column(
           children: [
             const ConnectionBanner(),

@@ -367,6 +367,8 @@ class Conversation extends Notifier<ConversationState> {
   Future<bool> find(String id, {DateTime? at}) async {
     final ref = this.ref;
     if (state.log.contains(id)) return true;
+    // The reader is on their way there: a catch-up meanwhile mustn't drop what this reads.
+    _atNewest = false;
     final sent = at ?? ChatMessage.timeOfId(id);
     if (sent != null) await _page(before: sent.add(const Duration(milliseconds: 1)), limit: pageSize);
     for (var i = 0; sent == null && i < _pagesBack && ref.mounted && !state.log.contains(id); i++) {
@@ -382,6 +384,7 @@ class Conversation extends Notifier<ConversationState> {
   /// The first message that was new when the chat opened, reading back to it if need be.
   Future<String?> findFirstUnread() async {
     final ref = this.ref;
+    _atNewest = false;
     for (var i = 0; i < _pagesBack && ref.mounted && state.unreadFrom == null && state.unread > 0 && state.log.hasOlder; i++) {
       final oldest = state.log.messages.firstOrNull;
       if (oldest == null) break;

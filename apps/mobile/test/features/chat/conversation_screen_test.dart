@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -20,7 +19,8 @@ import 'support.dart';
 
 final _long = DateTime.utc(2025, 3, 4, 9, 30);
 
-Finder _bubble(String text) => find.ancestor(of: find.textContaining(text, findRichText: true), matching: find.byType(MessageBubble));
+/// The message that says this, and not one that quotes it.
+Finder _bubble(String text) => find.byWidgetPredicate((w) => w is MessageBubble && w.row.message.body.contains(text));
 
 Future<void> _write(WidgetTester tester, String text) async {
   await tester.enterText(find.byType(TextField), text);
@@ -445,7 +445,7 @@ void main() {
       expect(find.text('4 members'), findsOneWidget);
       await tester.tap(find.bySemanticsLabel('Pinned message. Ali Raza: The panel arrived this morning'));
       await settle(tester);
-      expect(_bubble('The panel arrived this morning').first.hitTestable(), findsOneWidget);
+      expect(_bubble('The panel arrived this morning').hitTestable(), findsOneWidget);
       await tester.tap(find.byTooltip('More about this chat'));
       await settle(tester);
       await tester.tap(find.text('Mute'));
@@ -542,7 +542,7 @@ void main() {
       expect(find.text("This chat isn't available"), findsOneWidget);
     });
 
-    testWidgets("a first read that fails can be tried again", (tester) async {
+    testWidgets('a first read that fails can be tried again', (tester) async {
       final chat = FakeChat()
         ..put(dm, ali, 'Hi')
         ..failures['getThread'] = FakeChat.offline;
@@ -574,9 +574,13 @@ void main() {
       expect(chat.push.visibleThread, isNull);
       router.pop();
       await settle(tester);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      for (final state in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
       expect(chat.push.visibleThread, isNull);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      for (final state in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
       expect(chat.push.visibleThread, dm);
       router.pop();
       await settle(tester);

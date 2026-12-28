@@ -119,3 +119,66 @@ Runs strictly inside `skilient-preview-rg` against ephemeral database `load` usi
 - [ ] GHCR: after the first load-test run creates the `load-runner` package, give the repository **Admin** under Manage Actions access so teardown can prune temporary `load-<sha>` tags.
 - [ ] *(Optional — required only for external browser Core Web Vitals `run_vitals=true`; API-only load tests work without this)* Cloudflare Zero Trust → Access → Service Auth → Create Service Token for `load.skilient.com`, add a self-hosted Access application for `load.skilient.com` with a **Service Auth** policy allowing that token (`load-rt.skilient.com` needs no Access app), and store the token's Client ID and Client Secret as GitHub repository secrets `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`.
 - [ ] Run **Actions → Load test → Run workflow** with confirmation string `load the preview environment` (start with `profile: smoke`, `keep_env: false`) and verify teardown returns `skilprev-pg` to `Standard_B1ms` (`max_connections=100`).
+
+## 11. Mobile app (`docs/mobile/README.md`)
+
+The Android app's test builds. Each step can be done alone and in any order: a build without it leaves that part out, and the comment on the pull request says which. After a step, re-run the pull request's Mobile workflow.
+
+Secrets and variables below are in GitHub, the repository's Settings → Secrets and variables → Actions. `gh secret set <NAME>` asks for the value without showing it. Nothing here touches production, except where a step says so.
+
+| Name | Kind | Unlocks |
+| --- | --- | --- |
+| `PREVIEW_APP_ACCESS_ID`, `PREVIEW_APP_ACCESS_SECRET` | secrets | everything online: without them the preview turns the app away |
+| `ANDROID_PREVIEW_KEYSTORE_BASE64`, `ANDROID_PREVIEW_KEYSTORE_PASSWORD` | secrets | installing a build over the last one, and Google sign-in |
+| `ANDROID_GOOGLE_SERVICES_JSON` | secret | pushes, and sending builds to testers |
+| `FIREBASE_APP_DISTRIBUTION_KEY` | secret | sending builds to testers |
+| `GOOGLE_CLIENT_ID` | variable | Google sign-in, in the app and in the preview |
+| `MOBILE_SENTRY_DSN` | variable | crash reports (optional, milestone M5) |
+| `notify-fcm-service-account` | preview Key Vault | pushes |
+
+Do the first four steps before the first round of testing.
+
+- [ ] **Preview signing key.** On your computer, make it once and keep the file and its password in the password manager. If either is lost, every tester must uninstall the app, and the Google step must be done again.
+
+  ```bash
+  keytool -genkeypair -storetype PKCS12 -keystore skilient-preview.keystore -alias preview -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Skilient Preview"
+  base64 -w0 skilient-preview.keystore | gh secret set ANDROID_PREVIEW_KEYSTORE_BASE64
+  gh secret set ANDROID_PREVIEW_KEYSTORE_PASSWORD
+  keytool -list -v -keystore skilient-preview.keystore -alias preview | grep -E "SHA1|SHA256"
+  ```
+
+  The alias must be `preview`. The last command prints the two fingerprints the later steps ask for (they are public, and also in the summary of each Mobile run).
+
+- [ ] **Firebase App Distribution.** In the Firebase console, open the project whose `google-services.json` you already have.
+  1. Release & Monitor → App Distribution → choose the app `com.skilient.app.preview` → **Get started**. Without this click every upload is refused.
+  2. Testers & Groups → Add group, with the alias exactly `testers` → add the testers' email addresses. Only people you would give a preview login to: the APK holds the token that opens the previews.
+  3. In Google Cloud console, the same project → IAM & Admin → Service Accounts → Create: name `app-distribution`, role **Firebase App Distribution Admin** and no other. Then Keys → Add key → JSON.
+  4. `gh secret set FIREBASE_APP_DISTRIBUTION_KEY < <the downloaded file>`, then delete the file.
+
+- [ ] **Firebase file.** `gh secret set ANDROID_GOOGLE_SERVICES_JSON < google-services.json`. The file must have the app `com.skilient.app.preview` in it; yours has all three flavors. Keep it out of the repository.
+
+- [ ] **Cloudflare Access for the app.** Do App Distribution first: from the moment these two secrets exist, a build is no longer attached to its run, because this repository is public.
+  1. Zero Trust → Access controls → Service credentials → Service Tokens → Create Service Token: name `skilient-android-previews`, one year. The secret is shown once.
+  2. On the existing Access application for `pr-*.skilient.com`, add a policy with the action **Service Auth** (not Allow) that includes this service token. Leave the "Emails" policy as it is, and don't add the token to `staging` or `mail-staging`.
+  3. `gh secret set PREVIEW_APP_ACCESS_ID` and `gh secret set PREVIEW_APP_ACCESS_SECRET`.
+  4. If an APK gets out, delete the token here: every build that holds it stops working at once. Then make a new one.
+
+- [ ] **Google sign-in.** The app asks for a token meant for the website's OAuth client, and Google gives it only to an app whose package and key it knows. The file from Firebase has no Android OAuth client yet, so no key is registered.
+  1. `gh variable set GOOGLE_CLIENT_ID` with the website's OAuth client id, the one `skilient-web` has as `GOOGLE_CLIENT_ID`. It is public.
+  2. Find which project to register the key in: the number before the first `-` of that client id must be the project's. Compare it with `project_number` in `google-services.json`.
+  3. If they are the same: Firebase console → Project settings → Your apps → `com.skilient.app.preview` → **Add fingerprint** → the SHA-1 of the preview key. Firebase makes the Android OAuth client itself.
+  4. If they differ: Google Cloud console, the project of the website's client → Google Auth Platform → Clients → Create client → Android, package `com.skilient.app.preview`, and the same SHA-1. An Android client in another project does not work.
+  5. For a `dev` build on a computer, do the same for `com.skilient.app.dev` with the SHA-1 of that computer's `~/.android/debug.keystore` (password `android`).
+  6. No new secret, and the new `google-services.json` need not be uploaded: the app doesn't read the OAuth clients in it. Google can take some minutes to know a new key.
+
+- [ ] **Pushes.** In Google Cloud console, the Firebase project: check that the **Firebase Cloud Messaging API** is enabled, then create a service account `skilient-push-previews` with the role **Firebase Cloud Messaging API Admin** and no other, and a JSON key. Put the whole file in the preview's vault, never production's, and delete it: `az keyvault secret set --vault-name <skilprev-kv-...> --name notify-fcm-service-account --file <the downloaded file> -o none`. Redeploy the preview. Until then notify drops app pushes and logs it.
+
+- [ ] *(Optional)* **Links that open the app, on a preview.** Android reads `https://pr-<n>.skilient.com/.well-known/assetlinks.json` without the token, so Access hides it. Add a self-hosted Access application for `pr-*.skilient.com` with the path `.well-known/assetlinks.json` and a **Bypass** policy for Everyone. The file holds only package names and public fingerprints. The preview's web also needs `APP_LINK_FINGERPRINTS`: `com.skilient.app.preview=<the SHA-256 of the preview key>`.
+
+### Later, for the release (nothing uses these yet)
+
+- [ ] **Play Console account** (one payment, and an identity check that can take days), with the app `com.skilient.app`.
+- [ ] **Release key.** As the preview key, with the alias `prod` and its own password, kept by Ahmed. The build reads `SK_PROD_KEYSTORE` and `SK_PROD_KEYSTORE_PASSWORD`; for a workflow, store them as `ANDROID_PROD_KEYSTORE_BASE64` and `ANDROID_PROD_KEYSTORE_PASSWORD` in the GitHub environment `Production`, not as repository secrets, so that no pull request can read them.
+- [ ] **Google sign-in and App Links for the release**: the Google step again for `com.skilient.app`, with the SHA-1 of **Google's** signing key from Play Console (App integrity → App signing), and that key's SHA-256 in production's `APP_LINK_FINGERPRINTS`.
+- [ ] **Play Integrity.** Play Console → App integrity → link a Google Cloud project; a service account in that project with a JSON key; then the production Key Vault secret `identity-play-integrity`, as `{"package_name": "com.skilient.app", "service_account": <the whole key file>}`. Until then the check is off.
+- [ ] **Data safety form**, and a line in the privacy notice about Google as the carrier of pushes (needs counsel).

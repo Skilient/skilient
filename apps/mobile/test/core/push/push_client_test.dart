@@ -79,6 +79,7 @@ void main() {
   late List<String> removed;
   Object? refuse;
   bool signedIn = true;
+  DateTime now = DateTime(2027);
 
   setUp(() {
     transport = FakeTransport();
@@ -88,6 +89,7 @@ void main() {
     removed = [];
     refuse = null;
     signedIn = true;
+    now = DateTime(2027);
   });
 
   LivePushClient client({bool configured = true, String version = '1.0'}) {
@@ -104,13 +106,13 @@ void main() {
           return DeleteAppDeviceResponse();
         }),
     );
-    return LivePushClient(transport: configured ? transport : null, shade: shade, storage: storage, api: () => api, version: version, signedIn: () => signedIn);
+    return LivePushClient(transport: configured ? transport : null, shade: shade, storage: storage, api: () => api, version: version, signedIn: () => signedIn, now: () => now);
   }
 
   /// A phone that turned pushes on earlier, with the key the vectors are encrypted to.
   Future<LivePushClient> turnedOn({String version = '1.0'}) async {
     transport.allowed = ShadePermission.granted;
-    await PushRegistration(keys: keys, token: 'fcm-1', version: '1.0').write(storage);
+    await PushRegistration(keys: keys, token: 'fcm-1', version: '1.0', savedAt: now.millisecondsSinceEpoch).write(storage);
     final push = client(version: version);
     await push.start();
     await pumpEventQueue();
@@ -189,6 +191,22 @@ void main() {
     transport = FakeTransport();
     await turnedOn(version: '1.1');
     expect((saved.single.fcmToken, saved.single.appVersion), ('fcm-1', '1.1'));
+  });
+
+  test('notify is told of the phone again at the first start of another day, in case it dropped it', () async {
+    await turnedOn();
+    expect(saved, isEmpty);
+    now = now.add(const Duration(hours: 23));
+    await client().start();
+    await pumpEventQueue();
+    expect(saved, isEmpty);
+    now = now.add(const Duration(hours: 2));
+    await client().start();
+    await pumpEventQueue();
+    expect(saved.single.fcmToken, 'fcm-1');
+    await client().start();
+    await pumpEventQueue();
+    expect(saved, hasLength(1));
   });
 
   test('nothing is registered for someone signed out', () async {

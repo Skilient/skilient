@@ -15,7 +15,7 @@ import 'package:skilient/gen/skilient/notify/v1/notify.pb.dart';
 /// App pushes over Firebase, encrypted to a key made on this phone (docs/mobile/plan.md §6).
 class LivePushClient implements PushClient {
   /// Without a [transport] (a build with no Firebase settings) everything answers `unavailable`.
-  LivePushClient({required this._transport, required this._shade, required this._storage, required this._api, required this._version, required this._signedIn});
+  LivePushClient({required this._transport, required this._shade, required this._storage, required this._api, required this._version, required this._signedIn, this._now = DateTime.now});
 
   final PushTransport? _transport;
   final NotificationShade _shade;
@@ -23,6 +23,10 @@ class LivePushClient implements PushClient {
   final ApiClient Function() _api;
   final String _version;
   final bool Function() _signedIn;
+  final DateTime Function() _now;
+
+  /// Notify drops a phone whose pushes keep failing. Telling it again at the first start of each day brings one back.
+  static const _tellAgain = Duration(days: 1);
 
   final _opens = StreamController<String>.broadcast();
   String? _launchPath;
@@ -58,14 +62,15 @@ class LivePushClient implements PushClient {
     }
   }
 
-  /// A new address or app version, while pushes are on. One that fails is sent again at the next start.
+  /// A new address or app version, or a day gone by, while pushes are on. One that fails is sent again at the next start.
   Future<void> _reregister([String? token]) async {
     try {
       final registration = await PushRegistration.read(_storage);
       await _live?.setActive(registration != null);
       if (registration == null || !_signedIn()) return;
       final address = token ?? await _live?.token();
-      if (address == null || (address == registration.token && _version == registration.version)) return;
+      final told = Duration(milliseconds: _now().millisecondsSinceEpoch - registration.savedAt);
+      if (address == null || (address == registration.token && _version == registration.version && told < _tellAgain)) return;
       await _register(registration.keys, address);
     } on Exception {
       // Offline, or our side is down.
@@ -78,7 +83,7 @@ class LivePushClient implements PushClient {
     );
     // Turned off while this was out: leave it off.
     if (await PushRegistration.read(_storage) == null) return;
-    await PushRegistration(keys: keys, token: token, version: _version).write(_storage);
+    await PushRegistration(keys: keys, token: token, version: _version, savedAt: _now().millisecondsSinceEpoch).write(_storage);
   }
 
   @override

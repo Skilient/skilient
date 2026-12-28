@@ -51,3 +51,7 @@ Email kind `guest_event` (migration `0005`): status, reminders, host messages, c
 - Goldens: 4 recorded cases, stable over three further comparisons; 4 replays match.
 - Full `pnpm -r test`: green except three flakes already listed as known. Messaging's realtime budget and web's eslint-rules passed when rerun alone. Content's feed budget failed twice on timing only (AnswerSurvey p95 45 ms against 40, load average 6.5), never with an error; W9 doesn't touch that path.
 - Flakes seen: two test-container starts timed out ("Log stream ended"), both passed on the retry after removing leftover containers (memory at about 2 GB free).
+
+## App pushes (2026-12-28, `docs/mobile/plan.md` §6)
+
+Migration `0008_app_push.sql` adds `notify.push_devices` (the Android app's phones; `SaveAppDevice`, `DeleteAppDevice`). The push drain (`src/store/push.ts`) sends to browsers and phones as two independent channels: Web Push with `notify-vapid-keys`, and Firebase (`src/domain/fcm.ts`) with `notify-fcm-service-account`, whose payload is encrypted to the phone's key. Without the secret, app pushes are dropped and logged. "Has a device" now means a browser or a phone (`HAS_DEVICE` in `src/store/db.ts`), so migration 0008 has to run before the code that reads it, as deploys already do.

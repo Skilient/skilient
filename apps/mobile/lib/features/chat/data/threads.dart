@@ -28,8 +28,9 @@ class Threads extends AsyncNotifier<List<ChatThread>> {
   Timer? _timer;
   DateTime? _lastRead;
 
-  /// Counts this person's own changes: a list read from before one doesn't undo it.
-  int _changes = 0;
+  /// This person's own changes, all and still out: a list read beside one may be from before it.
+  int _changes = 0, _out = 0;
+  bool _readBeside = false;
 
   @override
   Future<List<ChatThread>> build() async {
@@ -76,7 +77,11 @@ class Threads extends AsyncNotifier<List<ChatThread>> {
       seen = _changes;
       threads = await ref.read(chatApiProvider).threads();
       if (!ref.mounted) return;
-    } while (seen != _changes);
+    } while (seen != _changes && _out == 0);
+    if (_out > 0) {
+      _readBeside = true;
+      return;
+    }
     state = AsyncData(inOrder(threads));
   }
 
@@ -112,14 +117,19 @@ class Threads extends AsyncNotifier<List<ChatThread>> {
     final ref = this.ref;
     final before = find(id);
     _changes++;
+    _out++;
     put(id, change);
     try {
       await call(ref.read(apiClientProvider).messaging);
-      _changes++;
     } catch (error) {
-      _changes++;
       if (ref.mounted && before != null && state.hasValue) state = AsyncData(inOrder([for (final t in state.requireValue) if (t.id != id) t, before]));
       throw ApiFailure.from(error);
+    } finally {
+      _changes++;
+      if (--_out == 0 && _readBeside && ref.mounted) {
+        _readBeside = false;
+        refreshSoon();
+      }
     }
   }
 

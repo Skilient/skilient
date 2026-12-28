@@ -369,10 +369,12 @@ class Conversation extends Notifier<ConversationState> {
     if (state.log.contains(id)) return true;
     final sent = at ?? ChatMessage.timeOfId(id);
     if (sent != null) await _page(before: sent.add(const Duration(milliseconds: 1)), limit: pageSize);
-    for (var i = 0; sent == null && i < _pagesBack && ref.mounted && !state.log.contains(id) && state.log.hasOlder; i++) {
-      final oldest = state.log.messages.firstOrNull;
-      if (oldest == null) break;
-      await _page(before: MessageLog.before(oldest), limit: bigPage);
+    for (var i = 0; sent == null && i < _pagesBack && ref.mounted && !state.log.contains(id); i++) {
+      // It may be in a hole: those come first, the newest before the others.
+      final hole = state.log.messages.lastIndexWhere((m) => state.log.gaps.contains(m.id));
+      final next = hole >= 0 ? state.log.messages[hole + 1] : (state.log.hasOlder ? state.log.messages.firstOrNull : null);
+      if (next == null) break;
+      await _page(before: MessageLog.before(next), limit: bigPage);
     }
     return ref.mounted && state.log.contains(id);
   }

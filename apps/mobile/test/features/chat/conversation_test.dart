@@ -59,14 +59,14 @@ void main() {
         final gate = chat.holds['sendMessage'] = Completer<void>();
         o.talk.send('  Hello  ');
         expect(o.bubbles, ['Hi', 'Hello']);
-        final keys = [for (final r in chatRows(o.state.log, o.container.read(outboxProvider), me: me)) r.key];
+        final keys = [for (final r in chatRows(o.state.log, o.container.read(outboxProvider), me: me)) if (r is MessageRow) r.key];
         gate.complete();
         // The live copy lands first, and the reply after it.
         o.settle();
         expect(o.bubbles, ['Hi', 'Hello']);
         expect(o.container.read(outboxProvider), isEmpty);
         // The bubble on screen is still the same one.
-        expect([for (final r in chatRows(o.state.log, const [], me: me)) r.key], keys);
+        expect([for (final r in chatRows(o.state.log, const [], me: me)) if (r is MessageRow) r.key], keys);
       });
     });
 
@@ -527,7 +527,7 @@ void main() {
         chat.put(dm, ali, 'Later');
         chat.holds['threadMessages'] = Completer<void>();
         o.container.listen(conversationProvider(dm), (_, _) {});
-        expect((o.state.loaded, o.bodies), (true, isA<List<String>>()));
+        expect(o.state.loaded, isTrue);
         expect(o.bodies, ['Hi']);
         chat.holds.remove('threadMessages')!.complete();
         o.settle();

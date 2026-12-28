@@ -1,17 +1,23 @@
 import 'dart:async';
-import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:connectrpc/connect.dart' as connect;
 import 'package:connectrpc/test.dart' as connect_test;
-import 'package:flutter/painting.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:skilient/core/fakes/fakes.dart';
 import 'package:skilient/core/realtime/realtime_client.dart';
+import 'package:skilient/core/theme/theme.dart';
+import 'package:skilient/core/ui/image_source.dart';
 import 'package:skilient/features/chat/data/chat_disk.dart';
 import 'package:skilient/features/chat/data/models.dart' show ChatMessage;
 import 'package:skilient/features/chat/data/rules.dart' show react;
+import 'package:skilient/features/chat/routes.dart';
+import 'package:skilient/features/chat/widgets/composer.dart' show PickedPhoto, pickPhotoProvider;
 import 'package:skilient/gen/skilient/content/v1/content.connect.spec.dart' show ContentService;
 import 'package:skilient/gen/skilient/content/v1/content.pb.dart' show PostCard, PostCardsResponse;
 import 'package:skilient/gen/skilient/messaging/v1/messaging.connect.spec.dart';
@@ -19,6 +25,8 @@ import 'package:skilient/gen/skilient/messaging/v1/messaging.pb.dart' as pb;
 import 'package:skilient/gen/skilient/people/v1/people.connect.spec.dart' show PeopleService;
 import 'package:skilient/gen/skilient/people/v1/people.pb.dart' show GetMyProfileResponse, ListFriendsResponse, ListFriendsResponse_Friend, PersonCard;
 import 'package:skilient/providers.dart';
+
+import '../../support/pump.dart' show phone;
 
 export '../../core/support/fake_time.dart';
 
@@ -50,6 +58,9 @@ class FakeChat {
   final posts = <PostCard>[];
   final friends = <PersonCard>[];
   bool showActive = true;
+
+  /// What the gallery gives.
+  PickedPhoto? photo;
 
   /// Every call by name, in order, with its main argument.
   final calls = <String>[];
@@ -321,6 +332,7 @@ class FakeChat {
     mediaUploaderProvider.overrideWithValue(media),
     webOpenerProvider.overrideWithValue(web),
     chatDiskProvider.overrideWithValue(disk),
+    pickPhotoProvider.overrideWithValue(() async => photo),
   ];
 
   ProviderContainer container() {
@@ -351,7 +363,7 @@ class MemoryChatDisk implements ChatDisk {
   @override
   Future<Uint8List?> readImage(String address) async => images[address];
   @override
-  ImageProvider imageAt(String address) => MemoryImage(images[address]!);
+  ImageProvider imageAt(String address) => const DrawnImage();
   @override
   Future<void> dropImages({Set<String> keep = const {}}) async => images.removeWhere((id, _) => !keep.contains(id));
   @override
@@ -359,5 +371,78 @@ class MemoryChatDisk implements ChatDisk {
     cleared++;
     states.clear();
     images.clear();
+  }
+}
+
+/// A photo that needs no network and no decoding.
+class DrawnImage extends ImageProvider<DrawnImage> {
+  const DrawnImage();
+
+  @override
+  Future<DrawnImage> obtainKey(ImageConfiguration configuration) => SynchronousFuture(this);
+
+  @override
+  ImageStreamCompleter loadImage(DrawnImage key, ImageDecoderCallback decode) {
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder)
+      ..drawColor(const Color(0xFF5B8DB8), BlendMode.src)
+      ..drawCircle(const Offset(90, 24), 12, Paint()..color = const Color(0xFFF2D06B))
+      ..drawRect(const Rect.fromLTWH(0, 54, 120, 26), Paint()..color = const Color(0xFF4F7D4F));
+    return OneFrameImageStreamCompleter(SynchronousFuture(ImageInfo(image: recorder.endRecording().toImageSync(120, 80))));
+  }
+}
+
+/// Every photo by address is [DrawnImage], for this test.
+void drawPhotos() {
+  SkImages.provider = (_) => const DrawnImage();
+  addTearDown(() => SkImages.provider = SkImages.plain);
+}
+
+/// The chat routes over a bar of tabs, with a page that names itself for every other path.
+Future<GoRouter> pumpChat(WidgetTester tester, FakeChat chat, {String at = '/chat', double textScale = 1, Brightness brightness = Brightness.light}) async {
+  tester.view
+    ..devicePixelRatio = 1
+    ..physicalSize = phone;
+  addTearDown(tester.view.reset);
+  await chat.realtime.connect();
+  Widget page(GoRouterState state) => Scaffold(appBar: AppBar(), body: Text('page ${state.uri}'));
+  final router = GoRouter(
+    initialLocation: at,
+    routes: [
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) => shell,
+        branches: [
+          StatefulShellBranch(routes: chatTabRoutes),
+          StatefulShellBranch(routes: [GoRoute(path: '/me', builder: (_, state) => page(state))]),
+        ],
+      ),
+      ...chatRoutes,
+      for (final path in ['/post/:id', '/profile/:name', '/events/:id', '/friends', '/ventures/:id']) GoRoute(path: path, builder: (_, state) => page(state)),
+    ],
+  );
+  addTearDown(router.dispose);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: chat.overrides,
+      retry: (_, _) => null,
+      child: MaterialApp.router(
+        debugShowCheckedModeBanner: false,
+        theme: skTheme(brightness),
+        routerConfig: router,
+        builder: (context, child) => MediaQuery(
+          data: MediaQueryData(size: phone, textScaler: TextScaler.linear(textScale), disableAnimations: true),
+          child: child!,
+        ),
+      ),
+    ),
+  );
+  await settle(tester);
+  return router;
+}
+
+/// Lets reads, their small delays and the frames after them finish. The clock moves by a second.
+Future<void> settle(WidgetTester tester) async {
+  for (var i = 0; i < 10; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
   }
 }

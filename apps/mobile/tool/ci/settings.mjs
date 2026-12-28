@@ -33,7 +33,8 @@ export function firebaseSettings(json, packageName) {
 }
 
 function webUrl(flavor, pullRequest) {
-  if (flavor === "dev") return "http://10.0.2.2:3000";
+  // This computer, through `adb reverse` (docs/mobile/README.md).
+  if (flavor === "dev") return "http://localhost:3000";
   if (flavor === "prod") return "https://skilient.com";
   if (!/^[1-9]\d*$/.test(pullRequest ?? "")) throw new Error("A preview build needs --pull-request <number>: it talks to that pull request's preview only.");
   return `https://pr-${pullRequest}.skilient.com`;

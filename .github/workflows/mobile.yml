@@ -165,7 +165,9 @@ jobs:
           {
             echo "### Skilient Preview, build $BUILD ($signed key, $(du -h "$APK" | cut -f1))"
             echo '```'
-            grep -E "SHA-(1|256) digest" <<<"$certificate"
+            sed -nE 's/.*(SHA-1|SHA-256) digest: /\1 /p' <<<"$certificate" | while read -r name hex; do
+              echo "$name $(sed 's/../&:/g; s/:$//' <<<"${hex^^}")"
+            done
             "$tools/aapt2" dump permissions "$APK"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"

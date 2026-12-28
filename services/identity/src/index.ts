@@ -1,9 +1,10 @@
 import { IdentityService } from "@skilient/contracts/identity/v1/identity_pb";
-import { createScheduler, createWorker, defineService, type Consumer, type Scheduler, type Worker } from "@skilient/platform";
+import { createScheduler, createWorker, defineService, type Consumer, type Logger, type Scheduler, type Secrets, type Worker } from "@skilient/platform";
 import type postgres from "postgres";
 import { createApi } from "./api";
 import { callers } from "./authorize";
 import { acsMailer, brevoMailer, mailpitMailer, memoryMailer, type ApiDeps, type Mailer } from "./deps";
+import { parsePlayIntegrityConfig, playIntegrityCheck } from "./domain/play-integrity";
 import { identityJobs, identitySchedules } from "./jobs";
 import { loadSigningKeys } from "./keys";
 import { gateFlags } from "./store/gate";
@@ -15,9 +16,38 @@ let scheduler: Scheduler | undefined;
 let gateFacts: Consumer | undefined;
 
 /**
+ * The web flow's secret. A preview holds only the public client id, which is all the app's flow needs, so there a
+ * missing secret switches the web flow off. Anywhere else it stops the start, as it always has: production's
+ * Bicep doesn't set SKILIENT_ENV, so an unnamed environment counts as production.
+ */
+async function googleClientSecret(secrets: Secrets, logger: Logger): Promise<string | undefined> {
+  try {
+    return await secrets.get("google-oauth-client-secret");
+  } catch (e) {
+    const name = process.env["SKILIENT_ENV"];
+    if (!name || name === "production") throw e;
+    logger.warn("google.code_flow_off", { action: "google.config", outcome: "skipped", error_code: "secret_missing" });
+    return undefined;
+  }
+}
+
+/** Off without the secret; a placeholder or a bad value is the same as none, with a warning. */
+async function playIntegrity(secrets: Secrets, logger: Logger): Promise<ApiDeps["playIntegrity"]> {
+  const secret = await secrets.get("identity-play-integrity").catch(() => undefined);
+  if (!secret) return undefined;
+  const config = await parsePlayIntegrityConfig(secret);
+  if (!config) {
+    logger.warn("integrity.off", { action: "integrity.config", outcome: "skipped", error_code: "secret_invalid" });
+    return undefined;
+  }
+  return playIntegrityCheck(config, { logger, apiUrl: process.env["PLAY_INTEGRITY_URL"], tokenUrl: process.env["PLAY_INTEGRITY_TOKEN_URL"] });
+}
+
+/**
  * identity (W1): accounts, sign-in, sessions, two-factor, signup gates, agreement versions, staff roles and
  * deletion. Reads, from Key Vault (or SECRET_<NAME> locally): identity-signing-key-<kid>, identity-refresh-pepper,
- * identity-totp-key, and when used brevo-api-key, google-oauth-client-secret, turnstile-secret-key.
+ * identity-totp-key, and when used brevo-api-key, google-oauth-client-secret, turnstile-secret-key,
+ * identity-play-integrity (its shape is in src/domain/play-integrity.ts).
  * Variables: IDENTITY_SIGNING_KIDS, IDENTITY_MAILER (brevo | mailpit | memory), MAILPIT_URL, IDENTITY_APP_URL,
  * GOOGLE_CLIENT_ID, IDENTITY_JOBS (off to run no background jobs, for tests).
  * Serves its public keys at GET /.well-known/jwks.json on the HTTP/1.1 port.
@@ -56,12 +86,13 @@ export default defineService({
       google: googleId
         ? {
             clientId: googleId,
-            clientSecret: await deps.secrets.get("google-oauth-client-secret"),
+            clientSecret: await googleClientSecret(deps.secrets, deps.logger),
             tokenUrl: env["GOOGLE_TOKEN_URL"] ?? "https://oauth2.googleapis.com/token",
             jwksUrl: env["GOOGLE_JWKS_URL"] ?? "https://www.googleapis.com/oauth2/v3/certs",
             issuer: "https://accounts.google.com",
           }
         : undefined,
+      playIntegrity: await playIntegrity(deps.secrets, deps.logger),
     };
     deps.http.get("/.well-known/jwks.json", async () => ({ status: 200, body: keys.jwks(), headers: { "cache-control": "public, max-age=300" } }));
     if (env["IDENTITY_JOBS"] !== "off") {

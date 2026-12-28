@@ -12,6 +12,7 @@ import 'package:skilient/features/auth/widgets/auth_frame.dart' show AlertTone, 
 import 'package:skilient/features/me/shared/parts.dart';
 import 'package:skilient/features/me/shared/share_links.dart' show CopyAndShare;
 import 'package:skilient/features/settings/security_data.dart';
+import 'package:skilient/gen/skilient/identity/v1/identity.connect.client.dart' show IdentityServiceClient;
 import 'package:skilient/gen/skilient/identity/v1/identity.pb.dart';
 import 'package:skilient/providers.dart';
 import 'package:skilient/shared/time.dart';
@@ -94,7 +95,7 @@ class _TwoFactorSectionState extends ConsumerState<TwoFactorSection> with Submit
       if (first) codes = await _makeCodes().then<List<String>?>((codes) => codes, onError: (Object _) => null);
       await settled(auth.refreshGate());
     });
-    if (!confirmed) return;
+    if (!confirmed || !mounted) return;
     ref
       ..invalidate(twoFactorProvider)
       ..invalidate(securityEventsProvider);
@@ -238,7 +239,7 @@ class _TwoFactorSectionState extends ConsumerState<TwoFactorSection> with Submit
         Text('Or enter this key in the app:', style: text.bodySm),
         Row(
           children: [
-            Expanded(child: SelectableText(enrolling.secret, style: text.mono.copyWith(fontSize: 15, color: context.sk.textPrimary))),
+            Expanded(child: Text(enrolling.secret, style: text.mono.copyWith(fontSize: 15, color: context.sk.textPrimary))),
             SkIconButton(
               icon: Ph.copy,
               label: 'Copy the key',

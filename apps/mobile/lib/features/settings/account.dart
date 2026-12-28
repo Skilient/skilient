@@ -35,7 +35,7 @@ class AccountScreen extends ConsumerWidget {
             children: [
               Text('Email', style: context.skText.label),
               const SizedBox(height: 4),
-              SelectableText(account.email, style: context.skText.body),
+              Text(account.email, style: context.skText.body),
               const SizedBox(height: 6),
               Text('This is how Skilient knows where you study.', style: context.skText.bodySm),
             ],

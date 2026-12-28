@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:skilient/core/fakes/fakes.dart';
 import 'package:skilient/features/me/cv_data.dart';
@@ -350,7 +351,7 @@ void main() {
       expect(find.bySemanticsLabel('Remove Python'), findsNothing);
       await press(tester, 'Choose');
       await press(tester, 'Python');
-      expect(me.campus.calls, ['setClaimedSkills python'.replaceFirst(' python', ''), 'setClaimedSkills'.trim(), 'setClaimedSkills python']);
+      expect(me.campus.calls, ['setClaimedSkills', 'setClaimedSkills', 'setClaimedSkills python']);
     });
   });
 

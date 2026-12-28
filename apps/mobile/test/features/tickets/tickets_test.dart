@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:skilient/core/fakes/fakes.dart';
 import 'package:skilient/core/push/push_client.dart';

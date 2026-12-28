@@ -108,7 +108,9 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
-    // PlatformChannel.kt: Google sign-in through Credential Manager, and Play Integrity. Each brings its own R8 rules.
+    // PlatformChannel.kt: Custom Tabs (the version url_launcher brings), Google sign-in through Credential Manager, and
+    // Play Integrity. Each brings the R8 rules it needs.
+    implementation("androidx.browser:browser:1.9.0")
     implementation("androidx.credentials:credentials:1.6.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.2.1")

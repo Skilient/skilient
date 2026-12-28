@@ -70,7 +70,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
 
   Future<void> _pickFilters() async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final chosen = await showSkSheet<ExploreFilters>(context, title: 'Filters', builder: (context) => _FilterForm(_filters, people: _kind == _Kind.people));
+    final chosen = await showSkSheet<ExploreFilters>(
+      context,
+      title: 'Filters',
+      builder: (context) => _FilterForm(_filters, people: _kind == _Kind.people),
+    );
     if (chosen != null) setState(() => _filters = chosen);
   }
 
@@ -143,7 +147,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   List<Widget> _start({required bool short}) {
     final recent = ref.watch(recentSearchesProvider).value ?? const [];
     return [
-      if (short) Padding(padding: const EdgeInsets.only(top: 12), child: Text('Type at least 2 letters.', style: context.skText.bodySm)),
+      if (short)
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Text('Type at least 2 letters.', style: context.skText.bodySm),
+        ),
       if (recent.isNotEmpty) ...[
         Row(
           children: [
@@ -177,7 +185,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
             ],
           ),
       ] else if (!short)
-        const SkEmpty(icon: Ph.magnifyingGlass, title: 'Search for someone', description: 'Type at least 2 letters of a name, or pick a department, batch, skill or university filter.'),
+        const SkEmpty(
+          icon: Ph.magnifyingGlass,
+          title: 'Search for someone',
+          description: 'Type at least 2 letters of a name, or pick a department, batch, skill or university filter.',
+        ),
       const Suggestions(quiet: true),
       const Heading('More to explore'),
       RowsCard(
@@ -253,7 +265,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     }
     final list = value.value;
     if (list == null) {
-      return [const SizedBox(height: 12), SkAsync(value: value, loading: (_) => const BlocksLoading([64, 64, 64, 64]), builder: (_, _) => const SizedBox.shrink())];
+      return [
+        const SizedBox(height: 12),
+        SkAsync(value: value, loading: (_) => const BlocksLoading([64, 64, 64, 64]), builder: (_, _) => const SizedBox.shrink()),
+      ];
     }
     if (list.items.isEmpty) {
       return [
@@ -370,7 +385,10 @@ class _FilterFormState extends ConsumerState<_FilterForm> {
           onChanged: (o) => setState(() => _filters = _filters.copyWith(university: o.$1)),
         ),
         const SizedBox(height: 20),
-        SkButton(label: 'Show results', onPressed: () => Navigator.pop(context, _filters.copyWith(department: _department.text.trim()))),
+        SkButton(
+          label: 'Show results',
+          onPressed: () => Navigator.pop(context, _filters.copyWith(department: _department.text.trim())),
+        ),
         const SizedBox(height: 4),
         SkButton(label: 'Clear filters', variant: SkButtonVariant.ghost, onPressed: () => Navigator.pop(context, const ExploreFilters())),
       ],

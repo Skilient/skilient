@@ -55,7 +55,10 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
     final revoked = record.entries.any((e) => e.status == 'revoked');
     final filter = _filter == 'revoked' && !revoked ? '' : _filter;
     final shown = record.entries.where((e) => filter.isEmpty || (filter == 'revoked' ? e.status == 'revoked' : e.kind == filter));
-    final kinds = [for (final kind in recordKinds.keys) if (record.entries.any((e) => e.kind == kind)) kind];
+    final kinds = [
+      for (final kind in recordKinds.keys)
+        if (record.entries.any((e) => e.kind == kind)) kind,
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -83,7 +86,10 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
                   SkChoice(label: label, selected: filter == value, onChanged: (_) => setState(() => _filter = value)),
               ],
             ),
-          for (final (year, entries) in byYear(shown)) ...[Heading(academicYearLabel(year), top: 14), RowsCard(children: [for (final e in entries) _EntryRow(e)])],
+          for (final (year, entries) in byYear(shown)) ...[
+            Heading(academicYearLabel(year), top: 14),
+            RowsCard(children: [for (final e in entries) _EntryRow(e)]),
+          ],
           if (record.superseded.isNotEmpty) ...[
             const Heading('Corrected entries'),
             RowsCard(children: [for (final e in record.superseded) _EntryRow(e)]),
@@ -98,7 +104,10 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
                 final credentials = ref.read(apiClientProvider).credentials;
                 final site = ref.read(appEnvProvider).webUrl;
                 final username = (await ref.read(meProvider.future)).username;
-                final link = await credentials.createRecordShareLink(CreateRecordShareLinkRequest(label: label, days: days), headers: action.headers);
+                final link = await credentials.createRecordShareLink(
+                  CreateRecordShareLinkRequest(label: label, days: days),
+                  headers: action.headers,
+                );
                 if (mounted) ref.invalidate(recordProvider);
                 return '${site.replace(path: '/record/$username', queryParameters: {'t': link.token})}';
               },
@@ -170,8 +179,10 @@ class _SigningState extends ConsumerState<_Signing> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      Padding(padding: const EdgeInsets.only(bottom: 14), child: Text('Signing an entry. It usually takes under a minute.', style: context.skText.bodySm));
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: Text('Signing an entry. It usually takes under a minute.', style: context.skText.bodySm),
+  );
 }
 
 class _EntryRow extends StatelessWidget {
@@ -210,7 +221,11 @@ class _EntryRow extends StatelessWidget {
                     if (e.line.isNotEmpty) Text(e.line, style: text.bodySm),
                     const SizedBox(height: 4),
                     Text([e.dateLabel, if (e.code.isNotEmpty) formatCode(e.code)].join(' · '), style: text.mono),
-                    if (_tags.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Wrap(spacing: 6, runSpacing: 4, children: _tags)),
+                    if (_tags.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Wrap(spacing: 6, runSpacing: 4, children: _tags),
+                      ),
                   ],
                 ),
               ),
@@ -248,7 +263,10 @@ class _EntryDetails extends ConsumerWidget {
     final text = context.skText;
     final credentials = ref.read(apiClientProvider).credentials;
     Future<void> display(UserAction action, {required bool pinned, required bool hidden}) async {
-      await credentials.setRecordDisplay(SetRecordDisplayRequest(entryId: e.id, pinned: pinned, hidden: hidden), headers: action.headers);
+      await credentials.setRecordDisplay(
+        SetRecordDisplayRequest(entryId: e.id, pinned: pinned, hidden: hidden),
+        headers: action.headers,
+      );
       ref.invalidate(recordProvider);
       await settled(ref.read(recordProvider.future));
     }
@@ -262,7 +280,12 @@ class _EntryDetails extends ConsumerWidget {
         if (e.supersededBy.isNotEmpty) Text('Superseded by ${formatCode(e.supersededBy)}', style: text.mono),
         if (e.status == 'revoked') ...[
           const SizedBox(height: 10),
-          Notice(e.revokedLine, title: 'Revoked', icon: Ph.warningCircle, action: e.appealable ? const WebButton('Appeal', path: '/appeals') : null),
+          Notice(
+            e.revokedLine,
+            title: 'Revoked',
+            icon: Ph.warningCircle,
+            action: e.appealable ? const WebButton('Appeal', path: '/appeals') : null,
+          ),
         ],
         if (e.sealed) ...[
           const SizedBox(height: 10),
@@ -287,10 +310,7 @@ class _EntryDetails extends ConsumerWidget {
           const WebButton('Certificate', path: '/me/record'),
           if (e.society) ...[
             const SizedBox(height: 18),
-            if (e.mistakeOpen)
-              Text("Mistake reported. The society's officers have your note.", style: text.bodySm)
-            else
-              _ReportMistake(e.id),
+            if (e.mistakeOpen) Text("Mistake reported. The society's officers have your note.", style: text.bodySm) else _ReportMistake(e.id),
           ],
         ],
       ],
@@ -324,7 +344,13 @@ class _ReportMistakeState extends ConsumerState<_ReportMistake> with Submits {
     setState(() => _short = note.length < 10 ? 'Say what is wrong in at least 10 characters.' : null);
     if (_short != null) return;
     final credentials = ref.read(apiClientProvider).credentials;
-    if (await submit(() => credentials.reportRecordMistake(ReportRecordMistakeRequest(entryId: widget.entryId, note: note), headers: _action.headers))) ref.invalidate(recordProvider);
+    if (await submit(
+      () => credentials.reportRecordMistake(
+        ReportRecordMistakeRequest(entryId: widget.entryId, note: note),
+        headers: _action.headers,
+      ),
+    ))
+      ref.invalidate(recordProvider);
   }
 
   @override
@@ -381,8 +407,10 @@ class _ClaimAnotherEmailState extends ConsumerState<ClaimAnotherEmail> with Subm
     final credentials = ref.read(apiClientProvider).credentials;
     var claimed = 0;
     final worked = await submit(
-      () async =>
-          claimed = (await credentials.confirmClaimEmail(ConfirmClaimEmailRequest(challengeId: _challenge, email: _address, code: _code.text), headers: UserAction().headers)).claimed,
+      () async => claimed = (await credentials.confirmClaimEmail(
+        ConfirmClaimEmailRequest(challengeId: _challenge, email: _address, code: _code.text),
+        headers: UserAction().headers,
+      )).claimed,
     );
     if (!worked) return;
     ref.invalidate(recordProvider);

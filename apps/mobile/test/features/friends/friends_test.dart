@@ -34,8 +34,18 @@ class FakePeople {
         ],
       ),
     )
-    ..unary(PeopleService.listBlocks, (req, ctx) async => ListBlocksResponse(blocked: [for (final n in blocked) ListBlocksResponse_Blocked(fullName: n, username: handle(n))]))
-    ..unary(PeopleService.listMutes, (req, ctx) async => ListMutesResponse(muted: [for (final n in muted) ListMutesResponse_Muted(fullName: n, username: handle(n))]))
+    ..unary(
+      PeopleService.listBlocks,
+      (req, ctx) async => ListBlocksResponse(
+        blocked: [for (final n in blocked) ListBlocksResponse_Blocked(fullName: n, username: handle(n))],
+      ),
+    )
+    ..unary(
+      PeopleService.listMutes,
+      (req, ctx) async => ListMutesResponse(
+        muted: [for (final n in muted) ListMutesResponse_Muted(fullName: n, username: handle(n))],
+      ),
+    )
     ..unary(PeopleService.peopleYouMayKnow, (req, ctx) async => PeopleYouMayKnowResponse(suggestions: suggested))
     ..unary(PeopleService.dismissSuggestion, (req, ctx) async {
       campus.write('dismissSuggestion', req.username);
@@ -81,7 +91,12 @@ class FakePeople {
 void main() {
   Future<FakePeople> open(WidgetTester tester, String tab) async {
     final people = FakePeople();
-    await pumpScreen(tester, FriendsScreen(tab: tab), overrides: people.campus.overrides, size: const Size(390, 1400));
+    await pumpScreen(
+      tester,
+      FriendsScreen(tab: tab),
+      overrides: people.campus.overrides,
+      size: const Size(390, 1400),
+    );
     await tester.pumpAndSettle();
     return people;
   }
@@ -194,10 +209,15 @@ void main() {
   pageTests('friends', 'friends', () => const FriendsScreen(), campus: () => FakePeople().campus);
   pageTests('requests', 'requests', () => const FriendsScreen(tab: 'received'), campus: () => FakePeople().campus, height: 480);
   pageTests('blocks and mutes', 'blocked', () => const FriendsScreen(tab: 'blocked'), campus: () => FakePeople().campus, height: 600);
-  pageTests('no friends', 'friends_empty', () => const FriendsScreen(), campus: () {
-    final people = FakePeople();
-    people.friends.clear();
-    people.suggested.clear();
-    return people.campus;
-  });
+  pageTests(
+    'no friends',
+    'friends_empty',
+    () => const FriendsScreen(),
+    campus: () {
+      final people = FakePeople();
+      people.friends.clear();
+      people.suggested.clear();
+      return people.campus;
+    },
+  );
 }

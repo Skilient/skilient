@@ -58,7 +58,11 @@ class MoreButton extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 8),
               child: Semantics(
                 liveRegion: true,
-                child: Text(ApiFailure.from(problem).message, textAlign: TextAlign.center, style: context.skText.bodySm.copyWith(color: context.sk.textError)),
+                child: Text(
+                  ApiFailure.from(problem).message,
+                  textAlign: TextAlign.center,
+                  style: context.skText.bodySm.copyWith(color: context.sk.textError),
+                ),
               ),
             ),
           SkButton(label: 'Show more', variant: SkButtonVariant.secondary, loading: list.loading, onPressed: onPressed),

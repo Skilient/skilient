@@ -16,7 +16,16 @@ typedef FriendRequests = ({List<ListFriendRequestsResponse_Request> received, Li
 final friendRequestsProvider = FutureProvider.autoDispose<FriendRequests>((ref) async {
   ref.watch(navBadgesProvider.select((b) => b.friends));
   final requests = (await ref.watch(apiClientProvider).people.listFriendRequests(ListFriendRequestsRequest())).requests;
-  return (received: [for (final r in requests) if (r.direction == 'received') r], sent: [for (final r in requests) if (r.direction != 'received') r]);
+  return (
+    received: [
+      for (final r in requests)
+        if (r.direction == 'received') r,
+    ],
+    sent: [
+      for (final r in requests)
+        if (r.direction != 'received') r,
+    ],
+  );
 });
 
 typedef HiddenPeople = ({List<ListBlocksResponse_Blocked> blocked, List<ListMutesResponse_Muted> muted});

@@ -119,7 +119,11 @@ class OpenRow extends ConsumerWidget {
                 ),
                 if (badge > 0) ...[
                   const SizedBox(width: 8),
-                  Badge(label: Text(badge > 99 ? '99+' : '$badge', semanticsLabel: '$badge waiting'), backgroundColor: t.signal, textColor: t.textOnPrimary),
+                  Badge(
+                    label: Text(badge > 99 ? '99+' : '$badge', semanticsLabel: '$badge waiting'),
+                    backgroundColor: t.signal,
+                    textColor: t.textOnPrimary,
+                  ),
                 ],
                 const SizedBox(width: 8),
                 Icon(web == null ? Ph.caretRight : Ph.arrowSquareOut, size: 18, color: t.textSecondary),
@@ -159,7 +163,17 @@ typedef Question = ({String title, String message, String confirmLabel, bool des
 /// A button that does one thing: asks first when [confirm] is given, does it once however often it is tried again, and
 /// says why when it fails.
 class ActButton extends ConsumerStatefulWidget {
-  const ActButton({super.key, required this.label, required this.run, this.name, this.confirm, this.variant = SkButtonVariant.secondary, this.icon, this.expand = false, this.done});
+  const ActButton({
+    super.key,
+    required this.label,
+    required this.run,
+    this.name,
+    this.confirm,
+    this.variant = SkButtonVariant.secondary,
+    this.icon,
+    this.expand = false,
+    this.done,
+  });
 
   final String label;
 
@@ -401,7 +415,11 @@ class Notice extends StatelessWidget {
       container: true,
       child: Container(
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: t.bgSubtle, borderRadius: BorderRadius.circular(SkRadii.well), border: Border.all(color: t.borderDefault)),
+        decoration: BoxDecoration(
+          color: t.bgSubtle,
+          borderRadius: BorderRadius.circular(SkRadii.well),
+          border: Border.all(color: t.borderDefault),
+        ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -460,7 +478,11 @@ class TilePair extends StatelessWidget {
       : IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [Expanded(child: first), const SizedBox(width: 10), Expanded(child: second)],
+            children: [
+              Expanded(child: first),
+              const SizedBox(width: 10),
+              Expanded(child: second),
+            ],
           ),
         );
 }

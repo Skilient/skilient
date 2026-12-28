@@ -118,12 +118,24 @@ class FakeCampus {
       ..unary(PeopleService.getShell, (req, ctx) async {
         fail('getShell');
         return GetShellResponse(
-          me: GetShellResponse_Me(userId: fakeUserId, fullName: 'Ayesha Khan', username: 'ayeshakhan', universityName: 'National University of Technology', role: 'student', status: 'active'),
+          me: GetShellResponse_Me(
+            userId: fakeUserId,
+            fullName: 'Ayesha Khan',
+            username: 'ayeshakhan',
+            universityName: 'National University of Technology',
+            role: 'student',
+            status: 'active',
+          ),
         );
       })
       ..unary(CommunityService.societyEvents, (req, ctx) async {
         fail('societyEvents');
-        return SocietyEventsResponse(json: jsonEncode([for (final e in events) if (req.type.isEmpty || e['type'] == req.type) e]));
+        return SocietyEventsResponse(
+          json: jsonEncode([
+            for (final e in events)
+              if (req.type.isEmpty || e['type'] == req.type) e,
+          ]),
+        );
       })
       ..unary(CommunityService.eventPage, (req, ctx) async {
         fail('eventPage');
@@ -199,7 +211,14 @@ class CampusApp {
 }
 
 /// A page's state in light and dark, then for TalkBack and with text at 1.3: all of it, not just its first screenful.
-void pageTests(String name, String golden, Widget Function() screen, {required FakeCampus Function() campus, double height = 844, Future<void> Function(WidgetTester tester)? then}) {
+void pageTests(
+  String name,
+  String golden,
+  Widget Function() screen, {
+  required FakeCampus Function() campus,
+  double height = 844,
+  Future<void> Function(WidgetTester tester)? then,
+}) {
   final size = Size(phone.width, height);
   Future<void> ready(WidgetTester tester) async {
     await tester.pumpAndSettle();

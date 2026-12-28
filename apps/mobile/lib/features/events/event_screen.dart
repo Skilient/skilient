@@ -28,7 +28,12 @@ class EventScreen extends ConsumerWidget {
     return ListPage(
       title: 'Event',
       actions: [
-        if (event != null && !event.officer) SkIconButton(icon: Ph.flag, label: 'Report this event', onPressed: () => showReportSheet(context, target: ReportTarget.event, id: id)),
+        if (event != null && !event.officer)
+          SkIconButton(
+            icon: Ph.flag,
+            label: 'Report this event',
+            onPressed: () => showReportSheet(context, target: ReportTarget.event, id: id),
+          ),
         const SizedBox(width: 4),
       ],
       onRefresh: () {
@@ -40,12 +45,7 @@ class EventScreen extends ConsumerWidget {
         if (value.hasError && !value.hasValue && ApiFailure.from(value.error!).reason == 'event_not_found')
           _NotFound(id)
         else
-          SkAsync(
-            value: value,
-            onRetry: () => ref.invalidate(provider),
-            loading: (_) => const BlocksLoading([180, 90, 140, 120]),
-            builder: (context, event) => _Details(event),
-          ),
+          SkAsync(value: value, onRetry: () => ref.invalidate(provider), loading: (_) => const BlocksLoading([180, 90, 140, 120]), builder: (context, event) => _Details(event)),
       ],
     );
   }
@@ -124,8 +124,7 @@ class _Details extends ConsumerWidget {
         if (e.card.link.isNotEmpty) LinkedText(e.card.link),
         if (e.description.isNotEmpty) ...[const Heading('About'), LinkedText(e.description)],
         const Heading('Tickets'),
-        for (final t in e.ticketTypes)
-          IconLine(Ph.ticket, '${t.name} · ${t.priceLabel} · ${t.left > 0 ? '${t.left} left' : 'full, waitlist open'}'),
+        for (final t in e.ticketTypes) IconLine(Ph.ticket, '${t.name} · ${t.priceLabel} · ${t.left > 0 ? '${t.left} left' : 'full, waitlist open'}'),
         if (e.card.friendsGoing > 0) IconLine(Ph.usersThree, '${plural(e.card.friendsGoing, 'friend')} going'),
         const SizedBox(height: 8),
         Text(e.rules, style: secondary),
@@ -143,7 +142,11 @@ class _Details extends ConsumerWidget {
         if (e.officer || e.staff) ...[
           const SizedBox(height: 16),
           if (e.officer) WebButton('Manage', path: '/events/${e.id}/manage'),
-          if (e.staff) Padding(padding: const EdgeInsets.only(top: 8), child: WebButton('Check people in', path: '/events/${e.id}/check-in')),
+          if (e.staff)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: WebButton('Check people in', path: '/events/${e.id}/check-in'),
+            ),
         ],
         if (e.feedbackOpen) ...[const SizedBox(height: 24), FeedbackForm(e.id)],
       ],
@@ -169,7 +172,10 @@ class _HostLine extends ConsumerWidget {
           child: Text.rich(
             TextSpan(
               children: [
-                TextSpan(text: host.name, style: text.body.copyWith(fontWeight: FontWeight.w600)),
+                TextSpan(
+                  text: host.name,
+                  style: text.body.copyWith(fontWeight: FontWeight.w600),
+                ),
                 if (cohosts.isNotEmpty) TextSpan(text: ' with ${cohosts.join(', ')}', style: text.bodySm),
               ],
             ),
@@ -229,7 +235,10 @@ class _Bar extends ConsumerWidget {
     final e = event;
     final registered = e.registered;
     return DecoratedBox(
-      decoration: BoxDecoration(color: context.sk.bgElevated, border: Border(top: BorderSide(color: context.sk.borderDefault))),
+      decoration: BoxDecoration(
+        color: context.sk.bgElevated,
+        border: Border(top: BorderSide(color: context.sk.borderDefault)),
+      ),
       child: SafeArea(
         top: false,
         child: Padding(
@@ -246,7 +255,11 @@ class _Bar extends ConsumerWidget {
               if (registered != null)
                 SkButton(label: 'Your ticket', icon: Ph.qrCode, expand: true, onPressed: () => context.push('/events/${e.id}/ticket'))
               else if (e.blockReason.isNotEmpty)
-                Text(e.blockReason, textAlign: TextAlign.center, style: context.skText.body.copyWith(color: context.sk.textSecondary))
+                Text(
+                  e.blockReason,
+                  textAlign: TextAlign.center,
+                  style: context.skText.body.copyWith(color: context.sk.textSecondary),
+                )
               else
                 SkButton(label: 'Register', expand: true, onPressed: () => _register(context, ref)),
             ],

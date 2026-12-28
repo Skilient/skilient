@@ -176,7 +176,12 @@ class FakeMe {
   List<Json> entries = [
     entry(92, kind: 'office_bearer', title: 'General Secretary', more: {'line': 'Sep 2025 – Jun 2026', 'pinned': true}),
     entry(93),
-    entry(94, title: 'Rust workshop', status: 'revoked', more: {'revoked_at': '2026-12-01T00:00:00Z', 'revoked_reason': 'Issued twice', 'revoked_category': 'issued_in_error', 'appealable': true}),
+    entry(
+      94,
+      title: 'Rust workshop',
+      status: 'revoked',
+      more: {'revoked_at': '2026-12-01T00:00:00Z', 'revoked_reason': 'Issued twice', 'revoked_category': 'issued_in_error', 'appealable': true},
+    ),
   ];
   int waiting = 0;
   bool github = true;
@@ -192,8 +197,18 @@ class FakeMe {
       campus.fail('myScore');
       return MyScoreResponse(scoreJson: jsonEncode(score));
     })
-    ..unary(WorkService.ventureTitles, (req, ctx) async => VentureTitlesResponse(ventures: [VentureTitlesResponse_Entry(ventureId: id(90), title: 'Campus Timetable Planner')]))
-    ..unary(PeopleService.profileCards, (req, ctx) async => ProfileCardsResponse(users: [ProfileCardsResponse_Entry(userId: id(91), fullName: 'Bilal Ahmed', username: 'bilal')]))
+    ..unary(
+      WorkService.ventureTitles,
+      (req, ctx) async => VentureTitlesResponse(
+        ventures: [VentureTitlesResponse_Entry(ventureId: id(90), title: 'Campus Timetable Planner')],
+      ),
+    )
+    ..unary(
+      PeopleService.profileCards,
+      (req, ctx) async => ProfileCardsResponse(
+        users: [ProfileCardsResponse_Entry(userId: id(91), fullName: 'Bilal Ahmed', username: 'bilal')],
+      ),
+    )
     ..unary(
       WorkService.skillCatalogue,
       (req, ctx) async => SkillCatalogueResponse(
@@ -236,12 +251,16 @@ class FakeMe {
     )
     ..unary(CredentialsService.setRecordDisplay, (req, ctx) async {
       campus.write('setRecordDisplay', '${req.entryId} pinned ${req.pinned}, hidden ${req.hidden}');
-      entries = [for (final e in entries) e['id'] == req.entryId ? {...e, 'pinned': req.pinned, 'hidden': req.hidden} : e];
+      entries = [
+        for (final e in entries) e['id'] == req.entryId ? {...e, 'pinned': req.pinned, 'hidden': req.hidden} : e,
+      ];
       return SetRecordDisplayResponse();
     })
     ..unary(CredentialsService.reportRecordMistake, (req, ctx) async {
       campus.write('reportRecordMistake', req.note);
-      entries = [for (final e in entries) e['id'] == req.entryId ? {...e, 'mistake_open': true} : e];
+      entries = [
+        for (final e in entries) e['id'] == req.entryId ? {...e, 'mistake_open': true} : e,
+      ];
       return ReportRecordMistakeResponse();
     })
     ..unary(CredentialsService.claimRecordEntries, (req, ctx) async {
@@ -539,16 +558,29 @@ void main() {
 
   pageTests('Me', 'me', () => const MeScreen(), campus: () => FakeMe().campus, height: 1500);
   pageTests('skills', 'skills', () => const SkillsScreen(), campus: () => FakeMe().campus, height: 1100);
-  pageTests('no skills yet', 'skills_empty', () => const SkillsScreen(), campus: () => (FakeMe()
-        ..skills = []
-        ..claimed = []
-        ..github = false)
-      .campus);
+  pageTests(
+    'no skills yet',
+    'skills_empty',
+    () => const SkillsScreen(),
+    campus: () =>
+        (FakeMe()
+              ..skills = []
+              ..claimed = []
+              ..github = false)
+            .campus,
+  );
   pageTests('a skill', 'skill', () => const SkillsScreen(), campus: () => FakeMe().campus, height: 1300, then: (tester) => tester.tap(find.text('React').first));
   pageTests('the score', 'score', () => const ScoreScreen(), campus: () => FakeMe().campus, height: 2900);
   pageTests('no score yet', 'score_empty', () => const ScoreScreen(), campus: () => (FakeMe()..score = {'scored': false}).campus);
   pageTests('the Record', 'record', () => const RecordScreen(), campus: () => FakeMe().campus, height: 1800);
   pageTests('an empty Record', 'record_empty', () => const RecordScreen(), campus: () => (FakeMe()..entries = []).campus);
-  pageTests('a Record entry', 'record_entry', () => const RecordScreen(), campus: () => FakeMe().campus, height: 1000, then: (tester) => tester.tap(find.text('Attended: Spring Hackathon')));
+  pageTests(
+    'a Record entry',
+    'record_entry',
+    () => const RecordScreen(),
+    campus: () => FakeMe().campus,
+    height: 1000,
+    then: (tester) => tester.tap(find.text('Attended: Spring Hackathon')),
+  );
   pageTests('the CV', 'cv', () => const CvScreen(), campus: () => FakeMe().campus, height: 2200);
 }

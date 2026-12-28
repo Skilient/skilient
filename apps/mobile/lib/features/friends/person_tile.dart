@@ -28,7 +28,9 @@ class PersonTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final text = context.skText;
     return DecoratedBox(
-      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: context.sk.borderDefault))),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: context.sk.borderDefault)),
+      ),
       child: Row(
         children: [
           Expanded(
@@ -52,7 +54,14 @@ class PersonTile extends ConsumerWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [Text(name, style: text.h4.copyWith(fontSize: 16)), if (tier case final tier?) TierTag(tier)]),
+                              Wrap(
+                                spacing: 8,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(name, style: text.h4.copyWith(fontSize: 16)),
+                                  if (tier case final tier?) TierTag(tier),
+                                ],
+                              ),
                               Text(meta.isEmpty ? '@$username' : '@$username · $meta', maxLines: 2, overflow: TextOverflow.ellipsis, style: text.bodySm.copyWith(height: 1.35)),
                               ?below,
                             ],

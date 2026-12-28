@@ -36,7 +36,9 @@ void main() {
       // Opening the first again makes it the latest.
       await saved.keep(id(1), ticket(), at);
       await saved.keep(id(11), ticket(), at);
-      expect(await kept(), [for (final n in [11, 1, 10, 9, 8, 7, 6, 5, 4, 3]) id(n)]);
+      expect(await kept(), [
+        for (final n in [11, 1, 10, 9, 8, 7, 6, 5, 4, 3]) id(n),
+      ]);
     });
 
     test('everything goes at sign-out, and a copy still being saved goes with it', () async {
@@ -191,11 +193,20 @@ void main() {
     () => TicketScreen(id(1)),
     campus: () => FakeCampus()..ticketDoc = ticket(more: {'status': 'pending', 'payload': null}),
   );
-  pageTests('the tickets', 'tickets', () => const TicketsScreen(), campus: () => FakeCampus()
-    ..tickets = {
-      'upcoming': [eventCard(more: {'registration_status': 'waitlisted', 'waitlist_position': 4})],
-      'past': [eventCard(n: 2, title: 'Chai and code', type: 'social', more: {'status': 'ended', 'registration_status': 'confirmed'})],
-    });
+  pageTests(
+    'the tickets',
+    'tickets',
+    () => const TicketsScreen(),
+    campus: () => FakeCampus()
+      ..tickets = {
+        'upcoming': [
+          eventCard(more: {'registration_status': 'waitlisted', 'waitlist_position': 4}),
+        ],
+        'past': [
+          eventCard(n: 2, title: 'Chai and code', type: 'social', more: {'status': 'ended', 'registration_status': 'confirmed'}),
+        ],
+      },
+  );
   pageTests('no tickets', 'tickets_empty', () => const TicketsScreen(), campus: () => FakeCampus()..tickets = {'upcoming': <Object>[], 'past': <Object>[]});
   pageTests(
     'the saved copy with no connection',

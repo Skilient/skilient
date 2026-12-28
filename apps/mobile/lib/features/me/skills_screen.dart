@@ -75,7 +75,11 @@ class _Skills extends StatelessWidget {
               : 'Connect GitHub and Skilient reads your own commits to find your skills and their levels. Nobody sees your code.',
         ),
       for (final MapEntry(key: category, value: label) in skillCategories.entries)
-        if ([for (final s in mine.skills) if (s.category == category) s] case final skills when skills.isNotEmpty) ...[
+        if ([
+              for (final s in mine.skills)
+                if (s.category == category) s,
+            ]
+            case final skills when skills.isNotEmpty) ...[
           Heading(label, top: 12),
           RowsCard(children: [for (final skill in skills) _SkillRow(skill)]),
           const SizedBox(height: 8),
@@ -111,7 +115,10 @@ class _SkillRow extends StatelessWidget {
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [Text(skill.name, style: context.skText.h4.copyWith(fontSize: 16)), Text(info.own, style: context.skText.bodySm.copyWith(height: 1.3))],
+                    children: [
+                      Text(skill.name, style: context.skText.h4.copyWith(fontSize: 16)),
+                      Text(info.own, style: context.skText.bodySm.copyWith(height: 1.3)),
+                    ],
                   ),
                 ),
                 if (skill.level.peerVerified) ...[Icon(Ph.checkCircleFill, size: 18, color: context.sk.verified), const SizedBox(width: 8)],
@@ -165,10 +172,7 @@ class SkillDetails extends ConsumerWidget {
         Text('${skill.categoryName} · L${skill.at} ${skillLevels[skill.at.clamp(1, 4)]!.name}${used == null ? '' : ' · last used ${dayLabel(used)}'}', style: text.bodySm),
         const SizedBox(height: 14),
         for (final MapEntry(key: level, value: info) in skillLevels.entries) _LevelStep(level: level, info: info, at: skill.at),
-        if (l.peerVerified) ...[
-          const SizedBox(height: 8),
-          Notice('Peer-verified: at least two teammates endorsed you for ${skill.name}.', icon: Ph.checkCircle),
-        ],
+        if (l.peerVerified) ...[const SizedBox(height: 8), Notice('Peer-verified: at least two teammates endorsed you for ${skill.name}.', icon: Ph.checkCircle)],
         const SizedBox(height: 12),
         TilePair(
           StatTile(label: 'Active days', value: grouped(l.activeDays)),
@@ -267,7 +271,11 @@ class _Evidence extends ConsumerWidget {
           _EvidenceRow(
             title: i.repoFullName.isEmpty ? 'A commit' : i.repoFullName,
             when: i.occurredAt,
-            detail: [foundBy(i), if (i.paths.isNotEmpty) i.paths.take(3).join(', '), if (i.status == 'excluded' && i.exclusion.isNotEmpty) exclusions[i.exclusion] ?? i.exclusion].join(' · '),
+            detail: [
+              foundBy(i),
+              if (i.paths.isNotEmpty) i.paths.take(3).join(', '),
+              if (i.status == 'excluded' && i.exclusion.isNotEmpty) exclusions[i.exclusion] ?? i.exclusion,
+            ].join(' · '),
             tags: [
               if (i.signed) const SkTag('Signed'),
               if (i.aiAgent.isNotEmpty) SkTag('AI-assisted (${agentName(i.aiAgent)})'),
@@ -300,7 +308,9 @@ class _EvidenceRow extends StatelessWidget {
     final text = context.skText;
     final at = parseTime(when);
     return Container(
-      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: context.sk.borderDefault))),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: context.sk.borderDefault)),
+      ),
       constraints: const BoxConstraints(minHeight: 56),
       child: Row(
         children: [
@@ -313,7 +323,11 @@ class _EvidenceRow extends StatelessWidget {
                   Text(title, style: text.label.copyWith(fontSize: 14)),
                   if (at != null) Text(dayLabel(at), style: text.mono),
                   if (detail.isNotEmpty) Text(detail, style: text.bodySm),
-                  if (tags.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Wrap(spacing: 6, runSpacing: 4, children: tags)),
+                  if (tags.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Wrap(spacing: 6, runSpacing: 4, children: tags),
+                    ),
                 ],
               ),
             ),
@@ -358,7 +372,10 @@ class _ClaimedState extends ConsumerState<_Claimed> with Submits {
     if (skills == null) return const SizedBox.shrink();
     final proved = {for (final s in ref.watch(mySkillsProvider).value?.skills ?? const <MySkill>[]) s.id};
     final chosen = {for (final s in skills) s.id};
-    final others = [for (final s in ref.watch(skillCatalogueProvider).value ?? const <SkillCatalogueResponse_Skill>[]) if (!proved.contains(s.id) && !chosen.contains(s.id)) s];
+    final others = [
+      for (final s in ref.watch(skillCatalogueProvider).value ?? const <SkillCatalogueResponse_Skill>[])
+        if (!proved.contains(s.id) && !chosen.contains(s.id)) s,
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -374,8 +391,23 @@ class _ClaimedState extends ConsumerState<_Claimed> with Submits {
                 button: true,
                 label: 'Remove ${s.name}',
                 excludeSemantics: true,
-                onTap: busy ? null : () => _save([for (final o in skills) if (o.id != s.id) o]),
-                child: SkChoice(label: s.name, icon: Ph.x, selected: false, onChanged: busy ? null : (_) => _save([for (final o in skills) if (o.id != s.id) o])),
+                onTap: busy
+                    ? null
+                    : () => _save([
+                        for (final o in skills)
+                          if (o.id != s.id) o,
+                      ]),
+                child: SkChoice(
+                  label: s.name,
+                  icon: Ph.x,
+                  selected: false,
+                  onChanged: busy
+                      ? null
+                      : (_) => _save([
+                          for (final o in skills)
+                            if (o.id != s.id) o,
+                        ]),
+                ),
               ),
           ],
         ),

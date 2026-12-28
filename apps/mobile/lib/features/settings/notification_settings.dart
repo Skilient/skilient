@@ -14,13 +14,19 @@ final phonePushProvider = FutureProvider.autoDispose<PushPermission>((ref) => re
 final emailSettingsProvider = FutureProvider.autoDispose<List<MySettingsResponse_Category>>((ref) async {
   final config = ref.watch(appConfigProvider);
   final categories = (await ref.watch(apiClientProvider).notify.mySettings(MySettingsRequest())).categories;
-  return [for (final c in categories) if (_shown(c.category, config)) c];
+  return [
+    for (final c in categories)
+      if (_shown(c.category, config)) c,
+  ];
 });
 
 final pushSettingsProvider = FutureProvider.autoDispose<List<MyPushSettingsResponse_Category>>((ref) async {
   final config = ref.watch(appConfigProvider);
   final categories = (await ref.watch(apiClientProvider).notify.myPushSettings(MyPushSettingsRequest())).categories;
-  return [for (final c in categories) if (_shown(c.category, config)) c];
+  return [
+    for (final c in categories)
+      if (_shown(c.category, config)) c,
+  ];
 });
 
 /// A category that belongs to a portal waits for it to open (web's `isNotificationCategoryVisible`).
@@ -75,10 +81,7 @@ class _NotificationSettingsScreenState extends ConsumerState<NotificationSetting
         builder: (context, categories) => RowsCard(children: [for (final c in categories) _Push(c, key: ValueKey(c.category))]),
       ),
       const Heading('Email'),
-      Text(
-        "Everything always shows under the bell. Pick what also goes to your inbox: straight away, a daily email when you're away, or off.",
-        style: context.skText.bodySm,
-      ),
+      Text("Everything always shows under the bell. Pick what also goes to your inbox: straight away, a daily email when you're away, or off.", style: context.skText.bodySm),
       const SizedBox(height: 10),
       SkAsync(
         value: ref.watch(emailSettingsProvider),
@@ -138,7 +141,13 @@ class _Push extends ConsumerWidget {
     title: category.label,
     value: category.push,
     save: (on, action) async {
-      await ref.read(apiClientProvider).notify.setPushPref(SetPushPrefRequest(category: category.category, on: on), headers: action.headers);
+      await ref
+          .read(apiClientProvider)
+          .notify
+          .setPushPref(
+            SetPushPrefRequest(category: category.category, on: on),
+            headers: action.headers,
+          );
       ref.invalidate(pushSettingsProvider);
     },
   );
@@ -166,7 +175,13 @@ class _Email extends ConsumerWidget {
             _EmailChoice(
               category: c,
               save: (channel, action) async {
-                await ref.read(apiClientProvider).notify.setPref(SetPrefRequest(category: c.category, channel: channel), headers: action.headers);
+                await ref
+                    .read(apiClientProvider)
+                    .notify
+                    .setPref(
+                      SetPrefRequest(category: c.category, channel: channel),
+                      headers: action.headers,
+                    );
                 ref.invalidate(emailSettingsProvider);
               },
             ),

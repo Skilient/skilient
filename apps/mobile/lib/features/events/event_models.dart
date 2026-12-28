@@ -106,7 +106,10 @@ class EventCard {
     final StatusTag? tag = switch (blockReason) {
       'This event was cancelled.' => (label: 'Cancelled', tone: Tone.error),
       'This event has ended.' => (label: 'Ended', tone: Tone.neutral),
-      _ when blockReason == 'Registration has closed.' || (registrationClosesAt != null && !registrationClosesAt!.isAfter(now)) => (label: 'Registration closed', tone: Tone.neutral),
+      _ when blockReason == 'Registration has closed.' || (registrationClosesAt != null && !registrationClosesAt!.isAfter(now)) => (
+        label: 'Registration closed',
+        tone: Tone.neutral,
+      ),
       final r when r.startsWith('Registration opens') => (label: sentence(r), tone: Tone.info),
       final r when r.startsWith('For ') || r.startsWith('Only ') => (label: sentence(r), tone: Tone.warning),
       _ => null,
@@ -168,7 +171,10 @@ class EventPage {
       officer = r.flag('officer'),
       staff = r.flag('staff'),
       blockReason = r.text('block_reason'),
-      cohosts = [for (final c in [...r.objects('cohosts'), ...r.objects('cohost_users')]) if (c.text('name').isNotEmpty) c.text('name')],
+      cohosts = [
+        for (final c in [...r.objects('cohosts'), ...r.objects('cohost_users')])
+          if (c.text('name').isNotEmpty) c.text('name'),
+      ],
       askedToCohost = r.flag('my_cohost_invite') || r.objects('cohost_invites').isNotEmpty,
       sessions = [for (final s in r.objects('sessions')) EventSession(s)],
       ticketTypes = [for (final t in r.objects('ticket_types')) TicketType(t)],

@@ -79,14 +79,21 @@ class DeleteAccountScreen extends ConsumerWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ExcludeSemantics(child: SizedBox(width: 18, child: Text('•', style: context.skText.body))),
+              ExcludeSemantics(
+                child: SizedBox(width: 18, child: Text('•', style: context.skText.body)),
+              ),
               Expanded(child: Text(line, style: context.skText.body)),
             ],
           ),
         ),
       Text('There is no data export at launch.', style: context.skText.bodySm),
       const SizedBox(height: 20),
-      SkAsync(value: ref.watch(meProvider), onRetry: () => ref.invalidate(meProvider), loading: (_) => const BlocksLoading([170]), builder: (context, me) => _DeleteForm(me.username)),
+      SkAsync(
+        value: ref.watch(meProvider),
+        onRetry: () => ref.invalidate(meProvider),
+        loading: (_) => const BlocksLoading([170]),
+        builder: (context, me) => _DeleteForm(me.username),
+      ),
     ],
   );
 }
@@ -128,12 +135,7 @@ class _DeleteFormState extends ConsumerState<_DeleteForm> with Submits {
       children: [
         Semantics(header: true, child: Text('Delete my account', style: context.skText.h4)),
         const SizedBox(height: 12),
-        SkField(
-          label: 'Type your username, ${widget.username}, to confirm',
-          controller: _typed,
-          keyboardType: TextInputType.visiblePassword,
-          onChanged: (_) => setState(() {}),
-        ),
+        SkField(label: 'Type your username, ${widget.username}, to confirm', controller: _typed, keyboardType: TextInputType.visiblePassword, onChanged: (_) => setState(() {})),
         const SizedBox(height: 14),
         if (problem != null) ...[AuthAlert.failure(ApiFailure.from(problem!)), const SizedBox(height: 12)],
         SkButton(label: 'Start the 14-day countdown', variant: SkButtonVariant.danger, loading: busy, onPressed: _matches ? _delete : null),

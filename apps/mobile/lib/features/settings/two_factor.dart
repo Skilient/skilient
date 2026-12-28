@@ -82,7 +82,10 @@ class _TwoFactorSectionState extends ConsumerState<TwoFactorSection> with Submit
     List<String>? codes;
     final confirmed = await submit(() async {
       try {
-        final reply = await identity.verifyTotp(VerifyTotpRequest(factorId: _enrolling!.factorId, code: _code.text), headers: UserAction().headers);
+        final reply = await identity.verifyTotp(
+          VerifyTotpRequest(factorId: _enrolling!.factorId, code: _code.text),
+          headers: UserAction().headers,
+        );
         await keepSession(store, reply.session);
       } catch (error) {
         refuseAs(
@@ -109,7 +112,8 @@ class _TwoFactorSectionState extends ConsumerState<TwoFactorSection> with Submit
     if (first && codes == null) showSkToast(context, "Two-factor is on, but backup codes couldn't be made. Make them below.");
   }
 
-  static Future<List<String>> _makeCodes(IdentityServiceClient identity) async => (await identity.createBackupCodes(CreateBackupCodesRequest(), headers: UserAction().headers)).codes;
+  static Future<List<String>> _makeCodes(IdentityServiceClient identity) async =>
+      (await identity.createBackupCodes(CreateBackupCodesRequest(), headers: UserAction().headers)).codes;
 
   Future<void> _newCodes(UserAction _) async {
     try {
@@ -167,7 +171,10 @@ class _TwoFactorSectionState extends ConsumerState<TwoFactorSection> with Submit
         if (state.apps.isEmpty)
           SkButton(label: 'Set up two-factor', loading: busy, onPressed: _start)
         else ...[
-          const Align(alignment: Alignment.centerLeft, child: ToneTag('On', tone: Tone.success, icon: Ph.checkCircle)),
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: ToneTag('On', tone: Tone.success, icon: Ph.checkCircle),
+          ),
           for (final (i, app) in state.apps.indexed)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 10),
@@ -244,7 +251,9 @@ class _TwoFactorSectionState extends ConsumerState<TwoFactorSection> with Submit
         Text('Or enter this key in the app:', style: text.bodySm),
         Row(
           children: [
-            Expanded(child: Text(enrolling.secret, style: text.mono.copyWith(fontSize: 15, color: context.sk.textPrimary))),
+            Expanded(
+              child: Text(enrolling.secret, style: text.mono.copyWith(fontSize: 15, color: context.sk.textPrimary)),
+            ),
             SkIconButton(
               icon: Ph.copy,
               label: 'Copy the key',
@@ -272,11 +281,20 @@ class _TwoFactorSectionState extends ConsumerState<TwoFactorSection> with Submit
         const SizedBox(height: 18),
         Text('2. Enter the 6-digit code the app shows', style: text.label.copyWith(fontSize: 15)),
         const SizedBox(height: 10),
-        CodeField(label: 'Code from the app', controller: _code, onComplete: () => _confirm(first: first), error: problem == null ? null : ApiFailure.from(problem!).message),
+        CodeField(
+          label: 'Code from the app',
+          controller: _code,
+          onComplete: () => _confirm(first: first),
+          error: problem == null ? null : ApiFailure.from(problem!).message,
+        ),
         const SizedBox(height: 14),
         ListenableBuilder(
           listenable: _code,
-          builder: (context, _) => SkButton(label: 'Confirm', loading: busy, onPressed: _code.text.length == 6 ? () => _confirm(first: first) : null),
+          builder: (context, _) => SkButton(
+            label: 'Confirm',
+            loading: busy,
+            onPressed: _code.text.length == 6 ? () => _confirm(first: first) : null,
+          ),
         ),
         const SizedBox(height: 4),
         SkButton(

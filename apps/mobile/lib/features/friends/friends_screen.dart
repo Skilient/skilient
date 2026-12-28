@@ -244,7 +244,13 @@ class _Received extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     Future<void> answer(ListFriendRequestsResponse_Request request, UserAction action, {required bool accept}) async {
-      await ref.read(apiClientProvider).people.respondFriendRequest(RespondFriendRequestRequest(requestId: request.id, accept: accept), headers: action.headers);
+      await ref
+          .read(apiClientProvider)
+          .people
+          .respondFriendRequest(
+            RespondFriendRequestRequest(requestId: request.id, accept: accept),
+            headers: action.headers,
+          );
       friendsChanged(ref);
     }
 
@@ -320,7 +326,11 @@ class HiddenPeopleList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => _Tab(
     provider: hiddenPeopleProvider,
-    empty: const SkEmpty(icon: Ph.prohibit, title: "You haven't blocked anyone", description: "Block someone from their profile. They aren't told, and you stop seeing each other."),
+    empty: const SkEmpty(
+      icon: Ph.prohibit,
+      title: "You haven't blocked anyone",
+      description: "Block someone from their profile. They aren't told, and you stop seeing each other.",
+    ),
     rows: (hidden) => hidden.blocked.isEmpty && hidden.muted.isEmpty ? const [] : [HiddenPeopleRows(hidden)],
   );
 }
@@ -405,7 +415,10 @@ class _HiddenRow extends StatelessWidget {
           child: MergeSemantics(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [Text(name, style: context.skText.h4.copyWith(fontSize: 16)), Text('@$username', style: context.skText.bodySm)],
+              children: [
+                Text(name, style: context.skText.h4.copyWith(fontSize: 16)),
+                Text('@$username', style: context.skText.bodySm),
+              ],
             ),
           ),
         ),

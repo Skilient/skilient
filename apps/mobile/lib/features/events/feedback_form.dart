@@ -36,7 +36,10 @@ class _FeedbackFormState extends ConsumerState<FeedbackForm> with Submits {
     final community = ref.read(apiClientProvider).community;
     final sent = await submit(() async {
       try {
-        await community.submitEventFeedback(SubmitEventFeedbackRequest(eventId: widget.eventId, rating: _rating, comment: _comment.text.trim()), headers: _action.headers);
+        await community.submitEventFeedback(
+          SubmitEventFeedbackRequest(eventId: widget.eventId, rating: _rating, comment: _comment.text.trim()),
+          headers: _action.headers,
+        );
       } catch (error) {
         if (ApiFailure.from(error).reason != 'feedback_given') rethrow;
       }

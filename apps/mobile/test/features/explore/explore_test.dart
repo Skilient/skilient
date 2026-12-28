@@ -31,7 +31,9 @@ class FakeExplore {
     ..unary(PeopleService.peopleYouMayKnow, (req, ctx) async => PeopleYouMayKnowResponse())
     ..unary(
       PeopleService.listUniversities,
-      (req, ctx) async => ListUniversitiesResponse(universities: [University(id: id(80), name: 'National University of Technology', slug: 'nutech', live: true)]),
+      (req, ctx) async => ListUniversitiesResponse(
+        universities: [University(id: id(80), name: 'National University of Technology', slug: 'nutech', live: true)],
+      ),
     )
     ..unary(
       WorkService.skillCatalogue,
@@ -73,33 +75,36 @@ class FakeExplore {
         ],
       );
     })
-    ..unary(RankingService.tiersFor, (req, ctx) async => TiersForResponse(tiers: [for (final (i, u) in req.userIds.indexed) UserTier(userId: u, tier: i == 0 ? 'flare' : '')]))
+    ..unary(
+      RankingService.tiersFor,
+      (req, ctx) async => TiersForResponse(
+        tiers: [for (final (i, u) in req.userIds.indexed) UserTier(userId: u, tier: i == 0 ? 'flare' : '')],
+      ),
+    )
     ..unary(
       PeopleService.profileCards,
       (req, ctx) async => ProfileCardsResponse(
         users: [
           for (final u in req.userIds)
-            ProfileCardsResponse_Entry(userId: u, fullName: 'Student ${int.parse(u.substring(24)) - 200}', username: 's${int.parse(u.substring(24)) - 200}', universityName: 'National University of Technology'),
+            ProfileCardsResponse_Entry(
+              userId: u,
+              fullName: 'Student ${int.parse(u.substring(24)) - 200}',
+              username: 's${int.parse(u.substring(24)) - 200}',
+              universityName: 'National University of Technology',
+            ),
         ],
       ),
     )
     ..unary(PeopleService.departmentOptions, (req, ctx) async => DepartmentOptionsResponse())
     ..unary(
       RankingService.leaderboardFilters,
-      (req, ctx) async => LeaderboardFiltersResponse(departmentHashes: ['${sha256.convert(utf8.encode('Computer Science'))}', 'a department nobody can name'], batches: [2026, 2027]),
+      (req, ctx) async =>
+          LeaderboardFiltersResponse(departmentHashes: ['${sha256.convert(utf8.encode('Computer Science'))}', 'a department nobody can name'], batches: [2026, 2027]),
     )
     ..unary(
       RankingService.leaderboardMe,
-      (req, ctx) async => LeaderboardMeResponse(
-        optedOut: optedOut,
-        ranked: !optedOut,
-        scored: true,
-        total: 1284,
-        tier: 'flare',
-        rank: Int64(7),
-        weeklyChange: Int64(3),
-        size: Int64(ranked),
-      ),
+      (req, ctx) async =>
+          LeaderboardMeResponse(optedOut: optedOut, ranked: !optedOut, scored: true, total: 1284, tier: 'flare', rank: Int64(7), weeklyChange: Int64(3), size: Int64(ranked)),
     )
     ..unary(RankingService.leaderboard, (req, ctx) async {
       searches.add('board ${req.scope} ${req.department} ${req.after}');
@@ -237,13 +242,25 @@ void main() {
     expect(find.text('Student 1'), findsNothing);
   });
 
-  pageTests('explore before a search', 'explore', () => const ExploreScreen(), campus: () => FakeExplore().campus
-    ..store.values[PersonalData.searches] = jsonEncode({
-      'owner': fakeUserId,
-      'value': ['react lahore', 'bilal'],
-    }));
+  pageTests(
+    'explore before a search',
+    'explore',
+    () => const ExploreScreen(),
+    campus: () => FakeExplore().campus
+      ..store.values[PersonalData.searches] = jsonEncode({
+        'owner': fakeUserId,
+        'value': ['react lahore', 'bilal'],
+      }),
+  );
   pageTests('people found', 'explore_people', () => const ExploreScreen(initialQuery: 'ayesha'), campus: () => FakeExplore().campus);
-  pageTests('projects found', 'explore_projects', () => const ExploreScreen(initialQuery: 'timetable'), campus: () => FakeExplore().campus, height: 480, then: (tester) => tester.tap(find.text('Projects')));
+  pageTests(
+    'projects found',
+    'explore_projects',
+    () => const ExploreScreen(initialQuery: 'timetable'),
+    campus: () => FakeExplore().campus,
+    height: 480,
+    then: (tester) => tester.tap(find.text('Projects')),
+  );
   pageTests('nobody found', 'explore_none', () => const ExploreScreen(initialQuery: 'nobody'), campus: () => FakeExplore().campus);
   pageTests('the leaderboard', 'leaderboard', () => const LeaderboardScreen(), campus: () => FakeExplore().campus, height: 1100);
   pageTests('the leaderboard after leaving it', 'leaderboard_left', () => const LeaderboardScreen(), campus: () => FakeExplore(optedOut: true).campus);

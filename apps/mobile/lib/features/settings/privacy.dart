@@ -57,8 +57,7 @@ class PrivacyScreen extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: SavedSwitch(
                   title: 'Show me on leaderboards',
-                  subtitle:
-                      'Boards show your rank, tier and weekly change, never your points. If you turn this off you leave every board; your tier still shows on your profile, and your score keeps counting.',
+                  subtitle: 'Boards show your rank, tier and weekly change, never your points. If you turn this off you leave every board; your tier still shows on your profile, and your score keeps counting.',
                   value: !me.leaderboardOptOut,
                   save: (on, action) async {
                     await people.setLeaderboardOptOut(SetLeaderboardOptOutRequest(out: !on), headers: action.headers);

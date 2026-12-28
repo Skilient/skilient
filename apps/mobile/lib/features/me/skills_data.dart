@@ -14,11 +14,7 @@ typedef LevelInfo = ({String name, String own, String rule});
 
 const skillLevels = <int, LevelInfo>{
   1: (name: 'Present', own: 'Found in your repos', rule: 'Detected in a repository you own or have committed to.'),
-  2: (
-    name: 'Authored',
-    own: "You've written this",
-    rule: 'Your commits on 3+ separate days. Needs 150+ lines of code (languages) or 3+ imports (frameworks, libraries, tools).',
-  ),
+  2: (name: 'Authored', own: "You've written this", rule: 'Your commits on 3+ separate days. Needs 150+ lines of code (languages) or 3+ imports (frameworks, libraries, tools).'),
   3: (name: 'Corroborated', own: 'Teammate-confirmed or merged PR', rule: "A teammate confirmed your tagged contribution, or your pull request merged into someone else's repo."),
   4: (name: 'Demonstrated', own: 'Vouched for', rule: 'Two different teammates vouched for you, each tied to one of your contributions.'),
 };

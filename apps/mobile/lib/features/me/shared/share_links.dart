@@ -12,7 +12,10 @@ import 'package:skilient/features/me/shared/parts.dart';
 import 'package:skilient/shared/time.dart';
 
 /// Android's share sheet. A provider, so a test can see what was shared.
-final shareTextProvider = Provider<Future<void> Function(String text)>((ref) => (text) async => SharePlus.instance.share(ShareParams(text: text)));
+final shareTextProvider = Provider<Future<void> Function(String text)>(
+  (ref) =>
+      (text) async => SharePlus.instance.share(ShareParams(text: text)),
+);
 
 /// "Copy" and "Share" for something the person takes out of the app.
 class CopyAndShare extends ConsumerWidget {
@@ -52,7 +55,17 @@ class CopyAndShare extends ConsumerWidget {
 /// Links to the Record or the CV (web's `RecordShare` and `ShareLinks`): make one, which is shown once, and take any
 /// back.
 class ShareLinks extends ConsumerStatefulWidget {
-  const ShareLinks({super.key, required this.links, required this.create, required this.revoke, required this.hint, this.lasting = false, this.most, this.full = '', this.revoked = ''});
+  const ShareLinks({
+    super.key,
+    required this.links,
+    required this.create,
+    required this.revoke,
+    required this.hint,
+    this.lasting = false,
+    this.most,
+    this.full = '',
+    this.revoked = '',
+  });
 
   final List<ShareLink> links;
 
@@ -106,10 +119,7 @@ class _ShareLinksState extends ConsumerState<ShareLinks> with Submits {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_made case final link?) ...[
-          Notice(link, title: "Copy your link now: it won't be shown again.", live: true, action: CopyAndShare(link)),
-          const SizedBox(height: 14),
-        ],
+        if (_made case final link?) ...[Notice(link, title: "Copy your link now: it won't be shown again.", live: true, action: CopyAndShare(link)), const SizedBox(height: 14)],
         if (full)
           Text(widget.full, style: text.bodySm)
         else ...[
@@ -132,7 +142,9 @@ class _ShareLinksState extends ConsumerState<ShareLinks> with Submits {
         for (final link in widget.links)
           Container(
             padding: const EdgeInsets.symmetric(vertical: 10),
-            decoration: BoxDecoration(border: Border(top: BorderSide(color: context.sk.borderDefault))),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: context.sk.borderDefault)),
+            ),
             child: Row(
               children: [
                 Expanded(

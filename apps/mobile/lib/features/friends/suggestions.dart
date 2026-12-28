@@ -71,8 +71,13 @@ class _SuggestionsState extends ConsumerState<Suggestions> {
   Widget build(BuildContext context) {
     final value = ref.watch(suggestionsProvider);
     final requests = ref.watch(friendRequestsProvider).value;
-    final asked = {for (final r in [...?requests?.received, ...?requests?.sent]) r.person.username};
-    final people = [for (final p in value.value ?? const <PeopleYouMayKnowResponse_Suggestion>[]) if (!asked.contains(p.username) && !_dismissed.containsKey(p.username)) p];
+    final asked = {
+      for (final r in [...?requests?.received, ...?requests?.sent]) r.person.username,
+    };
+    final people = [
+      for (final p in value.value ?? const <PeopleYouMayKnowResponse_Suggestion>[])
+        if (!asked.contains(p.username) && !_dismissed.containsKey(p.username)) p,
+    ];
     if (widget.quiet && people.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

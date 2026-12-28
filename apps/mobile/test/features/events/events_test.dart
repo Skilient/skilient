@@ -42,11 +42,7 @@ void main() {
   });
 
   testWidgets('the list filters by type and opens an event', (tester) async {
-    final campus = FakeCampus()
-      ..events = [
-        eventCard(),
-        eventCard(n: 2, title: 'Chai and code', type: 'social'),
-      ];
+    final campus = FakeCampus()..events = [eventCard(), eventCard(n: 2, title: 'Chai and code', type: 'social')];
     final app = campus.app();
     await app.start(tester, at: '/events');
     expect(find.text('Spring Hackathon'), findsOneWidget);
@@ -220,12 +216,28 @@ void main() {
     expect(app.location, '/events');
   });
 
-  pageTests('the Events tab', 'events', () => const EventsScreen(), campus: () => FakeCampus()
-    ..events = [
-      eventCard(more: {'my_status': 'confirmed'}),
-      eventCard(n: 2, title: 'Chai and code', type: 'social', more: {'society': null, 'host': {'type': 'user', 'name': 'Bilal Ahmed', 'username': 'bilal'}, 'seats_left': 0, 'friends_going': 0}),
-      eventCard(n: 3, title: 'Intro to Rust', type: 'workshop', more: {'own_university': false, 'university': 'LUMS', 'block_reason': 'For students at LUMS only.'}),
-    ], height: 1100);
+  pageTests(
+    'the Events tab',
+    'events',
+    () => const EventsScreen(),
+    campus: () => FakeCampus()
+      ..events = [
+        eventCard(more: {'my_status': 'confirmed'}),
+        eventCard(
+          n: 2,
+          title: 'Chai and code',
+          type: 'social',
+          more: {
+            'society': null,
+            'host': {'type': 'user', 'name': 'Bilal Ahmed', 'username': 'bilal'},
+            'seats_left': 0,
+            'friends_going': 0,
+          },
+        ),
+        eventCard(n: 3, title: 'Intro to Rust', type: 'workshop', more: {'own_university': false, 'university': 'LUMS', 'block_reason': 'For students at LUMS only.'}),
+      ],
+    height: 1100,
+  );
   pageTests('no events', 'events_empty', () => const EventsScreen(), campus: () => FakeCampus()..events = []);
   pageTests('events that fail to load', 'events_error', () => const EventsScreen(), campus: () => FakeCampus()..failures['societyEvents'] = noConnection);
   pageTests('an event', 'event', () => EventScreen(id(1)), campus: FakeCampus.new, height: 1150);

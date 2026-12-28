@@ -35,11 +35,20 @@ class FakeSettings {
   static const right = '123456';
   static final codes = [for (var n = 1; n <= 10; n++) 'backup-code-$n'];
 
-  Session get _next => Session(accessToken: fakeSession(aal: 'aal2').accessToken, refreshToken: 'next', expiresInSeconds: 600);
+  Session get _next => Session(
+    accessToken: fakeSession(aal: 'aal2').accessToken,
+    refreshToken: 'next',
+    expiresInSeconds: 600,
+  );
 
   void register(Api b) => b
     ..unary(PeopleService.getMyProfile, (req, ctx) async => profile)
-    ..unary(PeopleService.listBlocks, (req, ctx) async => ListBlocksResponse(blocked: [ListBlocksResponse_Blocked(fullName: 'Omar Farooq', username: 'omar')]))
+    ..unary(
+      PeopleService.listBlocks,
+      (req, ctx) async => ListBlocksResponse(
+        blocked: [ListBlocksResponse_Blocked(fullName: 'Omar Farooq', username: 'omar')],
+      ),
+    )
     ..unary(PeopleService.listMutes, (req, ctx) async => ListMutesResponse())
     ..unary(PeopleService.updateProfile, (req, ctx) async {
       campus.write('updateProfile', req.toProto3Json().toString());
@@ -79,7 +88,13 @@ class FakeSettings {
       channel = req.channel;
       return SetPrefResponse();
     })
-    ..unary(NotifyService.myPushSettings, (req, ctx) async => MyPushSettingsResponse(devices: 1, categories: [MyPushSettingsResponse_Category(category: 'messages', label: 'Messages', push: pushed)]))
+    ..unary(
+      NotifyService.myPushSettings,
+      (req, ctx) async => MyPushSettingsResponse(
+        devices: 1,
+        categories: [MyPushSettingsResponse_Category(category: 'messages', label: 'Messages', push: pushed)],
+      ),
+    )
     ..unary(NotifyService.setPushPref, (req, ctx) async {
       campus.write('setPushPref', '${req.category} ${req.on}');
       pushed = req.on;
@@ -96,7 +111,9 @@ class FakeSettings {
     })
     ..unary(
       IdentityService.listAuthenticators,
-      (req, ctx) async => ListAuthenticatorsResponse(authenticators: [for (final a in authenticators) ListAuthenticatorsResponse_Authenticator(factorId: a, createdAt: '2026-12-01T00:00:00Z')]),
+      (req, ctx) async => ListAuthenticatorsResponse(
+        authenticators: [for (final a in authenticators) ListAuthenticatorsResponse_Authenticator(factorId: a, createdAt: '2026-12-01T00:00:00Z')],
+      ),
     )
     ..unary(IdentityService.backupCodesRemaining, (req, ctx) async => BackupCodesRemainingResponse(remaining: codesLeft))
     ..unary(IdentityService.enrollTotp, (req, ctx) async {
@@ -120,14 +137,18 @@ class FakeSettings {
     })
     ..unary(IdentityService.removeTotp, (req, ctx) async {
       campus.write('removeTotp', req.factorId);
-      authenticators = [for (final a in authenticators) if (a != req.factorId) a];
+      authenticators = [
+        for (final a in authenticators)
+          if (a != req.factorId) a,
+      ];
       return RemoveTotpResponse();
     })
     ..unary(
       IdentityService.listSessions,
       (req, ctx) async => ListSessionsResponse(
         sessions: [
-          if (otherDevice) ListSessionsResponse_ActiveSession(sessionId: id(2), userAgent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/140.0 Safari/537', lastSeenAt: '2026-12-27T08:00:00Z'),
+          if (otherDevice)
+            ListSessionsResponse_ActiveSession(sessionId: id(2), userAgent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/140.0 Safari/537', lastSeenAt: '2026-12-27T08:00:00Z'),
           ListSessionsResponse_ActiveSession(sessionId: id(1), userAgent: 'Skilient Android 0.1.0 (Samsung SM-A546E)', lastSeenAt: '2026-12-28T09:00:00Z', current: true),
         ],
       ),
@@ -259,7 +280,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Notifications are blocked for Skilient on this phone.'), findsOneWidget);
     settings.campus.push.current = PushPermission.granted;
-    for (final state in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused, AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
       tester.binding.handleAppLifecycleStateChanged(state);
     }
     await tester.pumpAndSettle();
@@ -404,12 +432,20 @@ void main() {
     'security with two-factor on',
     'security_on',
     () => const SecurityScreen(),
-    campus: () => (FakeSettings()
-          ..authenticators = [id(1), id(2)]
-          ..codesLeft = 8)
-        .campus,
+    campus: () =>
+        (FakeSettings()
+              ..authenticators = [id(1), id(2)]
+              ..codesLeft = 8)
+            .campus,
   );
-  pageTests('setting up two-factor', 'two_factor', () => const SecurityScreen(), campus: () => FakeSettings().campus, height: 1000, then: (tester) => tester.tap(find.text('Set up two-factor')));
+  pageTests(
+    'setting up two-factor',
+    'two_factor',
+    () => const SecurityScreen(),
+    campus: () => FakeSettings().campus,
+    height: 1000,
+    then: (tester) => tester.tap(find.text('Set up two-factor')),
+  );
   pageTests('privacy', 'privacy', () => const PrivacyScreen(), campus: () => FakeSettings().campus, height: 1100);
   pageTests('chat settings', 'chat', () => const ChatSettingsScreen(), campus: () => FakeSettings().campus, height: 900);
   pageTests('notification settings', 'notifications', () => const NotificationSettingsScreen(), campus: () => FakeSettings().campus, height: 1100);

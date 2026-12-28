@@ -93,7 +93,10 @@ class _Body extends ConsumerWidget {
         ],
         const SizedBox(height: 14),
         if (view.failure == null)
-          Text(view.saved ? '${updatedLabel(view.updatedAt)}. Checking for changes.' : 'Opened once, this ticket also shows without a connection on this phone.', style: text.caption),
+          Text(
+            view.saved ? '${updatedLabel(view.updatedAt)}. Checking for changes.' : 'Opened once, this ticket also shows without a connection on this phone.',
+            style: text.caption,
+          ),
         if (ticket.remindersHelp(DateTime.now())) const ReminderOffer(),
         const SizedBox(height: 14),
         SkButton(label: 'See the event', variant: SkButtonVariant.secondary, expand: true, onPressed: () => context.push('/events/$id')),
@@ -218,7 +221,9 @@ class TicketCard extends StatelessWidget {
                   const SizedBox(height: 14),
                 ],
                 if (ticket.status == 'confirmed') ...[
-                  ExcludeSemantics(child: Text(ticket.code, style: text.mono.copyWith(fontSize: 20, letterSpacing: 2, color: t.textPrimary))),
+                  ExcludeSemantics(
+                    child: Text(ticket.code, style: text.mono.copyWith(fontSize: 20, letterSpacing: 2, color: t.textPrimary)),
+                  ),
                   const SizedBox(height: 8),
                 ],
                 ToneTag(stamp.label, tone: stamp.tone),

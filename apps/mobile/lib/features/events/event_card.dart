@@ -64,7 +64,10 @@ class IconLine extends StatelessWidget {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(padding: const EdgeInsets.only(top: 2), child: Icon(icon, size: 16, color: context.sk.textSecondary)),
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(icon, size: 16, color: context.sk.textSecondary),
+        ),
         const SizedBox(width: 6),
         Expanded(child: Text(label, style: mono ? context.skText.mono.copyWith(fontSize: 13) : context.skText.bodySm)),
       ],

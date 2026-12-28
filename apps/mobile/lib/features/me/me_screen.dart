@@ -45,12 +45,7 @@ class _MeScreenState extends ConsumerState<MeScreen> {
           return settled(ref.read(meProvider.future));
         },
         children: [
-          SkAsync(
-            value: me,
-            onRetry: () => ref.invalidate(meProvider),
-            loading: (_) => const BlocksLoading([190]),
-            builder: (context, me) => _Card(me),
-          ),
+          SkAsync(value: me, onRetry: () => ref.invalidate(meProvider), loading: (_) => const BlocksLoading([190]), builder: (context, me) => _Card(me)),
           const SizedBox(height: 16),
           RowsCard(
             children: [
@@ -65,7 +60,13 @@ class _MeScreenState extends ConsumerState<MeScreen> {
           RowsCard(
             children: [
               OpenRow(icon: Ph.ticket, title: 'Tickets', subtitle: 'Also without a connection', onTap: () => context.push('/me/tickets')),
-              OpenRow(icon: Ph.usersThree, title: 'Friends', subtitle: 'Friends, requests and blocks', badge: ref.watch(navBadgesProvider.select((b) => b.friends)), onTap: () => context.push('/friends')),
+              OpenRow(
+                icon: Ph.usersThree,
+                title: 'Friends',
+                subtitle: 'Friends, requests and blocks',
+                badge: ref.watch(navBadgesProvider.select((b) => b.friends)),
+                onTap: () => context.push('/friends'),
+              ),
               OpenRow(icon: Ph.trophy, title: 'Leaderboard', onTap: () => context.push('/leaderboard')),
               OpenRow(icon: Ph.gearSix, title: 'Settings', subtitle: 'Account, privacy and notifications', onTap: () => context.push('/settings')),
             ],

@@ -94,7 +94,10 @@ class _ChangePasswordState extends ConsumerState<_ChangePassword> with Submits {
     final identity = ref.read(apiClientProvider).identity;
     final store = ref.read(sessionStoreProvider);
     final changed = await submit(() async {
-      final reply = await identity.changePassword(ChangePasswordRequest(currentPassword: _current.text, newPassword: _next.text), headers: UserAction().headers);
+      final reply = await identity.changePassword(
+        ChangePasswordRequest(currentPassword: _current.text, newPassword: _next.text),
+        headers: UserAction().headers,
+      );
       await keepSession(store, reply.session);
     });
     if (!mounted) return;
@@ -223,7 +226,12 @@ class _Devices extends ConsumerWidget {
             label: 'Sign out of all devices',
             variant: SkButtonVariant.danger,
             expand: true,
-            confirm: (title: 'Sign out everywhere?', message: 'Every device, including this one, will need to sign in again.', confirmLabel: 'Sign out everywhere', destructive: true),
+            confirm: (
+              title: 'Sign out everywhere?',
+              message: 'Every device, including this one, will need to sign in again.',
+              confirmLabel: 'Sign out everywhere',
+              destructive: true,
+            ),
             run: (action) async {
               final auth = ref.read(authRepositoryProvider);
               final kept = ref.read(personalDataProvider);

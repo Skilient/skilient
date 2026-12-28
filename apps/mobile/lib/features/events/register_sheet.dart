@@ -54,7 +54,10 @@ class _RegisterFormState extends ConsumerState<_RegisterForm> with Submits {
   String get _answers => jsonEncode([
     for (final (i, q) in widget.event.questions.indexed)
       switch (q.kind) {
-        'multi' => jsonEncode([for (final o in q.options) if (_picked[i].contains(o)) o]),
+        'multi' => jsonEncode([
+          for (final o in q.options)
+            if (_picked[i].contains(o)) o,
+        ]),
         'single' => _picked[i].firstOrNull ?? '',
         _ => _texts[i].text.trim(),
       },
@@ -65,7 +68,10 @@ class _RegisterFormState extends ConsumerState<_RegisterForm> with Submits {
     setState(() {
       _missing
         ..clear()
-        ..addAll([for (final (i, q) in e.questions.indexed) if (q.required && !_answered(i)) i]);
+        ..addAll([
+          for (final (i, q) in e.questions.indexed)
+            if (q.required && !_answered(i)) i,
+        ]);
       _teamProblem = e.teamSize == null || (_joining ? _teamCode : _teamName).text.trim().isNotEmpty ? null : (_joining ? "Enter the team's code." : 'Name your team.');
     });
     if (_missing.isNotEmpty || _teamProblem != null) return;
@@ -119,7 +125,10 @@ class _RegisterFormState extends ConsumerState<_RegisterForm> with Submits {
         ),
         if (paid) ...[
           const SizedBox(height: 8),
-          Notice("You pay ${e.hostName} directly (${pkr(ticket!.price)}), on the website. Skilient doesn't handle the money.${e.refundLine == null ? '' : ' ${e.refundLine}'}", icon: Ph.info),
+          Notice(
+            "You pay ${e.hostName} directly (${pkr(ticket!.price)}), on the website. Skilient doesn't handle the money.${e.refundLine == null ? '' : ' ${e.refundLine}'}",
+            icon: Ph.info,
+          ),
           const SizedBox(height: 14),
           WebButton('Get this ticket', path: '/events/${e.id}', variant: SkButtonVariant.primary),
         ] else ...[
@@ -166,7 +175,13 @@ class _RegisterFormState extends ConsumerState<_RegisterForm> with Submits {
             child: Column(
               children: [
                 for (final o in q.options)
-                  RadioListTile<String>(value: o, title: Text(o, style: context.skText.body), contentPadding: EdgeInsets.zero, dense: true, activeColor: context.sk.accentFill),
+                  RadioListTile<String>(
+                    value: o,
+                    title: Text(o, style: context.skText.body),
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    activeColor: context.sk.accentFill,
+                  ),
               ],
             ),
           )
@@ -200,7 +215,13 @@ class _RegisterFormState extends ConsumerState<_RegisterForm> with Submits {
       child: Column(
         children: [
           for (final (joining, label) in const [(false, "Create a team (you're the captain; share its code)"), (true, 'Join a team with its code')])
-            RadioListTile<bool>(value: joining, title: Text(label, style: context.skText.body), contentPadding: EdgeInsets.zero, dense: true, activeColor: context.sk.accentFill),
+            RadioListTile<bool>(
+              value: joining,
+              title: Text(label, style: context.skText.body),
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              activeColor: context.sk.accentFill,
+            ),
         ],
       ),
     ),

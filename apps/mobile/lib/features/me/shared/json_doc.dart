@@ -13,7 +13,12 @@ Json jsonDoc(String text) {
 /// The list in [text], for a reply that is one.
 List<Json> jsonDocs(String text) => _objects(text.isEmpty ? null : jsonDecode(text));
 
-List<Json> _objects(Object? value) => value is List ? [for (final item in value) if (item is Map<String, Object?>) item] : const [];
+List<Json> _objects(Object? value) => value is List
+    ? [
+        for (final item in value)
+          if (item is Map<String, Object?>) item,
+      ]
+    : const [];
 
 extension JsonFields on Json {
   /// Empty when the field is missing.

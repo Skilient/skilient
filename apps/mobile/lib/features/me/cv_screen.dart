@@ -95,7 +95,9 @@ class _Cv extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                cv.spark ? 'Up to 10 active share links, including links with no expiry.' : '1 active expiring share link at Raw; up to 10, including links with no expiry, from Spark.',
+                cv.spark
+                    ? 'Up to 10 active share links, including links with no expiry.'
+                    : '1 active expiring share link at Raw; up to 10, including links with no expiry, from Spark.',
                 style: text.bodySm,
               ),
               if (cv.onlyMe) ...[const SizedBox(height: 8), Text('Your CV is set to "Only me", so these links are paused.', style: text.label)],
@@ -105,10 +107,15 @@ class _Cv extends ConsumerWidget {
                 hint: 'For Systems Ltd',
                 lasting: cv.spark,
                 most: cv.spark ? 10 : 1,
-                full: cv.spark ? 'You have 10 active links. Revoke one to make another.' : 'You have 1 active share link, the limit at Raw. Revoke it to make another, or reach Spark for up to 10.',
+                full: cv.spark
+                    ? 'You have 10 active links. Revoke one to make another.'
+                    : 'You have 1 active share link, the limit at Raw. Revoke it to make another, or reach Spark for up to 10.',
                 revoked: 'Anyone with this link will no longer be able to view your CV.',
                 create: (label, days, action) async {
-                  final link = await credentials.createCvShareLink(CreateCvShareLinkRequest(label: label, days: days), headers: action.headers);
+                  final link = await credentials.createCvShareLink(
+                    CreateCvShareLinkRequest(label: label, days: days),
+                    headers: action.headers,
+                  );
                   if (context.mounted) ref.invalidate(cvProvider);
                   return '${site.replace(path: '/cv/${cv.username.isEmpty ? 'me' : cv.username}', queryParameters: {'t': link.token})}';
                 },
@@ -138,7 +145,12 @@ class _Cv extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    if (v.revokedAt != null) const ToneTag('Revoked', tone: Tone.error) else if (i == 0) const ToneTag('Current', tone: Tone.success) else const SkTag('Superseded'),
+                    if (v.revokedAt != null)
+                      const ToneTag('Revoked', tone: Tone.error)
+                    else if (i == 0)
+                      const ToneTag('Current', tone: Tone.success)
+                    else
+                      const SkTag('Superseded'),
                   ],
                 ),
               ),
@@ -163,30 +175,51 @@ class CvPaper extends StatelessWidget {
     final muted = body.copyWith(color: _muted);
     final strong = body.copyWith(fontWeight: FontWeight.w600);
     final heading = context.skText.belief.copyWith(fontWeight: FontWeight.w600, color: _ink);
-    Widget line(CvLine line) => Text.rich(TextSpan(children: [if (line.strong.isNotEmpty) TextSpan(text: line.strong, style: strong), TextSpan(text: line.text)]), style: body);
+    Widget line(CvLine line) => Text.rich(
+      TextSpan(
+        children: [
+          if (line.strong.isNotEmpty) TextSpan(text: line.strong, style: strong),
+          TextSpan(text: line.text),
+        ],
+      ),
+      style: body,
+    );
     Widget bullet(Widget child) => Padding(
       padding: const EdgeInsets.only(top: 3),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ExcludeSemantics(child: SizedBox(width: 16, child: Text('•', style: body))),
+          ExcludeSemantics(
+            child: SizedBox(width: 16, child: Text('•', style: body)),
+          ),
           Expanded(child: child),
         ],
       ),
     );
     return Container(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(SkRadii.md), border: Border.all(color: context.sk.borderDefault)),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(SkRadii.md),
+        border: Border.all(color: context.sk.borderDefault),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Semantics(header: true, child: Text(cv.name, style: heading.copyWith(fontSize: 27, height: 1.15))),
-          for (final line in [cv.about, cv.standing, cv.contact]) if (line.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(line, style: muted)),
+          for (final line in [cv.about, cv.standing, cv.contact])
+            if (line.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(line, style: muted),
+              ),
           for (final section in cv.sections) ...[
             Container(
               margin: const EdgeInsets.only(top: 18, bottom: 6),
               padding: const EdgeInsets.only(bottom: 3),
-              decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: _accent, width: 2))),
+              decoration: const BoxDecoration(
+                border: Border(bottom: BorderSide(color: _accent, width: 2)),
+              ),
               child: Semantics(header: true, child: Text(section.heading, style: heading.copyWith(fontSize: 18, height: 1.25))),
             ),
             for (final l in section.lines) section.bullets ? bullet(line(l)) : Padding(padding: const EdgeInsets.only(top: 3), child: line(l)),
@@ -203,7 +236,9 @@ class CvPaper extends StatelessWidget {
           Container(
             margin: const EdgeInsets.only(top: 24),
             padding: const EdgeInsets.only(top: 8),
-            decoration: const BoxDecoration(border: Border(top: BorderSide(color: _rule))),
+            decoration: const BoxDecoration(
+              border: Border(top: BorderSide(color: _rule)),
+            ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -214,7 +249,13 @@ class CvPaper extends StatelessWidget {
                   label: 'QR code of the verify link',
                   excludeSemantics: true,
                   image: true,
-                  child: QrImageView(data: cv.verifyUrl, size: 84, padding: EdgeInsets.zero, eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: Colors.black), dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: Colors.black)),
+                  child: QrImageView(
+                    data: cv.verifyUrl,
+                    size: 84,
+                    padding: EdgeInsets.zero,
+                    eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: Colors.black),
+                    dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: Colors.black),
+                  ),
                 ),
               ],
             ),

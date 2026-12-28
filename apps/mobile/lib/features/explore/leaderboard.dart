@@ -35,12 +35,7 @@ class BoardNotifier extends PagedNotifier<BoardLine> {
   @override
   Future<PageOf<BoardLine>> page(List<BoardLine> before) async {
     final cards = ref.read(peopleCardsProvider);
-    final request = LeaderboardRequest(
-      scope: _scope(board),
-      department: _department(board),
-      batch: _batch(board),
-      after: before.isEmpty ? 0 : before.last.row.place.toInt(),
-    );
+    final request = LeaderboardRequest(scope: _scope(board), department: _department(board), batch: _batch(board), after: before.isEmpty ? 0 : before.last.row.place.toInt());
     final rows = (await ref.read(apiClientProvider).ranking.leaderboard(request)).rows;
     final people = await cards.cards(rows.map((r) => r.userId));
     return (items: [for (final r in rows) (row: r, person: people[r.userId])], more: rows.length == boardPage);
@@ -260,7 +255,11 @@ class _BoardLine extends StatelessWidget {
             children: [
               ConstrainedBox(
                 constraints: const BoxConstraints(minWidth: 40),
-                child: Text('${row.rank}', semanticsLabel: 'Number ${row.rank}', style: text.mono.copyWith(fontSize: 16, color: context.sk.textPrimary)),
+                child: Text(
+                  '${row.rank}',
+                  semanticsLabel: 'Number ${row.rank}',
+                  style: text.mono.copyWith(fontSize: 16, color: context.sk.textPrimary),
+                ),
               ),
               const SizedBox(width: 8),
               SkAvatar(name: person?.name ?? 'A student', imageUrl: person?.avatarUrl, decorative: true),

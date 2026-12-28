@@ -31,7 +31,12 @@ class AboutScreen extends ConsumerWidget {
           children: [
             OpenRow(icon: Ph.fileText, title: 'User agreement', subtitle: 'The terms you accepted', onTap: () => showAgreement(context)),
             const OpenRow(icon: Ph.lockSimple, title: 'Privacy notice', web: '/privacy'),
-            OpenRow(icon: Ph.code, title: 'Licences', subtitle: 'The open-source software in this app', onTap: () => showLicensePage(context: context, applicationName: 'Skilient', applicationVersion: version)),
+            OpenRow(
+              icon: Ph.code,
+              title: 'Licences',
+              subtitle: 'The open-source software in this app',
+              onTap: () => showLicensePage(context: context, applicationName: 'Skilient', applicationVersion: version),
+            ),
             const OpenRow(icon: Ph.chatCircleText, title: 'Feedback', web: '/feedback?from=/settings'),
           ],
         ),

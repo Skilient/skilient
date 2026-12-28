@@ -87,7 +87,9 @@ class VentureSearchNotifier extends PagedNotifier<VentureSummary> {
     final work = ref.read(apiClientProvider).work;
     // The filter is a slug, as people wants it; work wants the id.
     final university = search.university.isEmpty ? null : (await ref.read(universitiesProvider.future)).where((u) => u.slug == search.university).firstOrNull;
-    final reply = await work.searchVentures(SearchVenturesRequest(q: search.q, type: search.type, skillId: search.skill, universityId: university?.id ?? '', offset: before.length));
+    final reply = await work.searchVentures(
+      SearchVenturesRequest(q: search.q, type: search.type, skillId: search.skill, universityId: university?.id ?? '', offset: before.length),
+    );
     return (items: reply.ventures, more: _more(before.length, reply.ventures.length));
   }
 }
@@ -127,7 +129,12 @@ class RecentSearches extends AsyncNotifier<List<String>> {
     await _change((now) => [q, ...now.where((s) => s.toLowerCase() != q.toLowerCase())].take(most).toList());
   }
 
-  Future<void> remove(String search) => _change((now) => [for (final s in now) if (s != search) s]);
+  Future<void> remove(String search) => _change(
+    (now) => [
+      for (final s in now)
+        if (s != search) s,
+    ],
+  );
   Future<void> clear() => _change((_) => const []);
 
   Future<void> _change(List<String> Function(List<String> now) change) async {

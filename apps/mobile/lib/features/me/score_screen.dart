@@ -65,7 +65,10 @@ class _Score extends StatelessWidget {
                     Text.rich(
                       TextSpan(
                         children: [
-                          TextSpan(text: grouped(s.total), style: text.mono.copyWith(fontSize: 38, height: 1.1, color: context.sk.textPrimary)),
+                          TextSpan(
+                            text: grouped(s.total),
+                            style: text.mono.copyWith(fontSize: 38, height: 1.1, color: context.sk.textPrimary),
+                          ),
                           TextSpan(text: ' points', style: text.bodySm),
                         ],
                       ),
@@ -110,10 +113,7 @@ class _Score extends StatelessWidget {
           SkCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _Total('Adjustments', grouped(s.adjustmentsTotal)),
-                for (final line in s.adjustments) _Evidence(line),
-              ],
+              children: [_Total('Adjustments', grouped(s.adjustmentsTotal)), for (final line in s.adjustments) _Evidence(line)],
             ),
           ),
         const SizedBox(height: 8),
@@ -157,7 +157,9 @@ class TierLadder extends StatelessWidget {
                 children: [
                   Icon(i <= at ? Ph.checkCircle : Ph.circle, size: 18, color: i <= at ? t.success : t.textSecondary),
                   const SizedBox(width: 10),
-                  Expanded(child: Text(tierLabel(tier), style: text.label.copyWith(fontSize: 14, color: i <= at || tier == next ? t.textPrimary : t.textSecondary))),
+                  Expanded(
+                    child: Text(tierLabel(tier), style: text.label.copyWith(fontSize: 14, color: i <= at || tier == next ? t.textPrimary : t.textSecondary)),
+                  ),
                   Text(i == at ? 'you are here' : (tier == next ? 'next' : (i < at ? 'reached' : 'later')), style: text.mono),
                 ],
               ),
@@ -178,7 +180,9 @@ class _Total extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.baseline,
     textBaseline: TextBaseline.alphabetic,
     children: [
-      Expanded(child: Semantics(header: true, child: Text(label, style: context.skText.h4))),
+      Expanded(
+        child: Semantics(header: true, child: Text(label, style: context.skText.h4)),
+      ),
       Text(points, style: context.skText.mono.copyWith(fontSize: 17, color: context.sk.textPrimary)),
       if (note.isNotEmpty) Text(' $note', style: context.skText.mono),
     ],
@@ -211,7 +215,11 @@ class _Part extends StatelessWidget {
                     child: Container(
                       height: 10,
                       margin: EdgeInsets.only(left: i == 0 ? 0 : 4),
-                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(3), color: i < cells ? t.selectedSolid : t.bgSubtle, border: Border.all(color: i < cells ? t.selectedSolid : t.borderDefault)),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(3),
+                        color: i < cells ? t.selectedSolid : t.bgSubtle,
+                        border: Border.all(color: i < cells ? t.selectedSolid : t.borderDefault),
+                      ),
                     ),
                   ),
               ],
@@ -219,7 +227,11 @@ class _Part extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text('${part.hint}${delta == null || delta.round() == 0 ? '' : ' This week: ${signed(delta)}.'}', style: text.bodySm),
-          if (part.lines.isEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(part.empty, style: text.bodySm.copyWith(color: t.textPrimary))),
+          if (part.lines.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(part.empty, style: text.bodySm.copyWith(color: t.textPrimary)),
+            ),
           const SizedBox(height: 10),
           for (final line in part.lines) _Evidence(line),
         ],
@@ -239,7 +251,9 @@ class _Evidence extends ConsumerWidget {
     final row = Container(
       constraints: BoxConstraints(minHeight: line.path.isEmpty ? 0 : 48),
       padding: const EdgeInsets.symmetric(vertical: 8),
-      decoration: BoxDecoration(border: Border(top: BorderSide(color: context.sk.borderDefault))),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: context.sk.borderDefault)),
+      ),
       child: Row(
         children: [
           Expanded(

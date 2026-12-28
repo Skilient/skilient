@@ -225,8 +225,7 @@ Score readScore(Json s, ScoreNames names) {
       detail: posts.isEmpty ? 'a post counts once 5 people answer its question, 3 of them not your friends' : 'average index ${content.number('average').round()}',
       points: content.number('points'),
     ),
-    for (final p in posts)
-      _line('“${opening(names.posts[p.text('post_id')] ?? 'Post')}”', detail: 'index ${p.number('index').round()}', path: '/post/${p.text('post_id')}'),
+    for (final p in posts) _line('“${opening(names.posts[p.text('post_id')] ?? 'Post')}”', detail: 'index ${p.number('index').round()}', path: '/post/${p.text('post_id')}'),
     _line('Consistency: active in ${consistency.whole('weeks')} of the last 12 weeks', points: consistency.number('points')),
     _line(
       'Citizenship: ${plural(citizenship.whole('joins'), 'join request')} answered within 72 hours, ${plural(citizenship.whole('confirmations'), 'teammate entry', 'teammate entries')} confirmed',
@@ -267,12 +266,54 @@ Score readScore(Json s, ScoreNames names) {
               'Your published total, tier and breakdown stay frozen meanwhile; new skills and work count in your pending total.'
         : '',
     parts: [
-      part('work', 'Work', 1125, "Completed ventures and merged pull requests to other people's repositories.", workLines, "Complete a venture with your team, or get a pull request merged into someone else's repository."),
-      part('skills', 'Verified skills', 500, 'Skills at L2 and above, with a bonus for spanning 3 or more categories.', skillLines, 'Connect GitHub and log contributions: skills at L2 and above count here.'),
-      part('endorsements', 'Endorsements', 375, 'Teammates vouching for your skills, weighted by their tier.', endorsementLines, 'Teammates on an in-progress or completed venture can endorse your skills.'),
-      part('credentials', 'Credentials', 125, 'Certificates approved by Skilient, more for recognised issuers.', credentialLines, 'Add a certificate in Credentials; it counts once Skilient approves it.'),
-      part('record', 'Record', 100, 'Office-bearer terms, competition results, volunteer hours and event certificates (5 points each) from verified hosts.', recordLines, 'Attend verified-host events (5 points each), hold an office, place in a competition or volunteer.'),
-      part('momentum', 'Momentum', 375, "Post quality, active weeks and helping your teams. It fades when you're inactive.", momentumLines, "Post, log contributions and confirm your teammates' entries."),
+      part(
+        'work',
+        'Work',
+        1125,
+        "Completed ventures and merged pull requests to other people's repositories.",
+        workLines,
+        "Complete a venture with your team, or get a pull request merged into someone else's repository.",
+      ),
+      part(
+        'skills',
+        'Verified skills',
+        500,
+        'Skills at L2 and above, with a bonus for spanning 3 or more categories.',
+        skillLines,
+        'Connect GitHub and log contributions: skills at L2 and above count here.',
+      ),
+      part(
+        'endorsements',
+        'Endorsements',
+        375,
+        'Teammates vouching for your skills, weighted by their tier.',
+        endorsementLines,
+        'Teammates on an in-progress or completed venture can endorse your skills.',
+      ),
+      part(
+        'credentials',
+        'Credentials',
+        125,
+        'Certificates approved by Skilient, more for recognised issuers.',
+        credentialLines,
+        'Add a certificate in Credentials; it counts once Skilient approves it.',
+      ),
+      part(
+        'record',
+        'Record',
+        100,
+        'Office-bearer terms, competition results, volunteer hours and event certificates (5 points each) from verified hosts.',
+        recordLines,
+        'Attend verified-host events (5 points each), hold an office, place in a competition or volunteer.',
+      ),
+      part(
+        'momentum',
+        'Momentum',
+        375,
+        "Post quality, active weeks and helping your teams. It fades when you're inactive.",
+        momentumLines,
+        "Post, log contributions and confirm your teammates' entries.",
+      ),
     ],
     adjustments: [
       for (final a in parts.object('adjustments').objects('items'))

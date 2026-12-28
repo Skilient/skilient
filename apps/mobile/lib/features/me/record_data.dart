@@ -67,7 +67,12 @@ class RecordEntry {
 
 /// An active link to share something, without its address: that was shown once.
 class ShareLink {
-  ShareLink(Json r) : id = r.text('id'), label = r.text('label').isEmpty ? 'Share link' : r.text('label'), expiresAt = r.time('expires_at'), createdAt = r.time('created_at'), views = r.whole('view_count');
+  ShareLink(Json r)
+    : id = r.text('id'),
+      label = r.text('label').isEmpty ? 'Share link' : r.text('label'),
+      expiresAt = r.time('expires_at'),
+      createdAt = r.time('created_at'),
+      views = r.whole('view_count');
 
   final String id, label;
 

@@ -18,6 +18,14 @@ void main() {
     expect(failure.message, "You're already friends.");
   });
 
+  test("the gateway's own refusals read as sentences", () {
+    for (final reason in ['gate', 'use_website', 'not_available']) {
+      final failure = ApiFailure.from(fakeRefusal('app', reason));
+      expect((failure.kind, failure.reason), (FailureKind.refused, reason));
+      expect(failure.message, isNot(ApiFailure.sentence(reason.replaceAll('_', ' '))));
+    }
+  });
+
   test('outages, lost connections and ended sessions are told apart', () {
     connect.ConnectException error(connect.Code code, [Object? cause]) => connect.ConnectException(code, 'x', cause: cause);
     expect(ApiFailure.from(error(connect.Code.unavailable)).kind, FailureKind.unavailable);

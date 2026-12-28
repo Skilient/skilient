@@ -78,9 +78,16 @@ class ApiFailure implements Exception {
     return ApiFailure(kind: FailureKind.unavailable, message: unavailableMessage, requestId: requestId);
   }
 
+  /// The gateway's own refusals of an `rpc` call, which carry no message (apps/web/lib/app-gateway/wording.ts).
+  static const _gatewayWording = {
+    'gate': 'Finish setting up your account first.',
+    'use_website': 'This kind of account works on skilient.com. Open it in your browser.',
+    'not_available': "This version of the app can't do that. Update it and try again.",
+  };
+
   /// Today's wording for a refusal as a sentence (web's `translate`).
   static String wording(String service, String reason, List<Object> values, {bool rateLimited = false}) {
-    final text = refusalWording[service]?[reason];
+    final text = service == 'app' ? _gatewayWording[reason] : refusalWording[service]?[reason];
     if (text == null) return rateLimited ? rateLimitedMessage : sentence(reason.replaceAll('_', ' '));
     var i = 0;
     return sentence(text.replaceAllMapped('%', (_) => i < values.length ? '${values[i++]}' : '%'));

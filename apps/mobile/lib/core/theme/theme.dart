@@ -57,6 +57,11 @@ ThemeData skTheme(Brightness brightness) {
     outline: t.borderStrong,
     outlineVariant: t.borderDefault,
     error: t.error,
+    surfaceContainerLowest: t.bgPage,
+    surfaceContainerLow: t.bgElevated,
+    surfaceContainer: t.bgElevated,
+    surfaceContainerHigh: t.bgElevated,
+    surfaceContainerHighest: t.bgSubtle,
   );
   return ThemeData(
     useMaterial3: true,
@@ -68,6 +73,43 @@ ThemeData skTheme(Brightness brightness) {
     extensions: [sk],
     textTheme: TextTheme(bodyMedium: sk.text.body, bodyLarge: sk.text.body, bodySmall: sk.text.bodySm, titleLarge: sk.text.h3, labelLarge: sk.text.label),
     appBarTheme: AppBarTheme(backgroundColor: t.bgPage, foregroundColor: t.textPrimary, surfaceTintColor: Colors.transparent, elevation: 0, scrolledUnderElevation: 0, titleTextStyle: sk.text.h3),
+    iconTheme: IconThemeData(size: 24, color: t.textPrimary),
+    // The accent as text: `accentFill` is a ground for white, and too dark to read on the dark theme's surfaces.
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: t.infoInk, minimumSize: const Size(48, 48), textStyle: sk.text.label.copyWith(fontSize: 15)),
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(color: t.infoInk, linearTrackColor: t.bgSubtle),
+    tabBarTheme: TabBarThemeData(
+      labelColor: t.textPrimary,
+      unselectedLabelColor: t.textSecondary,
+      labelStyle: sk.text.label.copyWith(fontSize: 15),
+      unselectedLabelStyle: sk.text.label.copyWith(fontSize: 15),
+      indicatorColor: t.infoInk,
+      dividerColor: t.borderDefault,
+    ),
+    listTileTheme: ListTileThemeData(iconColor: t.textSecondary, textColor: t.textPrimary, titleTextStyle: sk.text.body, subtitleTextStyle: sk.text.bodySm),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? t.selectedText : t.textSecondary),
+      trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? t.selectedSolid : t.bgSubtle),
+      trackOutlineColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.transparent : t.textSecondary),
+    ),
+    checkboxTheme: CheckboxThemeData(
+      fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? t.selectedSolid : Colors.transparent),
+      checkColor: WidgetStatePropertyAll(t.selectedText),
+      side: BorderSide(color: t.textSecondary, width: 1.5),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(SkRadii.sm)),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: t.bgElevated,
+      surfaceTintColor: Colors.transparent,
+      textStyle: sk.text.body,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(SkRadii.md), side: BorderSide(color: t.cardBorder)),
+    ),
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(color: t.ink, borderRadius: BorderRadius.circular(SkRadii.sm)),
+      textStyle: sk.text.caption.copyWith(color: t.onInk),
+    ),
+    pageTransitionsTheme: const PageTransitionsTheme(builders: {TargetPlatform.android: _PageMotion()}),
     dividerTheme: DividerThemeData(color: t.borderDefault, thickness: 1, space: 1),
     textSelectionTheme: TextSelectionThemeData(cursorColor: t.accentFill, selectionColor: t.selectedBg, selectionHandleColor: t.accentFill),
     bottomSheetTheme: BottomSheetThemeData(
@@ -90,7 +132,25 @@ ThemeData skTheme(Brightness brightness) {
       indicatorColor: t.selectedBg,
       height: 68,
       labelTextStyle: WidgetStateProperty.resolveWith((s) => sk.text.caption.copyWith(fontSize: 12, color: s.contains(WidgetState.selected) ? t.textPrimary : t.textSecondary)),
-      iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(size: 24, color: s.contains(WidgetState.selected) ? t.accentFill : t.textSecondary)),
+      iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(size: 24, color: s.contains(WidgetState.selected) ? t.infoInk : t.textSecondary)),
     ),
   );
+}
+
+/// Android's own page motion, or none for someone who asked the phone for less.
+class _PageMotion extends PageTransitionsBuilder {
+  const _PageMotion();
+
+  static const _system = PredictiveBackPageTransitionsBuilder();
+
+  @override
+  Duration get transitionDuration => _system.transitionDuration;
+  @override
+  Duration get reverseTransitionDuration => _system.reverseTransitionDuration;
+  @override
+  DelegatedTransitionBuilder? get delegatedTransition => _system.delegatedTransition;
+
+  @override
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) =>
+      context.reducedMotion ? child : _system.buildTransitions(route, context, animation, secondaryAnimation, child);
 }

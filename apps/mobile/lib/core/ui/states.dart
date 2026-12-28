@@ -92,7 +92,7 @@ class SkSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      Container(width: width, height: height, decoration: BoxDecoration(color: context.sk.bgMuted, borderRadius: BorderRadius.circular(radius)));
+      Container(width: width, height: height, decoration: BoxDecoration(color: context.sk.borderMuted, borderRadius: BorderRadius.circular(radius)));
 }
 
 /// Loading, error and content for one provider. Content already on screen stays there while it is fetched again, or

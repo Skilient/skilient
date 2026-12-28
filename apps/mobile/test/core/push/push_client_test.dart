@@ -142,7 +142,8 @@ void main() {
 
     await push.disable();
     expect(removed, ['fcm-1']);
-    expect((storage.values, transport.deleted, transport.active, shade.emptied), (isEmpty, 1, false, 1));
+    expect(storage.values, isEmpty);
+    expect((transport.deleted, transport.active, shade.emptied), (1, false, 1));
     expect(await push.permission(), PushPermission.notAsked);
 
     await push.enable();
@@ -154,7 +155,8 @@ void main() {
     final push = client();
     expect(await push.enable(), PushPermission.denied);
     expect(await push.permission(), PushPermission.denied);
-    expect((saved, storage.values), (isEmpty, isEmpty));
+    expect(saved, isEmpty);
+    expect(storage.values, isEmpty);
   });
 
   test('when registering fails, pushes stay off and the reason comes back', () async {
@@ -171,7 +173,8 @@ void main() {
     await push.disable();
     transport.incoming.add({'v': '1', 'p': ((vectors['pushes']! as List<Object?>).first! as Map<String, Object?>)['body']});
     await pumpEventQueue();
-    expect((storage.values, shade.shown), (isEmpty, isEmpty));
+    expect(storage.values, isEmpty);
+    expect(shade.shown, isEmpty);
   });
 
   test('a new Firebase token, or a new app version, is registered with the same key', () async {

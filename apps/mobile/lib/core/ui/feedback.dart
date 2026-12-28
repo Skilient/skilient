@@ -54,7 +54,7 @@ Future<bool> confirmSk(BuildContext context, {required String title, required St
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: destructive ? context.sk.textError : context.sk.accentFill),
+            style: destructive ? TextButton.styleFrom(foregroundColor: context.sk.textError) : null,
             child: Text(confirmLabel),
           ),
         ],

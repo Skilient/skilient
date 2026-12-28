@@ -200,7 +200,8 @@ void main() {
     final calls = w.tokenCalls.length;
     async.elapse(const Duration(minutes: 5));
     expect(w.tokenCalls, hasLength(calls));
-    expect((w.sockets, w.client.status), (isEmpty, RealtimeStatus.offline));
+    expect(w.sockets, isEmpty);
+    expect(w.client.status, RealtimeStatus.offline);
   });
 
   world('closing is final until the next connect', (w, async) {
@@ -327,6 +328,7 @@ void main() {
   world('a preview build never opens a socket to production', (w, async) {
     w.client.connect();
     async.elapse(const Duration(minutes: 1));
-    expect((w.sockets, w.tokenCalls), (isEmpty, isEmpty));
+    expect(w.sockets, isEmpty);
+    expect(w.tokenCalls, isEmpty);
   }, config: AppConfig(realtimeUrl: Uri.parse('https://realtime.skilient.com'), mediaUrl: Uri.parse('https://m.test')));
 }

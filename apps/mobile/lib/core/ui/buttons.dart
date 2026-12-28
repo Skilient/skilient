@@ -61,7 +61,7 @@ class SkButton extends StatelessWidget {
                     ),
                   ),
                   if (loading)
-                    Positioned(left: 20, right: 20, bottom: 5, child: LinearProgressIndicator(minHeight: 3, color: text, backgroundColor: text.withValues(alpha: 0.25), borderRadius: BorderRadius.circular(2))),
+                    Positioned(left: 20, right: 20, bottom: 5, child: LinearProgressIndicator(value: context.reducedMotion ? 1 : null, minHeight: 3, color: text, backgroundColor: text.withValues(alpha: 0.25), borderRadius: BorderRadius.circular(2))),
                 ],
               ),
             ),
@@ -92,7 +92,7 @@ class SkIconButton extends StatelessWidget {
       onPressed: onPressed,
       tooltip: badge > 0 ? '$label, $badge new' : label,
       constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-      icon: badge > 0 ? Badge(label: Text(badge > 99 ? '99+' : '$badge'), backgroundColor: t.signal, textColor: t.textOnPrimary, child: glyph) : glyph,
+      icon: badge > 0 ? Badge(label: ExcludeSemantics(child: Text(badge > 99 ? '99+' : '$badge')), backgroundColor: t.signal, textColor: t.textOnPrimary, child: glyph) : glyph,
     );
   }
 }

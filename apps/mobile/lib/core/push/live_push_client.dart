@@ -132,7 +132,9 @@ class LivePushClient implements PushClient {
   }
 
   /// The session ended on its own: this phone stops showing that person's pushes.
-  Future<void> sessionEnded() => _forget();
+  Future<void> sessionEnded() async {
+    if (await PushRegistration.read(_storage) != null) await _forget();
+  }
 
   Future<void> _forget() async {
     try {

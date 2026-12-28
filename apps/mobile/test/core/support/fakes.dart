@@ -38,18 +38,13 @@ class MemoryStore implements KeyValueStore {
 
 /// The gateway's plain routes, answered by [handler]; every request is kept in [requests].
 class FakeGateway {
-  FakeGateway(this.handler, {AppEnv? env}) {
-    gateway = GatewayHttp(
-      env: env ?? previewEnv,
-      identity: testIdentity,
-      client: MockClient((request) async {
-        requests.add(request);
-        return handler(request);
-      }),
-    );
-  }
+  FakeGateway(this.handler);
 
-  late final GatewayHttp gateway;
+  late final http.Client client = MockClient((request) async {
+    requests.add(request);
+    return handler(request);
+  });
+  late final GatewayHttp gateway = GatewayHttp(env: previewEnv, identity: testIdentity, client: client);
   final FutureOr<http.Response> Function(http.Request request) handler;
   final requests = <http.Request>[];
 

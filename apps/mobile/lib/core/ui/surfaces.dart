@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:skilient/core/theme/icons.g.dart';
 import 'package:skilient/core/theme/theme.dart';
 import 'package:skilient/core/theme/tokens.g.dart';
+import 'package:skilient/core/ui/image_source.dart';
 
 /// Web's card: one raised surface. Give [onTap] when the whole card opens something.
 class SkCard extends StatelessWidget {
@@ -123,7 +125,7 @@ class SkAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.sk;
-    final provider = image ?? (imageUrl == null ? null : NetworkImage(imageUrl!));
+    final provider = image ?? (imageUrl == null || imageUrl!.isEmpty ? null : SkImages.provider(imageUrl!));
     final fallback = Center(child: Text(initials(name), style: context.skText.label.copyWith(fontSize: size * 0.36, height: 1, color: t.textSecondary)));
     return Semantics(
       label: online ? '$name, online' : name,
@@ -148,6 +150,60 @@ class SkAvatar extends StatelessWidget {
                 bottom: 0,
                 child: Container(width: size * 0.28, height: size * 0.28, decoration: BoxDecoration(shape: BoxShape.circle, color: t.success, border: Border.all(color: t.bgPage, width: 2))),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A photo at the shape it is given: a still well while it loads, and a broken picture when it can't. Give
+/// [aspectRatio] when the size is known, so the page doesn't move when the photo arrives.
+class SkPhoto extends StatelessWidget {
+  const SkPhoto({super.key, required this.url, required this.label, this.aspectRatio, this.fit = BoxFit.cover, this.radius = SkRadii.md, this.onTap, this.image});
+
+  final String url;
+
+  /// What TalkBack says: the photo's description, or something like "Photo 2 of 4".
+  final String label;
+  final double? aspectRatio;
+  final BoxFit fit;
+  final double radius;
+  final VoidCallback? onTap;
+
+  /// Overrides how the photo is loaded (tests).
+  final ImageProvider? image;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.sk;
+    final photo = LayoutBuilder(
+      builder: (context, box) => Image(
+        // Decoded no larger than it is shown: a feed of full-size photos doesn't fit in memory.
+        image: ResizeImage.resizeIfNeeded(box.maxWidth.isFinite ? (box.maxWidth * MediaQuery.devicePixelRatioOf(context)).round() : null, null, image ?? SkImages.provider(url)),
+        fit: fit,
+        width: double.infinity,
+        excludeFromSemantics: true,
+        frameBuilder: (context, child, frame, loadedAtOnce) => loadedAtOnce || context.reducedMotion
+            ? child
+            : AnimatedOpacity(opacity: frame == null ? 0 : 1, duration: SkDurations.base, child: child),
+        errorBuilder: (context, _, _) => Center(child: Icon(Ph.imageBroken, size: 28, color: t.textSecondary)),
+      ),
+    );
+    return Semantics(
+      image: true,
+      button: onTap != null,
+      label: label,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Material(
+        color: t.borderMuted,
+        borderRadius: BorderRadius.circular(radius),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          children: [
+            if (aspectRatio case final ratio?) AspectRatio(aspectRatio: ratio, child: photo) else photo,
+            if (onTap != null) Positioned.fill(child: Material(type: MaterialType.transparency, child: InkWell(onTap: onTap))),
           ],
         ),
       ),

@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:skilient/core/push/push_notice.dart';
 import 'package:skilient/core/theme/tokens.g.dart';
@@ -27,18 +26,13 @@ class LocalNotificationShade implements NotificationShade {
 
   @override
   Future<void> start({void Function(String path)? onOpen}) async {
-    Future<void> init(String icon) => _plugin.initialize(
-      settings: InitializationSettings(android: AndroidInitializationSettings(icon)),
+    await _plugin.initialize(
+      settings: const InitializationSettings(android: AndroidInitializationSettings(_icon)),
       onDidReceiveNotificationResponse: (response) {
         final path = response.payload;
         if (path != null && path.isNotEmpty) onOpen?.call(path);
       },
     );
-    try {
-      await init(_icon);
-    } on PlatformException {
-      await init('@mipmap/ic_launcher');
-    }
   }
 
   @override

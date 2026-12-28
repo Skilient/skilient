@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:skilient/core/api/api_failure.dart';
+import 'package:skilient/core/native/native_platform.dart';
 import 'package:skilient/core/web/web_opener.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -7,19 +8,19 @@ import 'package:url_launcher/url_launcher.dart';
 typedef LaunchPage = Future<bool> Function(Uri url, {required bool overApp});
 
 class LiveWebOpener implements WebOpener {
-  LiveWebOpener(this.webUrl, {LaunchPage launch = _launch}) : _show = launch;
+  LiveWebOpener(this.webUrl, {this._native = const NativePlatform(), this._launch = _withUrlLauncher});
 
   final Uri webUrl;
-  final LaunchPage _show;
+  final NativePlatform _native;
+  final LaunchPage _launch;
 
-  static Future<bool> _launch(Uri url, {required bool overApp}) => launchUrl(url, mode: overApp ? LaunchMode.inAppBrowserView : LaunchMode.externalApplication);
+  static Future<bool> _withUrlLauncher(Uri url, {required bool overApp}) => launchUrl(url, mode: overApp ? LaunchMode.inAppBrowserView : LaunchMode.externalApplication);
 
   @override
   Future<void> open(String path) async {
     final url = webUrl.resolve(path);
     // `//other.site` and full addresses resolve away from our site: only paths on it open here.
-    if ((url.scheme, url.host, url.port) != (webUrl.scheme, webUrl.host, webUrl.port)) return;
-    await _open(url, overApp: true);
+    if (_isOurs(url)) await _open(url);
   }
 
   @override
@@ -27,12 +28,16 @@ class LiveWebOpener implements WebOpener {
     // Only ever over https: an old http link in a post opens as the same address there.
     final secure = url.isScheme('http') && !url.hasPort ? url.replace(scheme: 'https') : url;
     if (!secure.isScheme('https') || secure.host.isEmpty) return;
-    await _open(secure, overApp: false);
+    await _open(secure);
   }
 
-  Future<void> _open(Uri url, {required bool overApp}) async {
+  bool _isOurs(Uri url) => (url.scheme, url.host, url.port) == (webUrl.scheme, webUrl.host, webUrl.port);
+
+  Future<void> _open(Uri url) async {
+    final ours = _isOurs(url);
+    if (ours && url.isScheme('https') && await _native.openInBrowser(url)) return;
     try {
-      if (await _show(url, overApp: overApp)) return;
+      if (await _launch(url, overApp: ours)) return;
     } on PlatformException {
       // The same as nothing to open it with.
     }

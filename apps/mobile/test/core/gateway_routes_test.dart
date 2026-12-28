@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
@@ -11,6 +12,7 @@ import 'package:skilient/core/media/media_uploader.dart';
 import 'package:skilient/core/native/native_platform.dart';
 import 'package:skilient/core/web/live_web_opener.dart';
 
+import 'support/fake_time.dart';
 import 'support/fakes.dart';
 
 void main() {
@@ -111,14 +113,44 @@ void main() {
 
   group('the website', () {
     final opened = <String>[];
-    LiveWebOpener opener({bool works = true}) => LiveWebOpener(
-      previewEnv.webUrl,
+    LiveWebOpener opener({bool works = true, Uri? webUrl}) => LiveWebOpener(
+      webUrl ?? previewEnv.webUrl,
       launch: (url, {required overApp}) async {
         opened.add('$url ${overApp ? 'over the app' : 'in the browser'}');
         return works;
       },
     );
+    void browser(Object? Function(String url)? answer) => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('com.skilient.app/platform'),
+      answer == null ? null : (call) async => call.method == 'openInBrowser' ? answer((call.arguments as Map<Object?, Object?>)['url']! as String) : null,
+    );
     setUp(opened.clear);
+    tearDown(() => browser(null));
+
+    test('a named browser gets our own pages, so a verified link does not come straight back', () async {
+      final named = <String>[];
+      browser((url) {
+        named.add(url);
+        return true;
+      });
+      const event = '/events/00000000-0000-4000-8000-0000000000e1';
+      await opener().open(event);
+      await opener().openExternal(previewEnv.webUrl.resolve(event));
+      expect(named, List.filled(2, 'https://pr-7.skilient.com$event'));
+      expect(opened, isEmpty);
+      await opener().openExternal(Uri.parse('https://github.com/x'));
+      expect(named, hasLength(2));
+      expect(opened, ['https://github.com/x in the browser']);
+    });
+
+    test('without one, or without the method, the launcher tries', () async {
+      browser((_) => false);
+      await opener().open('/openings');
+      browser((_) => throw PlatformException(code: 'x'));
+      await opener().open('/openings');
+      await opener(webUrl: Uri.parse('http://10.0.2.2:3000')).open('/openings');
+      expect(opened, ['https://pr-7.skilient.com/openings over the app', 'https://pr-7.skilient.com/openings over the app', 'http://10.0.2.2:3000/openings over the app']);
+    });
 
     test('our pages open over the app, and nothing else can', () async {
       await opener().open('/openings?tab=jobs#top');
@@ -153,6 +185,13 @@ void main() {
       expect(await native.integrityToken(cloudProjectNumber: '1', email: 'a@b.pk', action: 'sign_in'), '');
       answer((_) async => throw PlatformException(code: 'unavailable'));
       expect(await native.integrityToken(cloudProjectNumber: '1', email: 'a@b.pk', action: 'sign_in'), '');
+      fakeAsync((async) {
+        answer((_) => Completer<Object?>().future);
+        String? token;
+        native.integrityToken(cloudProjectNumber: '1', email: 'a@b.pk', action: 'sign_in').then((t) => token = t);
+        async.elapse(NativePlatform.integrityWithin);
+        expect(token, '');
+      });
       answer((_) async => 'token');
       expect(await native.integrityToken(cloudProjectNumber: '1', email: 'a@b.pk', action: 'sign_in'), 'pi1:token');
     });

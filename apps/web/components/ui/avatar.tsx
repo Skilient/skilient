@@ -55,12 +55,12 @@ export function Avatar({
 }) {
   const s = sizes[size];
   return (
-    <span className={cn("relative inline-flex shrink-0 align-middle", className)} aria-hidden={decorative || undefined}>
+    // The size sits on this span and the circle fills it, so a caller's size or border (className) always stays round.
+    <span className={cn("relative inline-flex shrink-0 rounded-full align-middle", s.box, className)} aria-hidden={decorative || undefined}>
       <AvatarPrimitive.Root
         className={cn(
-          "inline-flex items-center justify-center overflow-hidden rounded-full bg-bg-muted shadow-[var(--chip-shadow)]",
+          "inline-flex size-full items-center justify-center overflow-hidden rounded-full bg-bg-muted shadow-[var(--chip-shadow)]",
           tier ? cn("ring-2 ring-offset-2 ring-offset-[var(--surface)]", tierRing[tier]) : "border border-[var(--card-border)]",
-          s.box,
         )}
       >
         {src ? <AvatarPrimitive.Image src={src} alt={name} className="size-full object-cover" /> : null}

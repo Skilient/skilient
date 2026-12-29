@@ -234,6 +234,15 @@ export async function respondInvite(inviteId: string, accept: boolean): Promise<
   });
 }
 
+/** Opening /requests: applications and invites stay to answer, the Ventures badge clears. */
+export async function markRequestsSeen(): Promise<ActionResult> {
+  const ctx = await actionContext("ventures.requests_seen");
+  return run(ctx, [], async (w) => {
+    await w.markRequestsSeen({});
+    return null;
+  });
+}
+
 export async function revokeInvite(inviteId: string): Promise<ActionResult> {
   const ctx = await actionContext("ventures.revoke_invite");
   if (!uuid.safeParse(inviteId).success) return invalid(ctx);

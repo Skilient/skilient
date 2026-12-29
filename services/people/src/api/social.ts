@@ -5,6 +5,8 @@ import {
   BlockUserResponseSchema,
   CancelFriendRequestRequestSchema,
   CancelFriendRequestResponseSchema,
+  MarkFriendRequestsSeenRequestSchema,
+  MarkFriendRequestsSeenResponseSchema,
   DismissSuggestionRequestSchema,
   DismissSuggestionResponseSchema,
   MuteUserRequestSchema,
@@ -27,6 +29,7 @@ import type { ApiDeps } from "../deps";
 import {
   blockUser,
   cancelFriendRequest,
+  markFriendRequestsSeen,
   dismissSuggestion,
   friendshipState,
   muteUser,
@@ -96,6 +99,12 @@ export function socialApi(deps: ApiDeps): Partial<ServiceImpl<typeof PeopleServi
       return write(deps, ctx, CancelFriendRequestRequestSchema, CancelFriendRequestResponseSchema, req, async (tx) => {
         await cancelFriendRequest(tx, meOf(ctx), id);
         return create(CancelFriendRequestResponseSchema);
+      });
+    },
+    async markFriendRequestsSeen(req, ctx) {
+      return write(deps, ctx, MarkFriendRequestsSeenRequestSchema, MarkFriendRequestsSeenResponseSchema, req, async (tx) => {
+        await markFriendRequestsSeen(tx, meOf(ctx));
+        return create(MarkFriendRequestsSeenResponseSchema);
       });
     },
     async unfriend(req, ctx) {

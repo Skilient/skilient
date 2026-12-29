@@ -113,12 +113,19 @@ export async function cancelFriendRequest(tx: Tx, me: string | null, requestId: 
   await liveFriendsBadge(tx, gone.receiver_id);
 }
 
+/** The receiver looked at their requests: they stay pending, but no longer count on the Friends badge. */
+export async function markFriendRequestsSeen(tx: Tx, me: string | null): Promise<void> {
+  if (!me) throw refused("not_signed_in");
+  await tx`update people.friend_requests set seen_at = now() where receiver_id = ${me} and status = 'pending' and seen_at is null`;
+  await liveFriendsBadge(tx, me);
+}
+
 /**
- * The Friends badge, live (W4): the receiver's pending-request count to their user:{id} topic, sent by realtime
- * when this transaction commits (the open page updates without a reload).
+ * The Friends badge, live (W4): how many pending requests the receiver hasn't looked at, to their user:{id} topic,
+ * sent by realtime when this transaction commits (the open page updates without a reload).
  */
 async function liveFriendsBadge(tx: Tx, userId: string): Promise<void> {
-  const [row] = await tx<{ n: number }[]>`select count(*)::int as n from people.friend_requests where receiver_id = ${userId} and status = 'pending'`;
+  const [row] = await tx<{ n: number }[]>`select count(*)::int as n from people.friend_requests where receiver_id = ${userId} and status = 'pending' and seen_at is null`;
   await publishRealtime(tx, { topic: `user:${userId}`, event: "badge", payload: { key: "friends", count: row!.n } });
 }
 

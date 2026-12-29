@@ -1,4 +1,4 @@
-import { appendEvents, publishRealtime, rateLimit, uuidv7 } from "@skilient/platform";
+import { appendEvents, publishRealtime, rateLimit, uuidv7, type NewEvent } from "@skilient/platform";
 import { refused } from "../refusals";
 import { blockedWith, canViewProfile, dmBlocked, excerptSql, isMember, type Db, type Tx } from "./db";
 
@@ -153,7 +153,10 @@ export async function canPinIn(db: Db, me: string | null, threadId: string): Pro
   return r!.ok;
 }
 
-/** `unread_chat_count`: unread messages in threads that are not muted (the nav badge). One query. */
+/**
+ * `unread_chat_count`: unread messages in threads that are not muted (the nav badge). One query. Requests the reader
+ * declined and chats they archived are out of their list, so they are out of the count too.
+ */
 export async function unreadChatCount(db: Db, me: string | null): Promise<number> {
   if (!me) throw refused("not_signed_in");
   const [r] = await db<{ n: number }[]>`
@@ -162,6 +165,7 @@ export async function unreadChatCount(db: Db, me: string | null): Promise<number
                             and cm.deleted_at is null and not ${blockedWith(db, me, "cm.sender_id")})), 0)::int as n
       from messaging.members me join messaging.threads t on t.id = me.thread_id
      where me.user_id = ${me}::uuid and not coalesce(me.muted_until > now(), false)
+       and me.request_state <> 'declined' and me.archived_at is null
        and not ${dmBlocked(db, me, "t.id")}
        and (t.type in ('group', 'event', 'society') or exists (select 1 from messaging.messages x where x.thread_id = t.id
                                           and (x.sender_id = me.user_id or not ${blockedWith(db, me, "x.sender_id")})))`;
@@ -179,6 +183,7 @@ export async function unreadCountsFor(db: Db, users: readonly string[]): Promise
                                                               or (b.blocker_id = cm.sender_id and b.blocked_id = me.user_id)))), 0)::int as n
       from messaging.members me
      where me.user_id = any(${users as string[]}::uuid[]) and not coalesce(me.muted_until > now(), false)
+       and me.request_state <> 'declined' and me.archived_at is null
        and not exists (
          select 1 from messaging.threads bt join messaging.members bm on bm.thread_id = bt.id
           where bt.id = me.thread_id and bt.type = 'dm' and bm.user_id <> me.user_id
@@ -187,6 +192,32 @@ export async function unreadCountsFor(db: Db, users: readonly string[]): Promise
                                                           or (b.blocker_id = bm.user_id and b.blocked_id = me.user_id))))
      group by me.user_id`;
   return new Map(rows.map((r) => [r.user_id, r.n]));
+}
+
+/**
+ * Sends each user's chat badge as it is now, to their open tabs and to people's shell copy. Everything that lowers a
+ * count calls this (reading, muting, declining, a deleted message, a block), or the nav keeps the old number until
+ * the next message.
+ */
+export async function publishChatBadges(tx: Tx, users: readonly string[]): Promise<Map<string, number>> {
+  const ids = [...new Set(users)];
+  const counts = await unreadCountsFor(tx, ids);
+  const events: NewEvent[] = [];
+  for (const id of ids) {
+    const count = counts.get(id) ?? 0;
+    // No thread_id: that is what makes an open tab announce a new message.
+    await publishRealtime(tx, { topic: `user:${id}`, event: "badge", payload: { key: "chat", count } });
+    events.push({ type: "badge.count_changed", subjects: [id], payload: { user_id: id, key: "chat", count } });
+  }
+  if (events.length) await appendEvents(tx, events);
+  return counts;
+}
+
+/** The badges of members who hadn't read a message that is now gone. */
+export async function publishBadgesAfterRemoval(tx: Tx, threadId: string, sentAt: Date): Promise<void> {
+  const unread = await tx<{ user_id: string }[]>`
+    select user_id::text from messaging.members where thread_id = ${threadId} and last_read_at < ${sentAt}`;
+  await publishChatBadges(tx, unread.map((r) => r.user_id));
 }
 
 /** `venture_chat(venture)`: the team chat, if the reader is in it. */
@@ -219,6 +250,7 @@ export async function leaveThread(tx: Tx, me: string | null, threadId: string): 
   if (t.type !== "event") throw refused("cannot_leave_thread");
   const done = await tx`delete from messaging.members where thread_id = ${threadId} and user_id = ${me}::uuid`;
   if (done.count !== 1) throw refused("not_in_chat");
+  await publishChatBadges(tx, [me]);
 }
 
 /** Event/society chat moderation: remove a message, or mute/unmute a member in this chat (Ahmed Q38 & Q39). */
@@ -238,12 +270,14 @@ export async function moderateThread(
   if (!mod?.ok) throw refused("mod_only");
   if (action === "remove_message") {
     if (!target.messageId) throw refused("invalid_input");
-    const done = await tx`
+    const [gone] = await tx<{ created_at: Date }[]>`
       update messaging.messages
          set removed_by = ${me}::uuid, deleted_at = coalesce(deleted_at, now()), body = '',
              media_path = null, media_width = null, media_height = null, link_url = null
-       where id = ${target.messageId} and thread_id = ${threadId}`;
-    if (done.count !== 1) throw refused("message_unavailable");
+       where id = ${target.messageId} and thread_id = ${threadId}
+      returning created_at`;
+    if (!gone) throw refused("message_unavailable");
+    await publishBadgesAfterRemoval(tx, threadId, gone.created_at);
     return;
   }
   if (!target.userId || target.userId === me) throw refused("invalid_input");
@@ -283,18 +317,23 @@ export async function muteThread(tx: Tx, me: string | null, threadId: string, ho
   const until = hours <= 0 ? null : hours >= 8760 ? tx`'infinity'::timestamptz` : tx`now() + make_interval(hours => ${hours})`;
   const done = await tx`update messaging.members set muted_until = ${until} where thread_id = ${threadId} and user_id = ${me}::uuid`;
   if (done.count !== 1) throw refused("not_in_chat");
+  await publishChatBadges(tx, [me!]);
 }
 
-/** `mark_thread_read`: the reader's read mark to now; notify marks the thread's chat notices read (thread.read). */
-export async function markThreadRead(tx: Tx, me: string | null, threadId: string): Promise<void> {
+/**
+ * `mark_thread_read`: the reader's read mark to now; notify marks the thread's chat notices read (thread.read), and
+ * the chat badge drops. Returns what is still unread in the reader's other chats.
+ */
+export async function markThreadRead(tx: Tx, me: string | null, threadId: string): Promise<number> {
   const [m] = await tx<{ request_state: string }[]>`
     update messaging.members set last_read_at = now(), last_delivered_at = greatest(coalesce(last_delivered_at, now()), now())
      where thread_id = ${threadId} and user_id = ${me}::uuid
     returning request_state`;
   if (!m) throw refused("not_in_chat");
   await appendEvents(tx, [{ type: "thread.read", subjects: [threadId, me!], payload: { thread_id: threadId, user_id: me } }]);
+  const unread = (await publishChatBadges(tx, [me!])).get(me!) ?? 0;
   // Pending DM request: never tell the sender the request was read until accepted (scope 9.1).
-  if (m.request_state !== "accepted") return;
+  if (m.request_state !== "accepted") return unread;
   // A DM with receipts on at both ends: the other tab re-reads the receipt (the ping carries no time and no name).
   const [dm] = await tx<{ ok: boolean }[]>`
     select exists (select 1 from messaging.threads t
@@ -303,6 +342,7 @@ export async function markThreadRead(tx: Tx, me: string | null, threadId: string
                      join messaging.profiles mp on mp.user_id = ${me}::uuid and mp.read_receipts
                     where t.id = ${threadId} and t.type = 'dm') as ok`;
   if (dm?.ok) await publishRealtime(tx, { topic: `thread:${threadId}`, event: "read", payload: {} });
+  return unread;
 }
 
 /** `dm_receipt`: when the other person last read the DM, if both have read receipts on and request is accepted. */
@@ -330,6 +370,7 @@ export async function respondDmRequest(tx: Tx, me: string | null, threadId: stri
   if (accept) {
     await publishRealtime(tx, { topic: `thread:${threadId}`, event: "request.accepted", payload: { user_id: me } });
   }
+  await publishChatBadges(tx, [me]);
 }
 
 /** Marks messages delivered to the caller and notifies the thread's live tabs (part 5). */
@@ -370,6 +411,7 @@ export async function archiveThread(tx: Tx, me: string | null, threadId: string,
     update messaging.members set archived_at = ${archive ? tx`now()` : null}, pinned_at = case when ${archive}::boolean then null else pinned_at end
      where thread_id = ${threadId} and user_id = ${me}::uuid`;
   if (done.count !== 1) throw refused("not_in_chat");
+  await publishChatBadges(tx, [me]);
 }
 
 /**

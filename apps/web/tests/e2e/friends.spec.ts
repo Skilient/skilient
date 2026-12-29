@@ -56,6 +56,8 @@ test.describe("Friends and blocks", () => {
     await otherPage.getByRole("link", { name: /^Received/ }).click();
     await expect(otherPage.getByTestId("friend-row")).toContainText(asker.fullName);
     await axe(otherPage, "friends received");
+    // Looking at the request clears the dot, though it still waits for an answer.
+    await expect(otherPage.getByTestId("friends-badge")).toHaveCount(0);
     await otherPage.getByRole("button", { name: `Accept ${asker.fullName}'s request` }).click();
     await expect(otherPage.getByText("No requests waiting")).toBeVisible();
     await otherPage.goto("/friends");

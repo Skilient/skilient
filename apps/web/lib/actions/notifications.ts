@@ -25,9 +25,10 @@ export async function markNotificationRead(id: string): Promise<ActionResult> {
   });
 }
 
+/** Opening /notifications reads them all. The page isn't revalidated, so what was new stays marked until the next visit. */
 export async function markAllNotificationsRead(): Promise<ActionResult<number>> {
   const ctx = await actionContext("notifications.read_all");
-  return serviceAction(ctx, async () => (await (await notify()).markAllRead({})).count, { revalidate: ["/notifications"] });
+  return serviceAction(ctx, async () => (await (await notify()).markAllRead({})).count);
 }
 
 const prefInput = z.object({

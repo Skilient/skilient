@@ -174,7 +174,8 @@ describe("feed.json", () => {
       await addEvent(tx, BILAL, "Feed: bilal event", h(7));
       const announcement = await insertPost(tx, BILAL, "Feed: bilal announcement", { type: "announcement", ...h(8) });
       await tx`insert into content.announcement_meta (post_id, university_id, expires_at) values (${announcement}, ${UNI_A}, now() + interval '5 days')`;
-      await insertPost(tx, BILAL, "Feed: ten days old", h(240));
+      // The recording also had a ten-day-old post, which the old feed left out. Older posts now fill a quiet feed
+      // (decisions 2026-12-29), so it isn't written here; test/unit and test/contract cover the fill.
       await insertPost(tx, BILAL, "Feed: held", h(9, "held"));
       const hidden = await insertPost(tx, BILAL, "Feed: hidden by asma", h(10));
       await tx`insert into content.post_hides (user_id, post_id) values (${ASMA}, ${hidden})`;

@@ -206,7 +206,7 @@
         {
           "applies": "now",
           "area": "feed",
-          "description": "How far back and how many candidates the feed considers.",
+          "description": "How far back the feed looks, and how many posts it holds (feed_size; candidates is no longer used).",
           "key": "feed.window"
         },
         {
@@ -1093,10 +1093,14 @@
             "shipped_age_days": {
               "minimum": 0,
               "type": "number"
+            },
+            "feed_size": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
             }
           },
           "required": [
-            "candidates",
             "max_age_days",
             "session_minutes",
             "shipped_age_days",

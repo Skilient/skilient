@@ -2,7 +2,7 @@ import { rateLimit, uuidv7 } from "@skilient/platform";
 import { refused, type RefusalReason } from "../refusals";
 import { blockedBetween, blockedWith, requireUser, validSkillIds, type Me, type Tx } from "./db";
 import { completionOf, memberChanged, publish, ventureCompleted, ventureRow, ventureUpdated, type VentureRow } from "./publish";
-import { refreshVentureShell, teamOf } from "./shell";
+import { refreshRequests, refreshVentureShell, teamOf } from "./shell";
 import { syncVentureCommits } from "./contributions";
 
 /**
@@ -300,9 +300,9 @@ export async function transferOwnership(tx: Tx, me: string | null, ventureId: st
   const [m] = await tx`select 1 from work.venture_members where venture_id = ${ventureId} and user_id = ${memberId}`;
   if (memberId === v.owner_id || !m) throw refused("new_owner_member");
   await tx`update work.ventures set owner_id = ${memberId}, updated_at = now() where id = ${ventureId}`;
-  await tx`update work.applications set owner_id = ${memberId} where venture_id = ${ventureId} and status = 'pending'`;
+  await tx`update work.applications set owner_id = ${memberId}, seen_at = null where venture_id = ${ventureId} and status = 'pending'`;
   await publish(tx, [ventureUpdated((await ventureRow(tx, ventureId))!, { previous_owner_id: v.owner_id, actor_id: me })]);
-  await refreshVentureShell(tx, [v.owner_id, memberId]);
+  await refreshRequests(tx, [v.owner_id, memberId]);
 }
 
 /** `save_venture_role(venture, role, …)`: adds (role empty) or edits a role; at most 6. */

@@ -3,10 +3,9 @@ import type { Config } from "../domain/config";
 import {
   computeStage,
   matchesFilter,
-  orderFeed,
   parseCursor,
+  rankFeed,
   score,
-  selectFeedCandidates,
   type FeedPost,
   type Filter,
   type Reader,
@@ -116,22 +115,19 @@ export async function buildFeed(
   const { viewer, now } = await loadViewer(db, me, c);
   const key: AudienceKey = audience === "global" ? { audience } : { audience, universityId: viewer.university_id };
   const pool0 = pools ? await pools.get(db, key, c) : await loadPool(db, key, c);
-  const w = c["feed.window"];
   const skip = new Set(exclude);
   const reader: Reader = viewer;
   const posts = pool0.posts.filter(
     (p) =>
       !skip.has(p.id) &&
       (p.pinned_until === null || p.pinned_until <= now) &&
-      p.created_at.getTime() > now.getTime() - (p.type === "shipped" ? w.shipped_age_days : w.max_age_days) * 86_400_000 &&
       matchesFilter(filter, p) &&
       !viewer.hidden.has(p.id) &&
       !viewer.muted.has(p.author_id) &&
       visibleIn(p, viewer, now),
   );
-  const candidates = selectFeedCandidates(posts, reader, now, c);
   if (authors) for (const p of posts) authors.set(p.id, p.author_id);
-  return orderFeed(candidates, [], c);
+  return rankFeed(posts, reader, now, c);
 }
 
 export interface FeedPageResult {

@@ -2,8 +2,7 @@ import { BellSimple } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { NotificationRow } from "@/components/notifications/notification-row";
-import { SyncNavBadge } from "@/components/shell/nav-badges";
-import { ConfirmAction } from "@/components/ventures/confirm-action";
+import { MarkSeen } from "@/components/shell/mark-seen";
 import { Button, EmptyState } from "@/components/ui";
 import { markAllNotificationsRead } from "@/lib/actions/notifications";
 import { cn } from "@/lib/cn";
@@ -26,7 +25,7 @@ function notificationsHref(group: NotificationGroup, before: string | null): Rou
   return (qs ? `/notifications?${qs}` : "/notifications") as Route;
 }
 
-/** /notifications (screen spec 3.3): the latest 50, filterable by type group and grouped Today / Earlier; older pages by cursor. */
+/** /notifications (screen spec 3.3): the latest 50, filterable by type group and grouped Today / Earlier; older pages by cursor. Opening it reads them all. */
 export default async function NotificationsPage({ searchParams }: PageProps<"/notifications">) {
   const sp = await searchParams;
   const before = typeof sp.before === "string" && !Number.isNaN(Date.parse(sp.before)) ? sp.before : null;
@@ -42,24 +41,21 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
 
   return (
     <main className="mx-auto flex max-w-[680px] flex-col gap-6 px-[var(--page-gutter)] py-8">
-      <SyncNavBadge badge="notifications" count={unreadTotal} />
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-h1">Notifications</h1>
-          <p className="mt-1 text-body text-text-secondary">
-            <span data-testid="notifications-unread-summary">
-              {unreadTotal === 0
-                ? "All caught up."
-                : unreadOffPage > 0
-                  ? `${unreadTotal} unread (${unreadOnPage} on this page, ${unreadOffPage} older).`
-                  : `${unreadTotal} unread.`}
-            </span>{" "}
-            <Link href="/settings/notifications" className="underline underline-offset-4 hover:text-text-primary">
-              Email settings
-            </Link>
-          </p>
-        </div>
-        {unreadTotal > 0 ? <ConfirmAction action={markAllNotificationsRead} label="Mark all read" variant="secondary" /> : null}
+      <MarkSeen badge="notifications" waiting={unreadTotal > 0 ? `${unreadTotal}:${items[0]?.id ?? ""}` : ""} action={markAllNotificationsRead} />
+      <div>
+        <h1 className="font-display text-h1">Notifications</h1>
+        <p className="mt-1 text-body text-text-secondary">
+          <span data-testid="notifications-unread-summary">
+            {unreadTotal === 0
+              ? "All caught up."
+              : unreadOffPage > 0
+                ? `${unreadTotal} new since you last looked (${unreadOnPage} on this page, ${unreadOffPage} older).`
+                : `${unreadTotal} new since you last looked.`}
+          </span>{" "}
+          <Link href="/settings/notifications" className="underline underline-offset-4 hover:text-text-primary">
+            Email settings
+          </Link>
+        </p>
       </div>
 
       <nav aria-label="Notification categories" className="border-b border-border-default" data-testid="notifications-tabs">

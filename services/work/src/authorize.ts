@@ -27,6 +27,7 @@ export const callers: CallerPolicy<typeof WorkService> = {
   addApplicationMessage: WEB,
   inviteToVenture: WEB,
   respondInvite: WEB,
+  markRequestsSeen: WEB,
   revokeInvite: WEB,
   leaveVenture: WEB,
   removeVentureMember: WEB,

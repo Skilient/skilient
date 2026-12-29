@@ -24,26 +24,37 @@ function subscribe(l: () => void) {
   return () => void listeners.delete(l);
 }
 
+/**
+ * When each count last came from its owner: live, or from this page's own read or action. /api/shell/badges reads
+ * people's copy, which trails the owner by a moment, so for a few seconds after that the owner's number stands.
+ * Without this, opening a notification cleared the dot and the next navigation brought it back.
+ */
+const COPY_LAG_MS = 5_000;
+const ownedAt = new Map<keyof NavBadges, number>();
+
+function publishOwned(key: keyof NavBadges, count: number) {
+  ownedAt.set(key, Date.now());
+  if (current[key] !== count) publish({ ...current, [key]: count });
+}
+
+/** The shell's counts, asked for at `askedAt`; a count its owner gave since (or just before) is kept. */
+export function applyShellBadges(data: Partial<NavBadges>, askedAt: number) {
+  const next = { ...NO_BADGES, ...data };
+  for (const [key, at] of ownedAt) if (at > askedAt - COPY_LAG_MS) next[key] = current[key];
+  publish(next);
+}
+
 export function useNavBadges(): NavBadges {
   return useSyncExternalStore(subscribe, () => current, () => NO_BADGES);
 }
 
 /** Update a single badge immediately from a page or action that holds the authoritative count. */
 export function setNavBadge(key: keyof NavBadges, count: number) {
-  const next = Math.max(0, count);
-  if (current[key] !== next) publish({ ...current, [key]: next });
+  publishOwned(key, Math.max(0, count));
 }
 
 export function decrementNavBadge(key: keyof NavBadges) {
-  if (current[key] > 0) publish({ ...current, [key]: current[key] - 1 });
-}
-
-/** Keeps the nav badge aligned with a server-rendered page's authoritative count (UX-003). */
-export function SyncNavBadge({ badge, count }: { badge: keyof NavBadges; count: number }) {
-  useEffect(() => {
-    setNavBadge(badge, count);
-  }, [badge, count]);
-  return null;
+  if (current[key] > 0) publishOwned(key, current[key] - 1);
 }
 
 /** One shell read (/api/shell/badges), refreshed on each navigation and on focus, and live over the realtime socket. */
@@ -52,19 +63,21 @@ export function NavBadgesSync({ userId }: { userId: string }) {
 
   useEffect(() => {
     let alive = true;
-    const refresh = () =>
-      fetch("/api/shell/badges", { cache: "no-store" })
+    const refresh = () => {
+      const askedAt = Date.now();
+      return fetch("/api/shell/badges", { cache: "no-store" })
         .then((r) => (r.ok ? (r.json() as Promise<Partial<NavBadges>>) : null))
         .then((data) => {
-          if (alive && data) publish({ ...NO_BADGES, ...data });
+          if (alive && data) applyShellBadges(data, askedAt);
         })
         .catch(() => undefined);
+    };
     void refresh();
-    // Each owner publishes `badge {key, count}` on user:{id} when a count changes (people, messaging, notify).
+    // Each owner publishes `badge {key, count}` on user:{id} when a count changes (people, messaging, notify, work).
     const stop = listen(`user:${userId}`, (m) => {
       if (m.event === "badge" && typeof m.payload["key"] === "string" && typeof m.payload["count"] === "number") {
         const key = m.payload["key"] as keyof NavBadges;
-        if (key in current) publish({ ...current, [key]: m.payload["count"] as number });
+        if (key in current) publishOwned(key, m.payload["count"] as number);
       } else if (m.event === "notification") void refresh();
     });
     const onFocus = () => void refresh();
@@ -77,6 +90,12 @@ export function NavBadgesSync({ userId }: { userId: string }) {
   }, [userId, pathname]);
 
   // Another account signing in must not inherit the previous counts.
-  useEffect(() => () => publish(NO_BADGES), [userId]);
+  useEffect(
+    () => () => {
+      ownedAt.clear();
+      publish(NO_BADGES);
+    },
+    [userId],
+  );
   return null;
 }

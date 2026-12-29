@@ -2,35 +2,11 @@
 
 import { Bell } from "@phosphor-icons/react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
-import { subscribe } from "@/lib/realtime/client";
+import { useNavBadges } from "@/components/shell/nav-badges";
 
-/**
- * Header bell with the unread count (PRD 5.11): the shell's count (/api/shell/badges, notify's unread count),
- * re-read on each navigation, and live from notify's `badge {key: notifications}` on user:{id}.
- */
-export function NotificationBell({ userId }: { userId: string }) {
-  const pathname = usePathname();
-  const [count, setCount] = useState(0);
-
-  useEffect(() => {
-    let alive = true;
-    fetch("/api/shell/badges", { cache: "no-store" })
-      .then((r) => (r.ok ? (r.json() as Promise<{ notifications?: number }>) : null))
-      .then((d) => {
-        if (alive && typeof d?.notifications === "number") setCount(d.notifications);
-      })
-      .catch(() => undefined);
-    const stop = subscribe(`user:${userId}`, (m) => {
-      if (m.event === "badge" && m.payload["key"] === "notifications" && typeof m.payload["count"] === "number") setCount(m.payload["count"] as number);
-    });
-    return () => {
-      alive = false;
-      stop();
-    };
-  }, [userId, pathname]);
-
+/** Header bell with the unread count (PRD 5.11), from the shell's badge store. */
+export function NotificationBell() {
+  const { notifications: count } = useNavBadges();
   const label = count > 0 ? `Notifications, ${count} unread` : "Notifications";
   return (
     <Link

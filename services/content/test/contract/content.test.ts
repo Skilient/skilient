@@ -157,6 +157,40 @@ describeTransports(
       );
     });
 
+    it("the feed holds 150 posts: a quiet week is filled from older ones, back to the start, and paged to the end", async () => {
+      const author = await student(w, { fullName: "Archive Author" });
+      const b = await student(w, { fullName: "Archive Reader" });
+      // A new university each time: no other test's posts count, and its pool isn't held from an earlier read.
+      let universityId = "";
+      const move = async () => {
+        universityId = crypto.randomUUID();
+        await w.content`update content.members set university_id = ${universityId} where user_id = any(${[author.id, b.id]}::uuid[])`;
+      };
+      const add = (n: number, fromDays: number) => w.content<{ id: string }[]>`
+        insert into content.posts (id, author_id, university_id, audience, type, body, stage, created_at)
+        select gen_random_uuid(), ${author.id}, ${universityId}, 'university', 'general', 'Archive ' || g, 'full', now() - make_interval(days => ${fromDays}::int + g)
+          from generate_series(1, ${n}::int) g returning id::text`;
+      const readAll = async () => {
+        const ids: string[] = [];
+        for (let cursor = "", i = 0; i < 20; i++) {
+          const page = await content().feedPage({ audience: "university", filter: "all", cursor, limit: 50, withCards: true }, asUser(b.token));
+          expect(page.cards.length).toBe(page.items.length);
+          ids.push(...page.items.map((x) => x.postId));
+          if (!(cursor = page.nextCursor)) break;
+        }
+        return ids;
+      };
+      await move();
+      const few = (await add(40, 30)).map((r) => r.id);
+      expect(new Set(await readAll())).toEqual(new Set(few));
+      await move();
+      const newer = (await add(40, 30)).map((r) => r.id);
+      await add(160, 90);
+      const full = await readAll();
+      expect([full.length, new Set(full).size]).toEqual([150, 150]);
+      expect(newer.every((id) => full.includes(id))).toBe(true);
+    });
+
     it("a suspended user cannot post, comment, vote or RSVP (refuse_if_restricted on content's tables)", async () => {
       const mod = await student(w, { staffRoles: ["moderator"] });
       const s = await student(w, { fullName: "Suspended Poster" });

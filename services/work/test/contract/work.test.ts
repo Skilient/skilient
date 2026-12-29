@@ -67,6 +67,12 @@ describeTransports(
       expect(created!.producer).toBe("svc_work");
       const { inviteId } = await work().inviteToVenture({ ventureId, username: await usernameOf(w, mate.id) }, as(owner.token));
       expect((await events("badge.count_changed", mate.id)).filter((e) => e.payload["key"] === "ventures.invites").slice(-1)[0]!.payload).toMatchObject({ count: 1 });
+      // Opening the requests clears the badge and leaves the invite pending.
+      const badge = async (key: string) => (await events("badge.count_changed", mate.id)).filter((e) => e.payload["key"] === key).slice(-1)[0]!.payload;
+      expect(await badge("ventures.new")).toMatchObject({ count: 1 });
+      await work().markRequestsSeen({}, as(mate.token));
+      expect([await badge("ventures.new"), await badge("ventures.invites")]).toMatchObject([{ count: 0 }, { count: 1 }]);
+      expect((await work().myRequests({}, read(mate.token))).invites.map((i) => i.id)).toEqual([inviteId]);
       expect((await work().respondInvite({ inviteId, accept: true }, as(mate.token))).status).toBe("accepted");
       const joined = await events("group.member_changed", mate.id);
       expect(joined.slice(-1)[0]!.payload).toMatchObject({ kind: "venture", group_id: ventureId, user_id: mate.id, member: true });

@@ -6,7 +6,7 @@ import { canViewProfile, DEFAULT_DM_POLICY, departmentKey, DM_POLICIES, normalis
 import { containsPattern, prefixQuery } from "../../src/domain/search";
 import { gettingStarted, navBadges, nextBestAction, todoCounts, type ShellInputs } from "../../src/domain/shell";
 
-const base: ShellInputs = { friendRequests: 0, counts: {}, milestones: new Set(), facts: {}, profileFinished: false };
+const base: ShellInputs = { friendRequests: 0, newFriendRequests: 0, counts: {}, milestones: new Set(), facts: {}, profileFinished: false };
 
 describe("profile rules", () => {
   it("usernames: trimmed of spaces, lower-cased, 3-30 of a-z 0-9 _, not reserved", () => {
@@ -76,9 +76,14 @@ describe("onboarding and graduation", () => {
 
 describe("shell rules", () => {
   it("badges and to-dos add people's requests to the copied counts; openings stop at 99", () => {
-    const i = { ...base, friendRequests: 2, counts: { "ventures.applications": 1, "ventures.invites": 2, "todo.confirm": 3, "todo.endorse": 4, openings: 150 } };
+    const i = { ...base, friendRequests: 2, newFriendRequests: 2, counts: { "ventures.applications": 1, "ventures.invites": 2, "todo.confirm": 3, "todo.endorse": 4, openings: 150 } };
     expect(navBadges(i)).toEqual({ chat: 0, notifications: 0, friends: 2, ventures: 3, openings: 99 });
     expect(todoCounts(i)).toEqual({ total: 12, requests: 2, applications: 1, invites: 2, confirm: 3, endorse: 4 });
+  });
+  it("requests already looked at leave the badges and stay in the to-dos", () => {
+    const i = { ...base, friendRequests: 2, newFriendRequests: 0, counts: { "ventures.applications": 1, "ventures.invites": 2, "ventures.new": 0 } };
+    expect(navBadges(i)).toMatchObject({ friends: 0, ventures: 0 });
+    expect(todoCounts(i)).toMatchObject({ total: 5, requests: 2, applications: 1, invites: 2 });
   });
   it("the checklist uses copied milestones and the formula's points", () => {
     const g = gettingStarted({ ...base, profileFinished: true, milestones: new Set(["cv.built"] as const), facts: { "tier.points": { l2: 15, venture: 150, endorsement: 15 } } });

@@ -5,10 +5,11 @@ import { redirect } from "next/navigation";
 import { AddByUsername } from "@/components/friends/add-by-username";
 import { PeopleYouMayKnow } from "@/components/friends/people-you-may-know";
 import { FriendRow, personMeta } from "@/components/friends/friend-row";
+import { MarkSeen } from "@/components/shell/mark-seen";
 import { ConfirmAction } from "@/components/ventures/confirm-action";
 import { EmptyState } from "@/components/ui";
 import { openDm } from "@/lib/actions/chat";
-import { cancelFriendRequest, respondFriendRequest, unblockUser, unfriend } from "@/lib/actions/friends";
+import { cancelFriendRequest, markFriendRequestsSeen, respondFriendRequest, unblockUser, unfriend } from "@/lib/actions/friends";
 import { muteUser } from "@/lib/actions/posts";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { getBlocks, getFriendRequests, getFriends, getPeopleYouMayKnow } from "@/lib/data/friends";
@@ -41,6 +42,7 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
 
   return (
     <main className="mx-auto flex max-w-[760px] flex-col gap-6 px-[var(--page-gutter)] py-8">
+      <MarkSeen badge="friends" waiting={received.map((r) => r.id).join()} action={markFriendRequestsSeen} />
       <div>
         <h1 className="font-display text-h1">Friends</h1>
         <p className="mt-1 text-body text-text-secondary">

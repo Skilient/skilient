@@ -6,12 +6,18 @@ import {
   BellSimple,
   BellSlash,
   CalendarBlank,
+  Copy,
+  Flag,
   ImageSquare,
   MagnifyingGlass,
   PaperPlaneRight,
+  PencilSimple,
   PushPin,
+  PushPinSlash,
   SignOut,
   Smiley,
+  SpeakerSlash,
+  Trash,
   UsersThree,
   WifiSlash,
   X,
@@ -47,7 +53,9 @@ import { prepareImages } from "@/lib/images/downscale";
 import { linkify } from "@/lib/format/linkify";
 import { clockTime } from "@/lib/format/time";
 import { ReportButton, type EarlierMessage } from "@/components/reports/report-button";
+import { MessageMenu, type MessageAction } from "@/components/chat/message-menu";
 import { SharedPostCard } from "@/components/chat/shared-post-card";
+import { setNavBadge } from "@/components/shell/nav-badges";
 import { IosInstallPrompt } from "@/components/pwa/ios-install-prompt";
 import { PushOffer } from "@/components/pwa/push-offer";
 import { loadSharedPreviews } from "@/lib/actions/community";
@@ -185,14 +193,16 @@ export function Conversation({
 
   const ping = useCallback((event: "typing") => { void event; pingRef.current?.(); }, []);
 
-  // Read + delivered marks: on open, on focus, and when a message arrives while the tab is visible.
-  // Pending incoming requests never expose read receipts until accepted.
+  // Read + delivered marks: on open, on focus, and when a message arrives while the tab is visible. A message request
+  // is marked too, so its dot clears; messaging never tells the sender until it is accepted.
   const markRead = useCallback(() => {
     if (document.visibilityState !== "visible") return;
-    if (!requestIncoming) {
-      void markThreadRead(thread.id);
-    }
-  }, [thread.id, requestIncoming]);
+    void markThreadRead(thread.id)
+      .then((r) => {
+        if (r.ok && typeof r.data === "number") setNavBadge("chat", r.data);
+      })
+      .catch(() => undefined);
+  }, [thread.id]);
   useEffect(() => {
     markRead();
     scrollDown();
@@ -668,7 +678,7 @@ export function Conversation({
                 </div>
               ) : null}
               {i === firstUnreadIndex ? (
-                <div className="my-1 flex items-center gap-2 text-caption font-semibold text-primary" data-testid="unread-divider">
+                <div className="my-1 flex items-center gap-2 text-caption font-semibold text-[var(--signal-ink)]" data-testid="unread-divider">
                   <span className="h-px flex-1 bg-primary/40" />
                   <span>{initialUnread} new {initialUnread === 1 ? "message" : "messages"}</span>
                   <span className="h-px flex-1 bg-primary/40" />
@@ -676,7 +686,7 @@ export function Conversation({
               ) : null}
               <div
                 className={cn(
-                  "flex max-w-[85%] min-w-0 flex-col gap-0.5 rounded-lg transition-shadow",
+                  "group/message flex max-w-[85%] min-w-0 flex-col gap-0.5 rounded-lg transition-shadow",
                   mine ? "self-end items-end" : "self-start items-start",
                   highlight === m.id && "ring-2 ring-focus-ring ring-offset-2 ring-offset-bg-surface",
                 )}
@@ -685,7 +695,7 @@ export function Conversation({
               >
                 {showName ? (
                   <span className="flex items-center gap-1.5 text-caption text-text-secondary">
-                    {person && !person.blocked ? <Avatar name={person.name} src={person.avatarUrl} size="sm" className="size-5" /> : null}
+                    {person && !person.blocked ? <Avatar name={person.name} src={person.avatarUrl} size="xs" className="size-5 text-[0.5625rem]" /> : null}
                     {person ? person.name : "Former member"}
                   </span>
                 ) : null}
@@ -863,6 +873,9 @@ function MessageBubble({
   const [customEmoji, setCustomEmoji] = useState("");
   const [text, setText] = useState(m.body);
   const [pendingDelete, setPendingDelete] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
+  const picker = useRef<HTMLDivElement>(null);
   const deleteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const touchStartX = useRef<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -879,6 +892,11 @@ function MessageBubble({
     };
   }, [m.id]);
 
+  // The picker opens from the menu, which has just closed: carry the focus over.
+  useEffect(() => {
+    if (picking) picker.current?.querySelector("button")?.focus();
+  }, [picking]);
+
   if (m.deleted || pendingDelete) {
     return <p className="rounded-lg bg-bg-subtle px-3 py-2 text-body-sm text-text-secondary italic">Message deleted</p>;
   }
@@ -890,79 +908,172 @@ function MessageBubble({
       else setError(result.message);
     });
   const sent = m.status === "sent";
+  const startDelete = () => {
+    setError(null);
+    setPendingDelete(true);
+    deleteTimer.current = setTimeout(() => {
+      deleteTimer.current = null;
+      startTransition(async () => {
+        const result = await deleteMessage(m.id);
+        if (!result.ok) {
+          setPendingDelete(false);
+          setError(result.message);
+        }
+      });
+    }, 4000);
+    toast({
+      title: "Message deleted",
+      tone: "info",
+      duration: 4000,
+      undo: {
+        label: "Undo",
+        onUndo: () => {
+          if (deleteTimer.current) {
+            clearTimeout(deleteTimer.current);
+            deleteTimer.current = null;
+          }
+          setPendingDelete(false);
+        },
+      },
+    });
+  };
+  const actions: (MessageAction | false)[] = [
+    { key: "reply", label: "Reply", icon: ArrowBendUpLeft, onSelect: onReply },
+    { key: "react", label: "React", icon: Smiley, onSelect: () => setPicking(true) },
+    m.body !== "" && {
+      key: "copy",
+      label: "Copy",
+      icon: Copy,
+      onSelect: () => {
+        void navigator.clipboard?.writeText(m.body);
+        toast({ title: "Copied message.", tone: "info" });
+      },
+    },
+    mine &&
+      m.body !== "" && {
+        key: "edit",
+        label: "Edit",
+        icon: PencilSimple,
+        onSelect: () => {
+          setText(m.body);
+          setEditing(true);
+        },
+      },
+    canPin && {
+      key: "pin",
+      label: m.pinned ? "Unpin" : "Pin",
+      icon: m.pinned ? PushPinSlash : PushPin,
+      onSelect: () =>
+        startTransition(async () => {
+          const result = await pinMessage(threadId, m.id, !m.pinned);
+          if (result.ok) onPinned(result.data);
+          else setError(result.message);
+        }),
+    },
+    mine && { key: "delete", label: "Delete", icon: Trash, danger: true, onSelect: startDelete },
+    !mine && { key: "report", label: "Report", icon: Flag, onSelect: () => setReporting(true) },
+    !mine &&
+      canModerate && {
+        key: "mute",
+        label: "Mute 24h",
+        icon: SpeakerSlash,
+        onSelect: () =>
+          startTransition(async () => {
+            const res = await moderateThread(threadId, "mute_member", { userId: m.senderId, hours: 24 });
+            if (res.ok) toast({ title: "Member muted in this chat for 24 hours.", tone: "info" });
+            else setError(res.message);
+          }),
+      },
+    !mine &&
+      canModerate && {
+        key: "remove",
+        label: "Remove",
+        icon: Trash,
+        danger: true,
+        onSelect: () =>
+          startTransition(async () => {
+            const res = await moderateThread(threadId, "remove_message", { messageId: m.id });
+            if (res.ok) toast({ title: "Message removed.", tone: "info" });
+            else setError(res.message);
+          }),
+      },
+  ];
   return (
     <>
-      <div
-        onDoubleClick={() => {
-          if (sent && !editing) react("❤️");
-        }}
-        onTouchStart={(e) => {
-          touchStartX.current = e.touches[0]?.clientX ?? null;
-        }}
-        onTouchEnd={(e) => {
-          const start = touchStartX.current;
-          touchStartX.current = null;
-          const end = e.changedTouches[0]?.clientX ?? null;
-          if (sent && start !== null && end !== null && Math.abs(end - start) > 48) {
-            onReply();
-          }
-        }}
-        className={cn("max-w-full min-w-0 rounded-[18px] px-3.5 py-2.5", mine ? "rounded-br-md bg-primary-subtle shadow-[var(--raised-s)]" : "rounded-bl-md bg-bg-surface shadow-[var(--raised-s)]", m.status === "failed" && "border border-error")}
-      >
-        {m.replyTo ? (
-          <button
-            type="button"
-            onClick={() => onJump(m.replyTo!.id)}
-            className="mb-1 flex min-h-7 w-full flex-col justify-center border-l-2 border-border-strong pl-2 text-left text-caption text-text-secondary"
-            data-testid="reply-quote"
-          >
-            <span className="font-semibold">{quotedName}</span>
-            <span className="line-clamp-2">{m.replyTo.excerpt}</span>
-          </button>
-        ) : null}
-        {m.imageUrl ? (
-          <ImageLightbox images={[{ url: m.imageUrl, width: m.imageWidth ?? 0, height: m.imageHeight ?? 0 }]} title="Photo in this chat" className="mb-1 w-fit">
-            {/* eslint-disable-next-line @next/next/no-img-element -- signed URL from our private bucket, already sized */}
-            <img src={m.imageUrl} alt="" width={m.imageWidth ?? undefined} height={m.imageHeight ?? undefined} className="max-h-72 max-w-full w-auto rounded-md object-contain" />
-          </ImageLightbox>
-        ) : null}
-        {editing ? (
-          <form method="post"
-            className="flex flex-col gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              startTransition(async () => {
-                const result = await editMessage(m.id, text);
-                if (result.ok) setEditing(false);
-                else setError(result.message);
-              });
-            }}
-          >
-            <Textarea aria-label="Edit message" value={text} onChange={(e) => setText(e.target.value)} rows={2} maxLength={10000} />
-            <div className="flex justify-end gap-1">
-              <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" size="sm" loading={pending}>
-                {pending ? "Saving…" : "Save"}
-              </Button>
-            </div>
-          </form>
-        ) : m.body ? (
-          <p className="text-body-sm break-words [overflow-wrap:anywhere] whitespace-pre-wrap">
-            {linkify(m.body).map((part, i) =>
-              part.kind === "link" ? (
-                <a key={i} href={part.href} target="_blank" rel="noopener noreferrer nofollow ugc" className="break-all underline underline-offset-4">
-                  {part.value}
-                </a>
-              ) : (
-                <span key={i}>{part.value}</span>
-              ),
-            )}
-          </p>
-        ) : null}
-        {m.shared ? <SharedPostCard shared={m.shared} /> : null}
-        {m.link && !m.imageUrl && !editing && !m.shared ? <LinkPreview link={m.link} /> : null}
+      <div className={cn("flex max-w-full min-w-0 items-center gap-1", mine && "flex-row-reverse")}>
+        <div
+          onDoubleClick={() => {
+            if (sent && !editing) react("❤️");
+          }}
+          onTouchStart={(e) => {
+            touchStartX.current = e.touches[0]?.clientX ?? null;
+          }}
+          onTouchEnd={(e) => {
+            const start = touchStartX.current;
+            touchStartX.current = null;
+            const end = e.changedTouches[0]?.clientX ?? null;
+            if (sent && start !== null && end !== null && Math.abs(end - start) > 48) {
+              onReply();
+            }
+          }}
+          className={cn("max-w-full min-w-0 rounded-[18px] px-3.5 py-2.5", mine ? "rounded-br-md bg-primary-subtle shadow-[var(--raised-s)]" : "rounded-bl-md bg-bg-surface shadow-[var(--raised-s)]", m.status === "failed" && "border border-error")}
+        >
+          {m.replyTo ? (
+            <button
+              type="button"
+              onClick={() => onJump(m.replyTo!.id)}
+              className="mb-1 flex min-h-7 w-full flex-col justify-center border-l-2 border-border-strong pl-2 text-left text-caption text-text-secondary"
+              data-testid="reply-quote"
+            >
+              <span className="font-semibold">{quotedName}</span>
+              <span className="line-clamp-2">{m.replyTo.excerpt}</span>
+            </button>
+          ) : null}
+          {m.imageUrl ? (
+            <ImageLightbox images={[{ url: m.imageUrl, width: m.imageWidth ?? 0, height: m.imageHeight ?? 0 }]} title="Photo in this chat" className="mb-1 w-fit">
+              {/* eslint-disable-next-line @next/next/no-img-element -- signed URL from our private bucket, already sized */}
+              <img src={m.imageUrl} alt="" width={m.imageWidth ?? undefined} height={m.imageHeight ?? undefined} className="max-h-72 max-w-full w-auto rounded-md object-contain" />
+            </ImageLightbox>
+          ) : null}
+          {editing ? (
+            <form method="post"
+              className="flex flex-col gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                startTransition(async () => {
+                  const result = await editMessage(m.id, text);
+                  if (result.ok) setEditing(false);
+                  else setError(result.message);
+                });
+              }}
+            >
+              <Textarea aria-label="Edit message" autoFocus value={text} onChange={(e) => setText(e.target.value)} rows={2} maxLength={10000} />
+              <div className="flex justify-end gap-1">
+                <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" size="sm" loading={pending}>
+                  {pending ? "Saving…" : "Save"}
+                </Button>
+              </div>
+            </form>
+          ) : m.body ? (
+            <p className="text-body-sm break-words [overflow-wrap:anywhere] whitespace-pre-wrap">
+              {linkify(m.body).map((part, i) =>
+                part.kind === "link" ? (
+                  <a key={i} href={part.href} target="_blank" rel="noopener noreferrer nofollow ugc" className="break-all underline underline-offset-4">
+                    {part.value}
+                  </a>
+                ) : (
+                  <span key={i}>{part.value}</span>
+                ),
+              )}
+            </p>
+          ) : null}
+          {m.shared ? <SharedPostCard shared={m.shared} /> : null}
+          {m.link && !m.imageUrl && !editing && !m.shared ? <LinkPreview link={m.link} /> : null}
+        </div>
+        {sent && !editing ? <MessageMenu mine={mine} triggerRef={menuTrigger} actions={actions} /> : null}
       </div>
       {m.reactions.length ? (
         <ul className="flex flex-wrap gap-1" aria-label="Reactions" data-testid="reactions">
@@ -986,7 +1097,18 @@ function MessageBubble({
         </ul>
       ) : null}
       {picking ? (
-        <div role="group" aria-label="Pick any emoji reaction" className="flex max-w-[280px] flex-wrap items-center gap-1 rounded-xl bg-bg-surface p-1.5 shadow-[var(--raised-m)]">
+        <div
+          ref={picker}
+          role="group"
+          aria-label="Pick any emoji reaction"
+          onKeyDown={(e) => {
+            if (e.key !== "Escape") return;
+            e.stopPropagation();
+            setPicking(false);
+            menuTrigger.current?.focus();
+          }}
+          className="flex max-w-[280px] flex-wrap items-center gap-1 rounded-xl bg-bg-surface p-1.5 shadow-[var(--raised-m)]"
+        >
           {EXTENDED_REACTIONS.map((emoji) => (
             <button key={emoji} type="button" aria-label={`React ${emoji}`} onClick={() => react(emoji)} className="inline-flex size-8 items-center justify-center rounded-full hover:bg-bg-subtle">
               <span aria-hidden>{emoji}</span>
@@ -1071,146 +1193,11 @@ function MessageBubble({
             </button>
           </>
         ) : null}
-        {sent && !editing ? (
-          <>
-            <button
-              type="button"
-              className="inline-flex min-h-7 min-w-7 items-center justify-center gap-1 rounded-md px-2 hover:bg-bg-subtle hover:text-text-primary"
-              onClick={onReply}
-            >
-              <ArrowBendUpLeft aria-hidden weight="bold" className="size-3" /> Reply
-            </button>
-            <button
-              type="button"
-              aria-expanded={picking}
-              className="inline-flex min-h-7 min-w-7 items-center justify-center gap-1 rounded-md px-2 hover:bg-bg-subtle hover:text-text-primary"
-              onClick={() => setPicking((v) => !v)}
-            >
-              <Smiley aria-hidden weight="bold" className="size-3" /> React
-            </button>
-            {m.body ? (
-              <button
-                type="button"
-                className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md px-2 hover:bg-bg-subtle hover:text-text-primary"
-                onClick={() => {
-                  void navigator.clipboard?.writeText(m.body);
-                  toast({ title: "Copied message.", tone: "info" });
-                }}
-              >
-                Copy
-              </button>
-            ) : null}
-            {canPin ? (
-              <button
-                type="button"
-                disabled={pending}
-                className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md px-2 hover:bg-bg-subtle hover:text-text-primary disabled:opacity-50"
-                onClick={() =>
-                  startTransition(async () => {
-                    const result = await pinMessage(threadId, m.id, !m.pinned);
-                    if (result.ok) onPinned(result.data);
-                    else setError(result.message);
-                  })
-                }
-              >
-                {m.pinned ? "Unpin" : "Pin"}
-              </button>
-            ) : null}
-          </>
-        ) : null}
-        {!mine && sent && !editing ? (
-          <>
-            <ReportButton
-              targetType="message"
-              targetId={m.id}
-              earlier={earlier}
-              compact
-              className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md px-2 hover:bg-bg-subtle hover:text-text-primary"
-            />
-            {canModerate ? (
-              <>
-                <button
-                  type="button"
-                  disabled={pending}
-                  className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md px-2 hover:bg-bg-subtle hover:text-text-error disabled:opacity-50"
-                  onClick={() =>
-                    startTransition(async () => {
-                      const res = await moderateThread(threadId, "remove_message", { messageId: m.id });
-                      if (res.ok) toast({ title: "Message removed.", tone: "info" });
-                      else setError(res.message);
-                    })
-                  }
-                >
-                  Remove
-                </button>
-                <button
-                  type="button"
-                  disabled={pending}
-                  className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md px-2 hover:bg-bg-subtle hover:text-text-primary disabled:opacity-50"
-                  onClick={() =>
-                    startTransition(async () => {
-                      const res = await moderateThread(threadId, "mute_member", { userId: m.senderId, hours: 24 });
-                      if (res.ok) toast({ title: "Member muted in this chat for 24 hours.", tone: "info" });
-                      else setError(res.message);
-                    })
-                  }
-                >
-                  Mute 24h
-                </button>
-              </>
-            ) : null}
-          </>
-        ) : null}
-        {mine && sent && !editing ? (
-          <>
-            {m.body ? (
-              <button
-                type="button"
-                className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md px-2 hover:bg-bg-subtle hover:text-text-primary"
-                onClick={() => setEditing(true)}
-              >
-                Edit
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md px-2 hover:bg-bg-subtle hover:text-text-primary"
-              onClick={() => {
-                setError(null);
-                setPendingDelete(true);
-                deleteTimer.current = setTimeout(() => {
-                  deleteTimer.current = null;
-                  startTransition(async () => {
-                    const result = await deleteMessage(m.id);
-                    if (!result.ok) {
-                      setPendingDelete(false);
-                      setError(result.message);
-                    }
-                  });
-                }, 4000);
-                toast({
-                  title: "Message deleted",
-                  tone: "info",
-                  duration: 4000,
-                  undo: {
-                    label: "Undo",
-                    onUndo: () => {
-                      if (deleteTimer.current) {
-                        clearTimeout(deleteTimer.current);
-                        deleteTimer.current = null;
-                      }
-                      setPendingDelete(false);
-                    },
-                  },
-                });
-              }}
-            >
-              Delete
-            </button>
-          </>
-        ) : null}
       </div>
       {error ? <FieldError>{error}</FieldError> : null}
+      {!mine && sent ? (
+        <ReportButton targetType="message" targetId={m.id} earlier={earlier} returnFocusTo={menuTrigger} dialog={{ open: reporting, onOpenChange: setReporting }} />
+      ) : null}
     </>
   );
 }

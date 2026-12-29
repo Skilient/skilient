@@ -2,6 +2,7 @@ import { appendEvents, createConsumer, uuidv7, type Consumer, type LoggedEvent, 
 import type postgres from "postgres";
 import { z } from "zod";
 import type { Tx } from "./db";
+import { publishBadgesAfterRemoval, publishChatBadges } from "./threads";
 
 /**
  * Messaging's event-fed copies and the events that change chats (one consumer, `messaging.copies`). Each
@@ -117,6 +118,8 @@ export async function applyCopyEvent(tx: Tx, event: Pick<LoggedEvent, "type" | "
       if (!p) return "invalid_payload";
       if (p.blocked) await tx`insert into messaging.blocks (blocker_id, blocked_id) values (${p.blocker_id}, ${p.blocked_id}) on conflict do nothing`;
       else await tx`delete from messaging.blocks where blocker_id = ${p.blocker_id} and blocked_id = ${p.blocked_id}`;
+      // Their DM leaves both lists (or comes back), and its unread messages with it.
+      await publishChatBadges(tx, [p.blocker_id, p.blocked_id]);
       return "applied";
     }
     case "conversation.allowed": {
@@ -151,6 +154,7 @@ export async function applyCopyEvent(tx: Tx, event: Pick<LoggedEvent, "type" | "
           await tx`
             delete from messaging.members m using messaging.threads t
              where t.id = m.thread_id and t.type = 'group' and t.venture_id = ${p.group_id} and m.user_id = ${p.user_id}`;
+        if (!p.member) await publishChatBadges(tx, [p.user_id]);
         return "applied";
       }
       if (p.kind === "society") {
@@ -166,6 +170,7 @@ export async function applyCopyEvent(tx: Tx, event: Pick<LoggedEvent, "type" | "
           await tx`
             delete from messaging.members m using messaging.threads t
              where t.id = m.thread_id and t.type = 'society' and t.society_id = ${p.group_id} and m.user_id = ${p.user_id}`;
+        if (!p.member) await publishChatBadges(tx, [p.user_id]);
         return "applied";
       }
       return "ignored";
@@ -205,6 +210,7 @@ export async function applyCopyEvent(tx: Tx, event: Pick<LoggedEvent, "type" | "
           delete from messaging.members m using messaging.threads t
            where t.id = m.thread_id and t.type = 'event' and t.event_id = ${p.event_id}
              and m.user_id = ${p.user_id} and m.role <> 'moderator'`;
+        await publishChatBadges(tx, [p.user_id]);
       }
       return "applied";
     }
@@ -212,10 +218,12 @@ export async function applyCopyEvent(tx: Tx, event: Pick<LoggedEvent, "type" | "
       const p = parse(S.removal);
       if (!p) return "invalid_payload";
       if (p.target_type !== "message") return "ignored";
-      await tx`
+      const [gone] = await tx<{ thread_id: string; created_at: Date }[]>`
         update messaging.messages set removed_by = ${p.staff_id ?? null}, deleted_at = coalesce(deleted_at, now()), body = '',
                media_path = null, media_width = null, media_height = null, link_url = null
-         where id = ${p.target_id}`;
+         where id = ${p.target_id}
+        returning thread_id::text, created_at`;
+      if (gone) await publishBadgesAfterRemoval(tx, gone.thread_id, gone.created_at);
       return "applied";
     }
     case "user.deleted": {

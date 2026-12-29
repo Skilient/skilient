@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { resolveConfig } from "../../src/domain/config";
-import { computeStage, inSeedAudience, orderFeed, parseCursor, quality, score, scorePool, selectFeedCandidates, type FeedPost, type Reader } from "../../src/domain/feed";
+import { computeStage, inSeedAudience, orderFeed, parseCursor, quality, rankFeed, score, scorePool, selectFeedCandidates, type FeedPost, type Reader } from "../../src/domain/feed";
 import { validatePostBody } from "../../src/domain/posts";
 import { checkUrl, isPrivateAddress, PreviewRefused } from "../../src/domain/links/ssrf";
 import { extractLink, urlHash } from "../../src/domain/links/url";
@@ -49,8 +49,8 @@ const reader = (o: Partial<Reader> = {}): Reader => ({
 
 describe("settings", () => {
   it("merge a stored value over the launch defaults and ignore one its schema refuses", () => {
-    const r = resolveConfig({ "feed.window": { candidates: 50 }, "survey.public_min": "three" });
-    expect(r["feed.window"]).toMatchObject({ candidates: 50, max_age_days: 7 });
+    const r = resolveConfig({ "feed.window": { feed_size: 50, candidates: 300 }, "survey.public_min": "three" });
+    expect(r["feed.window"]).toEqual({ ...c["feed.window"], feed_size: 50 });
     expect(r["survey.public_min"]).toBe(3);
   });
 });
@@ -133,6 +133,32 @@ describe("feed", () => {
     const candidates = selectFeedCandidates([brandNew, legacySeed], outsider, now, c);
     expect(candidates.map((x) => x.id).sort()).toEqual(["legacy-seed", "new-post"]);
     expect(orderFeed(candidates, [], c)).toHaveLength(2);
+  });
+
+  it("holds 150 posts: older ones fill a quiet week, below every recent post", () => {
+    const recent = Array.from({ length: 20 }, (_, i) => post({ id: `new${i}`, author_id: `a${i}`, created_at: hoursAgo(1 + i) }));
+    const old = Array.from({ length: 300 }, (_, i) => post({ id: `old${i}`, author_id: `b${i}`, created_at: hoursAgo(24 * (8 + i)) }));
+    const feed = rankFeed([...recent, ...old], reader(), now, c);
+    expect(feed).toHaveLength(150);
+    expect(new Set(feed.slice(0, 20))).toEqual(new Set(recent.map((p) => p.id)));
+    // Equal in everything but age, so the fill is the newest of the old.
+    expect(new Set(feed.slice(20))).toEqual(new Set(old.slice(0, 130).map((p) => p.id)));
+    // Fewer than 150 in all: every one of them.
+    expect(rankFeed([...recent, ...old.slice(0, 40)], reader(), now, c)).toHaveLength(60);
+    // Shipped posts stay recent for 14 days.
+    expect(rankFeed([post({ id: "week", author_id: "x", created_at: hoursAgo(24 * 9) }), post({ id: "shipped", type: "shipped", author_id: "y", created_at: hoursAgo(24 * 10) })], reader(), now, c)).toEqual(["shipped", "week"]);
+  });
+
+  it("over 150, the lowest-scoring go first, then the oldest", () => {
+    const busy = Array.from({ length: 200 }, (_, i) => post({ id: `p${i}`, author_id: `a${i}`, created_at: hoursAgo(5) }));
+    const demoted = Array.from({ length: 30 }, (_, i) => post({ id: `low${i}`, author_id: `l${i}`, stage: "demoted", created_at: hoursAgo(5) }));
+    const feed = rankFeed([...demoted, ...busy], reader(), now, c);
+    expect(feed).toHaveLength(150);
+    expect(feed.some((id) => id.startsWith("low"))).toBe(false);
+    // Same score (no gravity), different age: the oldest are the ones dropped.
+    const flat = resolveConfig({ "feed.score": { gravity: 0 } });
+    const aged = Array.from({ length: 200 }, (_, i) => post({ id: `t${i}`, author_id: `a${i}`, created_at: hoursAgo(1 + i / 2) }));
+    expect(new Set(rankFeed([...aged].reverse(), reader(), now, flat))).toEqual(new Set(aged.slice(0, 150).map((p) => p.id)));
   });
 
   it("the two-step pool keeps near posts and the newest and most-discussed halves", () => {

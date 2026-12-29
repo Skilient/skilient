@@ -72,7 +72,8 @@ test.describe("Reports and /ops @slice-d", () => {
     await signInWithPassword(fPage, friend.email, friend.password);
     await fPage.goto(`/chat/${dm}`);
     const rude = fPage.getByTestId("message").filter({ has: fPage.locator("p", { hasText: `Rude message ${tag}` }) });
-    await rude.getByRole("button", { name: "Report" }).click();
+    await rude.getByRole("button", { name: "Message options" }).click();
+    await fPage.getByRole("menuitem", { name: "Report" }).click();
     const mDialog = fPage.getByRole("dialog", { name: "Report this message" });
     await mDialog.getByRole("radio", { name: "Harassment" }).check();
     await mDialog.getByRole("checkbox", { name: new RegExp(`Earlier context ${tag}`) }).check();

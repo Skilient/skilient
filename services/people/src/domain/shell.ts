@@ -16,6 +16,7 @@ export const COUNT_KEYS = {
   chat: "svc_messaging", // unread chat threads (nav badge)
   "ventures.applications": "svc_work", // pending applications to ventures the user owns
   "ventures.invites": "svc_work", // pending venture invites to the user
+  "ventures.new": "svc_work", // of those two, the ones the user hasn't looked at (nav badge)
   "todo.confirm": "svc_work", // teammates' manual contributions waiting for the user's confirmation
   "todo.endorse": "svc_work", // completed ventures where the user has endorsed no one yet
   openings: "svc_market", // new openings since the user last looked (at most 99)
@@ -57,7 +58,10 @@ export type Facts = { [K in FactKey]?: z.infer<(typeof FACT_SCHEMAS)[K]["schema"
 
 /** What the shell reads for one user, from people's own tables and the copies. */
 export interface ShellInputs {
+  /** Pending requests to answer (to-dos). */
   friendRequests: number;
+  /** Of those, the ones not looked at yet (the nav badge). */
+  newFriendRequests: number;
   counts: Partial<Record<CountKey, number>>;
   milestones: ReadonlySet<MilestoneKey>;
   facts: Facts;
@@ -67,13 +71,16 @@ export interface ShellInputs {
 
 const count = (i: ShellInputs, k: CountKey) => i.counts[k] ?? 0;
 
-/** `nav_badges` */
+/**
+ * `nav_badges`. The request badges count what the user hasn't looked at; what still needs an answer is in `todoCounts`.
+ * Until work has published `ventures.new` for someone, their badge is everything pending, as before.
+ */
 export function navBadges(i: ShellInputs) {
   return {
     chat: count(i, "chat"),
     notifications: count(i, "notifications"),
-    friends: i.friendRequests,
-    ventures: count(i, "ventures.applications") + count(i, "ventures.invites"),
+    friends: i.newFriendRequests,
+    ventures: i.counts["ventures.new"] ?? count(i, "ventures.applications") + count(i, "ventures.invites"),
     openings: Math.min(99, count(i, "openings")),
   };
 }

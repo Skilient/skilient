@@ -50,6 +50,7 @@ export function ReportButton({
   className,
   returnFocusTo,
   triggerProps,
+  dialog,
 }: {
   targetType: Target;
   targetId: string;
@@ -60,10 +61,14 @@ export function ReportButton({
   returnFocusTo?: RefObject<HTMLElement | null>;
   /** Optional trigger attributes (e.g. `role="menuitem"`, roving `tabIndex`) when hosted inside a menu. */
   triggerProps?: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type" | "className" | "children">;
+  /** Set when the host opens the dialog itself (a menu that unmounts as it closes): no trigger is drawn. */
+  dialog?: { open: boolean; onOpenChange: (open: boolean) => void };
 }) {
   const id = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = dialog ? dialog.open : ownOpen;
+  const setOpen = dialog ? dialog.onOpenChange : setOwnOpen;
   const [reason, setReason] = useState<Reason | null>(null);
   const [detail, setDetail] = useState("");
   const [attached, setAttached] = useState<string[]>([]);
@@ -85,23 +90,25 @@ export function ReportButton({
 
   return (
     <Dialog open={open} onOpenChange={reset}>
-      <DialogTrigger asChild>
-        {compact ? (
-          <button
-            ref={triggerRef}
-            type="button"
-            {...triggerProps}
-            className={cn("inline-flex min-h-[24px] min-w-[24px] items-center underline-offset-4 hover:underline", className)}
-          >
-            Report
-          </button>
-        ) : (
-          <Button ref={triggerRef} variant="ghost" size="sm" {...triggerProps} className={className}>
-            <Flag aria-hidden weight="bold" className="size-4" />
-            Report
-          </Button>
-        )}
-      </DialogTrigger>
+      {dialog ? null : (
+        <DialogTrigger asChild>
+          {compact ? (
+            <button
+              ref={triggerRef}
+              type="button"
+              {...triggerProps}
+              className={cn("inline-flex min-h-[24px] min-w-[24px] items-center underline-offset-4 hover:underline", className)}
+            >
+              Report
+            </button>
+          ) : (
+            <Button ref={triggerRef} variant="ghost" size="sm" {...triggerProps} className={className}>
+              <Flag aria-hidden weight="bold" className="size-4" />
+              Report
+            </Button>
+          )}
+        </DialogTrigger>
+      )}
       <DialogContent
         title={done ? "Thanks for telling us" : `Report this ${noun}`}
         description={done ? undefined : "Reports are private. The person isn't told who reported them."}

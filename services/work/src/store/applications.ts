@@ -2,7 +2,7 @@ import { rateLimit, uuidv7 } from "@skilient/platform";
 import { refused, refusedWith, type RefusalReason } from "../refusals";
 import { blockedBetween, canViewVenture, requireUser, type Tx } from "./db";
 import { applicationChanged, conversationAllowed, followChanged, inviteChanged, publish } from "./publish";
-import { refreshVentureShell } from "./shell";
+import { refreshRequests } from "./shell";
 import { addVentureMember, graduateGuard, lockOwnedVenture, MAX_MEMBERS, requireOpen } from "./ventures";
 
 /** Applications, invites, follows and updates, ported from _ventures.sql and _posts.sql (update images). */
@@ -70,7 +70,7 @@ export async function applyToVenture(tx: Tx, meId: string | null, ventureId: str
     on conflict (candidate_id, venture_id) where status = 'pending' do nothing returning 1`;
   if (!inserted.length) throw refused("already_applied");
   await publish(tx, [applicationChanged({ id, venture_id: ventureId, candidate_id: me.id, owner_id: v.owner_id, status: "pending", previous_status: null })]);
-  await refreshVentureShell(tx, [v.owner_id]);
+  await refreshRequests(tx, [v.owner_id]);
   return id;
 }
 
@@ -88,7 +88,7 @@ export async function decideApplication(tx: Tx, me: string | null, applicationId
   if (!accept) {
     await tx`update work.applications set status = 'declined', decided_at = now() where id = ${applicationId}`;
     await publish(tx, [decided("declined")]);
-    await refreshVentureShell(tx, [a!.owner_id]);
+    await refreshRequests(tx, [a!.owner_id]);
     return "declined";
   }
   requireOpen(v);
@@ -96,7 +96,7 @@ export async function decideApplication(tx: Tx, me: string | null, applicationId
   await addVentureMember(tx, v.id, a!.candidate_id, a!.role_id, me);
   await tx`update work.applications set status = 'accepted', decided_at = now() where id = ${applicationId}`;
   await publish(tx, [decided("accepted"), conversationAllowed(me, a!.candidate_id, "application", true)]);
-  await refreshVentureShell(tx, [a!.owner_id]);
+  await refreshRequests(tx, [a!.owner_id]);
   return "accepted";
 }
 
@@ -108,7 +108,7 @@ export async function withdrawApplication(tx: Tx, me: string | null, application
     returning venture_id::text, candidate_id::text, owner_id::text`;
   if (!r.length) return false;
   await publish(tx, [applicationChanged({ id: applicationId, ...r[0]!, status: "withdrawn", previous_status: "pending" })]);
-  await refreshVentureShell(tx, [r[0]!.owner_id]);
+  await refreshRequests(tx, [r[0]!.owner_id]);
   return true;
 }
 
@@ -141,7 +141,7 @@ export async function inviteToVenture(tx: Tx, me: string | null, ventureId: stri
     on conflict (venture_id, invitee_id) where status = 'pending' do nothing returning 1`;
   if (!r.length) throw refused("already_invited");
   await publish(tx, [inviteChanged({ id, venture_id: ventureId, invitee_id: invitee, inviter_id: v.owner_id, status: "pending", previous_status: null })]);
-  await refreshVentureShell(tx, [invitee]);
+  await refreshRequests(tx, [invitee]);
   return id;
 }
 
@@ -156,7 +156,7 @@ export async function respondInvite(tx: Tx, me: string | null, inviteId: string,
   if (!accept) {
     await tx`update work.venture_invites set status = 'declined', responded_at = now() where id = ${inviteId}`;
     await publish(tx, [answered("declined")]);
-    await refreshVentureShell(tx, [me]);
+    await refreshRequests(tx, [me]);
     return "declined";
   }
   await requireUser(tx, me);
@@ -170,8 +170,15 @@ export async function respondInvite(tx: Tx, me: string | null, inviteId: string,
     answered("accepted"),
     ...closed.map((a) => applicationChanged({ id: a.id, venture_id: i0.venture_id, candidate_id: me!, owner_id: a.owner_id, status: "closed", previous_status: "pending" })),
   ]);
-  await refreshVentureShell(tx, [me, ...closed.map((a) => a.owner_id)]);
+  await refreshRequests(tx, [me, ...closed.map((a) => a.owner_id)]);
   return "accepted";
+}
+
+/** The user opened their requests: applications to their ventures and invites to them stay pending, but leave the badge. */
+export async function markRequestsSeen(tx: Tx, me: string): Promise<void> {
+  await tx`update work.applications set seen_at = now() where owner_id = ${me} and status = 'pending' and seen_at is null`;
+  await tx`update work.venture_invites set seen_at = now() where invitee_id = ${me} and status = 'pending' and seen_at is null`;
+  await refreshRequests(tx, [me]);
 }
 
 /** `revoke_invite(invite)`: the owner's pending invite. */
@@ -184,7 +191,7 @@ export async function revokeInvite(tx: Tx, me: string | null, inviteId: string):
     returning invitee_id::text, inviter_id::text`;
   if (r.length) {
     await publish(tx, [inviteChanged({ id: inviteId, venture_id: i.venture_id, ...r[0]!, status: "revoked", previous_status: "pending" })]);
-    await refreshVentureShell(tx, [r[0]!.invitee_id]);
+    await refreshRequests(tx, [r[0]!.invitee_id]);
   }
   return r.length > 0;
 }

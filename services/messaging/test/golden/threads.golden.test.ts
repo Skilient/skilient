@@ -191,14 +191,16 @@ describe("threads.json", () => {
         notifications: RECORDED_NOTIFICATIONS,
       });
       out["before"] = { ...(await reads()), notifications: NOTIFIED_BEFORE };
-      out["amna_reads"] = await step(tx, (sp) => markThreadRead(sp, AMNA, ab));
+      // The stack's function returned nothing; ours says what is still unread (decisions 2026-12-29), so the replay drops it.
+      const read = (sp: Tx, me: string | null, id: string) => markThreadRead(sp, me, id).then(() => undefined);
+      out["amna_reads"] = await step(tx, (sp) => read(sp, AMNA, ab));
       const [ev] = await tx<{ payload: Record<string, unknown> }[]>`select payload from platform.events where type = 'thread.read' order by seq desc limit 1`;
       expect(ev!.payload).toEqual({ thread_id: ab, user_id: AMNA });
       out["after"] = { ...(await reads()), notifications: NOTIFIED_AFTER };
-      out["again"] = await step(tx, (sp) => markThreadRead(sp, AMNA, ab));
-      out["not_a_member"] = await step(tx, (sp) => markThreadRead(sp, ERUM, ab));
-      out["unknown_thread"] = await call(tx, (sp) => markThreadRead(sp, AMNA, UNKNOWN));
-      out["signed_out"] = await call(tx, (sp) => markThreadRead(sp, null, ab), "mark_thread_read");
+      out["again"] = await step(tx, (sp) => read(sp, AMNA, ab));
+      out["not_a_member"] = await step(tx, (sp) => read(sp, ERUM, ab));
+      out["unknown_thread"] = await call(tx, (sp) => read(sp, AMNA, UNKNOWN));
+      out["signed_out"] = await call(tx, (sp) => read(sp, null, ab), "mark_thread_read");
       return out;
     }));
 

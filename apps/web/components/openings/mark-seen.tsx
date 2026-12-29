@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useCurrentUser } from "@/components/providers/current-user-provider";
+import { setNavBadge } from "@/components/shell/nav-badges";
 import { markOpeningsSeen } from "@/lib/actions/community";
 import { tourActive } from "@/lib/tours/active";
 
@@ -11,7 +12,12 @@ export function MarkOpeningsSeen({ category }: { category: string }) {
   useEffect(() => {
     // The guided tour walks through here: that visit isn't the student reading their openings.
     if (userId && tourActive(userId)) return;
-    void markOpeningsSeen({ category });
+    void markOpeningsSeen({ category })
+      .then((r) => {
+        // The overview shows every card, so nothing is left on the badge.
+        if (r?.ok && category === "overview") setNavBadge("openings", 0);
+      })
+      .catch(() => undefined);
   }, [category, userId]);
   return null;
 }

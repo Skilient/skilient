@@ -5,7 +5,8 @@ import type { Db } from "./db";
 /**
  * The feed's candidate pool (docs/azure/prd.md, "Hot paths": "Candidate pool rebuilt every 60 s per audience
  * and held in memory; per-viewer scoring in TypeScript"). One query loads every post an audience could show
- * in the window, with everything about it that does not depend on the reader (author facts, survey sums,
+ * in the window, and older ones up to `score_pool` when the window holds fewer (they fill the feed to
+ * `feed_size`), with everything about it that does not depend on the reader (author facts, survey sums,
  * commenters and whether each is the author's friend, stats, announcement targets). One more query loads the
  * reader: friends, follows, skills, blocks, mutes, seats, hides and views in the window. The visibility rule is
  * then content's `can_view_post` in TypeScript (domain/visibility below), the same rule store/db.ts states in SQL.
@@ -72,22 +73,33 @@ interface PoolRow {
   now: Date;
 }
 
-/** Every post in the audience's window (not held, not removed), newest first, with its reader-free facts. */
+/** The audience's posts (not held, not removed), newest first, with their reader-free facts: the whole window, or the newest `score_pool` if that is more. */
 export async function loadPool(db: Db, key: AudienceKey, c: Config): Promise<Pool> {
   const w = c["feed.window"];
   const sc = c["feed.score"];
   const scope = key.audience === "global" ? db`p.audience = 'global'` : db`p.university_id = ${key.universityId}::uuid`;
   // Trusted integers from the settings, inlined: as parameters they made the planner treat the window as unknown.
   const days = db.unsafe(String(Math.trunc(w.shipped_age_days)));
+  const depth = db.unsafe(String(Math.max(Math.trunc(w.score_pool), 1)));
   const minChars = db.unsafe(String(Math.trunc(sc.min_comment_chars)));
   const rows = await db<PoolRow[]>`
-    with pool_posts as materialized (
+    with recent as materialized (
       select p.id, p.author_id, p.university_id, p.audience, p.type, p.venture_id, p.society_id,
              p.stage, p.created_at, p.pinned_until, p.hidden_by_university_at is not null as hidden
         from content.posts p
        where p.removed_at is null and p.stage <> 'held'
          and p.created_at > now() - make_interval(days => ${days}) and ${scope}
     ),
+    older as materialized (
+      select p.id, p.author_id, p.university_id, p.audience, p.type, p.venture_id, p.society_id,
+             p.stage, p.created_at, p.pinned_until, p.hidden_by_university_at is not null as hidden
+        from content.posts p
+       where p.removed_at is null and p.stage <> 'held'
+         and p.created_at <= now() - make_interval(days => ${days}) and ${scope}
+       order by p.created_at desc
+       limit greatest(${depth} - (select count(*) from recent), 0)
+    ),
+    pool_posts as materialized (select * from recent union all select * from older),
     sums as (
       select sc.post_id,
              sum(sc.weighted_ticks) filter (where sc.dimension in ('informative', 'interesting')) as pos,
@@ -186,9 +198,10 @@ interface ViewerRow {
   now: Date;
 }
 
-/** The reader (one query): facts, edges, seats, and their hides and views among the window's posts. */
+/** The reader (one query): facts, edges, seats, their hides and their newest views. */
 export async function loadViewer(db: Db, me: string, c: Config): Promise<{ viewer: Viewer; now: Date }> {
-  const days = c["feed.window"].shipped_age_days;
+  // The newest views cover the window and the older posts that fill a quiet feed.
+  const views = 2 * Math.max(Math.trunc(c["feed.window"].score_pool), 1);
   const [r] = await db<ViewerRow[]>`
     select m.role, m.university_id::text, m.department_id::text, m.department_hash, m.graduation_year,
            coalesce((select array_agg(case when f.user_id_a = x.id then f.user_id_b else f.user_id_a end)::text[]
@@ -199,8 +212,8 @@ export async function loadViewer(db: Db, me: string, c: Config): Promise<{ viewe
                        from content.blocks b where b.blocker_id = x.id or b.blocked_id = x.id), '{}') as blocked,
            coalesce((select array_agg(mu.muted_id)::text[] from content.mutes mu where mu.user_id = x.id), '{}') as muted,
            coalesce((select array_agg(h.post_id)::text[] from content.post_hides h where h.user_id = x.id), '{}') as hidden,
-           coalesce((select array_agg(v.post_id)::text[] from content.post_views v
-                      where v.user_id = x.id and v.first_seen_at > now() - make_interval(days => ${days}::int) - interval '1 day'), '{}') as seen,
+           coalesce((select array_agg(v.post_id)::text[]
+                       from (select pv.post_id from content.post_views pv where pv.user_id = x.id order by pv.first_seen_at desc limit ${views}::int) v), '{}') as seen,
            coalesce((select jsonb_agg(jsonb_build_object('university_id', u.university_id, 'role', u.role)) from content.uni_seats u where u.user_id = x.id), '[]'::jsonb) as seats,
            now() as now
       from (select ${me}::uuid as id) x left join content.members m on m.user_id = x.id`;

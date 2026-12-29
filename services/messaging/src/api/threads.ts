@@ -201,8 +201,7 @@ export function threadsApi(deps: ApiDeps): Partial<ServiceImpl<typeof MessagingS
     async markThreadRead(req, ctx) {
       const threadId = parse(Uuid, req.threadId);
       return write(deps, ctx, MarkThreadReadRequestSchema, MarkThreadReadResponseSchema, req, async (tx) => {
-        await markThreadRead(tx, meOf(ctx), threadId);
-        return create(MarkThreadReadResponseSchema);
+        return create(MarkThreadReadResponseSchema, { unreadTotal: await markThreadRead(tx, meOf(ctx), threadId) });
       });
     },
     async dmReceipt(req, ctx) {

@@ -1,4 +1,4 @@
-import type { NewEvent } from "@skilient/platform";
+import { publishRealtime, type NewEvent } from "@skilient/platform";
 import type { Tx } from "./db";
 import { publish } from "./publish";
 
@@ -9,6 +9,7 @@ import { publish } from "./publish";
  *
  * - `ventures.applications`: pending applications to ventures the user owns;
  * - `ventures.invites`: pending venture invites to the user;
+ * - `ventures.new`: of those two, the ones the user hasn't looked at (the nav badge; `markRequestsSeen`);
  * - `todo.confirm`: teammates' manual entries in the user's open ventures the user hasn't confirmed, by authors
  *   still on the team;
  * - `venture.member` (milestone): a member of any venture;
@@ -19,10 +20,12 @@ import { publish } from "./publish";
 export async function ventureShell(tx: Tx, userIds: readonly (string | null | undefined)[]): Promise<NewEvent[]> {
   const ids = [...new Set(userIds.filter((u): u is string => !!u))];
   if (ids.length === 0) return [];
-  const rows = await tx<{ user_id: string; applications: number; invites: number; confirm: number; endorse: number; member: boolean; logged: boolean; endorsed: boolean }[]>`
+  const rows = await tx<{ user_id: string; applications: number; invites: number; fresh: number; confirm: number; endorse: number; member: boolean; logged: boolean; endorsed: boolean }[]>`
     select u.user_id::text,
            (select count(*)::int from work.applications t where t.owner_id = u.user_id and t.status = 'pending') as applications,
            (select count(*)::int from work.venture_invites i where i.invitee_id = u.user_id and i.status = 'pending') as invites,
+           (select count(*)::int from work.applications t where t.owner_id = u.user_id and t.status = 'pending' and t.seen_at is null)
+             + (select count(*)::int from work.venture_invites i where i.invitee_id = u.user_id and i.status = 'pending' and i.seen_at is null) as fresh,
            (select count(*)::int
               from work.contributions o
               join work.ventures v on v.id = o.venture_id and v.status in ('recruiting', 'in_progress')
@@ -43,6 +46,7 @@ export async function ventureShell(tx: Tx, userIds: readonly (string | null | un
   return rows.flatMap((r) => [
     count(r.user_id, "ventures.applications", r.applications),
     count(r.user_id, "ventures.invites", r.invites),
+    count(r.user_id, NEW_REQUESTS, r.fresh),
     count(r.user_id, "todo.confirm", r.confirm),
     count(r.user_id, "todo.endorse", r.endorse),
     milestone(r.user_id, "endorsement.received", r.endorsed),
@@ -50,6 +54,9 @@ export async function ventureShell(tx: Tx, userIds: readonly (string | null | un
     milestone(r.user_id, "contribution.logged", r.logged),
   ]);
 }
+
+/** The nav badge's key in people's shell copies. */
+const NEW_REQUESTS = "ventures.new";
 
 export const count = (userId: string, key: string, n: number): NewEvent => ({
   type: "badge.count_changed",
@@ -66,6 +73,16 @@ export const milestone = (userId: string, key: string, reached: boolean): NewEve
 /** Publishes the venture shell facts for the given users. */
 export async function refreshVentureShell(tx: Tx, userIds: readonly (string | null | undefined)[]): Promise<void> {
   await publish(tx, await ventureShell(tx, userIds));
+}
+
+/** `refreshVentureShell` after a request changed: the Ventures badge also moves in tabs that are open. */
+export async function refreshRequests(tx: Tx, userIds: readonly (string | null | undefined)[]): Promise<void> {
+  const events = await ventureShell(tx, userIds);
+  await publish(tx, events);
+  for (const e of events) {
+    const p = e.payload as { user_id: string; key: string; count?: number };
+    if (p.key === NEW_REQUESTS) await publishRealtime(tx, { topic: `user:${p.user_id}`, event: "badge", payload: { key: "ventures", count: p.count ?? 0 } });
+  }
 }
 
 /** Everyone on a venture's team (the users whose to-do count a venture change can move). */

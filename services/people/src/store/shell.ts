@@ -20,6 +20,7 @@ interface Row {
   onboarding_complete: boolean;
   profile_finished: boolean;
   friend_requests: number;
+  new_friend_requests: number;
   counts: Record<string, number> | null;
   milestones: string[] | null;
   facts: Record<string, unknown> | null;
@@ -30,13 +31,16 @@ async function read(db: Db, me: string): Promise<Row | undefined> {
   const [row] = await db<Row[]>`
     select p.user_id::text, p.full_name, p.username, p.avatar_path, p.university_id::text, u.name as university_name, p.role, p.status,
            p.onboarding_complete, (p.bio is not null and p.avatar_path is not null) as profile_finished,
-           (select count(*)::int from people.friend_requests r where r.receiver_id = p.user_id and r.status = 'pending') as friend_requests,
+           fr.pending as friend_requests, fr.fresh as new_friend_requests,
            (select json_object_agg(c.key, c.count) from people.shell_counts c where c.user_id = p.user_id) as counts,
            (select array_agg(f.key) from people.shell_facts f where f.user_id = p.user_id) as milestones,
            (select json_object_agg(v.key, v.value) from people.fact_values v where v.user_id = p.user_id) as facts,
            (select json_build_object('step', t.step, 'completed', t.completed_at is not null, 'skipped', t.skipped_at is not null)
               from people.tour_progress t where t.user_id = p.user_id and t.tour_id = 'student') as tour
       from people.profiles p left join people.universities u on u.id = p.university_id
+      cross join lateral (
+        select count(*)::int as pending, (count(*) filter (where r.seen_at is null))::int as fresh
+          from people.friend_requests r where r.receiver_id = p.user_id and r.status = 'pending') fr
      where p.user_id = ${me}`;
   return row;
 }
@@ -52,7 +56,7 @@ function inputs(row: Row): ShellInputs {
     const parsed = spec?.schema.safeParse(v);
     if (parsed?.success) (facts as Record<string, unknown>)[k] = parsed.data;
   }
-  return { friendRequests: row.friend_requests, counts, milestones, facts, profileFinished: row.profile_finished };
+  return { friendRequests: row.friend_requests, newFriendRequests: row.new_friend_requests, counts, milestones, facts, profileFinished: row.profile_finished };
 }
 
 /** GetShell: the viewer's card, the student tour and the badges, in one database trip. */

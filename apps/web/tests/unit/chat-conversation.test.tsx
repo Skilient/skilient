@@ -7,9 +7,13 @@ const sendMessage = vi.fn();
 const muteThread = vi.fn();
 const deleteMessage = vi.fn();
 const openDm = vi.fn();
+const toggleReaction = vi.fn();
+const markThreadRead = vi.fn().mockResolvedValue({ ok: true, data: 0 });
+const pathname = vi.fn(() => "/chat");
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => pathname(),
 }));
 
 vi.mock("@/lib/realtime/client", () => ({
@@ -23,7 +27,7 @@ vi.mock("@/lib/actions/chat", () => ({
   sendMessage: (...args: unknown[]) => sendMessage(...args),
   muteThread: (...args: unknown[]) => muteThread(...args),
   openDm: (...args: unknown[]) => openDm(...args),
-  markThreadRead: vi.fn().mockResolvedValue({ ok: true, data: undefined }),
+  markThreadRead: (...args: unknown[]) => markThreadRead(...args),
   markThreadDelivered: vi.fn().mockResolvedValue({ ok: true, data: undefined }),
   loadLatestMessages: vi.fn().mockResolvedValue({ ok: true, data: [] }),
   loadPins: vi.fn().mockResolvedValue({ ok: true, data: [] }),
@@ -34,7 +38,7 @@ vi.mock("@/lib/actions/chat", () => ({
   pinMessage: vi.fn().mockResolvedValue({ ok: true, data: [] }),
   searchChats: vi.fn().mockResolvedValue({ ok: true, data: [] }),
   signImages: vi.fn().mockResolvedValue({ ok: true, data: {} }),
-  toggleReaction: vi.fn().mockResolvedValue({ ok: true, data: [] }),
+  toggleReaction: (...args: unknown[]) => toggleReaction(...args),
 }));
 
 vi.mock("@/lib/actions/community", () => ({
@@ -47,6 +51,7 @@ vi.mock("@/components/pwa/push-offer", () => ({
 
 import { Conversation } from "@/components/chat/conversation";
 import { NewMessagePicker } from "@/components/chat/new-message-picker";
+import { ThreadList } from "@/components/chat/thread-list";
 import { Toaster } from "@/components/ui/toast";
 
 const THREAD: ThreadRow = {
@@ -154,8 +159,7 @@ describe("Chat Conversation sending/failure states and tap targets (UX-079, UX-0
     expect(within(pendingMsg).getByTestId("message-status")).toHaveTextContent("Sending…");
     // No delivered timestamp or Edit/Delete until confirmed
     expect(pendingMsg.querySelector("time")).toBeNull();
-    expect(within(pendingMsg).queryByRole("button", { name: "Edit" })).toBeNull();
-    expect(within(pendingMsg).queryByRole("button", { name: "Delete" })).toBeNull();
+    expect(within(pendingMsg).queryByRole("button", { name: "Message options" })).toBeNull();
 
     await act(async () => {
       resolveSend({
@@ -171,8 +175,10 @@ describe("Chat Conversation sending/failure states and tap targets (UX-079, UX-0
     const confirmedMsg = screen.getAllByTestId("message")[1];
     expect(within(confirmedMsg).queryByTestId("message-status")).toBeNull();
     expect(confirmedMsg.querySelector("time")).not.toBeNull();
-    expect(within(confirmedMsg).getByRole("button", { name: "Edit" })).toHaveClass("min-h-7", "min-w-7");
-    expect(within(confirmedMsg).getByRole("button", { name: "Delete" })).toHaveClass("min-h-7", "min-w-7");
+    expect(within(confirmedMsg).getByRole("button", { name: "Message options" })).toHaveClass("size-8");
+    fireEvent.click(within(confirmedMsg).getByRole("button", { name: "Message options" }));
+    expect(screen.getByRole("menuitem", { name: "Edit" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Delete" })).toBeInTheDocument();
   });
 
   it("shows Not sent yet with Retry and Discard when offline or failed, and supports both actions", async () => {
@@ -202,8 +208,7 @@ describe("Chat Conversation sending/failure states and tap targets (UX-079, UX-0
     expect(failedMsg).toHaveAttribute("data-status", "failed");
     expect(within(failedMsg).getByTestId("message-status")).toHaveTextContent("Not sent yet");
     expect(failedMsg.querySelector("time")).toBeNull();
-    expect(within(failedMsg).queryByRole("button", { name: "Edit" })).toBeNull();
-    expect(within(failedMsg).queryByRole("button", { name: "Delete" })).toBeNull();
+    expect(within(failedMsg).queryByRole("button", { name: "Message options" })).toBeNull();
 
     const retryBtn = within(failedMsg).getByRole("button", { name: "Retry" });
     const discardBtn = within(failedMsg).getByRole("button", { name: "Discard" });
@@ -277,7 +282,8 @@ describe("Chat message delete 4s Undo toast and Mute toast (UX-033, UX-108)", ()
       </Toaster>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Message options" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
     expect(screen.queryByText("Delete me carefully")).toBeNull();
     expect(within(screen.getByTestId("message")).getByText("Message deleted")).toBeInTheDocument();
     expect(deleteMessage).not.toHaveBeenCalled();
@@ -311,7 +317,8 @@ describe("Chat message delete 4s Undo toast and Mute toast (UX-033, UX-108)", ()
       </Toaster>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Message options" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
     expect(deleteMessage).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -349,6 +356,117 @@ describe("Chat message delete 4s Undo toast and Mute toast (UX-033, UX-108)", ()
     });
     expect(muteThread).toHaveBeenCalledWith("thread-1", 0);
     expect(screen.getByText("Unmuted. You'll be notified about new messages in this chat.")).toBeInTheDocument();
+  });
+});
+
+describe("Message options behind the three dots (decisions 2026-12-29)", () => {
+  afterEach(cleanup);
+
+  beforeEach(() => {
+    markThreadRead.mockClear();
+    toggleReaction.mockReset();
+    toggleReaction.mockResolvedValue({ ok: true, data: [{ emoji: "👍", count: 1, mine: true }] });
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  const MINE: ChatMessage = { ...INITIAL[0]!, id: "m-mine", senderId: "me", body: "My own words" };
+  const show = (over: Partial<Parameters<typeof Conversation>[0]> = {}) =>
+    render(
+      <Toaster>
+        <Conversation thread={THREAD} people={PEOPLE} initial={[INITIAL[0]!, MINE]} hasOlder={false} meId="me" initialPins={[]} initialReceipt={null} canPin={false} {...over} />
+      </Toaster>,
+    );
+  const items = () => screen.getAllByRole("menuitem").map((x) => x.textContent);
+  const openMenu = async (index: number) => {
+    fireEvent.click(screen.getAllByRole("button", { name: "Message options" })[index]!);
+    await screen.findByRole("menu");
+  };
+  const press = (key: string) => fireEvent.keyDown(document.activeElement ?? document.body, { key });
+
+  it("shows no action until the dots are pressed, then only what applies to that message", async () => {
+    show();
+    for (const name of ["Reply", "React", "Copy", "Edit", "Delete", "Report"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    expect(screen.queryByRole("menu")).toBeNull();
+
+    await openMenu(0);
+    expect(items()).toEqual(["Reply", "React", "Copy", "Report"]);
+    press("Escape");
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    expect(screen.getAllByRole("button", { name: "Message options" })[0]).toHaveFocus();
+
+    await openMenu(1);
+    expect(items()).toEqual(["Reply", "React", "Copy", "Edit", "Delete"]);
+    // Tab leaves the menu the same way.
+    await waitFor(() => expect(screen.getByRole("menu").contains(document.activeElement)).toBe(true));
+    press("Tab");
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Message options" })[1]).toHaveFocus();
+  });
+
+  it("adds Pin, Mute and Remove for a room's moderator", async () => {
+    show({ thread: { ...THREAD, type: "event", canModerate: true }, canPin: true });
+    await openMenu(0);
+    expect(items()).toEqual(["Reply", "React", "Copy", "Pin", "Report", "Mute 24h", "Remove"]);
+  });
+
+  it("works from the keyboard: arrows open it and move, and Reply puts the cursor in the message box", async () => {
+    show();
+    screen.getAllByRole("button", { name: "Message options" })[0]!.focus();
+    press("ArrowDown");
+    await waitFor(() => expect(screen.getByRole("menuitem", { name: "Reply" })).toHaveFocus());
+    press("ArrowDown");
+    await waitFor(() => expect(screen.getByRole("menuitem", { name: "React" })).toHaveFocus());
+    press("ArrowUp");
+    await waitFor(() => expect(screen.getByRole("menuitem", { name: "Reply" })).toHaveFocus());
+    fireEvent.click(document.activeElement!);
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(screen.getByTestId("replying-to")).toHaveTextContent("Replying to Bina Chatter");
+    await waitFor(() => expect(screen.getByLabelText("Message")).toHaveFocus());
+  });
+
+  it("React opens the emoji picker and sends the one chosen; Edit and Report open their own forms", async () => {
+    show();
+    await openMenu(0);
+    fireEvent.click(screen.getByRole("menuitem", { name: "React" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Pick any emoji reaction" })).getByRole("button", { name: "React 👍" }));
+    expect(toggleReaction).toHaveBeenCalledWith("m-1", "👍");
+    expect(await screen.findByRole("button", { name: "👍 1, including you" })).toBeInTheDocument();
+
+    await openMenu(1);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+    expect(screen.getByLabelText("Edit message")).toHaveValue("My own words");
+
+    await openMenu(0);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Report" }));
+    expect(await screen.findByRole("dialog", { name: "Report this message" })).toBeInTheDocument();
+  });
+
+  it("marks a message request read too, so its dot can clear", async () => {
+    show({ thread: { ...THREAD, requestState: "pending", requestIncoming: true, unread: 1 } });
+    await waitFor(() => expect(markThreadRead).toHaveBeenCalledWith("thread-1"));
+  });
+});
+
+describe("Unread counts in the chat list (decisions 2026-12-29)", () => {
+  afterEach(() => {
+    cleanup();
+    pathname.mockReturnValue("/chat");
+  });
+
+  it("a chat that was opened stays read after another one is opened", () => {
+    const threads: ThreadRow[] = [
+      { ...THREAD, id: "t-a", title: "Asma", unread: 3 },
+      { ...THREAD, id: "t-b", title: "Bilal", unread: 2 },
+    ];
+    pathname.mockReturnValue("/chat");
+    const view = render(<ThreadList threads={threads} />);
+    expect(screen.getAllByTestId("thread-unread").map((x) => x.textContent)).toEqual(["3 unread", "2 unread"]);
+    pathname.mockReturnValue("/chat/t-a");
+    view.rerender(<ThreadList threads={threads} />);
+    expect(screen.getAllByTestId("thread-unread").map((x) => x.textContent)).toEqual(["2 unread"]);
+    pathname.mockReturnValue("/chat/t-b");
+    view.rerender(<ThreadList threads={threads} />);
+    expect(screen.queryAllByTestId("thread-unread")).toEqual([]);
   });
 });
 

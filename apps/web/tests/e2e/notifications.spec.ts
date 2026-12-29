@@ -22,7 +22,7 @@ test.describe("Notifications", () => {
     expect(results.violations.map((v) => `${label} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
   }
 
-  test("bell, list, open to mark read, mark all read", async ({ page, browser }) => {
+  test("bell, list; opening the page reads them all and the dot stays gone", async ({ page, browser }) => {
     test.setTimeout(150_000);
     const problems = watchConsole(page);
     const sender = await createStudent({ domain: "nutech.edu.pk", fullName: "Nadia Notifier" });
@@ -50,6 +50,8 @@ test.describe("Notifications", () => {
     await expect(item).toHaveAttribute("data-read", "false");
     await expect(receiverPage.getByRole("heading", { name: "Today" })).toBeVisible();
     await axe(receiverPage, "notifications (unread)");
+    // Looking at the page is reading it: the dot goes, and doesn't come back on the next page or a reload.
+    await expect(receiverPage.getByTestId("notification-count")).toHaveCount(0);
 
     await item.getByRole("link").click();
     await expect(receiverPage).toHaveURL(/\/friends\?tab=received$/);
@@ -57,14 +59,17 @@ test.describe("Notifications", () => {
     await receiverPage.getByRole("button", { name: `Accept ${sender.fullName}'s request` }).click();
     await expect(receiverPage.getByText("No requests waiting")).toBeVisible();
 
-    // The sender hears about the accept; mark all read clears it.
+    // The sender hears about the accept; opening the page clears it.
     await expect(page.getByTestId("notification-count")).toHaveText("1 unread", { timeout: 15_000 });
     await page.goto("/notifications");
     await expect(page.getByTestId("notification").first()).toContainText(`${receiver.fullName} accepted your friend request.`);
-    await page.getByRole("button", { name: "Mark all read" }).click();
-    await expect(page.getByTestId("notification").first()).toHaveAttribute("data-read", "true");
     await expect(page.getByTestId("notification-count")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Mark all read" })).toHaveCount(0);
+    await page.goto("/feed");
+    await expect(page.getByTestId("nav-notifications")).toBeVisible();
+    await expect(page.getByTestId("notification-count")).toHaveCount(0);
+    await page.goto("/notifications");
+    await expect(page.getByTestId("notification").first()).toHaveAttribute("data-read", "true");
+    await expect(page.getByText("All caught up.")).toBeVisible();
 
     expect(problems).toEqual([]);
   });

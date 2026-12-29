@@ -50,6 +50,15 @@ export async function respondFriendRequest(id: string, accept: boolean): Promise
   }, { revalidate: REVALIDATE });
 }
 
+/** Opening /friends: the requests stay to answer, the Friends badge clears. */
+export async function markFriendRequestsSeen(): Promise<ActionResult> {
+  const ctx = await actionContext("friends.seen");
+  return serviceAction(ctx, async () => {
+    await (await people()).markFriendRequestsSeen({});
+    return null;
+  });
+}
+
 export async function cancelFriendRequest(id: string): Promise<ActionResult> {
   const ctx = await actionContext("friends.cancel");
   const parsed = requestId.safeParse(id);

@@ -2,6 +2,7 @@ import { appendEvents, publishRealtime, rateLimit } from "@skilient/platform";
 import { refused } from "../refusals";
 import { canViewProfile, dmBlocked, type Db, type Tx } from "./db";
 import { sendMessage } from "./messages";
+import { publishBadgesAfterRemoval } from "./threads";
 
 /** At most 10 shared-post deliveries per user per minute (UX-042). */
 export const SHARE_RATE_LIMIT = 10;
@@ -68,13 +69,14 @@ export async function sharePost(
 /** `undo_share(messages)`: the sharer's shared messages from the last 15 seconds. Returns how many went. */
 export async function undoShare(tx: Tx, me: string | null, messageIds: readonly string[]): Promise<number> {
   if (!me) throw refused("not_signed_in_plain");
-  const gone = await tx<{ id: string; thread_id: string }[]>`
+  const gone = await tx<{ id: string; thread_id: string; created_at: Date }[]>`
     delete from messaging.messages
      where id = any(${messageIds as string[]}::uuid[]) and sender_id = ${me} and shared and created_at > now() - interval '15 seconds'
-    returning id::text, thread_id::text`;
+    returning id::text, thread_id::text, created_at`;
   if (gone.length === 0) throw refused("undo_late");
   // Open tabs drop the message as if it was never sent (the row is gone, not blanked as a deleted message is).
   for (const g of gone) await publishRealtime(tx, { topic: `thread:${g.thread_id}`, event: "message.removed", payload: { id: g.id } });
+  for (const g of gone) await publishBadgesAfterRemoval(tx, g.thread_id, g.created_at);
   // notify takes back the chat notices those messages raised (W9).
   const byThread = new Map<string, string[]>();
   for (const g of gone) byThread.set(g.thread_id, [...(byThread.get(g.thread_id) ?? []), g.id]);

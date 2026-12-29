@@ -3,9 +3,10 @@ import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ApplicationCard } from "@/components/ventures/application-card";
+import { MarkSeen } from "@/components/shell/mark-seen";
 import { ConfirmAction } from "@/components/ventures/confirm-action";
 import { Button, EmptyState } from "@/components/ui";
-import { respondInvite } from "@/lib/actions/ventures";
+import { markRequestsSeen, respondInvite } from "@/lib/actions/ventures";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { getRequests, type ApplicationItem } from "@/lib/data/ventures";
 import { cn } from "@/lib/cn";
@@ -34,9 +35,11 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
     sent: sent.filter((r) => r.status === "pending").length,
     invites: invites.length,
   };
+  const waiting = [...received.filter((r) => r.status === "pending"), ...invites].map((r) => r.id).join();
 
   return (
     <main className="mx-auto flex max-w-[760px] flex-col gap-6 px-[var(--page-gutter)] py-8">
+      <MarkSeen badge="ventures" waiting={waiting} action={markRequestsSeen} />
       <div>
         <h1 className="font-display text-h1">Requests</h1>
         <p className="mt-1 text-body text-text-secondary">Applications to your ventures, the ones you sent, and invites to join a team.</p>

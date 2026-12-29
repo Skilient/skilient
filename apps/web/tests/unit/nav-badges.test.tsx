@@ -4,10 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 let live: ((m: { event: string; payload: Record<string, unknown> }) => void) | null = null;
 const pathname = vi.fn(() => "/feed");
+const subscribed = vi.fn();
 
 vi.mock("next/navigation", () => ({ usePathname: () => pathname() }));
 vi.mock("@/lib/realtime/client", () => ({
-  subscribe: (_topic: string, handler: typeof live) => {
+  subscribe: (topic: string, handler: typeof live) => {
+    subscribed(topic);
     live = handler;
     return () => (live = null);
   },
@@ -29,6 +31,7 @@ describe("nav badges clear and stay cleared (decisions 2026-12-29)", () => {
   beforeEach(() => {
     Object.assign(shell, { chat: 2, notifications: 3, friends: 1 });
     fetchMock.mockClear();
+    subscribed.mockClear();
     vi.stubGlobal("fetch", fetchMock);
     pathname.mockReturnValue("/feed");
   });
@@ -66,6 +69,45 @@ describe("nav badges clear and stay cleared (decisions 2026-12-29)", () => {
     pathname.mockReturnValue("/feed");
     view.rerender(tree());
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("4 2 1"));
+  });
+
+  it("shows a message that landed after the first read and before the socket was listening", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    shell.chat = 0;
+    render(tree());
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("3 0 1"));
+    // No live count reached this tab; only the copy knows.
+    shell.chat = 1;
+    // One tab can be told twice (topic and reconnect): still one more read.
+    act(() => live!({ event: "subscribed", payload: {} }));
+    act(() => live!({ event: "subscribed", payload: {} }));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1_100)));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("3 1 1"));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks again once the copy has had time to catch up, when it disagreed with the owner", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(tree());
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("3 2 1"));
+    act(() => live!({ event: "badge", payload: { key: "chat", count: 0 } }));
+    // Reading one chat gave 0; a message in another landed while the socket was away, so the copy's 1 is the newer one.
+    shell.chat = 1;
+    act(() => live!({ event: "subscribed", payload: {} }));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1_100)));
+    expect(screen.getByRole("status")).toHaveTextContent("3 0 1");
+    await act(async () => void (await vi.advanceTimersByTimeAsync(5_100)));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("3 1 1"));
+  });
+
+  it("keeps one subscription across pages, so nothing sent while you move is lost", async () => {
+    const view = render(tree());
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    pathname.mockReturnValue("/friends");
+    view.rerender(tree());
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(subscribed).toHaveBeenCalledTimes(1);
+    expect(live).not.toBeNull();
   });
 
   it("opening a page marks what waits there as seen once, and again when something new arrives", async () => {

@@ -46,7 +46,7 @@ test.describe("Friends and blocks", () => {
     await expect(page.getByText(`Request sent to @${other.username}.`)).toBeVisible();
     await page.getByLabel("Add a friend by username").fill(other.username);
     await page.getByRole("button", { name: "Send request" }).click();
-    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(page.locator("main").getByRole("alert")).toBeVisible();
     await page.getByRole("link", { name: /^Sent/ }).click();
     await expect(page.getByTestId("friend-row")).toHaveAttribute("data-username", other.username);
     await axe(page, "friends sent");

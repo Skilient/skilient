@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { NO_BADGES, type NavBadges } from "@/lib/nav";
 import { subscribe as listen } from "@/lib/realtime/client";
@@ -37,11 +37,20 @@ function publishOwned(key: keyof NavBadges, count: number) {
   if (current[key] !== count) publish({ ...current, [key]: count });
 }
 
-/** The shell's counts, asked for at `askedAt`; a count its owner gave since (or just before) is kept. */
-export function applyShellBadges(data: Partial<NavBadges>, askedAt: number) {
+/**
+ * The shell's counts, asked for at `askedAt`; a count its owner gave since (or just before) is kept. Returns whether one
+ * was kept against a different number: the copy was behind, or the page missed a change, so ask again after the lag.
+ */
+export function applyShellBadges(data: Partial<NavBadges>, askedAt: number): boolean {
   const next = { ...NO_BADGES, ...data };
-  for (const [key, at] of ownedAt) if (at > askedAt - COPY_LAG_MS) next[key] = current[key];
+  let unsettled = false;
+  for (const [key, at] of ownedAt) {
+    if (at <= askedAt - COPY_LAG_MS || next[key] === current[key]) continue;
+    next[key] = current[key];
+    unsettled = true;
+  }
   publish(next);
+  return unsettled;
 }
 
 export function useNavBadges(): NavBadges {
@@ -57,45 +66,62 @@ export function decrementNavBadge(key: keyof NavBadges) {
   if (current[key] > 0) publishOwned(key, current[key] - 1);
 }
 
-/** One shell read (/api/shell/badges), refreshed on each navigation and on focus, and live over the realtime socket. */
+/** How long after the socket subscribes to read again: long enough for people's copy to have what landed before it. */
+const CATCH_UP_MS = 1_000;
+
+/**
+ * One shell read (/api/shell/badges), refreshed on each navigation and on focus, and live over the realtime socket. The
+ * socket is per account, not per page: subscribing again on every navigation lost the counts sent in between. What lands
+ * after the first read but before the socket is listening is caught by one more read once it is.
+ */
 export function NavBadgesSync({ userId }: { userId: string }) {
   const pathname = usePathname();
+  const read = useRef<() => void>(() => undefined);
 
   useEffect(() => {
     let alive = true;
-    const refresh = () => {
+    let asked = 0;
+    let applied = 0;
+    const timers = new Map<"catchUp" | "settle", ReturnType<typeof setTimeout>>();
+    const later = (name: "catchUp" | "settle", ms: number) => {
+      clearTimeout(timers.get(name));
+      timers.set(name, setTimeout(refresh, ms));
+    };
+    function refresh() {
       const askedAt = Date.now();
-      return fetch("/api/shell/badges", { cache: "no-store" })
+      const turn = ++asked;
+      fetch("/api/shell/badges", { cache: "no-store" })
         .then((r) => (r.ok ? (r.json() as Promise<Partial<NavBadges>>) : null))
         .then((data) => {
-          if (alive && data) applyShellBadges(data, askedAt);
+          // An answer overtaken by a newer one is old news.
+          if (!alive || !data || turn < applied) return;
+          applied = turn;
+          if (applyShellBadges(data, askedAt)) later("settle", COPY_LAG_MS);
         })
         .catch(() => undefined);
-    };
-    void refresh();
+    }
+    read.current = refresh;
     // Each owner publishes `badge {key, count}` on user:{id} when a count changes (people, messaging, notify, work).
     const stop = listen(`user:${userId}`, (m) => {
       if (m.event === "badge" && typeof m.payload["key"] === "string" && typeof m.payload["count"] === "number") {
         const key = m.payload["key"] as keyof NavBadges;
         if (key in current) publishOwned(key, m.payload["count"] as number);
-      } else if (m.event === "notification") void refresh();
+      } else if (m.event === "notification") refresh();
+      else if (m.event === "subscribed") later("catchUp", CATCH_UP_MS);
     });
-    const onFocus = () => void refresh();
-    window.addEventListener("focus", onFocus);
+    window.addEventListener("focus", refresh);
     return () => {
       alive = false;
-      window.removeEventListener("focus", onFocus);
+      read.current = () => undefined;
+      for (const t of timers.values()) clearTimeout(t);
+      window.removeEventListener("focus", refresh);
       stop();
-    };
-  }, [userId, pathname]);
-
-  // Another account signing in must not inherit the previous counts.
-  useEffect(
-    () => () => {
+      // Another account signing in must not inherit the previous counts.
       ownedAt.clear();
       publish(NO_BADGES);
-    },
-    [userId],
-  );
+    };
+  }, [userId]);
+
+  useEffect(() => read.current(), [userId, pathname]);
   return null;
 }

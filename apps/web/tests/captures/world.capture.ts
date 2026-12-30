@@ -13,7 +13,7 @@ const ONLY = (process.env.WORLD_ONLY ?? "").split(",").filter(Boolean);
 const HERO = "hania.tariq@nutech.edu.pk";
 const HOST = "ibrahim.qureshi@nutech.edu.pk";
 /** An ordinary student, for pages where officers see their own tools. */
-const STUDENT = "zoya.rehman@nutech.edu.pk";
+const STUDENT = "sana.mirza@nutech.edu.pk";
 
 interface Shot {
   name: string;
@@ -35,6 +35,12 @@ const venture = (title: string) => one("work", "select id::text as v from work.v
 const idea = (title: string) => one("work", "select id::text as v from work.ideas where title = $1", title);
 const post = (start: string) => one("content", "select id::text as v from content.posts where body like $1 || '%' order by created_at desc limit 1", start);
 const thread = (id: string) => one("messaging", "select id::text as v from messaging.threads where venture_id = $1::uuid", id);
+
+/** The two people's direct chat (messaging holds no addresses, identity no chats). */
+async function direct(a: string, b: string): Promise<string> {
+  const id = (email: string) => one("identity", "select id::text as v from identity.users where email = $1", email);
+  return one("messaging", "select id::text as v from messaging.threads where type = 'dm' and dm_key = $1", [await id(a), await id(b)].sort().join(":"));
+}
 
 async function open(browser: Browser, email: string, scheme: "light" | "dark"): Promise<Page> {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, reducedMotion: "reduce", colorScheme: scheme });
@@ -79,10 +85,11 @@ for (const scheme of ["light", "dark"] as const) {
       { name: "01-feed", path: "/feed" },
       { name: "02-feed-more", path: "/feed", by: 900 },
       { name: "05-explore-people", path: "/explore" },
-      { name: "06-explore-ventures", path: "/explore?tab=ventures" },
+      { name: "06-explore-startups", path: "/explore?tab=startups" },
+      { name: "06-explore-projects", path: "/explore?tab=projects" },
       { name: "07-friends", path: "/friends" },
       { name: "08-chat-team", path: `/chat/${await thread(fasal)}` },
-      { name: "09-chat-list", path: "/chat" },
+      { name: "09-chat-direct", path: `/chat/${await direct(HERO, "daniyal.ahmed@nutech.edu.pk")}` },
       { name: "10-notifications", path: "/notifications" },
       { name: "11-societies", path: "/societies" },
       { name: "13-society-robotics", path: `/societies/${robotics}` },
@@ -92,14 +99,10 @@ for (const scheme of ["light", "dark"] as const) {
       { name: "18-tickets", path: "/me/tickets" },
       { name: "19-ticket-qr", path: `/events/${build}/ticket` },
       { name: "20-ventures", path: "/ventures" },
-      { name: "21-venture-fasal-dost", path: `/ventures/${fasal}` },
-      { name: "22-venture-team", path: `/ventures/${fasal}/team` },
-      { name: "23-venture-updates", path: `/ventures/${fasal}/updates` },
-      { name: "24-ideas", path: "/ideas" },
-      { name: "25-idea", path: `/ideas/${await idea("A shared map of working lab equipment across universities")}` },
+      { name: "25-ideas", path: "/ideas" },
+      { name: "25b-idea", path: `/ideas/${await idea("A shared map of working lab equipment across universities")}` },
       { name: "26-leaderboard", path: "/leaderboard" },
       { name: "27-score", path: "/me/score" },
-      { name: "28-openings", path: "/openings" },
       { name: "29-openings-venture-roles", path: "/openings/venture-roles" },
       { name: "30-profile", path: "/profile/hania_tariq" },
       { name: "31-profile-skills", path: "/profile/hania_tariq/skills" },
@@ -114,7 +117,12 @@ for (const scheme of ["light", "dark"] as const) {
       { name: "14-society-events", path: `/societies/${computing}?tab=events` },
       { name: "03-post-discussion", path: `/post/${await post("Fasal Dost has its first 50 farmers")}` },
       { name: "04-poll", path: `/post/${await post("What stops you most often from finishing")}` },
-      { name: "38-venture-as-visitor", path: `/ventures/${fasal}` },
+      { name: "21-venture-fasal-dost", path: `/ventures/${fasal}` },
+      { name: "22-venture-team", path: `/ventures/${fasal}/team` },
+      { name: "23-venture-updates", path: `/ventures/${fasal}/updates` },
+      { name: "24-venture-contributions", path: `/ventures/${fasal}/contributions` },
+      { name: "28-post-robotics", path: `/post/${await post("First full pick-and-place cycle")}` },
+      { name: "38-post-prosthetics", path: `/post/${await post("Haath's third prototype hand")}` },
       { name: "39-feed-global", path: "/feed?tab=global" },
     ]);
     await student.context().close();

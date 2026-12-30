@@ -12,7 +12,7 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   reporter: "list",
-  timeout: 600_000,
+  timeout: 1_800_000,
   use: {
     ...devices["Desktop Chrome"],
     baseURL: process.env.WORLD_URL ?? "http://127.0.0.1:3100",

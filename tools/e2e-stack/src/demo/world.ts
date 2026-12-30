@@ -393,10 +393,11 @@ export async function buildWorld(opts: { total?: number; concurrency?: number; l
       ventureId: v ? ventures.get(v.key)!.id : "", ...(p?.poll ? { poll: { options: p.poll.options, days: 7 } } : {}),
     }), 600);
     // The ten headline posts fill the last day; the rest go back twelve days.
-    const age = i < 10 ? (0.6 + i * 1.7) * HOUR : i < POSTS.length ? 5 * HOUR + next() * 11 * DAY : (8 + (i - POSTS.length) * 9) * HOUR;
+    const age = p?.poll && p.heat === 3 ? (9 + (i % 7) * 4) * HOUR : i < 10 ? (0.6 + i * 1.7) * HOUR : i < POSTS.length ? 5 * HOUR + next() * 11 * DAY : (8 + (i - POSTS.length) * 9) * HOUR;
     const readers = shuffled(wide ? members : at(author.domain)).filter((m) => m.id !== author.id);
     if (p?.poll) {
-      const votes = readers.slice(0, 60 + Math.floor(next() * 150));
+      // With the visitor's own vote: results show to those who voted.
+      const votes = [...new Set([...(author.key === "sana" ? [] : [who("sana")]), ...readers.slice(0, 60 + Math.floor(next() * 150))])];
       let from = 0;
       const rows = p.poll.split.flatMap((share, n) => {
         const some = votes.slice(from, from + Math.round((votes.length * share) / 100));
@@ -419,6 +420,9 @@ export async function buildWorld(opts: { total?: number; concurrency?: number; l
   // The events' own posts, spread over the last ten days instead of one minute.
   await content`update content.posts p set created_at = now() - (6 + (x.n * 4.7)) * interval '1 hour', stage = 'full'
                   from (select id, row_number() over (order by md5(id::text)) as n from content.posts where type = 'event' and created_at > now() - interval '6 hours') x where x.id = p.id`;
+  // What finished ventures announced by themselves, over the last week.
+  await content`update content.posts p set created_at = now() - (62 + x.n * 31) * interval '1 hour', stage = 'full'
+                  from (select id, row_number() over (order by id) as n from content.posts where type = 'shipped' and created_at > now() - interval '6 hours') x where x.id = p.id`;
   log("posts", { done: plan.length });
 
   // --- Chats -------------------------------------------------------------------------------------------------
@@ -470,10 +474,12 @@ export async function buildWorld(opts: { total?: number; concurrency?: number; l
   }
 
   // The people the screenshots sign in as are past their first week: no first-visit tips or checklists, no empty chats.
-  for (const m of [hero, who("ibrahim")]) {
+  for (const m of [hero, who("ibrahim"), who("sana")]) {
     const mine = client(PeopleService, await as(m));
     for (const tip of ["opportunities", "venture", "cv", "score", "privacy", "credentials"]) await mine.seeTip({ tip }).catch(() => undefined);
     await mine.setUiState({ key: "checklist_dismissed", valueJson: "true" });
+    // Dismissed for the day, by Pakistan's calendar.
+    await mine.setUiState({ key: "progress_card_dismissed_on", valueJson: JSON.stringify(iso(Date.now() + 5 * HOUR).slice(0, 10)) });
     // They read most of their notices; the four newest are still waiting.
     const notices = await serviceSql("notify")<{ id: string }[]>`select id::text from notify.notifications where user_id = ${m.id} and read_at is null order by created_at desc offset 4`;
     await pool(notices, width, async (n) => client(NotifyService, await as(m)).markRead({ id: n.id }));
@@ -482,14 +488,26 @@ export async function buildWorld(opts: { total?: number; concurrency?: number; l
 
   await liveEvent(events.get("Reading other people's code")!, societies.get("computing")!.president);
   await scores(members);
+  // Last Sunday's snapshot, a little behind today's scores, so the boards show who moved this week.
+  // Components are kept as points alone, as the nightly run's own snapshot keeps them.
+  await serviceSql("ranking")`
+    insert into ranking.ranking_snapshots (user_id, week, formula_version, components, total, ranked, tier, percentile)
+    select s.user_id, date_trunc('week', now() at time zone 'Asia/Karachi')::date - 1, s.formula_version,
+           (select jsonb_object_agg(c.key, round((c.value ->> 'points')::numeric * k.k)) from jsonb_each(s.components) c where jsonb_typeof(c.value) = 'object' and c.value ? 'points') || jsonb_build_object('record', 0),
+           round(s.total * k.k, 1), s.ranked, s.tier, s.percentile
+      from ranking.ranking_scores s cross join lateral (select (0.86 + 0.12 * random())::numeric as k where s.user_id is not null) k on conflict do nothing`;
   log("done", { people: members.length, societies: societies.size, events: events.size, ventures: ventures.size, ideas: ideas.size });
 
   /** One event is happening now, with most of its people through the door. */
   async function liveEvent(eventId: string, host: Member): Promise<void> {
-    await community`update community.event_sessions set starts_at = now() - interval '40 minutes', ends_at = now() + interval '3 hours' where event_id = ${eventId}`;
-    await community`update community.events set starts_at = now() - interval '40 minutes', ends_at = now() + interval '3 hours', status = 'live' where id = ${eventId}`;
+    // Since the last hour a talk would start at (10:00, 14:00 or 16:00 in Pakistan), whenever this runs.
+    const midnight = Math.floor((now + 5 * HOUR) / DAY) * DAY - 5 * HOUR;
+    const starts = [16, 14, 10, -8].map((h) => midnight + h * HOUR).find((t) => t < now - 40 * 60_000)!;
+    await community`update community.event_sessions set starts_at = ${iso(starts)}, ends_at = now() + interval '3 hours' where event_id = ${eventId}`;
+    await community`update community.events set starts_at = ${iso(starts)}, ends_at = now() + interval '3 hours', status = 'live' where id = ${eventId}`;
     const [session] = await community<{ id: string }[]>`select id::text from community.event_sessions where event_id = ${eventId} limit 1`;
-    const waiting = await community<{ id: string }[]>`select user_id::text as id from community.event_registrations where event_id = ${eventId} and status = 'confirmed' and checked_in_at is null and user_id is not null limit 47`;
+    const waiting = await community<{ id: string }[]>`select user_id::text as id from community.event_registrations where event_id = ${eventId} and status = 'confirmed' and checked_in_at is null and user_id is not null
+       order by registered_at limit greatest(0, 47 - (select count(*) from community.event_registrations where event_id = ${eventId} and checked_in_at is not null))`;
     for (const r of waiting) await client(CommunityService, await as(host)).checkInPerson({ eventId, sessionId: session!.id, userId: r.id }).catch(() => undefined);
     log("live event", { checkedIn: waiting.length });
   }

@@ -24,8 +24,11 @@ adb exec-out screencap -p > "$out/smoke.png"
 if [ "$shown" = yes ]; then
   read -r x y < <(adb shell cat /sdcard/screen.xml | tr '>' '\n' | grep 'Skip' | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | grep -oE '[0-9]+' | tr '\n' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
   adb shell input tap "$x" "$y"
-  sleep 4
-  seen 'I have an account' || shown=stuck
+  shown=stuck
+  for _ in $(seq 1 5); do
+    sleep 3
+    if seen 'I have an account'; then shown=yes; break; fi
+  done
   adb exec-out screencap -p > "$out/smoke-start.png"
 fi
 

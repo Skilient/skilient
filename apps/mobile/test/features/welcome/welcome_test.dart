@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:skilient/core/ui/ui.dart';
@@ -59,6 +61,19 @@ void main() {
     expect(app.auth.calls, ['signInWithGoogle refused', 'signInWithGoogle true']);
     expect(app.location, '/feed');
   });
+
+  for (final size in const [Size(320, 640), Size(360, 640), Size(360, 740)]) {
+    testWidgets('every way in shows without scrolling at ${size.width.toInt()} by ${size.height.toInt()}', (tester) async {
+      final app = TestApp();
+      await app.start(tester);
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+      final dots = tester.getRect(find.bySemanticsLabel('Page 5 of 5'));
+      for (final way in ['Continue with Google', 'Sign up with your university email', 'I have an account']) {
+        expect(tester.getRect(find.text(way)).bottom, lessThan(dots.top), reason: way);
+      }
+    });
+  }
 
   testWidgets('a build without Google has no tick either', (tester) async {
     final app = TestApp(google: false);

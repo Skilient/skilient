@@ -1,4 +1,5 @@
 import { enqueue, startCall, type JobHandler, type Logger, type Schedule } from "@skilient/platform";
+import type { FcmSender } from "./domain/fcm";
 import type { VapidKeys } from "./domain/webpush";
 import type { Ports } from "./ports";
 import { publishCounts, type Tx } from "./store/db";
@@ -24,6 +25,8 @@ export interface JobDeps {
   /** Null when the email key is not set up: emails wait in the queue. */
   email: EmailConfig | null;
   vapid: VapidKeys | null;
+  /** Null when Firebase isn't set up: pushes to phones are dropped. */
+  fcm: FcmSender | null;
   fetch: typeof fetch;
   now?: () => Date;
 }
@@ -69,7 +72,7 @@ export function notifyJobs(deps: JobDeps): Record<string, JobHandler> {
       const r = await runEmailDrain({ tx, cfg: deps.email, ports: deps.ports, fetch: deps.fetch, logger: deps.logger, ...(deps.now ? { now: deps.now } : {}) });
       return r.sent;
     }),
-    "push-drain": run("push-drain", async (tx) => (await runPushDrain({ tx, keys: deps.vapid, ports: deps.ports, fetch: deps.fetch, logger: deps.logger, ...(deps.now ? { now: deps.now } : {}) })).sent),
+    "push-drain": run("push-drain", async (tx) => (await runPushDrain({ tx, keys: deps.vapid, fcm: deps.fcm, ports: deps.ports, fetch: deps.fetch, logger: deps.logger, ...(deps.now ? { now: deps.now } : {}) })).sent),
     "notification-digest": run("notification-digest", async (tx) => {
       const n = await queueDigests(tx);
       if (n) await enqueue(tx, { kind: "email-drain", dedupeKey: `email-drain:digest:${Date.now()}` });

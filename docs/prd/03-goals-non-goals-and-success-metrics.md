@@ -10,7 +10,7 @@ The platform succeeds when verified students form project teams and keep collabo
 4. Admins can act on any report within the product (dismiss, remove content, suspend).
 5. Ranking inputs are computed from day one, from the first day of the closed beta, so tiers are meaningful at launch.
 
-**Non-goals:** native mobile app, video in posts or chat, video or voice calls, LMS features (courses, grades), paid gig marketplace, likes and follower counts, alumni or mentor accounts, freelance gig payments between students, a data-saver mode.
+**Non-goals:** ~~native mobile app~~ (an Android app is being built: `docs/decisions.md` 2026-12-28), video in posts or chat, video or voice calls, LMS features (courses, grades), paid gig marketplace, likes and follower counts, alumni or mentor accounts, freelance gig payments between students, a data-saver mode.
 
 **Success metrics** (proposed targets for the first 8 weeks after launch; tune after that)
 

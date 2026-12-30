@@ -111,6 +111,53 @@ describeTransports(
         expect(confirmed.map((c) => c.producer).sort()).toEqual(expect.arrayContaining(["svc_media", "svc_notify"]));
       });
 
+      it("the app's phones: signed-in callers only, keys checked, ten at most, and a phone follows whoever signed in last", async () => {
+        const a = await h.onboarded("Aiza Phone");
+        const b = await h.onboarded("Basit Phone");
+        const phone = (fcmToken: string, more: Partial<{ platform: string; p256dh: string; auth: string; appVersion: string }> = {}) => ({
+          platform: "android",
+          fcmToken,
+          p256dh: "B" + "A".repeat(86),
+          auth: "a".repeat(22),
+          appVersion: "1.0.0+1",
+          ...more,
+        });
+        const rows = (userId: string) =>
+          w.notify<{ fcm_token: string; app_version: string | null }[]>`select fcm_token, app_version from notify.push_devices where user_id = ${userId} order by fcm_token`.then((r) => r.map((x) => [x.fcm_token, x.app_version]));
+        const token = (i: number | string) => `${a.id}:${i}`;
+
+        expect(await reason(n().saveAppDevice(phone(token(0)), env().call()))).toBe("not_signed_in");
+        expect(await reason(n().deleteAppDevice({ fcmToken: "" }, env().call()))).toBe("not_signed_in");
+        expect(await reason(env().client(NotifyService, "people").saveAppDevice(phone(token(0)), as(a.token)))).not.toBeNull();
+        for (const bad of [phone(""), phone("two words"), phone("x".repeat(1001)), phone(token(0), { platform: "ios" })])
+          expect(await reason(n().saveAppDevice(bad, as(a.token)))).toBe("invalid_input");
+        for (const bad of [{ p256dh: "short" }, { auth: "" }]) expect(await reason(n().saveAppDevice(phone(token(0), bad), as(a.token)))).toBe("bad_subscription");
+        expect(await rows(a.id)).toEqual([]);
+
+        for (let i = 0; i < 10; i++) await n().saveAppDevice(phone(token(i)), as(a.token));
+        expect(await reason(n().saveAppDevice(phone(token("x")), as(a.token)))).toBe("push_devices");
+        // The same phone again is an update, not an eleventh.
+        await n().saveAppDevice(phone(token(0), { appVersion: "" }), as(a.token));
+        expect((await rows(a.id))[0]).toEqual([token(0), null]);
+
+        await n().saveAppDevice(phone(token(0)), as(b.token));
+        expect(await rows(b.id)).toEqual([[token(0), "1.0.0+1"]]);
+        expect(await rows(a.id)).toHaveLength(9);
+        // Nobody else's phone can be taken off.
+        await n().deleteAppDevice({ fcmToken: token(0) }, as(a.token));
+        expect(await rows(b.id)).toHaveLength(1);
+        await n().deleteAppDevice({ fcmToken: token(1) }, as(a.token));
+        expect(await rows(a.id)).toHaveLength(8);
+        await n().deleteAppDevice({ fcmToken: "" }, as(a.token));
+        expect(await rows(a.id)).toEqual([]);
+        expect(await rows(b.id)).toHaveLength(1);
+
+        // An account deletion takes the phone with it.
+        await w.sql.begin((tx) => appendEvents(tx, [{ type: "user.deleted", subjects: [b.id], payload: { user_id: b.id } }]));
+        await settle();
+        expect(await rows(b.id)).toEqual([]);
+      });
+
       it("SendTransactional validates templates and links, refuses non-web callers, and skips cleanly when unconfigured (W13 Q2)", async () => {
         const res = await n().sendTransactional(
           {

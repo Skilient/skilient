@@ -1,0 +1,2042 @@
+[
+  {
+    "name": "a student who is done, aal1",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "ready"
+  },
+  {
+    "name": "a student who is done, aal2",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "ready"
+  },
+  {
+    "name": "a student who is done, aal1, with a second factor",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "two_factor"
+  },
+  {
+    "name": "a student who is done, aal2, with a second factor",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "ready"
+  },
+  {
+    "name": "no gate claim, aal1",
+    "claims": {
+      "aal": "aal1",
+      "gate": null
+    },
+    "stage": "email_not_allowed"
+  },
+  {
+    "name": "no gate claim, aal2",
+    "claims": {
+      "aal": "aal2",
+      "gate": null
+    },
+    "stage": "email_not_allowed"
+  },
+  {
+    "name": "a graduate, aal1",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "graduate",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "ready"
+  },
+  {
+    "name": "a graduate, aal2",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "graduate",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "ready"
+  },
+  {
+    "name": "a graduate, aal1, with a second factor",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "graduate",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "two_factor"
+  },
+  {
+    "name": "a graduate, aal2, with a second factor",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "graduate",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "ready"
+  },
+  {
+    "name": "a deleting account, aal1",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "deleting",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "deleting"
+  },
+  {
+    "name": "a deleting account, aal2",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "deleting",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "deleting"
+  },
+  {
+    "name": "a deleting account, aal1, with a second factor",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "deleting",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "two_factor"
+  },
+  {
+    "name": "a deleting account, aal2, with a second factor",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "deleting",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "deleting"
+  },
+  {
+    "name": "a deleting account that hasn't finished onboarding, aal1",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 2,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "deleting",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "deleting"
+  },
+  {
+    "name": "a deleting account that hasn't finished onboarding, aal2",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 2,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "deleting",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "deleting"
+  },
+  {
+    "name": "a deleting account that hasn't finished onboarding, aal1, with a second factor",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 2,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "deleting",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "two_factor"
+  },
+  {
+    "name": "a deleting account that hasn't finished onboarding, aal2, with a second factor",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 2,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "deleting",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "deleting"
+  },
+  {
+    "name": "no profile, aal1",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": false,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "email_not_allowed"
+  },
+  {
+    "name": "no profile, aal2",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": false,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "email_not_allowed"
+  },
+  {
+    "name": "no profile, aal1, with a second factor",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": false,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "two_factor"
+  },
+  {
+    "name": "no profile, aal2, with a second factor",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": false,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "email_not_allowed"
+  },
+  {
+    "name": "an email domain that is no longer allowed, aal1",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": false,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "email_not_allowed"
+  },
+  {
+    "name": "an email domain that is no longer allowed, aal2",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": false,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "email_not_allowed"
+  },
+  {
+    "name": "an email domain that is no longer allowed, aal1, with a second factor",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": false,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "two_factor"
+  },
+  {
+    "name": "an email domain that is no longer allowed, aal2, with a second factor",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": false,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "email_not_allowed"
+  },
+  {
+    "name": "a new agreement version, aal1",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": false,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "agreement"
+  },
+  {
+    "name": "a new agreement version, aal2",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": false,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "agreement"
+  },
+  {
+    "name": "a new agreement version, aal1, with a second factor",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": false,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "two_factor"
+  },
+  {
+    "name": "a new agreement version, aal2, with a second factor",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": false,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "agreement"
+  },
+  {
+    "name": "the agreement before onboarding, aal1",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 1,
+        "agreement_version": 1,
+        "agreement_accepted": false,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "agreement"
+  },
+  {
+    "name": "the agreement before onboarding, aal2",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 1,
+        "agreement_version": 1,
+        "agreement_accepted": false,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "agreement"
+  },
+  {
+    "name": "the agreement before onboarding, aal1, with a second factor",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 1,
+        "agreement_version": 1,
+        "agreement_accepted": false,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "two_factor"
+  },
+  {
+    "name": "the agreement before onboarding, aal2, with a second factor",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 1,
+        "agreement_version": 1,
+        "agreement_accepted": false,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "agreement"
+  },
+  {
+    "name": "onboarding at step 0, aal1",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 0,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "onboarding:university"
+  },
+  {
+    "name": "onboarding at step 0, aal2",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 0,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "onboarding:university"
+  },
+  {
+    "name": "onboarding at step 0, aal1, with a second factor",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 0,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "two_factor"
+  },
+  {
+    "name": "onboarding at step 0, aal2, with a second factor",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 0,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "onboarding:university"
+  },
+  {
+    "name": "onboarding at step 1, aal1",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 1,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "onboarding:university"
+  },
+  {
+    "name": "onboarding at step 1, aal2",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 1,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "onboarding:university"
+  },
+  {
+    "name": "onboarding at step 1, aal1, with a second factor",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 1,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "two_factor"
+  },
+  {
+    "name": "onboarding at step 1, aal2, with a second factor",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 1,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "onboarding:university"
+  },
+  {
+    "name": "onboarding at step 2, aal1",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 2,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "onboarding:profile"
+  },
+  {
+    "name": "onboarding at step 2, aal2",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 2,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "onboarding:profile"
+  },
+  {
+    "name": "onboarding at step 2, aal1, with a second factor",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 2,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "two_factor"
+  },
+  {
+    "name": "onboarding at step 2, aal2, with a second factor",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 2,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "onboarding:profile"
+  },
+  {
+    "name": "onboarding at step 3, aal1",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 3,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "onboarding:github"
+  },
+  {
+    "name": "onboarding at step 3, aal2",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 3,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "onboarding:github"
+  },
+  {
+    "name": "onboarding at step 3, aal1, with a second factor",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 3,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "two_factor"
+  },
+  {
+    "name": "onboarding at step 3, aal2, with a second factor",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 3,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "onboarding:github"
+  },
+  {
+    "name": "onboarding at step 4, aal1",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 4,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "onboarding:skills"
+  },
+  {
+    "name": "onboarding at step 4, aal2",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 4,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "onboarding:skills"
+  },
+  {
+    "name": "onboarding at step 4, aal1, with a second factor",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 4,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "two_factor"
+  },
+  {
+    "name": "onboarding at step 4, aal2, with a second factor",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 4,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "onboarding:skills"
+  },
+  {
+    "name": "onboarding at step 5, aal1",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 5,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "onboarding:looking-for"
+  },
+  {
+    "name": "onboarding at step 5, aal2",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 5,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "onboarding:looking-for"
+  },
+  {
+    "name": "onboarding at step 5, aal1, with a second factor",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 5,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "two_factor"
+  },
+  {
+    "name": "onboarding at step 5, aal2, with a second factor",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 5,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "onboarding:looking-for"
+  },
+  {
+    "name": "onboarding at step 6, aal1",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "onboarding:people"
+  },
+  {
+    "name": "onboarding at step 6, aal2",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "onboarding:people"
+  },
+  {
+    "name": "onboarding at step 6, aal1, with a second factor",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "two_factor"
+  },
+  {
+    "name": "onboarding at step 6, aal2, with a second factor",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "onboarding:people"
+  },
+  {
+    "name": "onboarding at step 99, aal1",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 99,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "onboarding:people"
+  },
+  {
+    "name": "onboarding at step 99, aal2",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 99,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "onboarding:people"
+  },
+  {
+    "name": "onboarding at step 99, aal1, with a second factor",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 99,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "two_factor"
+  },
+  {
+    "name": "onboarding at step 99, aal2, with a second factor",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "student",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": false,
+        "onboarding_step": 99,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "onboarding:people"
+  },
+  {
+    "name": "a recruiter, aal1",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "recruiter",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "use_website"
+  },
+  {
+    "name": "a recruiter, aal2",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "recruiter",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "use_website"
+  },
+  {
+    "name": "a recruiter, aal1, with a second factor",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "recruiter",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "use_website"
+  },
+  {
+    "name": "a recruiter, aal2, with a second factor",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "recruiter",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "use_website"
+  },
+  {
+    "name": "a recruiter who hasn't accepted the agreement, aal1",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "recruiter",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": false,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "use_website"
+  },
+  {
+    "name": "a recruiter who hasn't accepted the agreement, aal2",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "recruiter",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": false,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "use_website"
+  },
+  {
+    "name": "a recruiter who hasn't accepted the agreement, aal1, with a second factor",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "recruiter",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": false,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "use_website"
+  },
+  {
+    "name": "a recruiter who hasn't accepted the agreement, aal2, with a second factor",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "recruiter",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": false,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "use_website"
+  },
+  {
+    "name": "a university official, portal closed, aal1",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "university_admin",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "portal_closed"
+  },
+  {
+    "name": "a university official, portal closed, aal2",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "university_admin",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "portal_closed"
+  },
+  {
+    "name": "a university official, portal closed, aal1, with a second factor",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "university_admin",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "use_website"
+  },
+  {
+    "name": "a university official, portal closed, aal2, with a second factor",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "university_admin",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "portal_closed"
+  },
+  {
+    "name": "a university official, portal open, aal1",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "university_admin",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": true
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "use_website"
+  },
+  {
+    "name": "a university official, portal open, aal2",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "university_admin",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": true
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "use_website"
+  },
+  {
+    "name": "a university official, portal open, aal1, with a second factor",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "university_admin",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": true
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "use_website"
+  },
+  {
+    "name": "a university official, portal open, aal2, with a second factor",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "university_admin",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": true
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "use_website"
+  },
+  {
+    "name": "a faculty account, aal1",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "faculty",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "portal_closed"
+  },
+  {
+    "name": "a faculty account, aal2",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "faculty",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "portal_closed"
+  },
+  {
+    "name": "a faculty account, aal1, with a second factor",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": "faculty",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "use_website"
+  },
+  {
+    "name": "a faculty account, aal2, with a second factor",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": "faculty",
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "portal_closed"
+  },
+  {
+    "name": "no role, aal1",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": null,
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "use_website"
+  },
+  {
+    "name": "no role, aal2",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": null,
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": false
+      }
+    },
+    "stage": "use_website"
+  },
+  {
+    "name": "no role, aal1, with a second factor",
+    "claims": {
+      "aal": "aal1",
+      "gate": {
+        "has_profile": true,
+        "role": null,
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "use_website"
+  },
+  {
+    "name": "no role, aal2, with a second factor",
+    "claims": {
+      "aal": "aal2",
+      "gate": {
+        "has_profile": true,
+        "role": null,
+        "university_id": "00000000-0000-4000-8000-000000000001",
+        "onboarding_complete": true,
+        "onboarding_step": 6,
+        "agreement_version": 1,
+        "agreement_accepted": true,
+        "email_allowed": true,
+        "status": "active",
+        "portals": {
+          "recruiter": false,
+          "university": false
+        },
+        "has_factor": true
+      }
+    },
+    "stage": "use_website"
+  }
+]

@@ -4,7 +4,8 @@ import { importServiceTables, type ImportRow, type TableImportSpec } from "@skil
 /**
  * Notify's side of the W14 cutover import (docs/azure/notify-status.md).
  * Imports notification categories/types, notifications, prefs, push_prefs, push_subscriptions,
- * user_activity (`activity`), email_sends, and blocks copy.
+ * user_activity (`activity`), email_sends, and blocks copy. The app's phones (`push_devices`) have no source: the app
+ * came after Supabase.
  */
 // `notify.categories` and `notify.types` are migration-seeded and SELECT-only for `svc_notify`.
 const OWNED_SPECS: readonly TableImportSpec[] = [

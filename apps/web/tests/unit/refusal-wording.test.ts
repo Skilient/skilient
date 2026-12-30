@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { render } from "../../scripts/refusals.mts";
+import { render, renderDart } from "../../scripts/refusals.mts";
 import { refusalText, translate } from "@/lib/services/refusals";
 import { ServiceError } from "@/lib/services/transport";
 import { Code } from "@connectrpc/connect";
@@ -10,6 +10,11 @@ describe("refusal wording (W13)", () => {
   it("lib/services/refusal-wording.ts matches every service's src/refusals.ts (pnpm --filter web refusals:sync)", async () => {
     const current = readFileSync(join(__dirname, "..", "..", "lib", "services", "refusal-wording.ts"), "utf8");
     expect(current).toBe(await render());
+  }, 60_000);
+
+  it("the Android app's copy matches too (apps/mobile/lib/core/refusals/refusal_wording.g.dart)", async () => {
+    const current = readFileSync(join(__dirname, "..", "..", "..", "mobile", "lib", "core", "refusals", "refusal_wording.g.dart"), "utf8");
+    expect(current).toBe(await renderDart());
   }, 60_000);
 
   it("maps a refusal to today's code and wording", () => {

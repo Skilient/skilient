@@ -1,14 +1,16 @@
 import { startCall, type Logger } from "@skilient/platform";
 import { describeNotification } from "../domain/describe";
+import type { FcmSender, Phone, PushMessage } from "../domain/fcm";
 import { isPushEndpoint, pushRequest, type VapidKeys } from "../domain/webpush";
 import type { Ports } from "../ports";
-import { BLOCKED, PUSHED, type Tx } from "./db";
+import { BLOCKED, HAS_DEVICE, PUSHED, type Tx } from "./db";
 
 /**
- * The push drain (the notify-worker's runPushWorker, ported): one Web Push per device for each queued notice that
- * is still unread, still pushed and not stale. Endpoints are limited to the browsers' push services, so a
- * subscription can't aim notify anywhere else. VAPID keys come from Key Vault (notify-vapid-keys); without them
- * pushes are dropped and logged (the bell still has everything).
+ * The push drain (the notify-worker's runPushWorker, ported): one Web Push per browser and one Firebase message per
+ * phone for each queued notice that is still unread, still pushed and not stale. Endpoints are limited to the
+ * browsers' push services, so a subscription can't aim notify anywhere else. The two channels don't depend on each
+ * other: one with no keys in Key Vault (notify-vapid-keys, notify-fcm-service-account) drops its pushes and logs it
+ * (the bell still has everything), and each is retried for its own failures.
  */
 const MAX_FAILURES = 5;
 const MAX_ATTEMPTS = 3;
@@ -41,17 +43,35 @@ export interface DirectPushPayload {
   tag: string;
 }
 
-export async function runPushDrain(opts: { tx: Tx; keys: VapidKeys | null; ports: Ports; fetch: typeof fetch; logger: Logger; now?: () => Date; batch?: number }): Promise<PushRunResult> {
+type Channel = "web" | "app";
+/** A queued push's payload: a direct push's own, and `only` once one channel got through and the other must retry. */
+type QueuedPayload = DirectPushPayload & { only?: Channel };
+
+interface PushOptions {
+  urgency: "normal" | "high";
+  ttl: number;
+  topic?: string;
+}
+interface Delivery {
+  delivered: number;
+  transient: number;
+}
+const NOTHING: Delivery = { delivered: 0, transient: 0 };
+
+/** A device is dropped after five failures in a row, or at once when its push service refuses it. */
+const givenUp = (failures: number, status: number) => failures >= MAX_FAILURES || (status >= 400 && status < 500 && status !== 429);
+
+export async function runPushDrain(opts: { tx: Tx; keys: VapidKeys | null; fcm: FcmSender | null; ports: Ports; fetch: typeof fetch; logger: Logger; now?: () => Date; batch?: number }): Promise<PushRunResult> {
   const { tx, logger } = opts;
   const now = opts.now ?? (() => new Date());
   const result: PushRunResult = { sent: 0, skipped: 0, deferred: 0, failed: 0, removed: 0 };
-  const rows = await tx<{ id: string; notification_id: string | null; payload: DirectPushPayload | null; enqueued_at: Date; attempts: number }[]>`
+  const rows = await tx<{ id: string; notification_id: string | null; payload: QueuedPayload | null; enqueued_at: Date; attempts: number }[]>`
     update notify.push_queue q set attempts = q.attempts + 1
      where q.id in (select id from notify.push_queue where not_before <= now() order by id limit ${opts.batch ?? 50} for update skip locked)
     returning q.id::text, q.notification_id::text, q.payload, q.enqueued_at, q.attempts`;
   if (rows.length === 0) return result;
   const done = (id: string) => tx`delete from notify.push_queue where id = ${id}`;
-  if (!opts.keys) {
+  if (!opts.keys && !opts.fcm) {
     await tx`delete from notify.push_queue where id = any(${rows.map((r) => r.id)}::bigint[])`;
     result.skipped += rows.length;
     logger.warn("notify.push_not_configured", { action: "push.drain", outcome: "refused", count: rows.length });
@@ -64,7 +84,7 @@ export async function runPushDrain(opts: { tx: Tx; keys: VapidKeys | null; ports
         { id: string; user_id: string; type: string; entity_type: string; entity_id: string; data: Record<string, unknown>; read_at: Date | null; created_at: Date; actor_id: string | null; push_on: boolean; blocked: boolean }[]
       >`
         select n.id::text, n.user_id::text, n.type, n.entity_type, n.entity_id::text, n.data, n.read_at, n.created_at, n.actor_id::text,
-               ${tx.unsafe(PUSHED)} and exists (select 1 from notify.push_subscriptions s where s.user_id = n.user_id) as push_on,
+               ${tx.unsafe(PUSHED)} and ${tx.unsafe(HAS_DEVICE("n.user_id"))} as push_on,
                (n.actor_id is not null and ${tx.unsafe(BLOCKED("n.user_id", "n.actor_id"))}) as blocked
           from notify.notifications n join notify.types t on t.type = n.type join notify.categories c on c.category = t.category
           left join notify.push_prefs pp on pp.user_id = n.user_id and pp.category = t.category
@@ -95,18 +115,26 @@ export async function runPushDrain(opts: { tx: Tx; keys: VapidKeys | null; ports
   const blockSet = new Set(directBlocks.flatMap((b) => [`${b.blocker_id}|${b.blocked_id}`, `${b.blocked_id}|${b.blocker_id}`]));
 
   const allUserIds = [...new Set([...notices.map((n) => n.user_id), ...directUserIds])];
-  const subs = allUserIds.length
+  let subs = allUserIds.length
     ? await tx<{ id: string; user_id: string; endpoint: string; p256dh: string; auth: string; failures: number }[]>`
         select id::text, user_id::text, endpoint, p256dh, auth, failures from notify.push_subscriptions where user_id = any(${allUserIds}::uuid[])`
     : [];
+  let phones: (Phone & { id: string; user_id: string; failures: number })[] = allUserIds.length
+    ? await tx<(Phone & { id: string; user_id: string; failures: number })[]>`
+        select id::text, user_id::text, fcm_token, p256dh, auth, failures from notify.push_devices where user_id = any(${allUserIds}::uuid[])`
+    : [];
+  if (!opts.keys && subs.length) {
+    logger.warn("notify.push_not_configured", { action: "push.drain", outcome: "refused", count: subs.length });
+    subs = [];
+  }
+  if (!opts.fcm && phones.length) {
+    logger.warn("notify.app_push_not_configured", { action: "push.drain", outcome: "refused", count: phones.length });
+    phones = [];
+  }
+  /** Set when Google can't be used at all: the rest of this run's app pushes wait for the next. */
+  let appUnavailable = false;
 
-  async function deliver(
-    row: { id: string; attempts: number },
-    userId: string,
-    type: string,
-    message: { title: string; body: string; url: string; tag: string },
-    pushOpts: { urgency: "normal" | "high"; ttl: number; topic?: string },
-  ) {
+  async function toBrowsers(userId: string, message: PushMessage, pushOpts: PushOptions): Promise<Delivery> {
     let delivered = 0;
     let transient = 0;
     for (const sub of subs.filter((s) => s.user_id === userId)) {
@@ -132,7 +160,7 @@ export async function runPushDrain(opts: { tx: Tx; keys: VapidKeys | null; ports
       } else {
         transient++;
         const failures = sub.failures + 1;
-        if (failures >= MAX_FAILURES || (status >= 400 && status < 500 && status !== 429)) {
+        if (givenUp(failures, status)) {
           await tx`delete from notify.push_subscriptions where id = ${sub.id}`;
           result.removed++;
         } else {
@@ -142,16 +170,64 @@ export async function runPushDrain(opts: { tx: Tx; keys: VapidKeys | null; ports
         logger.warn("notify.push_failed", { action: "push.drain", outcome: "error", status });
       }
     }
-    if (delivered === 0 && transient > 0 && row.attempts < MAX_ATTEMPTS) {
+    return { delivered, transient };
+  }
+
+  async function toPhones(userId: string, message: PushMessage, pushOpts: PushOptions): Promise<Delivery> {
+    let delivered = 0;
+    let transient = 0;
+    const remove = async (id: string) => {
+      await tx`delete from notify.push_devices where id = ${id}`;
+      phones = phones.filter((p) => p.id !== id);
+      result.removed++;
+    };
+    for (const phone of phones.filter((p) => p.user_id === userId)) {
+      if (appUnavailable) {
+        transient++;
+        continue;
+      }
+      const sent = await opts.fcm!(phone, message, { ttl: pushOpts.ttl, collapseKey: pushOpts.topic ?? message.tag });
+      if (sent.outcome === "sent") {
+        delivered++;
+        phone.failures = 0;
+        await tx`update notify.push_devices set last_used_at = now(), failures = 0 where id = ${phone.id}`;
+      } else if (sent.outcome === "unregistered") await remove(phone.id);
+      else if (sent.outcome === "unavailable") {
+        // Not this phone's doing, so it isn't counted against it.
+        transient++;
+        appUnavailable = true;
+        logger.warn("notify.app_push_unavailable", { action: "push.drain", outcome: "error", error_code: sent.code });
+      } else {
+        transient++;
+        phone.failures++;
+        if (givenUp(phone.failures, sent.status)) await remove(phone.id);
+        else await tx`update notify.push_devices set failures = ${phone.failures} where id = ${phone.id}`;
+        logger.warn("notify.app_push_failed", { action: "push.drain", outcome: "error", status: sent.status });
+      }
+    }
+    return { delivered, transient };
+  }
+
+  async function deliver(row: { id: string; attempts: number; payload: QueuedPayload | null }, userId: string, type: string, message: PushMessage, pushOpts: PushOptions) {
+    const only = row.payload?.only;
+    const web = only === "app" ? NOTHING : await toBrowsers(userId, message, pushOpts);
+    const app = only === "web" ? NOTHING : await toPhones(userId, message, pushOpts);
+    const delivered = web.delivered + app.delivered;
+    if (delivered) {
+      result.sent++;
+      logger.info("notify.push_sent", { action: "push.drain", outcome: "ok", type, devices: delivered });
+    }
+    const failed = (d: Delivery) => d.delivered === 0 && d.transient > 0;
+    if ((failed(web) || failed(app)) && row.attempts < MAX_ATTEMPTS) {
       await tx`update notify.push_queue set not_before = now() + make_interval(secs => ${60 * row.attempts}) where id = ${row.id}`;
+      // One channel got through: only the other is tried again, so no device gets this push twice.
+      if (delivered) await tx`update notify.push_queue set payload = coalesce(payload, '{}'::jsonb) || ${JSON.stringify({ only: failed(web) ? "web" : "app" })}::text::jsonb where id = ${row.id}`;
       result.deferred++;
       return;
     }
     await done(row.id);
-    if (delivered) {
-      result.sent++;
-      logger.info("notify.push_sent", { action: "push.drain", outcome: "ok", type, devices: delivered });
-    } else if (transient) result.failed++;
+    if (delivered) return;
+    if (web.transient + app.transient) result.failed++;
     else result.skipped++;
   }
 

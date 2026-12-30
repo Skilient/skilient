@@ -97,7 +97,7 @@ async function contentKeys(ecdhSecret: Uint8Array<ArrayBuffer>, authSecret: Uint
 }
 
 /** Encrypts one push message for one subscription (a single aes128gcm record). */
-export async function encryptPayload(target: PushTarget, payload: Uint8Array): Promise<Uint8Array<ArrayBuffer>> {
+export async function encryptPayload(target: Pick<PushTarget, "p256dh" | "auth">, payload: Uint8Array): Promise<Uint8Array<ArrayBuffer>> {
   const uaPublic = b64urlDecode(target.p256dh);
   const authSecret = b64urlDecode(target.auth);
   if (uaPublic.length !== 65 || authSecret.length !== 16) throw new Error("bad subscription keys");

@@ -1,0 +1,336 @@
+# The Android app (docs/mobile/plan.md §2, docs/mobile/README.md). Checks it, then builds an APK that can only talk to
+# this pull request's preview, sends it to the testers and says so on the pull request. Every secret is optional: a
+# build without one leaves that part out, and the comment says which (docs/azure/setup-checklist.md, "Mobile app").
+name: Mobile
+
+on:
+  pull_request:
+    paths:
+      - "apps/mobile/**"
+      - "apps/web/lib/app-gateway/**"
+      - "apps/web/app/api/app/**"
+      - "apps/web/app/styles/tokens.css"
+      - "packages/contracts/**"
+      - "services/identity/**"
+      - "services/notify/**"
+      - ".github/workflows/mobile.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: "3.47.1"
+
+jobs:
+  check:
+    name: Analyze, test and generated code
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: pnpm install --frozen-lockfile --filter @skilient/contracts
+      - name: Dart contracts up to date
+        run: pnpm --filter @skilient/contracts exec node scripts/dart.mjs --check
+      - run: flutter pub get --enforce-lockfile
+        working-directory: apps/mobile
+      - name: The build scripts' own tests
+        run: node --test tool/ci/ci.test.mjs
+        working-directory: apps/mobile
+      - run: flutter analyze
+        working-directory: apps/mobile
+      - run: flutter test
+        working-directory: apps/mobile
+
+  # What every other test stands in for with a fake: the app's own network code, through the real gateway, to every
+  # service. Neither the APK nor the testers wait for it.
+  live:
+    name: The app on the real services
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: pnpm install --frozen-lockfile
+      - name: Start the E2E stack (every service)
+        working-directory: tools/e2e-stack
+        run: |
+          nohup pnpm run serve > "$RUNNER_TEMP/e2e-stack.out" 2>&1 &
+          for i in $(seq 1 120); do
+            if grep -q "e2e stack ready" "$RUNNER_TEMP/e2e-stack.out"; then exit 0; fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/e2e-stack.out"
+          exit 1
+        env:
+          SIMULATED_GATEWAY_SECRET: e2e-simulated-gateway-signing-value-0001
+      # The stack's addresses and this run's throwaway keys, in a file so they aren't printed.
+      - name: Web with the app gateway on
+        run: |
+          node -e 'const s = require("./.e2e-stack.json"); for (const [k, v] of Object.entries(s.webEnv)) console.log(`export ${k}=${JSON.stringify(v)}`)' > "$RUNNER_TEMP/web.env"
+          . "$RUNNER_TEMP/web.env"
+          export APP_GATEWAY=on NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3100
+          pnpm build
+          nohup pnpm --filter web start --port 3100 > "$RUNNER_TEMP/web.out" 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3100/api/app/config; then exit 0; fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/web.out"
+          exit 1
+      - run: pnpm --filter @skilient/e2e-stack app-students http://127.0.0.1:3100 "$RUNNER_TEMP/live.json"
+      - run: flutter pub get --enforce-lockfile
+        working-directory: apps/mobile
+      - name: The app's journey, and chat's latency
+        working-directory: apps/mobile
+        run: flutter test --concurrency=1 --dart-define-from-file "$RUNNER_TEMP/live.json" test/live test/features/chat/live
+      - name: What the servers said
+        if: failure()
+        run: tail -n 60 "$RUNNER_TEMP/web.out" "$RUNNER_TEMP/e2e-stack.out" || true
+
+  # The checkouts keep their credentials (a token that can only read this public repository): dropping them makes
+  # actions/checkout walk the submodules, which fails on a stray entry, .claude/worktrees/docs-stage-4, on main.
+  build:
+    name: Preview APK
+    needs: check
+    # Also after failed checks, so there is an APK to look at; the testers only get one that passed.
+    # Never for a fork or Dependabot: they have no preview to talk to, and none of these secrets may reach them.
+    if: >-
+      !cancelled() &&
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/mobile
+    env:
+      PR: ${{ github.event.pull_request.number }}
+      BUILD: ${{ github.run_number }}
+      APK: build/app/outputs/flutter-apk/app-preview-release.apk
+    outputs:
+      access: ${{ steps.settings.outputs.access }}
+      google: ${{ steps.settings.outputs.google }}
+      push: ${{ steps.settings.outputs.push }}
+      signed: ${{ steps.signature.outputs.signed }}
+      artifact_url: ${{ steps.artifact.outputs.artifact-url }}
+      testers: ${{ steps.testers.outputs.result }}
+      testers_url: ${{ steps.testers.outputs.url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+          cache-dependency-path: |
+            apps/mobile/android/**/*.gradle.kts
+            apps/mobile/android/gradle/wrapper/gradle-wrapper.properties
+            apps/mobile/pubspec.lock
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      # android/gradle.properties is sized for an 8 GB laptop; Gradle prefers the one in the home folder.
+      - name: Give Gradle this machine's memory
+        run: |
+          mkdir -p ~/.gradle
+          printf '%s\n' 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -XX:ReservedCodeCacheSize=512m' 'org.gradle.workers.max=4' >> ~/.gradle/gradle.properties
+      - run: flutter pub get --enforce-lockfile
+
+      - name: Settings
+        id: settings
+        env:
+          PREVIEW_APP_ACCESS_ID: ${{ secrets.PREVIEW_APP_ACCESS_ID }}
+          PREVIEW_APP_ACCESS_SECRET: ${{ secrets.PREVIEW_APP_ACCESS_SECRET }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          ANDROID_GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
+          MOBILE_SENTRY_DSN: ${{ vars.MOBILE_SENTRY_DSN }}
+        run: node tool/ci/settings.mjs --flavor preview --pull-request "$PR" --out "$RUNNER_TEMP/settings.json"
+      - name: The settings name no production host
+        run: node tool/ci/guard.mjs --pull-request "$PR" --settings "$RUNNER_TEMP/settings.json"
+
+      - name: Preview signing key
+        id: keystore
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_PREVIEW_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_PREVIEW_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$PASSWORD" ]; then
+            echo "::notice::No preview signing key: this build is signed with a debug key made for this run."
+            exit 0
+          fi
+          (umask 077 && printf %s "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/preview.keystore")
+          echo "path=$RUNNER_TEMP/preview.keystore" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        env:
+          SK_PREVIEW_KEYSTORE: ${{ steps.keystore.outputs.path }}
+          SK_PREVIEW_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_PREVIEW_KEYSTORE_PASSWORD }}
+        run: >-
+          flutter build apk --release --flavor preview --build-number "$BUILD"
+          --dart-define-from-file "$RUNNER_TEMP/settings.json"
+
+      - name: The APK names no production host
+        run: node tool/ci/guard.mjs --pull-request "$PR" --settings "$RUNNER_TEMP/settings.json" --apk "$APK"
+
+      # Read from the APK itself. The fingerprints are public: Google sign-in needs the SHA-1, App Links the SHA-256.
+      - name: Signature and permissions
+        id: signature
+        env:
+          KEYSTORE: ${{ steps.keystore.outputs.path }}
+        run: |
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -1)
+          certificate=$("$tools/apksigner" verify --print-certs "$APK")
+          if grep -q "CN=Android Debug" <<<"$certificate"; then signed=debug; else signed=preview; fi
+          if [ -n "$KEYSTORE" ] && [ "$signed" = debug ]; then
+            echo "::error::The preview key was given, but the APK is signed with a debug key."
+            exit 1
+          fi
+          echo "signed=$signed" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Skilient Preview, build $BUILD ($signed key, $(du -h "$APK" | cut -f1))"
+            echo '```'
+            sed -nE 's/.*(SHA-1|SHA-256) digest: /\1 /p' <<<"$certificate" | while read -r name hex; do
+              echo "$name $(sed 's/../&:/g; s/:$//' <<<"${hex^^}")"
+            done
+            "$tools/aapt2" dump permissions "$APK"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Let the emulator use the processor's virtualisation
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # Before anyone gets it: a build that can't start is never handed out.
+      - name: It starts on Android
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          working-directory: apps/mobile
+          script: OUT="$RUNNER_TEMP" bash tool/ci/smoke.sh "$APK"
+      - name: What it looked like
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: started-${{ github.run_number }}
+          path: ${{ runner.temp }}/smoke*.png
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # Anyone can download a public repository's artifacts, and the Access token inside an APK opens every preview.
+      - name: Attach the APK
+        id: artifact
+        if: steps.settings.outputs.access != 'true' || github.event.repository.private
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: skilient-preview-${{ github.run_number }}
+          path: apps/mobile/${{ env.APK }}
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Send it to the testers
+        id: testers
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_APP_DISTRIBUTION_KEY }}
+          CHECKS: ${{ needs.check.result }}
+          FIREBASE: https://github.com/firebase/firebase-tools/releases/download/v16.0.1/firebase-tools-linux
+          FIREBASE_SHA256: 78207532fd321d63dece43cb0a226fb21bb507af6981f4d26b58eb1577e0d4cf
+          PULL_REQUEST: ${{ github.event.pull_request.html_url }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          app=$(jq -r '.SK_FIREBASE_APP_ID // empty' "$RUNNER_TEMP/settings.json")
+          if [ -z "$SERVICE_ACCOUNT" ] || [ -z "$app" ]; then
+            echo "::notice::Not sent to testers: Firebase App Distribution is not set up."
+            echo "result=off" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$CHECKS" != success ]; then
+            echo "result=held" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/firebase" "$FIREBASE"
+          echo "$FIREBASE_SHA256  $RUNNER_TEMP/firebase" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/firebase"
+          (umask 077 && printf %s "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase.json")
+          echo "$PULL_REQUEST at ${HEAD:0:7}" > "$RUNNER_TEMP/notes.txt"
+          # The answer holds a link that downloads the APK without signing in, so only the testers' link is taken from it.
+          if GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase.json" "$RUNNER_TEMP/firebase" appdistribution:distribute "$APK" \
+            --app "$app" --groups testers --release-notes-file "$RUNNER_TEMP/notes.txt" --json > "$RUNNER_TEMP/sent.json" 2> /dev/null; then
+            echo "url=$(jq -r '.result.testingUri' "$RUNNER_TEMP/sent.json")" >> "$GITHUB_OUTPUT"
+            echo "result=sent" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Not sent to the testers: $(jq -r '.error // "no reason given"' "$RUNNER_TEMP/sent.json" | head -1)"
+            echo "result=failed" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Apart from the build, so nothing that Gradle or a package runs has a token that can write to the pull request.
+  comment:
+    name: Comment
+    needs: [check, build]
+    if: ${{ !cancelled() && needs.build.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Sticky comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          CHECKS: ${{ needs.check.result }}
+          RESULT: ${{ needs.build.result }}
+          BUILD: ${{ github.run_number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          PREVIEW_URL: https://pr-${{ github.event.pull_request.number }}.skilient.com
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          WAKE_URL: ${{ github.server_url }}/${{ github.repository }}/actions/workflows/preview-sleep.yml
+          SIGNED: ${{ needs.build.outputs.signed }}
+          ACCESS: ${{ needs.build.outputs.access }}
+          GOOGLE: ${{ needs.build.outputs.google }}
+          PUSH: ${{ needs.build.outputs.push }}
+          TESTERS: ${{ needs.build.outputs.testers }}
+          TESTERS_URL: ${{ needs.build.outputs.testers_url }}
+          ARTIFACT: ${{ needs.build.outputs.artifact_url && format('skilient-preview-{0}', github.run_number) }}
+          ARTIFACT_URL: ${{ needs.build.outputs.artifact_url }}
+        run: |
+          node apps/mobile/tool/ci/comment.mjs > body.md
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- skilient-android -->"))) | .id' | head -1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@body.md --silent
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@body.md --silent
+          fi

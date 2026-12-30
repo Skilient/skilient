@@ -22,9 +22,19 @@ Production's Bicep (`deploy/main.bicep`, `deploy/modules/apps.bicep`) is unchang
 - `SKILIENT_ENV=preview`: no captcha (no `turnstile-secret-key` in the vault), identity's codes go to Mailpit (`https://mail-staging.skilient.com`, behind Access; messages are lost when it scales to zero), notify has no email endpoint (no real email leaves a preview), and the simulated payment gateway is allowed.
 - Off: GitHub connect, Google sign-in, PostHog, Sentry and Web Push (no keys are built into the web image).
 - One core container hosts every data service, with two Postgres connections per service (as production). One is not enough: services in the same container can wait on each other for ever.
-- Every container scales to zero. The first request after a quiet spell waits about 10 to 20 seconds. If the database is asleep, run **Preview sleep → wake** (about three minutes).
+- Every container scales to zero. The first request after a quiet spell waits about 10 to 20 seconds in the browser. The app's first call can take a minute, because it also waits for the services and for the mailbox its sign-in emails go to (`apps/web/lib/app-gateway/patience.ts`). If the database is asleep, run **Preview sleep → wake** (about three minutes).
 - At most **three pull-request previews** can exist at once; a fourth deploy fails with a message until one closes. An awake preview uses about 40 of the server's 85 usable connections, so only **two can be awake together**, staging included; a third fails to start until one goes to sleep.
 - Background consumers run only while a preview's core is awake, so a notice can wait for the next request.
+
+## The Android app
+
+A pull request that touches the app also gets an APK that talks to its preview and to nothing else. `.github/workflows/mobile.yml` builds it and comments on the pull request with how to install it (`docs/mobile/README.md`).
+
+- **The way in:** the app calls `https://pr-<n>.skilient.com/api/app/*` (`docs/mobile/gateway.md`). The gateway is on because `instance.bicep` sets `APP_GATEWAY=on`; production has no such setting and answers 404.
+- **Access:** the app gets past Cloudflare Access with a service token built into the APK, by a **Service Auth** policy on the `pr-*` application. Realtime hostnames sit outside Access already, so chat's socket needs no token.
+- **The token is in the APK, and this repository is public.** So an APK that holds it is never attached to a workflow run, and goes only to the testers in Firebase App Distribution. Deleting the token in Cloudflare locks every build out at once.
+- **Off until set up:** Google sign-in (the web client id), pushes (`notify-fcm-service-account` in the preview vault) and links that open the app (`APP_LINK_FINGERPRINTS`). The steps are in `docs/azure/setup-checklist.md`, section 11.
+- **While testing:** codes go to Mailpit, as for the website, and the seeded demo students can sign in. The app's first call wakes the preview's containers, but not a sleeping database: run **Preview sleep → wake**.
 
 ## Isolation
 

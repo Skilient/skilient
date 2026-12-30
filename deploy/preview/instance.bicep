@@ -55,6 +55,9 @@ param ghcrUsername string
 @description('Active identity signing key id(s) in the preview Key Vault, newest first.')
 param identitySigningKids string
 
+@description('The web OAuth client id identity checks the Android app\'s Google ID tokens against (public). Empty: Google sign-in is off.')
+param googleClientId string = ''
+
 param cloudflareIpRanges array = [
   '173.245.48.0/20'
   '103.21.244.0/22'
@@ -283,6 +286,11 @@ resource core 'Microsoft.App/containerApps@2024-03-01' = {
               name: 'MAILPIT_URL'
               value: mailpitUrl
             }
+          ], empty(googleClientId) ? [] : [
+            {
+              name: 'GOOGLE_CLIENT_ID'
+              value: googleClientId
+            }
           ])
         }
       ]
@@ -440,6 +448,11 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = if (deployWeb) {
             {
               name: 'USER_TOKEN_JWKS_URL'
               value: 'http://${coreApp}:8081/.well-known/jwks.json'
+            }
+            {
+              // The Android app's gateway (docs/mobile/gateway.md): previews only, so production answers 404.
+              name: 'APP_GATEWAY'
+              value: 'on'
             }
           ]
         }

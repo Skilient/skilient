@@ -53,6 +53,12 @@ service NotifyService {
   rpc SavePushSubscription(SavePushSubscriptionRequest) returns (SavePushSubscriptionResponse);
   // DeletePushSubscription: one device (endpoint) or all of the caller's (empty endpoint).
   rpc DeletePushSubscription(DeletePushSubscriptionRequest) returns (DeletePushSubscriptionResponse);
+  // SaveAppDevice: the caller's phone for app pushes (Firebase Cloud Messaging); at most 10 devices; a shared device
+  // moves to whoever signed in last. The payload is encrypted to the device's key, so Google can't read it. The reply
+  // is not kept for retries (the token is personal data).
+  rpc SaveAppDevice(SaveAppDeviceRequest) returns (SaveAppDeviceResponse);
+  // DeleteAppDevice: one phone (fcm_token) or all of the caller's (empty fcm_token).
+  rpc DeleteAppDevice(DeleteAppDeviceRequest) returns (DeleteAppDeviceResponse);
 
   // ---- Operations ----
 
@@ -172,6 +178,23 @@ message DeletePushSubscriptionRequest {
   string endpoint = 1;
 }
 message DeletePushSubscriptionResponse {}
+
+message SaveAppDeviceRequest {
+  // android
+  string platform = 1;
+  string fcm_token = 2;
+  // The device's public key (P-256, uncompressed) and authentication secret, base64url without padding, as in Web Push.
+  string p256dh = 3;
+  string auth = 4;
+  string app_version = 5;
+}
+message SaveAppDeviceResponse {}
+
+message DeleteAppDeviceRequest {
+  // Empty: every phone of the caller's.
+  string fcm_token = 1;
+}
+message DeleteAppDeviceResponse {}
 
 message QueueOpsAlertRequest {
   string key = 1;

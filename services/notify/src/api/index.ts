@@ -1,6 +1,8 @@
 import { create, type DescMessage, type MessageInitShape, type MessageShape } from "@bufbuild/protobuf";
 import type { HandlerContext, ServiceImpl } from "@connectrpc/connect";
 import {
+  DeleteAppDeviceRequestSchema,
+  DeleteAppDeviceResponseSchema,
   DeletePushSubscriptionRequestSchema,
   DeletePushSubscriptionResponseSchema,
   EmailChannel,
@@ -16,6 +18,8 @@ import {
   QueueOpsAlertRequestSchema,
   LastActiveResponseSchema,
   QueueOpsAlertResponseSchema,
+  SaveAppDeviceRequestSchema,
+  SaveAppDeviceResponseSchema,
   SavePushSubscriptionRequestSchema,
   SavePushSubscriptionResponseSchema,
   SendTransactionalRequestSchema,
@@ -76,6 +80,8 @@ const CHANNEL_IN: Partial<Record<EmailChannel, "instant_email" | "digest" | "off
   [EmailChannel.OFF]: "off",
 };
 const iso = (d: Date | null) => (d ? new Date(d).toISOString() : "");
+/** Google calls the token opaque: only its length is held, and that it is one printable word. */
+const FcmToken = z.string().regex(/^[\x21-\x7e]{1,1000}$/);
 const Category = z.string().regex(/^[a-z_]{2,40}$/);
 
 /** `can_view_profile(actor)` for the reader: people's ProfileCards and Relations, one call each (decisions.md, W9). */
@@ -203,6 +209,38 @@ export function createApi(deps: ApiDeps): ServiceImpl<typeof NotifyService> {
         req,
         async (tx) => {
           await B.deletePushSubscription(tx, user, endpoint);
+          return {};
+        },
+        { storeReply: false },
+      );
+    },
+    async saveAppDevice(req, ctx) {
+      const user = me(ctx);
+      const { platform, token } = parse(z.object({ platform: z.enum(["android"]), token: FcmToken }), { platform: req.platform, token: req.fcmToken });
+      return write(
+        deps,
+        ctx,
+        SaveAppDeviceRequestSchema,
+        SaveAppDeviceResponseSchema,
+        req,
+        async (tx) => {
+          await B.saveAppDevice(tx, user, { platform, token, p256dh: req.p256dh, auth: req.auth, appVersion: req.appVersion });
+          return {};
+        },
+        { storeReply: false },
+      );
+    },
+    async deleteAppDevice(req, ctx) {
+      const user = me(ctx);
+      const token = req.fcmToken === "" ? null : parse(FcmToken, req.fcmToken);
+      return write(
+        deps,
+        ctx,
+        DeleteAppDeviceRequestSchema,
+        DeleteAppDeviceResponseSchema,
+        req,
+        async (tx) => {
+          await B.deleteAppDevice(tx, user, token);
           return {};
         },
         { storeReply: false },

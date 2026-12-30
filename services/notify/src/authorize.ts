@@ -21,6 +21,8 @@ export const callers: CallerPolicy<typeof NotifyService> = {
   setPushPref: WEB,
   savePushSubscription: WEB,
   deletePushSubscription: WEB,
+  saveAppDevice: WEB,
+  deleteAppDevice: WEB,
   queueOpsAlert: ["trust"],
   sendTransactional: WEB,
   lastActive: ["market"],

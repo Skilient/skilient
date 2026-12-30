@@ -1,0 +1,10 @@
+# The two code generators for the Android app's contracts, pinned here so the app's own dependencies never move
+# them. Run through scripts/dart.mjs, not by hand.
+name: skilient_contracts_codegen
+description: Pinned Dart generators for packages/contracts.
+publish_to: none
+environment:
+  sdk: ^3.12.0
+dependencies:
+  connectrpc: 2.0.1
+  protoc_plugin: 25.1.0

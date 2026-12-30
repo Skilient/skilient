@@ -7,6 +7,7 @@ import { notifyJobs, notifySchedules } from "./jobs";
 import { ports } from "./ports";
 import { copiesConsumer, noticesConsumer } from "./store/consumers";
 import type { EmailConfig } from "./store/email";
+import { fcmSender, parseFcmSecret } from "./domain/fcm";
 import { managedIdentityToken } from "./domain/mail";
 import { parseVapidSecret } from "./store/push";
 
@@ -29,12 +30,13 @@ async function optional(secrets: Secrets, name: string): Promise<string | null> 
 /**
  * notify (W9): in-app notifications from other services' events, the bell and its nav badge (badge.count_changed),
  * email preferences, the daily digest and instant email through Azure Communication Services (60 a UTC day), web
- * push, and the one-off emails (university launch, Record claims, ops alerts).
+ * push, app push (Firebase), and the one-off emails (university launch, Record claims, ops alerts).
  *
  * Variables: NOTIFY_JOBS (off: no consumers, schedules or job worker; for tests), APP_URL (links in emails),
  * NOTIFY_EMAIL_ENDPOINT (https://<resource>.communication.azure.com; email signs in with the managed identity, no key).
- * Secret (Key Vault): notify-vapid-keys (JSON {public_key, private_key, subject}). Either missing: that channel waits
- * (emails stay queued; pushes are dropped, as the stack did), and startup logs it.
+ * Secrets (Key Vault): notify-vapid-keys (JSON {public_key, private_key, subject}) and notify-fcm-service-account
+ * (Google's key file; src/domain/fcm.ts). A channel that isn't set up waits (emails stay queued; pushes are dropped, as
+ * the stack did), and startup logs it; app push is optional, so only a value that can't be used is logged at startup.
  */
 export default defineService({
   name: "notify",
@@ -47,6 +49,10 @@ export default defineService({
     const vapid = parseVapidSecret(await optional(deps.secrets, "notify-vapid-keys"));
     if (!endpoint) deps.logger.error("notify.email_not_configured", { action: "startup", outcome: "error" });
     if (!vapid) deps.logger.warn("notify.push_not_configured", { action: "startup", outcome: "refused" });
+    const fcmSecret = await optional(deps.secrets, "notify-fcm-service-account");
+    const fcm = parseFcmSecret(fcmSecret);
+    if (fcmSecret && !fcm) deps.logger.warn("notify.app_push_not_configured", { action: "startup", outcome: "refused", error_code: "secret_invalid" });
+    const outside: typeof fetch = (...a) => (testing.fetch ?? fetch)(...a);
     const email: EmailConfig | null = endpoint
       ? {
           endpoint: endpoint.replace(/\/$/, ""),
@@ -58,7 +64,7 @@ export default defineService({
     if (process.env["NOTIFY_JOBS"] !== "off") {
       consumers = [copiesConsumer({ sql, logger: deps.logger }), noticesConsumer({ sql, ports: p, logger: deps.logger })];
       for (const c of consumers) await c.start();
-      worker = createWorker({ sql, workerId: deps.instance, handlers: notifyJobs({ logger: deps.logger, ports: p, email, vapid, fetch: (...a) => (testing.fetch ?? fetch)(...a) }), logger: deps.logger });
+      worker = createWorker({ sql, workerId: deps.instance, handlers: notifyJobs({ logger: deps.logger, ports: p, email, vapid, fcm: fcm && fcmSender(fcm, { fetch: outside }), fetch: outside }), logger: deps.logger });
       scheduler = createScheduler({ sql, schedules: notifySchedules(), logger: deps.logger });
       worker.start();
       await scheduler.start();

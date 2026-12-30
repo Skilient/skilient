@@ -1,0 +1,17 @@
+# The Android app's Dart contracts (docs/mobile/plan.md §7). Run by scripts/dart.mjs, which builds the pinned
+# plugins from dart/pubspec.lock and puts them on PATH. The app has no screen for the services left out.
+version: v2
+inputs:
+  - directory: proto
+    exclude_paths:
+      - proto/skilient/billing
+      - proto/skilient/market
+      - proto/skilient/realtime
+      - proto/skilient/sample
+      - proto/skilient/sample_relay
+plugins:
+  - local: protoc-gen-dart
+    out: ../../apps/mobile/lib/gen
+  - local: protoc-gen-connect-dart
+    out: ../../apps/mobile/lib/gen
+clean: true

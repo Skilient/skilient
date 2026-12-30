@@ -93,7 +93,7 @@ az deployment group show -g skilient-rg -n main --query properties.outputs.keyVa
 
 ### GitHub App (optional parameters)
 
-The App is **SkilientApp** (https://github.com/apps/skilientapp). Its ids are public, not secrets. Add these lines to both commands **only after** the three Key Vault secrets exist (`github-app-private-key`, `github-app-client-secret`, `work-github-token-key`; `docs/azure/setup-checklist.md` section 4): with the ids set, work reads the secrets at startup, and a missing one stops `core-b` from starting.
+The App is **SkilientApp** (https://github.com/apps/skilientapp). Its ids are public, not secrets. Add these lines to both commands **only after** the four Key Vault secrets exist (`github-app-private-key`, `github-app-client-secret`, `work-github-token-key`, `github-webhook-secret`; `docs/azure/setup-checklist.md` section 4): with the ids set, work reads the first three at startup and a missing one stops `core-b` from starting; web's revision needs the fourth.
 
 ```bash
   -p githubAppId=5098600 \
@@ -102,7 +102,7 @@ The App is **SkilientApp** (https://github.com/apps/skilientapp). Its ids are pu
 ```
 
 - `githubAppId` and `githubClientId` become `WORK_GITHUB_APP_ID` and `WORK_GITHUB_CLIENT_ID` on `core-b` (which hosts work) and the `harvest` job. Both must be set; with either empty, neither variable is added and GitHub stays off (Connect GitHub is refused, the harvest job does nothing).
-- `githubAppSlug` becomes `GITHUB_APP_SLUG` on `web`, for the install link (W13). Empty leaves it out.
+- `githubAppSlug` becomes `GITHUB_APP_SLUG` on `web`, for the install link (W13). With it and `githubClientId` set, web also gets `GITHUB_WEBHOOK_SECRET` from Key Vault `github-webhook-secret`. Empty leaves them out, and `/api/github/webhook` then answers 503 to every delivery.
 - If work moves to another container, move `workGithubEnv` in `modules/apps.bicep` with it.
 
 ### Turning GitHub on (runbook)
@@ -142,7 +142,14 @@ az keyvault secret set --vault-name "$VAULT" --name work-github-token-key --file
 az keyvault secret list --vault-name "$VAULT" --query "[?starts_with(name,'github-') || name=='work-github-token-key'].name" -o tsv
 ```
 
-The check must print all three names. Optionally, set `github-webhook-secret` the same way as the client secret (the App's webhook secret, which web will check in W13).
+The check must print all four names, so make the webhook secret too. It must equal the one on the App's page (General → Webhook → Secret); web checks every delivery's signature with it:
+
+```bash
+head -c 32 /dev/urandom | basenc --base64url | tr -d '\n=' | az keyvault secret set --vault-name "$VAULT" --name github-webhook-secret --file /dev/stdin --encoding utf-8 -o none
+# Copy it to the clipboard without showing it, paste it on the App's page, save, then clear the clipboard.
+az keyvault secret show --vault-name "$VAULT" --name github-webhook-secret --query value -o tsv | tr -d '\n' | wl-copy
+wl-copy --clear
+```
 
 **Step 2. Redeploy with the GitHub ids.** The same command as "Deploy (first time)", plus the three lines:
 
@@ -171,10 +178,10 @@ Run `what-if` with the same parameters first, as for the first deploy.
 
 **Step 3. At the cutover (not before): point the App at Azure.** On https://github.com/settings/apps/skilientapp (or the organisation's Developer settings), General:
 
-- **Callback URL:** change to `https://www.skilient.com/api/github/callback`.
-- **Webhook URL:** change to `https://www.skilient.com/api/github/webhook`.
+- **Callback URL:** change to `https://skilient.com/api/github/callback`.
+- **Webhook URL:** change to `https://skilient.com/api/github/webhook`. Not `www`: it redirects, and GitHub does not follow redirects.
 - **Webhook secret:** unchanged, unless you rotate it; if you do, update `github-webhook-secret` in Key Vault at the same moment.
-- Save, then on Advanced → Recent deliveries press **Redeliver** on one delivery and check it returns 200.
+- Save, then on Advanced → Recent deliveries press **Redeliver** on one push and check it returns 202 (a ping returns 200; 401 means the two secrets differ, 503 that web has none).
 
 Until the cutover, production keeps the Vercel URLs. This is also in `docs/azure/setup-checklist.md` section 8 and the PRD's cutover runbook (T+45 minutes).
 

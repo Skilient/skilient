@@ -125,7 +125,7 @@ Also in the group, not part of the floor: `skilient-foundry` (AI Foundry, create
 
 ### Remaining follow-ups
 - Merge `azure` → `main` when ready.
-- Optional: set `GITHUB_WEBHOOK_SECRET` on `skilient-web` if push-triggered webhook auto-syncs are needed (`POST /api/github/webhook` currently logs `not_configured`).
+- `GITHUB_WEBHOOK_SECRET` was missing on `skilient-web` from the cutover, so all 28 GitHub deliveries logged from 2026-12-05 to 2026-12-28 got a 503 (`not_configured`). Set 2026-12-30 from Key Vault `github-webhook-secret` (revision `skilient-web--0000012`); the same value was pasted on SkilientApp's page the same day, and a real push was then accepted (202) and extracted.
 - Before scaling above 1 replica: enable PgBouncer (verify `LISTEN` and `SET ROLE` against transaction pooling) or upgrade Postgres above `Standard_B1ms`, and consider `activeRevisionsMode: 'Single'` (or automated post-deploy revision deactivation).
 - Later: narrow `commsEmailOwner` on `skilient-comms` to a custom role.
 - Day 14 (2026-12-19): archive final Supabase backup to Blob Storage and shut down frozen Supabase & Vercel projects.

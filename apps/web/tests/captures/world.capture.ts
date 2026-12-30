@@ -49,7 +49,8 @@ async function take(page: Page, scheme: string, shots: Shot[]) {
     if (ONLY.length && !ONLY.some((o) => s.name.includes(o))) continue;
     try {
       await page.goto(s.path, { waitUntil: "load" });
-      await page.waitForLoadState("networkidle", { timeout: 8_000 }).catch(() => undefined);
+      // The chat socket keeps the network busy for good, so this only gives late data a moment.
+      await page.waitForLoadState("networkidle", { timeout: 2_500 }).catch(() => undefined);
       if (s.to) await page.getByText(s.to).first().scrollIntoViewIfNeeded({ timeout: 5_000 }).catch(() => undefined);
       if (s.by) await page.mouse.wheel(0, s.by);
       // Every picture on screen has arrived.
@@ -77,8 +78,6 @@ for (const scheme of ["light", "dark"] as const) {
     await take(hero, scheme, [
       { name: "01-feed", path: "/feed" },
       { name: "02-feed-more", path: "/feed", by: 900 },
-      { name: "03-post-discussion", path: `/post/${await post("Fasal Dost has its first 50 farmers")}` },
-      { name: "04-poll", path: `/post/${await post("What stops you most often from finishing")}` },
       { name: "05-explore-people", path: "/explore" },
       { name: "06-explore-ventures", path: "/explore?tab=ventures" },
       { name: "07-friends", path: "/friends" },
@@ -113,6 +112,8 @@ for (const scheme of ["light", "dark"] as const) {
     await take(student, scheme, [
       { name: "12-society-computing", path: `/societies/${computing}` },
       { name: "14-society-events", path: `/societies/${computing}?tab=events` },
+      { name: "03-post-discussion", path: `/post/${await post("Fasal Dost has its first 50 farmers")}` },
+      { name: "04-poll", path: `/post/${await post("What stops you most often from finishing")}` },
       { name: "38-venture-as-visitor", path: `/ventures/${fasal}` },
       { name: "39-feed-global", path: "/feed?tab=global" },
     ]);

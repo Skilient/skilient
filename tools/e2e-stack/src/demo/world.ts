@@ -2,6 +2,7 @@ import { CommunityService } from "@skilient/contracts/community/v1/community_pb"
 import { ContentService } from "@skilient/contracts/content/v1/content_pb";
 import { MediaService } from "@skilient/contracts/media/v1/media_pb";
 import { MessagingService } from "@skilient/contracts/messaging/v1/messaging_pb";
+import { NotifyService } from "@skilient/contracts/notify/v1/notify_pb";
 import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
 import { WorkService } from "@skilient/contracts/work/v1/work_pb";
 import type { DescService } from "@bufbuild/protobuf";
@@ -463,6 +464,9 @@ export async function buildWorld(opts: { total?: number; concurrency?: number; l
     const mine = client(PeopleService, await as(m));
     for (const tip of ["opportunities", "venture", "cv", "score", "privacy", "credentials"]) await mine.seeTip({ tip }).catch(() => undefined);
     await mine.setUiState({ key: "checklist_dismissed", valueJson: "true" });
+    // They read most of their notices; the four newest are still waiting.
+    const notices = await serviceSql("notify")<{ id: string }[]>`select id::text from notify.notifications where user_id = ${m.id} and read_at is null order by created_at desc offset 4`;
+    await pool(notices, width, async (n) => client(NotifyService, await as(m)).markRead({ id: n.id }));
     await messaging`update messaging.members m set archived_at = now() where user_id = ${m.id} and not exists (select 1 from messaging.messages x where x.thread_id = m.thread_id)`;
   }
 

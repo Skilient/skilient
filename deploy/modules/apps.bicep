@@ -93,6 +93,18 @@ var webGithubEnv = empty(githubAppSlug) || empty(githubClientId) ? [] : [
     name: 'GITHUB_APP_CLIENT_ID'
     value: githubClientId
   }
+  {
+    name: 'GITHUB_WEBHOOK_SECRET'
+    secretRef: 'github-webhook-secret'
+  }
+]
+// The App's webhook secret: web checks each delivery's signature with it (/api/github/webhook answers 503 without it).
+var webGithubSecretDef = empty(githubAppSlug) || empty(githubClientId) ? [] : [
+  {
+    name: 'github-webhook-secret'
+    keyVaultUrl: '${kv.properties.vaultUri}secrets/github-webhook-secret'
+    identity: webId.id
+  }
 ]
 
 // GHCR pull credentials. The token is a deviation from the Key Vault-only rule; see docs/decisions.md.
@@ -252,7 +264,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
           keyVaultUrl: '${kv.properties.vaultUri}secrets/credentials-export-secret'
           identity: webId.id
         }
-      ], webEmailWebhookSecretDef)
+      ], webEmailWebhookSecretDef, webGithubSecretDef)
       registries: [
         {
           server: 'ghcr.io'

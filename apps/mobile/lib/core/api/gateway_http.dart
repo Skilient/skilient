@@ -12,13 +12,13 @@ import 'package:uuid/uuid.dart';
 /// The gateway's plain HTTP routes: `/auth/*`, `/config` and `/upload` (docs/mobile/gateway.md). Every failure is an
 /// [ApiFailure] with the gateway's own words.
 class GatewayHttp {
-  GatewayHttp({required this.env, required this.identity, required this._client, this.deadline = const Duration(seconds: 30)});
+  GatewayHttp({required this.env, required this.identity, required this._client, Duration? deadline})
+    : deadline = deadline ?? (env.flavor == AppFlavor.preview ? AppEnv.previewDeadline : const Duration(seconds: 30));
 
   final AppEnv env;
   final AppIdentity identity;
   final http.Client _client;
 
-  /// A preview's first answer after an idle spell takes up to 20 seconds.
   final Duration deadline;
 
   Future<Map<String, Object?>> get(String path) => _send('GET', path, null);

@@ -53,12 +53,15 @@ class AppEnv {
   /// The Google Cloud project number Play Integrity answers for; empty until it is set up (docs/mobile/plan.md §4).
   final String integrityProject;
 
+  /// A preview sleeps when nobody uses it, and its services and database need up to a minute to answer again. The
+  /// gateway gives up a little sooner (apps/web/lib/app-gateway/patience.ts), so the app always hears why.
+  static const previewDeadline = Duration(seconds: 90);
+
   Uri get apiBase => webUrl.replace(path: '/api/app');
 
   /// Cloudflare Access's headers for a pull request's preview; empty for every other build.
-  Map<String, String> get accessHeaders => flavor == AppFlavor.preview && accessId.isNotEmpty && accessSecret.isNotEmpty
-      ? {'CF-Access-Client-Id': accessId, 'CF-Access-Client-Secret': accessSecret}
-      : const {};
+  Map<String, String> get accessHeaders =>
+      flavor == AppFlavor.preview && accessId.isNotEmpty && accessSecret.isNotEmpty ? {'CF-Access-Client-Id': accessId, 'CF-Access-Client-Secret': accessSecret} : const {};
 
   static final _previewHost = RegExp(r'^pr-\d+(-rt)?\.skilient\.com$');
   static final _localHost = RegExp(r'^(localhost|127\.0\.0\.1|10\.0\.2\.2|192\.168\.\d+\.\d+)$');

@@ -40,7 +40,7 @@ ${install.map((line) => `- ${line}`).join("\n")}
 - ${signed}
 ${off.length ? `\n**Off in this build** (${CHECKLIST})\n${off.map((line) => `- ${line}`).join("\n")}\n` : ""}
 **While testing**
-- It talks to this pull request's preview only, with made-up data. The first call after a quiet spell waits 10 to 20 seconds.
+- It talks to this pull request's preview only, with made-up data. The first call after a quiet spell can take a minute.
 - If nothing loads for longer, the database is asleep: run [Preview sleep](${r.WAKE_URL}) with \`wake\` (about three minutes).
 - Email codes go to https://mail-staging.skilient.com, not to your inbox.
 - The demo students of the preview can sign in: see the preview's own comment.

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { Code } from "@connectrpc/connect";
 import { AccountRole, SignOutScope } from "@skilient/contracts/identity/v1/identity_pb";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as codeConfirm } from "@/app/api/app/auth/code/confirm/route";
 import { POST as codeRequest } from "@/app/api/app/auth/code/request/route";
 import { POST as google } from "@/app/api/app/auth/google/route";
@@ -297,5 +297,33 @@ describe("keeping and ending a session", () => {
       throw refusal(Code.Unauthenticated, "user_token_invalid");
     };
     expect((await postJson(signout, "/auth/signout", "", { authorization })).status).toBe(200);
+  });
+});
+
+describe("how long a sign-in may take", () => {
+  const body = { email: EMAIL, password: PASSWORD, install_id: INSTALL };
+  const waited = (method: string) => Number(world.callsTo(method)[0]!.headers.get("connect-timeout-ms"));
+  afterEach(() => vi.unstubAllEnvs());
+
+  // Identity sends the new-device email before it answers, so 2 seconds called sign-ins that worked a failure.
+  it("leaves identity time for its email", async () => {
+    world.fakes["IdentityService/SigninStatus"] = () => ({ retryAfterSeconds: 0 });
+    world.fakes["IdentityService/SignInPassword"] = async () => ({ session: { ...SESSION, accessToken: await world.token() } });
+    expect((await postJson(password, "/auth/password", body)).status).toBe(200);
+    expect(waited("IdentityService/SignInPassword")).toBeGreaterThan(9_000);
+    expect(waited("IdentityService/SignInPassword")).toBeLessThanOrEqual(10_000);
+  });
+
+  it("waits for a preview to wake, and wakes it before a refresh", async () => {
+    vi.stubEnv("SKILIENT_ENV", "preview");
+    world.fakes["IdentityService/SigninStatus"] = () => ({ retryAfterSeconds: 0 });
+    world.fakes["IdentityService/SignInPassword"] = async () => ({ session: { ...SESSION, accessToken: await world.token() } });
+    world.fakes["IdentityService/CurrentAgreementVersion"] = () => ({ version: 1 });
+    world.fakes["IdentityService/Refresh"] = async () => ({ session: { ...SESSION, accessToken: await world.token() } });
+    expect((await postJson(password, "/auth/password", body)).status).toBe(200);
+    expect(waited("IdentityService/SignInPassword")).toBeGreaterThan(79_000);
+    expect((await postJson(refresh, "/auth/refresh", { refresh_token: "asleep" })).status).toBe(200);
+    expect(waited("IdentityService/CurrentAgreementVersion")).toBeGreaterThan(79_000);
+    expect(world.calls.map((c) => c.method).slice(-2)).toEqual(["IdentityService/CurrentAgreementVersion", "IdentityService/Refresh"]);
   });
 });

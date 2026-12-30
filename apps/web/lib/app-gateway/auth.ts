@@ -12,6 +12,7 @@ import { refreshSession } from "@/lib/services/refresh";
 import { verifyAccessToken } from "@/lib/services/session";
 import { bind, toServiceError, type ServiceError } from "@/lib/services/transport";
 import { AppRefusal, readBody, unavailable, type AppCall } from "./http";
+import { patiently, signInPatience, wake } from "./patience";
 import { AUTH_WORDING, SESSION_ENDED, slowDown } from "./wording";
 
 /**
@@ -28,7 +29,7 @@ const installId = z.string().regex(/^[A-Za-z0-9_-]{16,128}$/);
 /** Play Integrity's tokens are long; identity takes up to this. */
 const integrityToken = z.string().max(12_000).default("");
 
-const identity = (call: AppCall, userToken: string | null = null) => bind(IdentityService, { requestId: call.requestId, userToken });
+const identity = (call: AppCall, userToken: string | null = null) => patiently(bind(IdentityService, { requestId: call.requestId, userToken }), signInPatience());
 
 async function input<T>(call: AppCall, schema: z.ZodType<T>, message: string): Promise<T> {
   const raw = await readBody(call.request, MAX_BODY_BYTES);
@@ -240,6 +241,7 @@ const refreshInput = z.object({ refresh_token: z.string().min(1).max(200) });
 /** Web's own refresh, so concurrent refreshes of one token share a call here too. */
 export async function refresh(call: AppCall): Promise<Response> {
   const body = await input(call, refreshInput, SESSION_ENDED);
+  await wake(() => identity(call).currentAgreementVersion({}));
   const outcome = await refreshSession(body.refresh_token, call.requestId);
   if (outcome.kind === "ended") throw new AppRefusal(401, "identity", "session_ended", SESSION_ENDED);
   if (outcome.kind === "unavailable") throw unavailable("refresh_unavailable");

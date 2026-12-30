@@ -12,6 +12,7 @@ import { bind, toServiceError } from "@/lib/services/transport";
 import { admit } from "./admit";
 import { ALLOWLIST, type Tag } from "./allowlist";
 import type { AppCall } from "./http";
+import { callPatience } from "./patience";
 
 /**
  * `POST /api/app/rpc/<package.Service>/<Method>` (docs/mobile/gateway.md): the Connect protocol towards the app, and
@@ -70,7 +71,7 @@ function delegate(service: DescService, method: DescMethod) {
     // The app's deadline and its hanging up are not passed on: they would count as the service's failures in the
     // circuit breaker this process shares with every page.
     const key = ctx.requestHeader.get("idempotency-key");
-    const options: CallOptions = key ? { headers: { "idempotency-key": key } } : {};
+    const options: CallOptions = { ...callPatience(), ...(key ? { headers: { "idempotency-key": key } } : {}) };
     try {
       const client = bind(service, { requestId: app.requestId, userToken }) as unknown as Record<string, (m: unknown, o: CallOptions) => Promise<object>>;
       return await client[method.localName]!(message, options);

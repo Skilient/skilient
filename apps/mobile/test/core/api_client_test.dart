@@ -54,7 +54,7 @@ void main() {
     expect(read.headers, containsPair('x-app-build', '42'));
     expect(read.headers, containsPair('cf-access-client-id', 'access-id'));
     expect(read.headers, containsPair('cf-access-client-secret', 'access-secret'));
-    expect(read.headers, containsPair('connect-timeout-ms', '30000'));
+    expect(read.headers, containsPair('connect-timeout-ms', '90000'));
     expect(read.headers, isNot(contains('idempotency-key')));
     expect(write.headers['idempotency-key'], hasLength(36));
     expect(write.headers['x-request-id'], isNot(read.headers['x-request-id']));
@@ -147,7 +147,7 @@ void main() {
       final http = FakeConnectHttp([(_) => Completer<connect.HttpResponse>().future]);
       ApiFailure? failure;
       failureOf(client(http, Tokens()).messaging.myThreads(MyThreadsRequest())).then((f) => failure = f);
-      async.elapse(const Duration(seconds: 29));
+      async.elapse(AppEnv.previewDeadline - const Duration(seconds: 1));
       expect(failure, isNull);
       async.elapse(const Duration(seconds: 2));
       expect(failure!.kind, FailureKind.unavailable);

@@ -25,9 +25,13 @@ class LiveApiClient implements ApiClient {
     );
   }
 
-  /// A preview that has gone to sleep takes up to 20 seconds to answer its first call, and a local `next dev` compiles
-  /// on demand. Production is always up, so waiting longer than this there only hides an outage.
-  static Duration defaultDeadline(AppFlavor flavor) => Duration(seconds: flavor == AppFlavor.prod ? 15 : 30);
+  /// A local `next dev` compiles on demand. Production is always up, so waiting longer than this there only hides an
+  /// outage.
+  static Duration defaultDeadline(AppFlavor flavor) => switch (flavor) {
+    AppFlavor.prod => const Duration(seconds: 15),
+    AppFlavor.dev => const Duration(seconds: 30),
+    AppFlavor.preview => AppEnv.previewDeadline,
+  };
 
   final AppEnv _env;
   final AppIdentity _identity;

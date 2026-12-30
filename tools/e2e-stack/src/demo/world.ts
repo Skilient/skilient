@@ -288,7 +288,7 @@ export async function buildWorld(opts: { total?: number; concurrency?: number; l
       eligibility: { scope: e.all ? "all" : "university", departments: [], batches: [], universities: [] },
       teamMin: e.team?.[0] ?? 0, teamMax: e.team?.[1] ?? 0, approvalMode: "automatic", recordKinds: e.type === "competition" || e.type === "hackathon" ? ["attended", "result"] : ["attended"], refundPolicy: "none",
     }), 20);
-    await soon(() => mine.publishEvent({ eventId }), 130);
+    await soon(() => mine.publishEvent({ eventId }), 600);
     events.set(e.title, eventId);
     const [t] = await community<{ id: string }[]>`select id::text from community.event_ticket_types where event_id = ${eventId} and position = 1`;
     const audience = e.all ? members : at(s.president.domain);

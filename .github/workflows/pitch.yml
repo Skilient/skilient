@@ -53,8 +53,10 @@ jobs:
           . "$RUNNER_TEMP/web.env"
           export NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3000
           pnpm build
+      # It resumes where it stopped, so one hiccup under load doesn't cost the whole run.
       - name: Fill it with the demo world
-        run: pnpm --filter @skilient/e2e-stack demo-world
+        id: world
+        run: pnpm --filter @skilient/e2e-stack demo-world || pnpm --filter @skilient/e2e-stack demo-world
         env:
           DEMO_WIDTH: "10"
 
@@ -67,7 +69,7 @@ jobs:
           pnpm --filter web exec playwright install --with-deps chromium
           WORLD_OUT="$OUT/web" WORLD_URL=http://127.0.0.1:3000 pnpm --filter web exec playwright test -c playwright.world.config.ts
       - name: Keep the website's screens
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.world.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pitch-web
@@ -76,18 +78,18 @@ jobs:
           retention-days: 30
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.world.outcome == 'success' }}
         with:
           distribution: temurin
           java-version: "17"
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.world.outcome == 'success' }}
         with:
           channel: stable
           flutter-version: "3.47.1"
           cache: true
       - name: Build the app that opens each screen
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.world.outcome == 'success' }}
         working-directory: apps/mobile
         run: |
           mkdir -p ~/.gradle
@@ -96,13 +98,13 @@ jobs:
           node tool/shots/settings.mjs "$RUNNER_TEMP/shots.json"
           flutter build apk --release --flavor dev --target tool/shots/app.dart --target-platform android-x64 --dart-define-from-file "$RUNNER_TEMP/shots.json"
       - name: Let the emulator use the processor's virtualisation
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.world.outcome == 'success' }}
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: The Android app's screens
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.world.outcome == 'success' }}
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
@@ -113,7 +115,7 @@ jobs:
           working-directory: apps/mobile
           script: bash tool/shots/take.sh build/app/outputs/flutter-apk/app-dev-release.apk "$OUT/android"
       - name: Keep the app's screens
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.world.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pitch-android

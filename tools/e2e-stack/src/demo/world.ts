@@ -371,10 +371,12 @@ export async function buildWorld(opts: { total?: number; concurrency?: number; l
 
   // --- Posts -------------------------------------------------------------------------------------------------
   const content = serviceSql("content");
-  const written = new Set((await content<{ b: string }[]>`select left(body, 60) as b from content.posts`).map((r) => r.b));
   const authored = new Set<string>();
   const invites = VENTURES.filter((v) => v.invite).map((v) => ({ v, body: v.invite! }));
   const plan = [...POSTS.map((p) => ({ p, v: null as (typeof VENTURES)[number] | null, body: p.body })), ...invites.map(({ v, body }) => ({ p: null as (typeof POSTS)[number] | null, v, body }))];
+  // A post gets its date and stage last: one still at the first stage was cut off half way, so it is made again.
+  await content`delete from content.posts where stage in ('seed', 'limited') and left(body, 60) = any(${plan.map((x) => x.body.slice(0, 60))})`;
+  const written = new Set((await content<{ b: string }[]>`select left(body, 60) as b from content.posts`).map((r) => r.b));
   await pool(plan, width, async ({ p, v, body }, i) => {
     if (written.has(body.slice(0, 60))) return;
     let author = v ? ventures.get(v.key)!.owner : p!.by in DOMAINS || p!.by === "" ? someone(p!.by || "nutech") : who(p!.by);
@@ -384,7 +386,8 @@ export async function buildWorld(opts: { total?: number; concurrency?: number; l
     const images = await Promise.all((p?.photos ?? []).map((slot) => scene(slot, "post")));
     const media: { path: string; width: number; height: number }[] = [];
     for (const image of images) if (image) media.push({ path: await upload(author, "post-media", "", image), width: image.width, height: image.height });
-    const wide = v !== null || p!.global === true;
+    // A campus post is seen on its campus only, so one with a reply from elsewhere is global.
+    const wide = v !== null || p!.global === true || (p!.replies ?? []).some(([key]) => who(key).domain !== author.domain);
     const { postId } = await soon(async () => client(ContentService, await as(author)).createPost({
       type: v ? "invite" : p!.poll ? "poll" : "general", audience: wide ? "global" : "university", body, media,
       ventureId: v ? ventures.get(v.key)!.id : "", ...(p?.poll ? { poll: { options: p.poll.options, days: 7 } } : {}),

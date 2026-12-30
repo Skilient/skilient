@@ -132,7 +132,7 @@ export const GROUP_CHATS: { kind: "venture" | "society" | "event"; of: string; a
   { kind: "society", of: "computing", ago: 35, lines: [
     ["ibrahim", "Build Week: 86 registrations in four days. Shukriya sab ka."], ["fizza", "Mentor list mein 11 log confirm hain."], ["hania", "Problem briefs final hain. Ek page each, contact person ke saath."], ["shahzaib", "Wi-Fi aur power ka plan IT se confirm ho gaya."], ["taimoor", "Security briefing 10 minutes ki rakh raha hoon, simple English mein."], ["ibrahim", "Perfect. Next meeting Thursday 4 baje, Lab 2."]] },
   { kind: "venture", of: "energy", ago: 130, lines: [["maham", "Block C savings confirmed: 18% this week."], ["sana", "Graph update kar diya, weather se adjust kar ke bhi 16% hai."], ["hania", "Yeh number report ke top pe jana chahiye."], ["saad", "Library ke liye bigger clamps chahiye honge, main order kar deta hoon."]] },
-  { kind: "event", of: "Reading other people's code", ago: 65, lines: [["ibrahim", "Welcome everyone! Laptops charged rakhein, repo links yahan share honge."], ["fizza", "Kya beginners join kar sakte hain?"], ["ibrahim", "Absolutely. The first repository is only 300 lines."], ["moiz", "Looking forward to it. Coming from H-12."]] },
+  { kind: "event", of: "Reading other people's code", ago: 65, lines: [["ibrahim", "Welcome everyone! Laptops charged rakhein, repo links yahan share honge."], ["fizza", "Kya beginners join kar sakte hain?"], ["ibrahim", "Absolutely. The first repository is only 300 lines."], ["shahzaib", "Looking forward to it. Laptop aur charger dono ready hain."]] },
 ];
 
 /** What members log on a venture; the owner and a teammate confirm them. The main ventures have their own lists. */

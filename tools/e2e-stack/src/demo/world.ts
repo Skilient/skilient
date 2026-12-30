@@ -423,8 +423,9 @@ export async function buildWorld(opts: { total?: number; concurrency?: number; l
 
   // --- Chats -------------------------------------------------------------------------------------------------
   const messaging = serviceSql("messaging");
-  const [talk] = await messaging<{ n: number }[]>`select count(*)::int as n from messaging.messages`;
-  if (talk!.n === 0) {
+  {
+    /** A chat an earlier run already filled. */
+    const spoken = async (threadId: string) => (await messaging<{ n: number }[]>`select count(*)::int as n from messaging.messages where thread_id = ${threadId}`)[0]!.n > 0;
     const settle = async (threadId: string, ago: number, readers: string[], unread: boolean) => {
       const last = now - ago * 60_000;
       await messaging`update messaging.messages m set created_at = ${iso(last)}::timestamptz - (x.back * interval '3 minutes') - (x.back * x.back * interval '20 seconds')
@@ -436,16 +437,25 @@ export async function buildWorld(opts: { total?: number; concurrency?: number; l
     for (const d of DMS) {
       const other = who(d.with);
       const { threadId } = await soon(async () => client(MessagingService, await as(hero)).getOrCreateDm({ username: other.username }));
+      if (await spoken(threadId)) continue;
       for (const [from, body] of d.lines) await soon(async () => client(MessagingService, await as(from === "me" ? hero : other)).sendMessage({ threadId, body }), 230);
       await settle(threadId, d.ago, [hero.id, other.id], d.unread ?? false);
     }
     for (const g of GROUP_CHATS) {
+      // An event's chat is for the people going to it.
+      if (g.kind === "event")
+        for (const m of new Set(g.lines.map(([key]) => who(key)))) {
+          const eventId = events.get(g.of)!;
+          const [t] = await community<{ id: string }[]>`select id::text from community.event_ticket_types where event_id = ${eventId} and position = 1`;
+          await client(CommunityService, await as(m)).registerEvent({ eventId, ticketTypeId: t!.id, answersJson: "[]" }).catch(() => undefined);
+        }
       const messagingAs = client(MessagingService, await as(who(g.lines[0]![0])));
       const { threadId } = await soon(async () => {
         const r = g.kind === "venture" ? await messagingAs.ventureChat({ ventureId: ventures.get(g.of)!.id }) : g.kind === "society" ? await messagingAs.societyChat({ societyId: societies.get(g.of)!.id }) : await messagingAs.eventChat({ eventId: events.get(g.of)! });
         if (!r.threadId) throw new Error(`no chat yet for ${g.of}`);
         return r;
       });
+      if (await spoken(threadId)) continue;
       for (const [key, body] of g.lines) {
         try {
           await soon(async () => client(MessagingService, await as(who(key))).sendMessage({ threadId, body }), 12);

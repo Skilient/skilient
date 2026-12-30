@@ -6783,6 +6783,103 @@ class CancelFriendRequestResponse extends $pb.GeneratedMessage {
   static CancelFriendRequestResponse? _defaultInstance;
 }
 
+class MarkFriendRequestsSeenRequest extends $pb.GeneratedMessage {
+  factory MarkFriendRequestsSeenRequest() => MarkFriendRequestsSeenRequest._();
+
+  MarkFriendRequestsSeenRequest._();
+
+  factory MarkFriendRequestsSeenRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarkFriendRequestsSeenRequest()..mergeFromBuffer(data, registry);
+  factory MarkFriendRequestsSeenRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarkFriendRequestsSeenRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MarkFriendRequestsSeenRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'skilient.people.v1'),
+      createEmptyInstance: MarkFriendRequestsSeenRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarkFriendRequestsSeenRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarkFriendRequestsSeenRequest copyWith(
+          void Function(MarkFriendRequestsSeenRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as MarkFriendRequestsSeenRequest))
+          as MarkFriendRequestsSeenRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use MarkFriendRequestsSeenRequest() / MarkFriendRequestsSeenRequest.new instead')
+  static MarkFriendRequestsSeenRequest create() =>
+      MarkFriendRequestsSeenRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      MarkFriendRequestsSeenRequest._();
+  @$core.override
+  MarkFriendRequestsSeenRequest createEmptyInstance() =>
+      MarkFriendRequestsSeenRequest._();
+  @$core.pragma('dart2js:noInline')
+  static MarkFriendRequestsSeenRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<MarkFriendRequestsSeenRequest>(
+          MarkFriendRequestsSeenRequest.$_createMessage);
+  static MarkFriendRequestsSeenRequest? _defaultInstance;
+}
+
+class MarkFriendRequestsSeenResponse extends $pb.GeneratedMessage {
+  factory MarkFriendRequestsSeenResponse() =>
+      MarkFriendRequestsSeenResponse._();
+
+  MarkFriendRequestsSeenResponse._();
+
+  factory MarkFriendRequestsSeenResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarkFriendRequestsSeenResponse()..mergeFromBuffer(data, registry);
+  factory MarkFriendRequestsSeenResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarkFriendRequestsSeenResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MarkFriendRequestsSeenResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'skilient.people.v1'),
+      createEmptyInstance: MarkFriendRequestsSeenResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarkFriendRequestsSeenResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarkFriendRequestsSeenResponse copyWith(
+          void Function(MarkFriendRequestsSeenResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as MarkFriendRequestsSeenResponse))
+          as MarkFriendRequestsSeenResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use MarkFriendRequestsSeenResponse() / MarkFriendRequestsSeenResponse.new instead')
+  static MarkFriendRequestsSeenResponse create() =>
+      MarkFriendRequestsSeenResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      MarkFriendRequestsSeenResponse._();
+  @$core.override
+  MarkFriendRequestsSeenResponse createEmptyInstance() =>
+      MarkFriendRequestsSeenResponse._();
+  @$core.pragma('dart2js:noInline')
+  static MarkFriendRequestsSeenResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<MarkFriendRequestsSeenResponse>(
+          MarkFriendRequestsSeenResponse.$_createMessage);
+  static MarkFriendRequestsSeenResponse? _defaultInstance;
+}
+
 class UnfriendRequest extends $pb.GeneratedMessage {
   factory UnfriendRequest({
     $core.String? username,
@@ -12006,6 +12103,12 @@ class PeopleServiceApi {
           $pb.ClientContext? ctx, CancelFriendRequestRequest request) =>
       _client.invoke<CancelFriendRequestResponse>(ctx, 'PeopleService',
           'CancelFriendRequest', request, CancelFriendRequestResponse());
+
+  /// MarkFriendRequestsSeen clears the Friends badge: the pending requests stay to answer, and only newer ones count again.
+  $async.Future<MarkFriendRequestsSeenResponse> markFriendRequestsSeen(
+          $pb.ClientContext? ctx, MarkFriendRequestsSeenRequest request) =>
+      _client.invoke<MarkFriendRequestsSeenResponse>(ctx, 'PeopleService',
+          'MarkFriendRequestsSeen', request, MarkFriendRequestsSeenResponse());
   $async.Future<UnfriendResponse> unfriend(
           $pb.ClientContext? ctx, UnfriendRequest request) =>
       _client.invoke<UnfriendResponse>(

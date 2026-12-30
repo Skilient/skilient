@@ -1,35 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
-import { subscribe } from "@/lib/realtime/client";
+import { useNavBadges } from "@/components/shell/nav-badges";
 
-/** Header "Chat" link with the unread count: the shell's count, live from messaging's `badge {key: chat}` on user:{id} (PRD 5.9). */
-export function ChatNavLink({ userId }: { userId: string }) {
-  const pathname = usePathname();
-  const [count, setCount] = useState(0);
-  useEffect(() => {
-    let alive = true;
-    const refresh = () =>
-      fetch("/api/shell/badges", { cache: "no-store" })
-        .then((r) => (r.ok ? (r.json() as Promise<{ chat?: number }>) : null))
-        .then((d) => {
-          if (alive && typeof d?.chat === "number") setCount(d.chat);
-        })
-        .catch(() => undefined);
-    void refresh();
-    const stop = subscribe(`user:${userId}`, (m) => {
-      if (m.event === "badge" && m.payload["key"] === "chat" && typeof m.payload["count"] === "number") setCount(m.payload["count"] as number);
-    });
-    const onFocus = () => void refresh();
-    window.addEventListener("focus", onFocus);
-    return () => {
-      alive = false;
-      window.removeEventListener("focus", onFocus);
-      stop();
-    };
-  }, [userId, pathname]);
+/** Header "Chat" link with the unread count (PRD 5.9), from the shell's badge store (NavBadgesSync in the header fills it). */
+export function ChatNavLink() {
+  const { chat: count } = useNavBadges();
   return (
     <Link
       href="/chat"

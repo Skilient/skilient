@@ -281,6 +281,13 @@ export function venturesApi(deps: ApiDeps): Partial<ServiceImpl<typeof W.WorkSer
         create(W.RevokeInviteResponseSchema, { revoked: await A.revokeInvite(tx, meOf(ctx), invite) }),
       );
     },
+    async markRequestsSeen(req, ctx) {
+      const me = needUser(ctx);
+      return write(deps, ctx, W.MarkRequestsSeenRequestSchema, W.MarkRequestsSeenResponseSchema, req, async (tx) => {
+        await A.markRequestsSeen(tx, me);
+        return create(W.MarkRequestsSeenResponseSchema);
+      });
+    },
     async leaveVenture(req, ctx) {
       const venture = parse(Uuid, req.ventureId);
       return write(deps, ctx, W.LeaveVentureRequestSchema, W.LeaveVentureResponseSchema, req, async (tx) => {

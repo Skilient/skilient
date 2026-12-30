@@ -77,6 +77,14 @@ describeTransports(
       const s1 = await people().getShell({}, asUser(me.token));
       expect(s1.badges).toMatchObject({ friends: 1, notifications: 3 });
       expect(await people().todoCounts({}, asUser(me.token))).toMatchObject({ total: 1, requests: 1 });
+      // Looking at the requests clears the badge; the request still waits for an answer, and a newer one counts again.
+      await people().markFriendRequestsSeen({}, asUser(me.token, crypto.randomUUID()));
+      expect((await people().getShell({}, asUser(me.token))).badges).toMatchObject({ friends: 0, notifications: 3 });
+      expect(await people().todoCounts({}, asUser(me.token))).toMatchObject({ total: 1, requests: 1 });
+      expect((await people().listFriendRequests({}, asUser(me.token))).requests).toHaveLength(1);
+      const later = await student(w, { fullName: "Later Asker" });
+      await people().sendFriendRequest({ username: await usernameOf(w, me.id) }, asUser(later.token, crypto.randomUUID()));
+      expect((await people().getShell({}, asUser(me.token))).badges).toMatchObject({ friends: 1 });
       expect((await people().nextBestAction({}, asUser(me.token))).key).toBe("join_venture");
       const g = await people().gettingStarted({}, asUser(me.token));
       expect([g.total, g.done, g.items.map((i) => i.key)]).toEqual([6, 0, ["profile", "github", "l2", "venture", "endorsement", "cv"]]);

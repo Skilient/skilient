@@ -95,6 +95,8 @@ abstract class PeopleServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $0.RespondFriendRequestRequest request);
   $async.Future<$0.CancelFriendRequestResponse> cancelFriendRequest(
       $pb.ServerContext ctx, $0.CancelFriendRequestRequest request);
+  $async.Future<$0.MarkFriendRequestsSeenResponse> markFriendRequestsSeen(
+      $pb.ServerContext ctx, $0.MarkFriendRequestsSeenRequest request);
   $async.Future<$0.UnfriendResponse> unfriend(
       $pb.ServerContext ctx, $0.UnfriendRequest request);
   $async.Future<$0.BlockUserResponse> blockUser(
@@ -231,6 +233,8 @@ abstract class PeopleServiceBase extends $pb.GeneratedService {
         return $0.RespondFriendRequestRequest();
       case 'CancelFriendRequest':
         return $0.CancelFriendRequestRequest();
+      case 'MarkFriendRequestsSeen':
+        return $0.MarkFriendRequestsSeenRequest();
       case 'Unfriend':
         return $0.UnfriendRequest();
       case 'BlockUser':
@@ -375,6 +379,9 @@ abstract class PeopleServiceBase extends $pb.GeneratedService {
       case 'CancelFriendRequest':
         return cancelFriendRequest(
             ctx, request as $0.CancelFriendRequestRequest);
+      case 'MarkFriendRequestsSeen':
+        return markFriendRequestsSeen(
+            ctx, request as $0.MarkFriendRequestsSeenRequest);
       case 'Unfriend':
         return unfriend(ctx, request as $0.UnfriendRequest);
       case 'BlockUser':

@@ -2,7 +2,7 @@ import { appendEvents, publishRealtime, rateLimit, uuidv7, type NewEvent } from 
 import { extractLink, isSingleEmoji } from "../domain/text";
 import { refused } from "../refusals";
 import { blockedWith, dmBlocked, excerptSql, isMember, type Db, type Tx } from "./db";
-import { unreadCountsFor } from "./threads";
+import { publishBadgesAfterRemoval, unreadCountsFor } from "./threads";
 
 /**
  * Messages, reactions, pins and search (ported from 20260929050000_chat.sql, _chat_extras_explore,
@@ -197,13 +197,14 @@ export async function editMessage(tx: Tx, me: string | null, messageId: string, 
 
 /** `delete_message`: blanks the sender's own message; returns its image path. */
 export async function deleteMessage(tx: Tx, me: string | null, messageId: string): Promise<string | null> {
-  const [m] = await tx<{ thread_id: string; path: string | null }[]>`
+  const [m] = await tx<{ thread_id: string; path: string | null; created_at: Date }[]>`
     with old as (select id, media_path from messaging.messages where id = ${messageId} and sender_id = ${me}::uuid and deleted_at is null for update)
     update messaging.messages m set deleted_at = now(), body = '', media_path = null, media_width = null, media_height = null, link_url = null
       from old where m.id = old.id
-    returning m.thread_id::text, old.media_path as path`;
+    returning m.thread_id::text, old.media_path as path, m.created_at`;
   if (!m) throw refused("delete_own_only");
   await publishRealtime(tx, { topic: `thread:${m.thread_id}`, event: "message.deleted", payload: { id: messageId } });
+  await publishBadgesAfterRemoval(tx, m.thread_id, m.created_at);
   if (m.path) await appendEvents(tx, [{ type: "message.deleted", subjects: [messageId, m.thread_id], payload: { message_ids: [messageId], thread_id: m.thread_id, sender_id: me, media_paths: [m.path] } }]);
   return m.path;
 }

@@ -2170,7 +2170,13 @@ class MarkThreadReadRequest extends $pb.GeneratedMessage {
 }
 
 class MarkThreadReadResponse extends $pb.GeneratedMessage {
-  factory MarkThreadReadResponse() => MarkThreadReadResponse._();
+  factory MarkThreadReadResponse({
+    $core.int? unreadTotal,
+  }) {
+    final result = MarkThreadReadResponse._();
+    if (unreadTotal != null) result.unreadTotal = unreadTotal;
+    return result;
+  }
 
   MarkThreadReadResponse._();
 
@@ -2186,6 +2192,7 @@ class MarkThreadReadResponse extends $pb.GeneratedMessage {
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'skilient.messaging.v1'),
       createEmptyInstance: MarkThreadReadResponse.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'unreadTotal')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2211,6 +2218,15 @@ class MarkThreadReadResponse extends $pb.GeneratedMessage {
       $pb.GeneratedMessage.$_defaultFor<MarkThreadReadResponse>(
           MarkThreadReadResponse.$_createMessage);
   static MarkThreadReadResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.int get unreadTotal => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set unreadTotal($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUnreadTotal() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUnreadTotal() => $_clearField(1);
 }
 
 class DmReceiptRequest extends $pb.GeneratedMessage {
@@ -6159,7 +6175,7 @@ class MessagingServiceApi {
       _client.invoke<MuteThreadResponse>(
           ctx, 'MessagingService', 'MuteThread', request, MuteThreadResponse());
 
-  /// MarkThreadRead moves the viewer's read mark to now.
+  /// MarkThreadRead moves the viewer's read mark to now and says what is still unread in their other chats (the nav badge).
   $async.Future<MarkThreadReadResponse> markThreadRead(
           $pb.ClientContext? ctx, MarkThreadReadRequest request) =>
       _client.invoke<MarkThreadReadResponse>(ctx, 'MessagingService',

@@ -50,6 +50,8 @@ service WorkService {
   rpc InviteToVenture(InviteToVentureRequest) returns (InviteToVentureResponse);
   rpc RespondInvite(RespondInviteRequest) returns (RespondInviteResponse);
   rpc RevokeInvite(RevokeInviteRequest) returns (RevokeInviteResponse);
+  // MarkRequestsSeen clears the Ventures badge: pending applications and invites stay to answer, and only newer ones count again.
+  rpc MarkRequestsSeen(MarkRequestsSeenRequest) returns (MarkRequestsSeenResponse);
   rpc LeaveVenture(LeaveVentureRequest) returns (LeaveVentureResponse);
   rpc RemoveVentureMember(RemoveVentureMemberRequest) returns (RemoveVentureMemberResponse);
   rpc SetMemberRole(SetMemberRoleRequest) returns (SetMemberRoleResponse);
@@ -544,6 +546,10 @@ message RespondInviteRequest {
 message RespondInviteResponse {
   string status = 1;
 }
+
+message MarkRequestsSeenRequest {}
+
+message MarkRequestsSeenResponse {}
 
 message RevokeInviteRequest {
   string invite_id = 1;

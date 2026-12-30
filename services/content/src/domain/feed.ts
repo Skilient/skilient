@@ -4,7 +4,7 @@ import type { Config } from "./config";
  * The ranked feed's rules, pure (ported from feed_score, post_quality, in_seed_audience, compute_stage,
  * nonfriend_commenters and build_feed's two steps). The store loads posts and the reader's context in one
  * query each; everything here is arithmetic over what was loaded (docs/azure/prd.md, "Hot paths": per-viewer
- * scoring in TypeScript over at most 300 candidates).
+ * scoring in TypeScript over at most `score_pool` posts).
  */
 export type Stage = "seed" | "limited" | "full" | "global_boost" | "demoted" | "held";
 export const FILTERS = ["all", "ventures", "events", "announcements", "shipped", "societies"] as const;
@@ -186,15 +186,32 @@ export interface Scored {
 }
 
 /**
- * Selects and scores feed candidates from the reader's eligible posts.
+ * Scores the reader's eligible posts and keeps the best `limit`: past that, the lowest-scoring go first and, between
+ * equal scores, the oldest.
  * UX-103: posts are never hidden behind a 2-hour seed-stage audience gate (including any legacy 'seed' rows).
  */
-export function selectFeedCandidates(eligible: readonly FeedPost[], r: Reader, now: Date, c: Config): Scored[] {
-  const w = c["feed.window"];
-  return scorePool(eligible, r, Math.max(w.score_pool, 1))
+export function selectFeedCandidates(eligible: readonly FeedPost[], r: Reader, now: Date, c: Config, limit = c["feed.window"].feed_size): Scored[] {
+  return scorePool(eligible, r, Math.max(c["feed.window"].score_pool, 1))
     .map((p) => ({ id: p.id, author_id: p.author_id, score: score(p, r, now, c), created_at: p.created_at }))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, w.candidates);
+    .sort((a, b) => b.score - a.score || b.created_at.getTime() - a.created_at.getTime())
+    .slice(0, Math.max(limit, 0));
+}
+
+/** Still in the window: `max_age_days`, or `shipped_age_days` for a Shipped post. */
+export function isRecent(p: Pick<FeedPost, "type" | "created_at">, now: Date, c: Config): boolean {
+  const w = c["feed.window"];
+  return p.created_at.getTime() > now.getTime() - (p.type === "shipped" ? w.shipped_age_days : w.max_age_days) * 86_400_000;
+}
+
+/**
+ * The reader's feed, in order (Ahmed, 2026-12-29): `feed_size` posts whenever that many are eligible. Recent posts come
+ * first; when there are too few of them, the best older ones fill the rest, always below every recent post.
+ */
+export function rankFeed(eligible: readonly FeedPost[], r: Reader, now: Date, c: Config): string[] {
+  const size = c["feed.window"].feed_size;
+  const recent = selectFeedCandidates(eligible.filter((p) => isRecent(p, now, c)), r, now, c, size);
+  const older = recent.length < size ? selectFeedCandidates(eligible.filter((p) => !isRecent(p, now, c)), r, now, c, size - recent.length) : [];
+  return [...orderFeed(recent, [], c), ...orderFeed(older, [], c)];
 }
 
 /**

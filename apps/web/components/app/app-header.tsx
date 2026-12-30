@@ -9,6 +9,7 @@ import { ChatNavLink } from "@/components/chat/chat-nav-link";
 import { FriendsNavLink } from "@/components/friends/friends-nav-link";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { useCurrentUser } from "@/components/providers/current-user-provider";
+import { NavBadgesSync } from "@/components/shell/nav-badges";
 import { Avatar } from "@/components/ui";
 
 /** Minimal top bar until the five-area shell (phase 6): home, who you are, settings, sign out. */
@@ -19,6 +20,7 @@ export function AppHeader() {
   const focused = pathname.startsWith("/onboarding") && pathname !== "/onboarding/done" || pathname === "/agreement";
   return (
     <header className="border-b border-border-default bg-bg-surface">
+      {user && !focused ? <NavBadgesSync userId={user.id} /> : null}
       <div className="mx-auto flex h-14 max-w-page items-center justify-between gap-4 px-[var(--page-gutter)]">
         <Link href={user?.role === "recruiter" ? "/recruit" : "/feed"} aria-label="Skilient home" className="inline-flex size-10 shrink-0 items-center justify-center rounded-sm">
           <Image src="/brand/skilient-icon.svg" alt="" width={28} height={28} className="size-7 dark:hidden" />
@@ -33,8 +35,8 @@ export function AppHeader() {
                 {user.fullName}
               </span>
             </Link>
-            <ChatNavLink userId={user.id} />
-            <NotificationBell userId={user.id} />
+            <ChatNavLink />
+            <NotificationBell />
             <Link href="/settings" className="inline-flex min-h-8 items-center rounded-md px-2 py-1 text-body-sm text-text-secondary hover:bg-bg-subtle hover:text-text-primary">
               Settings
             </Link>
@@ -63,12 +65,12 @@ export function AppHeader() {
             <Link href="/leaderboard" className="inline-flex min-h-8 items-center rounded-md px-2 py-1 text-body-sm text-text-secondary hover:bg-bg-subtle hover:text-text-primary">
               Leaderboard
             </Link>
-            <ChatNavLink userId={user.id} />
-            <FriendsNavLink userId={user.id} />
+            <ChatNavLink />
+            <FriendsNavLink />
             <Link href="/requests" className="inline-flex min-h-8 items-center rounded-md px-2 py-1 text-body-sm text-text-secondary hover:bg-bg-subtle hover:text-text-primary">
               Requests
             </Link>
-            <NotificationBell userId={user.id} />
+            <NotificationBell />
             <Link href="/settings" className="inline-flex min-h-8 items-center rounded-md px-2 py-1 text-body-sm text-text-secondary hover:bg-bg-subtle hover:text-text-primary">
               Settings
             </Link>

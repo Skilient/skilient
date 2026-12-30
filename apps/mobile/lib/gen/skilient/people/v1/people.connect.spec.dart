@@ -332,6 +332,14 @@ abstract final class PeopleService {
     skilientpeoplev1people.CancelFriendRequestResponse.new,
   );
 
+  /// MarkFriendRequestsSeen clears the Friends badge: the pending requests stay to answer, and only newer ones count again.
+  static const markFriendRequestsSeen = connect.Spec(
+    '/$name/MarkFriendRequestsSeen',
+    connect.StreamType.unary,
+    skilientpeoplev1people.MarkFriendRequestsSeenRequest.new,
+    skilientpeoplev1people.MarkFriendRequestsSeenResponse.new,
+  );
+
   static const unfriend = connect.Spec(
     '/$name/Unfriend',
     connect.StreamType.unary,

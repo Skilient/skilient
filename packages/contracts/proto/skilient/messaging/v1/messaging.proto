@@ -69,7 +69,7 @@ service MessagingService {
   }
   // MuteThread mutes a thread for some hours (0 unmutes; a year or more is "until I unmute").
   rpc MuteThread(MuteThreadRequest) returns (MuteThreadResponse);
-  // MarkThreadRead moves the viewer's read mark to now.
+  // MarkThreadRead moves the viewer's read mark to now and says what is still unread in their other chats (the nav badge).
   rpc MarkThreadRead(MarkThreadReadRequest) returns (MarkThreadReadResponse);
   // DmReceipt is when the other person last read the DM, when both have read receipts on.
   rpc DmReceipt(DmReceiptRequest) returns (DmReceiptResponse) {
@@ -292,7 +292,9 @@ message MarkThreadReadRequest {
   string thread_id = 1;
 }
 
-message MarkThreadReadResponse {}
+message MarkThreadReadResponse {
+  int32 unread_total = 1;
+}
 
 message DmReceiptRequest {
   string thread_id = 1;

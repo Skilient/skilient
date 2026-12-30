@@ -59,6 +59,8 @@ abstract class WorkServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $0.RespondInviteRequest request);
   $async.Future<$0.RevokeInviteResponse> revokeInvite(
       $pb.ServerContext ctx, $0.RevokeInviteRequest request);
+  $async.Future<$0.MarkRequestsSeenResponse> markRequestsSeen(
+      $pb.ServerContext ctx, $0.MarkRequestsSeenRequest request);
   $async.Future<$0.LeaveVentureResponse> leaveVenture(
       $pb.ServerContext ctx, $0.LeaveVentureRequest request);
   $async.Future<$0.RemoveVentureMemberResponse> removeVentureMember(
@@ -238,6 +240,8 @@ abstract class WorkServiceBase extends $pb.GeneratedService {
         return $0.RespondInviteRequest();
       case 'RevokeInvite':
         return $0.RevokeInviteRequest();
+      case 'MarkRequestsSeen':
+        return $0.MarkRequestsSeenRequest();
       case 'LeaveVenture':
         return $0.LeaveVentureRequest();
       case 'RemoveVentureMember':
@@ -425,6 +429,8 @@ abstract class WorkServiceBase extends $pb.GeneratedService {
         return respondInvite(ctx, request as $0.RespondInviteRequest);
       case 'RevokeInvite':
         return revokeInvite(ctx, request as $0.RevokeInviteRequest);
+      case 'MarkRequestsSeen':
+        return markRequestsSeen(ctx, request as $0.MarkRequestsSeenRequest);
       case 'LeaveVenture':
         return leaveVenture(ctx, request as $0.LeaveVentureRequest);
       case 'RemoveVentureMember':

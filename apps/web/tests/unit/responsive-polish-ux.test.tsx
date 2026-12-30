@@ -203,6 +203,14 @@ describe("Wave 2C responsive & polish UX checks", () => {
     expect(personMeta("CS", 2028)).toBe("CS · Batch of 2028");
   });
 
+  it("the profile photo's border is round and the photo fills it (decisions 2026-12-29)", async () => {
+    render(<ProfileHeader fullName="Ali Raza" username="ali_raza" department={null} graduationYear={null} />);
+    const circle = (await screen.findByRole("img", { name: "Ali Raza" })).parentElement!;
+    expect(circle).toHaveClass("size-full", "rounded-full");
+    expect(circle.parentElement).toHaveClass("rounded-full", "border-4", "size-20", "sm:size-24");
+    expect(circle.parentElement).not.toHaveClass("size-16");
+  });
+
   it("UX-076: Empty-state actions on Openings point to concrete actionable steps", () => {
     expect(CATEGORY_META.applications.action.href).toBe("/me/cv");
   });

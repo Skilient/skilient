@@ -51,6 +51,7 @@ export const callers: CallerPolicy<typeof PeopleService> = {
   sendFriendRequest: WEB,
   respondFriendRequest: WEB,
   cancelFriendRequest: WEB,
+  markFriendRequestsSeen: WEB,
   unfriend: WEB,
   blockUser: WEB,
   unblockUser: WEB,

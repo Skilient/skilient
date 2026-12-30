@@ -63,11 +63,14 @@ test.describe("Chat", () => {
     await page.getByRole("button", { name: "Send" }).click();
     await expect(bPage.getByTestId("message").locator("img")).toHaveCount(1, { timeout: 10_000 });
     const mine = page.getByTestId("message").filter({ hasText: "Hi Bina" });
-    await mine.getByRole("button", { name: "Edit" }).click();
+    await mine.getByRole("button", { name: "Message options" }).click();
+    await page.getByRole("menuitem", { name: "Edit" }).click();
     await page.getByLabel("Edit message").fill("Hi Bina, free to plan the campus app?");
     await page.getByRole("button", { name: "Save" }).click();
     await expect(bPage.getByTestId("message").filter({ hasText: "campus app" })).toContainText("edited", { timeout: 10_000 });
-    await page.getByTestId("message").filter({ hasText: "campus app" }).getByRole("button", { name: "Delete" }).click();
+    await page.getByTestId("message").filter({ hasText: "campus app" }).getByRole("button", { name: "Message options" }).click();
+    await axe(page, "message options");
+    await page.getByRole("menuitem", { name: "Delete" }).click();
     await expect(bPage.getByText("Message deleted")).toBeVisible({ timeout: 10_000 });
     await axe(page, "chat thread (messages)");
 
@@ -83,6 +86,11 @@ test.describe("Chat", () => {
     await bPage.getByTestId("thread-row").filter({ hasText: a.fullName }).click();
     await expect(bPage.getByTestId("message").filter({ hasText: "See you at 4" })).toBeVisible();
     await expect(bPage.getByTestId("thread-row").filter({ hasText: a.fullName }).getByTestId("thread-unread")).toHaveCount(0);
+    // The dot in the nav goes with it, and stays gone on the next page.
+    await expect(bPage.getByTestId("chat-badge")).toHaveCount(0);
+    await bPage.goto("/feed");
+    await expect(bPage.getByTestId("nav-chat")).toBeVisible();
+    await expect(bPage.getByTestId("chat-badge")).toHaveCount(0);
     // Opening it marked it read (the write lands just after the page shows).
     await expect(async () => {
       await bPage.goto("/chat");

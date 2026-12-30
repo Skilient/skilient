@@ -486,11 +486,16 @@ final $typed_data.Uint8List markThreadReadRequestDescriptor = $convert.base64Dec
 @$core.Deprecated('Use markThreadReadResponseDescriptor instead')
 const MarkThreadReadResponse$json = {
   '1': 'MarkThreadReadResponse',
+  '2': [
+    {'1': 'unread_total', '3': 1, '4': 1, '5': 5, '10': 'unreadTotal'},
+  ],
 };
 
 /// Descriptor for `MarkThreadReadResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List markThreadReadResponseDescriptor =
-    $convert.base64Decode('ChZNYXJrVGhyZWFkUmVhZFJlc3BvbnNl');
+    $convert.base64Decode(
+        'ChZNYXJrVGhyZWFkUmVhZFJlc3BvbnNlEiEKDHVucmVhZF90b3RhbBgBIAEoBVILdW5yZWFkVG'
+        '90YWw=');
 
 @$core.Deprecated('Use dmReceiptRequestDescriptor instead')
 const DmReceiptRequest$json = {

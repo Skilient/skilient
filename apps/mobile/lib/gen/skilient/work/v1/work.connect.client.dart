@@ -356,6 +356,24 @@ extension type WorkServiceClient (connect.Transport _transport) {
     );
   }
 
+  /// MarkRequestsSeen clears the Ventures badge: pending applications and invites stay to answer, and only newer ones count again.
+  Future<skilientworkv1work.MarkRequestsSeenResponse> markRequestsSeen(
+    skilientworkv1work.MarkRequestsSeenRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.WorkService.markRequestsSeen,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   Future<skilientworkv1work.LeaveVentureResponse> leaveVenture(
     skilientworkv1work.LeaveVentureRequest input, {
     connect.Headers? headers,

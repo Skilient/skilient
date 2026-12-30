@@ -119,13 +119,20 @@ function ChatSearch({ threads, friends }: { threads: ThreadRow[]; friends: reado
 }
 
 /** Thread list (screen spec 3.5 + Part 5 scope 9.1): filters, pins (up to 3), archive, requests, scroll memory. */
-export function ThreadList({ threads, friends = [] }: { threads: ThreadRow[]; friends?: readonly PersonRow[] }) {
+export function ThreadList({ threads: loaded, friends = [] }: { threads: ThreadRow[]; friends?: readonly PersonRow[] }) {
   const pathname = usePathname();
   const router = useRouter();
   const toast = useOptionalToast();
   const inThread = pathname !== "/chat";
   const [filter, setFilter] = useState<FilterTab>("all");
   const [busyId, setBusyId] = useState<string | null>(null);
+  // The layout keeps this list while you move between chats, so its counts are from when it loaded. A chat opened since
+  // then has been read: without this its count came back as soon as you opened another one.
+  const activeId = pathname.match(/^\/chat\/([^/]+)/)?.[1] ?? null;
+  const [opened, setOpened] = useState<{ list: ThreadRow[]; ids: ReadonlySet<string> }>({ list: loaded, ids: new Set() });
+  if (opened.list !== loaded) setOpened({ list: loaded, ids: new Set(activeId ? [activeId] : []) });
+  else if (activeId && !opened.ids.has(activeId)) setOpened({ list: loaded, ids: new Set([...opened.ids, activeId]) });
+  const threads = useMemo(() => loaded.map((t) => (t.unread && opened.ids.has(t.id) ? { ...t, unread: 0 } : t)), [loaded, opened.ids]);
   const listRef = useRef<HTMLUListElement>(null);
 
   // Restore scroll position on the thread list (scope 9.1).
@@ -267,7 +274,7 @@ export function ThreadList({ threads, friends = [] }: { threads: ThreadRow[]; fr
                         {t.lastMessage ? `${t.lastSenderIsMe ? "You: " : ""}${t.lastMessage}` : "No messages yet"}
                       </span>
                       {t.muted ? <BellSlash aria-label="Muted" weight="bold" className="size-3.5 shrink-0 text-text-secondary" /> : null}
-                      {t.unread && !active ? (
+                      {t.unread ? (
                         <span className="shrink-0 rounded-full bg-primary px-1.5 font-mono text-[0.6875rem] leading-5 text-text-on-primary" data-testid="thread-unread">
                           {t.unread}
                           <span className="sr-only"> unread</span>

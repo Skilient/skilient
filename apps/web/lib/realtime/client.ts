@@ -27,6 +27,7 @@ const presenceHandlers = new Set<PresenceHandler>();
 let presenceOptOut = false;
 let ws: WebSocket | null = null;
 let ready = false;
+let connecting = false;
 let retries = 0;
 let hiddenTimer: ReturnType<typeof setTimeout> | null = null;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -38,13 +39,14 @@ function socketUrl(): string | null {
   return `${base.replace(/\/$/, "").replace(/^http/, "ws")}/realtime`;
 }
 
-async function token(): Promise<string | null> {
+/** The access token: null when signed out, undefined when the request itself failed (worth another try). */
+async function token(): Promise<string | null | undefined> {
   try {
-    const res = await fetch("/api/session/token", { cache: "no-store", credentials: "same-origin" });
-    if (!res.ok) return null;
+    const res = await fetch("/api/session/token", { cache: "no-store", credentials: "same-origin", signal: AbortSignal.timeout(10_000) });
+    if (!res.ok) return res.status >= 500 ? undefined : null;
     return ((await res.json()) as { token: string | null }).token;
   } catch {
-    return null;
+    return undefined;
   }
 }
 
@@ -64,8 +66,13 @@ function schedule() {
 
 async function connect() {
   const url = socketUrl();
-  if (!url || ws || handlers.size === 0) return;
+  // Several parts of a page subscribe as it loads. They share the attempt under way: without this each one, finding no
+  // socket while the token was on its way, opened its own.
+  if (!url || ws || connecting || handlers.size === 0) return;
+  connecting = true;
   const t = await token();
+  connecting = false;
+  if (t === undefined) schedule();
   if (!t || handlers.size === 0) return;
   const socket = new WebSocket(url);
   ws = socket;

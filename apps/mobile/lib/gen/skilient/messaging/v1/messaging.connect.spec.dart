@@ -167,7 +167,7 @@ abstract final class MessagingService {
     skilientmessagingv1messaging.MuteThreadResponse.new,
   );
 
-  /// MarkThreadRead moves the viewer's read mark to now.
+  /// MarkThreadRead moves the viewer's read mark to now and says what is still unread in their other chats (the nav badge).
   static const markThreadRead = connect.Spec(
     '/$name/MarkThreadRead',
     connect.StreamType.unary,

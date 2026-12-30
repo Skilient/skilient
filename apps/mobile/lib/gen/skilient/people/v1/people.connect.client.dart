@@ -680,6 +680,24 @@ extension type PeopleServiceClient (connect.Transport _transport) {
     );
   }
 
+  /// MarkFriendRequestsSeen clears the Friends badge: the pending requests stay to answer, and only newer ones count again.
+  Future<skilientpeoplev1people.MarkFriendRequestsSeenResponse> markFriendRequestsSeen(
+    skilientpeoplev1people.MarkFriendRequestsSeenRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.PeopleService.markFriendRequestsSeen,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   Future<skilientpeoplev1people.UnfriendResponse> unfriend(
     skilientpeoplev1people.UnfriendRequest input, {
     connect.Headers? headers,

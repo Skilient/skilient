@@ -111,16 +111,14 @@ export async function deleteMessage(messageId: string): Promise<ActionResult> {
   });
 }
 
-export async function markThreadRead(threadId: string): Promise<ActionResult> {
+/** Returns what is still unread in the reader's other chats (the Chat badge). */
+export async function markThreadRead(threadId: string): Promise<ActionResult<number>> {
   const ctx = await actionContext("chat.read");
   if (!uuid.safeParse(threadId).success) {
     ctx.done("refused", { error_code: "invalid_input" });
     return fail("invalid_input", "That chat doesn't exist.");
   }
-  return serviceAction(ctx, async () => {
-    await (await messaging()).markThreadRead({ threadId });
-    return null;
-  });
+  return serviceAction(ctx, async () => (await (await messaging()).markThreadRead({ threadId })).unreadTotal);
 }
 
 export async function muteThread(threadId: string, hours: number): Promise<ActionResult> {

@@ -168,6 +168,14 @@ abstract final class WorkService {
     skilientworkv1work.RevokeInviteResponse.new,
   );
 
+  /// MarkRequestsSeen clears the Ventures badge: pending applications and invites stay to answer, and only newer ones count again.
+  static const markRequestsSeen = connect.Spec(
+    '/$name/MarkRequestsSeen',
+    connect.StreamType.unary,
+    skilientworkv1work.MarkRequestsSeenRequest.new,
+    skilientworkv1work.MarkRequestsSeenResponse.new,
+  );
+
   static const leaveVenture = connect.Spec(
     '/$name/LeaveVenture',
     connect.StreamType.unary,

@@ -134,6 +134,8 @@ service PeopleService {
   rpc SendFriendRequest(SendFriendRequestRequest) returns (SendFriendRequestResponse);
   rpc RespondFriendRequest(RespondFriendRequestRequest) returns (RespondFriendRequestResponse);
   rpc CancelFriendRequest(CancelFriendRequestRequest) returns (CancelFriendRequestResponse);
+  // MarkFriendRequestsSeen clears the Friends badge: the pending requests stay to answer, and only newer ones count again.
+  rpc MarkFriendRequestsSeen(MarkFriendRequestsSeenRequest) returns (MarkFriendRequestsSeenResponse);
   rpc Unfriend(UnfriendRequest) returns (UnfriendResponse);
   // BlockUser ends any friendship and request between the two; the other person isn't told.
   rpc BlockUser(BlockUserRequest) returns (BlockUserResponse);
@@ -718,6 +720,10 @@ message CancelFriendRequestRequest {
 }
 
 message CancelFriendRequestResponse {}
+
+message MarkFriendRequestsSeenRequest {}
+
+message MarkFriendRequestsSeenResponse {}
 
 message UnfriendRequest {
   string username = 1;

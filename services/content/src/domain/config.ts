@@ -44,7 +44,7 @@ export const CONFIG_SCHEMAS = {
     })
     .partial(),
   "feed.window": z
-    .object({ candidates: int, score_pool: int, max_age_days: int, session_minutes: int, shipped_age_days: int, exploration_every: int, exploration_max_hours: int })
+    .object({ feed_size: int.min(1), score_pool: int, max_age_days: int, session_minutes: int, shipped_age_days: int, exploration_every: int, exploration_max_hours: int })
     .partial(),
   "survey.shares": z.object({ rest: num, informative: num, interesting: num }).partial(),
   "survey.weights": z.object({ new_account: num, straight_liner: num, new_account_days: int, friend_or_teammate: num, straight_liner_min: int }).partial(),
@@ -86,7 +86,8 @@ export const DEFAULTS = {
     boost_universities: 2,
     demote_credible_negative: 0.3,
   },
-  "feed.window": { candidates: 300, score_pool: 1000, max_age_days: 7, session_minutes: 10, shipped_age_days: 14, exploration_every: 5, exploration_max_hours: 2 },
+  // feed_size (Ahmed, 2026-12-29) replaced `candidates` (300): how many posts a student's feed holds.
+  "feed.window": { feed_size: 150, score_pool: 1000, max_age_days: 7, session_minutes: 10, shipped_age_days: 14, exploration_every: 5, exploration_max_hours: 2 },
   "survey.shares": { rest: 0.5, informative: 0.25, interesting: 0.25 },
   "survey.weights": { new_account: 0.5, straight_liner: 0.3, new_account_days: 3, friend_or_teammate: 0.5, straight_liner_min: 20 },
   "survey.public_min": 3,

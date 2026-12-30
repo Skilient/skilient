@@ -316,6 +316,10 @@
     "p95Ms": 40,
     "dbTrips": 5
   },
+  "skilient.people.v1.PeopleService/MarkFriendRequestsSeen": {
+    "p95Ms": 40,
+    "dbTrips": 5
+  },
   "skilient.people.v1.PeopleService/Unfriend": {
     "p95Ms": 60,
     "dbTrips": 8
@@ -534,7 +538,7 @@
   },
   "skilient.messaging.v1.MessagingService/MarkThreadRead": {
     "p95Ms": 40,
-    "dbTrips": 7
+    "dbTrips": 10
   },
   "skilient.messaging.v1.MessagingService/DmReceipt": {
     "p95Ms": 20,
@@ -679,6 +683,10 @@
   "skilient.work.v1.WorkService/RevokeInvite": {
     "p95Ms": 250,
     "dbTrips": 24
+  },
+  "skilient.work.v1.WorkService/MarkRequestsSeen": {
+    "p95Ms": 60,
+    "dbTrips": 8
   },
   "skilient.work.v1.WorkService/LeaveVenture": {
     "p95Ms": 250,

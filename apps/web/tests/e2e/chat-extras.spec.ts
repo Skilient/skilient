@@ -53,7 +53,8 @@ test.describe("Chat extras", () => {
     await expect(bPage.getByTestId("typing")).toHaveText("");
 
     // B replies to it; the quote shows on both sides.
-    await message(bPage, `Robotics kit ${tag}`).getByRole("button", { name: "Reply" }).click();
+    await message(bPage, `Robotics kit ${tag}`).getByRole("button", { name: "Message options" }).click();
+    await bPage.getByRole("menuitem", { name: "Reply" }).click();
     await expect(bPage.getByTestId("replying-to")).toContainText(`Robotics kit ${tag}`);
     await bPage.getByLabel("Message", { exact: true }).fill("Great, I'll bring the soldering iron");
     await bPage.keyboard.press("Enter");
@@ -63,7 +64,8 @@ test.describe("Chat extras", () => {
     await expect(message(bPage, "soldering iron").getByTestId("reply-quote")).toContainText(a.fullName);
 
     // B reacts; A sees it live and adds the same one.
-    await message(bPage, `Robotics kit ${tag}`).getByRole("button", { name: "React" }).click();
+    await message(bPage, `Robotics kit ${tag}`).getByRole("button", { name: "Message options" }).click();
+    await bPage.getByRole("menuitem", { name: "React" }).click();
     await bPage.getByRole("button", { name: "React 🎉" }).click();
     const onA = message(page, `Robotics kit ${tag}`).getByTestId("reactions");
     await expect(onA.getByRole("button", { name: "🎉 1" })).toBeVisible({ timeout: 10_000 });
@@ -115,8 +117,12 @@ test.describe("Chat extras", () => {
     await page.goto(`/chat/${groupId}`);
     await bPage.goto(`/chat/${groupId}`);
     await expect(message(bPage, "Demo day")).toBeVisible();
-    await expect(message(bPage, "Demo day").getByRole("button", { name: "Pin" })).toHaveCount(0);
-    await message(page, "Demo day").getByRole("button", { name: "Pin" }).click();
+    await message(bPage, "Demo day").getByRole("button", { name: "Message options" }).click();
+    await expect(bPage.getByRole("menuitem", { name: "Reply" })).toBeVisible();
+    await expect(bPage.getByRole("menuitem", { name: "Pin" })).toHaveCount(0);
+    await bPage.keyboard.press("Escape");
+    await message(page, "Demo day").getByRole("button", { name: "Message options" }).click();
+    await page.getByRole("menuitem", { name: "Pin" }).click();
     await expect(page.getByTestId("pins")).toContainText("Demo day is 14 March");
     await expect(bPage.getByTestId("pins")).toContainText("Demo day is 14 March", { timeout: 10_000 });
     await expect(message(bPage, "Demo day")).toContainText("pinned");

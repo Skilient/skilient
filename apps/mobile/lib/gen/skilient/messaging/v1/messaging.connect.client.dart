@@ -326,7 +326,7 @@ extension type MessagingServiceClient (connect.Transport _transport) {
     );
   }
 
-  /// MarkThreadRead moves the viewer's read mark to now.
+  /// MarkThreadRead moves the viewer's read mark to now and says what is still unread in their other chats (the nav badge).
   Future<skilientmessagingv1messaging.MarkThreadReadResponse> markThreadRead(
     skilientmessagingv1messaging.MarkThreadReadRequest input, {
     connect.Headers? headers,

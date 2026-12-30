@@ -4402,6 +4402,95 @@ class RespondInviteResponse extends $pb.GeneratedMessage {
   void clearStatus() => $_clearField(1);
 }
 
+class MarkRequestsSeenRequest extends $pb.GeneratedMessage {
+  factory MarkRequestsSeenRequest() => MarkRequestsSeenRequest._();
+
+  MarkRequestsSeenRequest._();
+
+  factory MarkRequestsSeenRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarkRequestsSeenRequest()..mergeFromBuffer(data, registry);
+  factory MarkRequestsSeenRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarkRequestsSeenRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MarkRequestsSeenRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'skilient.work.v1'),
+      createEmptyInstance: MarkRequestsSeenRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarkRequestsSeenRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarkRequestsSeenRequest copyWith(
+          void Function(MarkRequestsSeenRequest) updates) =>
+      super.copyWith((message) => updates(message as MarkRequestsSeenRequest))
+          as MarkRequestsSeenRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use MarkRequestsSeenRequest() / MarkRequestsSeenRequest.new instead')
+  static MarkRequestsSeenRequest create() => MarkRequestsSeenRequest._();
+  static $pb.GeneratedMessage $_createMessage() => MarkRequestsSeenRequest._();
+  @$core.override
+  MarkRequestsSeenRequest createEmptyInstance() => MarkRequestsSeenRequest._();
+  @$core.pragma('dart2js:noInline')
+  static MarkRequestsSeenRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<MarkRequestsSeenRequest>(
+          MarkRequestsSeenRequest.$_createMessage);
+  static MarkRequestsSeenRequest? _defaultInstance;
+}
+
+class MarkRequestsSeenResponse extends $pb.GeneratedMessage {
+  factory MarkRequestsSeenResponse() => MarkRequestsSeenResponse._();
+
+  MarkRequestsSeenResponse._();
+
+  factory MarkRequestsSeenResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarkRequestsSeenResponse()..mergeFromBuffer(data, registry);
+  factory MarkRequestsSeenResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarkRequestsSeenResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MarkRequestsSeenResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'skilient.work.v1'),
+      createEmptyInstance: MarkRequestsSeenResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarkRequestsSeenResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarkRequestsSeenResponse copyWith(
+          void Function(MarkRequestsSeenResponse) updates) =>
+      super.copyWith((message) => updates(message as MarkRequestsSeenResponse))
+          as MarkRequestsSeenResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use MarkRequestsSeenResponse() / MarkRequestsSeenResponse.new instead')
+  static MarkRequestsSeenResponse create() => MarkRequestsSeenResponse._();
+  static $pb.GeneratedMessage $_createMessage() => MarkRequestsSeenResponse._();
+  @$core.override
+  MarkRequestsSeenResponse createEmptyInstance() =>
+      MarkRequestsSeenResponse._();
+  @$core.pragma('dart2js:noInline')
+  static MarkRequestsSeenResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<MarkRequestsSeenResponse>(
+          MarkRequestsSeenResponse.$_createMessage);
+  static MarkRequestsSeenResponse? _defaultInstance;
+}
+
 class RevokeInviteRequest extends $pb.GeneratedMessage {
   factory RevokeInviteRequest({
     $core.String? inviteId,
@@ -17251,6 +17340,12 @@ class WorkServiceApi {
           $pb.ClientContext? ctx, RevokeInviteRequest request) =>
       _client.invoke<RevokeInviteResponse>(
           ctx, 'WorkService', 'RevokeInvite', request, RevokeInviteResponse());
+
+  /// MarkRequestsSeen clears the Ventures badge: pending applications and invites stay to answer, and only newer ones count again.
+  $async.Future<MarkRequestsSeenResponse> markRequestsSeen(
+          $pb.ClientContext? ctx, MarkRequestsSeenRequest request) =>
+      _client.invoke<MarkRequestsSeenResponse>(ctx, 'WorkService',
+          'MarkRequestsSeen', request, MarkRequestsSeenResponse());
   $async.Future<LeaveVentureResponse> leaveVenture(
           $pb.ClientContext? ctx, LeaveVentureRequest request) =>
       _client.invoke<LeaveVentureResponse>(

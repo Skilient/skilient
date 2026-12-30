@@ -85,8 +85,10 @@ describeTransports(
       expect((await messaging().unreadChatCount({}, read(b.token))).count).toBe(1);
       const list = await messaging().myThreads({}, read(b.token));
       expect(list.threads.map((t) => [t.id, t.title, t.unread, t.lastMessage])).toEqual([[threadId, "Chat Alpha", 1, "hello beta https://example.test/x"]]);
-      await messaging().markThreadRead({ threadId }, as(b.token));
+      expect((await messaging().markThreadRead({ threadId }, as(b.token))).unreadTotal).toBe(0);
       expect((await messaging().unreadChatCount({}, read(b.token))).count).toBe(0);
+      // Reading clears the nav badge too: the count goes out again, or people's copy keeps the old one.
+      expect((await events("badge.count_changed", b.id)).slice(-1)[0]!.payload).toEqual({ user_id: b.id, key: "chat", count: 0 });
       expect((await events("thread.read", b.id)).map((e) => e.payload)).toEqual([{ thread_id: threadId, user_id: b.id }]);
       expect((await messaging().toggleReaction({ messageId, emoji: "👍" }, as(b.token))).on).toBe(true);
       await messaging().editMessage({ messageId, body: "hello again" }, as(a.token));
@@ -97,6 +99,48 @@ describeTransports(
       await expect(messaging().sendMessage({ threadId, body: "let me in", replyToId: "" }, as(stranger.token))).rejects.toSatisfy((e) => reason(e) === "not_in_chat");
       expect((await messaging("realtime").canListen({ userId: stranger.id, threadId }, env().call())).allowed).toBe(false);
       expect((await messaging("realtime").canListen({ userId: b.id, threadId }, env().call())).allowed).toBe(true);
+    });
+
+    it("the chat badge drops on reading a request, declining, muting, archiving and a deleted message; open tabs hear it", async () => {
+      const me = await student(w, { fullName: "Badge Reader" });
+      const mate = await student(w, { fullName: "Badge Mate" });
+      const asker = await student(w, { fullName: "Badge Asker" });
+      await friends(mate, me);
+      const badge = async () => (await events("badge.count_changed", me.id)).slice(-1)[0]!.payload["count"];
+      const total = async () => (await messaging().unreadChatCount({}, read(me.token))).count;
+      const say = (token: string, threadId: string, body: string) => messaging().sendMessage({ threadId, body, replyToId: "" }, as(token));
+      const socket = await connect(await socketUrl(), me.token);
+      await socket.subscribe(`user:${me.id}`);
+
+      const { threadId } = await messaging().getOrCreateDm({ username: await usernameOf(w, me.id) }, as(mate.token));
+      await say(mate.token, threadId, "one");
+      const { messageId } = await say(mate.token, threadId, "two");
+      expect([await badge(), await total()]).toEqual([2, 2]);
+      await messaging().deleteMessage({ messageId }, as(mate.token));
+      expect([await badge(), await total()]).toEqual([1, 1]);
+      await messaging().muteThread({ threadId, hours: 8 }, as(me.token));
+      expect([await badge(), await total()]).toEqual([0, 0]);
+      await messaging().muteThread({ threadId, hours: 0 }, as(me.token));
+      expect([await badge(), await total()]).toEqual([1, 1]);
+      await messaging().archiveThread({ threadId, archive: true }, as(me.token));
+      expect([await badge(), await total()]).toEqual([0, 0]);
+
+      // A message request from someone who isn't a friend: reading it clears the dot; declining one unread does too.
+      await w.messaging`update messaging.profiles set dm_policy = 'everyone' where user_id = ${me.id}`;
+      const request = (await messaging().getOrCreateDm({ username: await usernameOf(w, me.id) }, as(asker.token))).threadId;
+      await say(asker.token, request, "hello, can we talk?");
+      expect([await badge(), await total()]).toEqual([1, 1]);
+      expect((await messaging().markThreadRead({ threadId: request }, as(me.token))).unreadTotal).toBe(0);
+      expect((await messaging().getThread({ threadId: request }, read(me.token))).thread).toMatchObject({ requestIncoming: true });
+      await w.messaging`update messaging.members set last_read_at = now() - interval '1 day' where thread_id = ${request} and user_id = ${me.id}`;
+      expect(await total()).toBe(1);
+      await messaging().respondDmRequest({ threadId: request, accept: false }, as(me.token));
+      expect([await badge(), await total()]).toEqual([0, 0]);
+
+      // A drop is a plain count: only a new message names its thread, which is what an open tab announces.
+      const drop = await socket.next((m) => m.event === "badge" && m.payload["count"] === 0);
+      expect(drop.payload).toEqual({ key: "chat", count: 0 });
+      socket.close();
     });
 
     it("sharing a post asks content whether the sharer may see it, then sends it as a message; undo within 15 s", async () => {

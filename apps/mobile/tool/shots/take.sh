@@ -10,6 +10,10 @@ adb install -r "$apk" > /dev/null
 # Web, the file server and realtime run on this machine.
 for port in 3000 58100 18111; do adb reverse "tcp:$port" "tcp:$port" > /dev/null; done
 adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS 2> /dev/null || true
+# The home screen is starved on a busy machine, and Android says so over whatever is open: no launcher, no such dialogs.
+adb shell settings put global hide_error_dialogs 1
+adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher > /dev/null 2>&1 || true
+adb shell am force-stop com.google.android.apps.nexuslauncher || true
 # A tidy status bar: full signal and battery, no notices.
 adb shell settings put global sysui_demo_allowed 1
 bar() { adb shell am broadcast -a com.android.systemui.demo -e command "$@" > /dev/null; }
@@ -27,6 +31,11 @@ for scheme in light dark; do
     name=$(adb logcat -d -s flutter | grep -oE 'SHOT [a-z0-9-]+' | tail -1 | cut -d' ' -f2 || true)
     if [ "$name" = done ]; then break; fi
     if [ -n "$name" ] && [[ "$taken" != *" $name "* ]]; then
+      if adb shell dumpsys window windows | grep -q "Application Not Responding"; then
+        echo "::warning::Android was showing a dialog over $scheme $name"
+        adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
+        sleep 1
+      fi
       adb exec-out screencap -p > "$out/$scheme/$name.png"
       taken="$taken$name "
       echo "$scheme $name"

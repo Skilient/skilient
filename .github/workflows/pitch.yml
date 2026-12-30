@@ -60,22 +60,13 @@ jobs:
         env:
           DEMO_WIDTH: "10"
 
-      - name: The website's screens
+      - name: Start the website
         run: |
           . "$RUNNER_TEMP/web.env"
           export APP_GATEWAY=on NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3000
           nohup pnpm --filter web start --port 3000 > "$RUNNER_TEMP/web.out" 2>&1 &
-          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3000/api/app/config > /dev/null && break; sleep 2; done
-          pnpm --filter web exec playwright install --with-deps chromium
-          WORLD_OUT="$OUT/web" WORLD_URL=http://127.0.0.1:3000 pnpm --filter web exec playwright test -c playwright.world.config.ts
-      - name: Keep the website's screens
-        if: ${{ !cancelled() && steps.world.outcome == 'success' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: pitch-web
-          path: pitch-screens/web
-          if-no-files-found: ignore
-          retention-days: 30
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3000/api/app/config > /dev/null && exit 0; sleep 2; done
+          exit 1
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         if: ${{ !cancelled() && steps.world.outcome == 'success' }}
@@ -120,6 +111,20 @@ jobs:
         with:
           name: pitch-android
           path: pitch-screens/android
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: The website's screens
+        if: ${{ !cancelled() && steps.world.outcome == 'success' }}
+        run: |
+          pnpm --filter web exec playwright install --with-deps chromium
+          WORLD_OUT="$OUT/web" WORLD_URL=http://127.0.0.1:3000 pnpm --filter web exec playwright test -c playwright.world.config.ts
+      - name: Keep the website's screens
+        if: ${{ !cancelled() && steps.world.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pitch-web
+          path: pitch-screens/web
           if-no-files-found: ignore
           retention-days: 30
       - name: What the servers said

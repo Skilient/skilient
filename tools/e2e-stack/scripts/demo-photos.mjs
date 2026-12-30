@@ -71,26 +71,23 @@ if (command === "sheets") {
     for (let i = 0; i * 120 < all.length; i++) await sheet(`faces-${g}-${i}`, all.slice(i * 120, (i + 1) * 120).map((photo, n) => ({ photo, label: String(i * 120 + n) })), 15, 100, 116);
   }
   if (!only || only === "scenes") {
-    const cells = [...new Set([...Object.values(QUERIES), ...OTHERS])].flatMap((q) => load(q).slice(0, 7).concat(Array(7).fill(null)).slice(0, 7).map((photo, n) => ({ photo: photo ?? { thumb: "http://127.0.0.1:1/" }, label: n === 0 ? `0 ${q}` : String(n) })));
+    const cells = [...new Set([...Object.values(QUERIES), ...OTHERS])].flatMap((q) => load(q).slice(0, 14).concat(Array(14).fill(null)).slice(0, 14).map((photo, n) => ({ photo: photo ?? { thumb: "http://127.0.0.1:1/" }, label: n === 0 ? `0 ${q}` : String(n) })));
     for (let i = 0; i * 98 < cells.length; i++) await sheet(`scenes-${i}`, cells.slice(i * 98, (i + 1) * 98), 14, 140, 100);
   }
 }
 
+// picks.json: slots {name: [search, first choice, second choice?]}, faces {f, m: numbers on the sheets, in the order
+// people are made}, safe [searches whose every photo has nobody in it], some {search: the numbers that don't}.
 if (command === "write") {
   const picks = JSON.parse(readFileSync(join(dir, "picks.json"), "utf8"));
   const keep = ({ url, page, by }) => ({ url, page, by });
-  const used = new Map();
-  const scenes = {};
-  for (const [slot, q] of Object.entries(QUERIES)) {
-    const list = load(q);
-    const order = picks.scenes[q] ?? list.map((_, i) => i).slice(0, 7);
-    const n = used.get(q) ?? 0;
-    used.set(q, n + 1);
-    const chosen = order.map((i) => list[i]).filter(Boolean);
-    if (chosen.length) scenes[slot] = [0, 1].map((k) => keep(chosen[(n + k) % chosen.length]));
-  }
-  const faces = Object.fromEntries(["f", "m"].map((g) => [g, facesOf(g).filter((_, i) => !(picks.drop?.[g] ?? []).includes(i) && (!picks.only?.[g] || picks.only[g].includes(i))).map(keep)]));
-  const others = OTHERS.flatMap((q) => load(q).filter((_, i) => !(picks.dropOthers?.[q] ?? []).includes(i)).slice(0, 14)).map(keep);
+  const scenes = Object.fromEntries(Object.entries(picks.slots).map(([slot, [query, ...numbers]]) => [slot, numbers.map((n) => keep(load(query)[n]))]));
+  const faces = Object.fromEntries(["f", "m"].map((g) => [g, picks.faces[g].map((n) => keep(facesOf(g)[n]))]));
+  const piles = [...picks.safe.map((q) => load(q)), ...Object.entries(picks.some).map(([q, numbers]) => numbers.map((n) => load(q)[n]))].map((pile) => pile.filter(Boolean));
+  // One from each search in turn, so people side by side don't all have mountains.
+  const others = [];
+  const seen = new Set();
+  for (let i = 0; i < 30; i++) for (const pile of piles) if (pile[i] && !seen.has(pile[i].url) && seen.add(pile[i].url)) others.push(keep(pile[i]));
   writeFileSync(new URL("../src/demo/photos.json", import.meta.url), JSON.stringify({ scenes, faces, others }, null, 1) + "\n");
   console.log("scenes", Object.keys(scenes).length, "faces", faces.f.length, faces.m.length, "others", others.length);
 }

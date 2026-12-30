@@ -108,12 +108,9 @@ export async function buildWorld(opts: { total?: number; concurrency?: number; l
     const found = photos.scenes[slot] ?? [];
     return fetchPhoto(found[i % Math.max(found.length, 1)], size);
   };
-  const pictures = { f: 0, m: 0, other: 0 };
-  const portraits = cast.map((p) => {
-    const list = p.face ? photos.faces[p.gender] : photos.others;
-    const at = p.face ? pictures[p.gender]++ : pictures.other++;
-    return list[at % Math.max(list.length, 1)];
-  });
+  // Portraits go to the cast first and are never used twice; everyone after that has another kind of picture.
+  const used = { f: 0, m: 0, other: 0 };
+  const portraits = cast.map((p) => (p.face ? photos.faces[p.gender][used[p.gender]++] : undefined) ?? photos.others[used.other++ % Math.max(photos.others.length, 1)]);
   const COVERS = Object.keys(photos.scenes);
 
   /**

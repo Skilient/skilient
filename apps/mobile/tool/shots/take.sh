@@ -18,6 +18,10 @@ adb shell am force-stop com.google.android.apps.nexuslauncher || true
 adb shell settings put global sysui_demo_allowed 1
 bar() { adb shell am broadcast -a com.android.systemui.demo -e command "$@" > /dev/null; }
 
+tidy() {
+  bar enter; bar clock -e hhmm 0941; bar battery -e level 100 -e plugged false; bar network -e wifi show -e level 4 -e mobile show -e datatype none -e level 4; bar notifications -e visible false
+}
+
 missed=0
 for scheme in light dark; do
   mkdir -p "$out/$scheme"
@@ -25,7 +29,7 @@ for scheme in light dark; do
   adb shell am force-stop "$app"
   adb logcat -c
   adb shell am start -W -n "$app/com.skilient.app.MainActivity" > /dev/null
-  bar enter; bar clock -e hhmm 0941; bar battery -e level 100 -e plugged false; bar network -e wifi show -e level 4 -e mobile show -e datatype none -e level 4; bar notifications -e visible false
+  tidy
   taken=" "
   for _ in $(seq 1 420); do
     name=$(adb logcat -d -s flutter | grep -oE 'SHOT [a-z0-9-]+' | tail -1 | cut -d' ' -f2 || true)
@@ -36,6 +40,8 @@ for scheme in light dark; do
         adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
         sleep 1
       fi
+      # Again before each one: early on the status bar isn't listening yet.
+      tidy
       adb exec-out screencap -p > "$out/$scheme/$name.png"
       taken="$taken$name "
       echo "$scheme $name"

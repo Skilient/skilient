@@ -1,0 +1,125 @@
+# Pitch screenshots of the demo world (docs/azure/preview-envs.md, "The demo world"): the website and the Android app, in
+# light and dark, taken here against a local stack so no laptop has to hold it all. Runs on a push to a pull request
+# with the label demo-world; the pictures are the run's artifact. Everyone in them is invented.
+name: Pitch screenshots
+
+on:
+  pull_request:
+    types: [labeled, synchronize]
+
+concurrency:
+  group: pitch-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  screens:
+    if: >-
+      contains(github.event.pull_request.labels.*.name, 'demo-world') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'demo-world') &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    env:
+      PORT: "3000"
+      OUT: ${{ github.workspace }}/pitch-screens
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Start the stack (every service)
+        working-directory: tools/e2e-stack
+        run: |
+          E2E_LOG_LEVEL=warn nohup pnpm run serve > "$RUNNER_TEMP/stack.out" 2>&1 &
+          for i in $(seq 1 120); do
+            if grep -q "e2e stack ready" "$RUNNER_TEMP/stack.out"; then exit 0; fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/stack.out"
+          exit 1
+        env:
+          SIMULATED_GATEWAY_SECRET: e2e-simulated-gateway-signing-value-0001
+      # The stack's addresses and this run's throwaway keys, in a file so they aren't printed.
+      - name: Build the website
+        run: |
+          node -e 'const s = require("./.e2e-stack.json"); for (const [k, v] of Object.entries(s.webEnv)) console.log(`export ${k}=${JSON.stringify(v)}`)' > "$RUNNER_TEMP/web.env"
+          . "$RUNNER_TEMP/web.env"
+          export NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3000
+          pnpm build
+      - name: Fill it with the demo world
+        run: pnpm --filter @skilient/e2e-stack demo-world
+        env:
+          DEMO_WIDTH: "10"
+
+      - name: The website's screens
+        run: |
+          . "$RUNNER_TEMP/web.env"
+          export APP_GATEWAY=on NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3000
+          nohup pnpm --filter web start --port 3000 > "$RUNNER_TEMP/web.out" 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3000/api/app/config > /dev/null && break; sleep 2; done
+          pnpm --filter web exec playwright install --with-deps chromium
+          WORLD_OUT="$OUT/web" WORLD_URL=http://127.0.0.1:3000 pnpm --filter web exec playwright test -c playwright.world.config.ts
+      - name: Keep the website's screens
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pitch-web
+          path: pitch-screens/web
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: ${{ !cancelled() }}
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        if: ${{ !cancelled() }}
+        with:
+          channel: stable
+          flutter-version: "3.47.1"
+          cache: true
+      - name: Build the app that opens each screen
+        if: ${{ !cancelled() }}
+        working-directory: apps/mobile
+        run: |
+          mkdir -p ~/.gradle
+          printf '%s\n' 'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g' 'org.gradle.workers.max=4' >> ~/.gradle/gradle.properties
+          flutter pub get --enforce-lockfile
+          node tool/shots/settings.mjs "$RUNNER_TEMP/shots.json"
+          flutter build apk --release --flavor dev --target tool/shots/app.dart --target-platform android-x64 --dart-define-from-file "$RUNNER_TEMP/shots.json"
+      - name: Let the emulator use the processor's virtualisation
+        if: ${{ !cancelled() }}
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: The Android app's screens
+        if: ${{ !cancelled() }}
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_7
+          disable-animations: true
+          working-directory: apps/mobile
+          script: bash tool/shots/take.sh build/app/outputs/flutter-apk/app-dev-release.apk "$OUT/android"
+      - name: Keep the app's screens
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pitch-android
+          path: pitch-screens/android
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: What the servers said
+        if: failure()
+        run: tail -n 60 "$RUNNER_TEMP/web.out" "$RUNNER_TEMP/stack.out" || true

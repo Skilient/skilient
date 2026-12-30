@@ -134,3 +134,27 @@ export const GROUP_CHATS: { kind: "venture" | "society" | "event"; of: string; a
   { kind: "venture", of: "energy", ago: 130, lines: [["maham", "Block C savings confirmed: 18% this week."], ["sana", "Graph update kar diya, weather se adjust kar ke bhi 16% hai."], ["hania", "Yeh number report ke top pe jana chahiye."], ["saad", "Library ke liye bigger clamps chahiye honge, main order kar deta hoon."]] },
   { kind: "event", of: "Reading other people's code", ago: 65, lines: [["ibrahim", "Welcome everyone! Laptops charged rakhein, repo links yahan share honge."], ["fizza", "Kya beginners join kar sakte hain?"], ["ibrahim", "Absolutely. The first repository is only 300 lines."], ["moiz", "Looking forward to it. Coming from H-12."]] },
 ];
+
+/** What members log on a venture; the owner and a teammate confirm them. The main ventures have their own lists. */
+export const WORK_LOG: Record<string, [kind: string, text: string, hours: number][]> = {
+  fasal: [
+    ["research", "Ran 18 farmer interviews in Chakwal and wrote the summary that changed our home screen.", 26],
+    ["code", "Built the offline sync queue: ordered uploads, five retries and a plain message when it gives up.", 34],
+    ["design", "Redesigned the home screen to three buttons and tested the icons with six farmers.", 18],
+    ["code", "Reduced the leaf model from 92 MB to 4.8 MB and got it running offline in 340 ms.", 41],
+    ["management", "Costed the 200-farmer trial: travel, data and support, at Rs 23 per farmer each month.", 12],
+  ],
+  energy: [
+    ["code", "Wrote the sampling firmware for 14 panels, with less than 0.2% of readings lost.", 38],
+    ["code", "Built the weekly report page that ranks the three best savings first.", 22],
+    ["research", "Adjusted the Block C savings for weather, so the 18% figure stands up to questions.", 14],
+    ["other", "Installed and labelled clamps on six panels with the facilities team.", 10],
+  ],
+  other: [
+    ["code", "Built the first working version and the tests that protect it.", 24],
+    ["research", "Tested with first users and wrote up what changed.", 12],
+    ["design", "Designed the main screens and checked them with three users.", 15],
+    ["docs", "Wrote the setup guide so a new member can run the project in ten minutes.", 8],
+    ["management", "Planned the milestones and kept the weekly review running.", 9],
+  ],
+};

@@ -1,60 +1,37 @@
 // Finds candidate photos for the demo world's picture slots (src/demo/photos.json), from free stock only:
-//   node tools/e2e-stack/scripts/demo-photos.mjs search <work dir>          Pexels when PEXELS_KEY_FILE exists, else
-//                                                                          Wikimedia's public-domain photos (CC0, PD)
+//   node tools/e2e-stack/scripts/demo-photos.mjs search <work dir>          Unsplash; UNSPLASH_KEY_FILE holds the free key
 //   node tools/e2e-stack/scripts/demo-photos.mjs sheets <work dir>          numbered contact sheets to choose from
 //   node tools/e2e-stack/scripts/demo-photos.mjs write <work dir>           photos.json from the choices in picks.json
 // Search results are kept in the work dir, so a second run only asks for what is missing.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { QUERIES, FACES, OTHERS } from "./demo-photo-queries.mjs";
+import { QUERIES, FACES, OTHERS, PAGES } from "./demo-photo-queries.mjs";
 
 const [, , command, dir] = process.argv;
 const sharp = createRequire(new URL("../../../apps/web/package.json", import.meta.url))("sharp");
-const keyFile = process.env.PEXELS_KEY_FILE ?? "";
+const keyFile = process.env.UNSPLASH_KEY_FILE ?? "";
 const key = keyFile && existsSync(keyFile) ? readFileSync(keyFile, "utf8").trim() : "";
-const source = key ? "pexels" : "wikimedia";
+const source = "unsplash";
 mkdirSync(join(dir, source), { recursive: true });
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const slug = (q) => q.replace(/[^a-z0-9]+/gi, "-");
 
 async function search(query, page, portrait) {
   const file = join(dir, source, `${slug(query)}-${page}.json`);
   if (existsSync(file)) return JSON.parse(readFileSync(file, "utf8"));
-  const get = async (url, headers) => {
-    for (let i = 0; i < 6; i++) {
-      const r = await fetch(url, { headers, signal: AbortSignal.timeout(20_000) }).catch(() => null);
-      if (r?.ok) return r.json();
-      await wait(4000 * (i + 1));
-    }
-    return null;
-  };
-  let found = [];
-  if (key) {
-    const d = await get(`https://api.pexels.com/v1/search?${new URLSearchParams({ query, per_page: "80", page, orientation: portrait ? "portrait" : "landscape" })}`, { authorization: key });
-    found = (d?.photos ?? []).map((p) => ({ url: p.src.original, thumb: p.src.medium, page: p.url, by: p.photographer }));
-  } else {
-    // Photos imported from Unsplash while its licence was CC0 come first; then anything in the public domain.
-    for (const words of portrait ? [`intitle:Unsplash ${query}`] : [`intitle:Unsplash ${query}`, `${query} incategory:"CC-Zero" filetype:bitmap`]) {
-      if (found.length >= 10 && !portrait) break;
-      const d = await get(`https://en.wikipedia.org/w/api.php?${new URLSearchParams({ action: "query", format: "json", generator: "search", gsrnamespace: "6", gsrlimit: "50", gsroffset: String((page - 1) * 50), gsrsearch: words, prop: "imageinfo", iiprop: "url|size|mime|extmetadata", iiurlwidth: "1920", iiextmetadatafilter: "LicenseShortName|Artist" })}`, { "user-agent": "demo-photo-picker/1.0" });
-      for (const p of Object.values(d?.query?.pages ?? {}).sort((x, y) => x.index - y.index)) {
-        const i = p.imageinfo?.[0];
-        const licence = i?.extmetadata?.LicenseShortName?.value ?? "";
-        if (!i || i.mime !== "image/jpeg" || i.width < 1200 || !/^(CC0|Public domain)/.test(licence)) continue;
-        const by = (i.extmetadata.Artist?.value ?? "unknown").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim().slice(0, 80);
-        const url = i.thumburl ?? i.url;
-        found.push({ url, thumb: `https://images.weserv.nl/?${new URLSearchParams({ url, w: "200", h: "200", fit: "cover", a: "attention", output: "jpg", q: "70" })}`, page: i.descriptionurl, by: `${by} (${licence})` });
-      }
-      await wait(1500);
-    }
-  }
-  if (found.length) writeFileSync(file, JSON.stringify(found));
+  if (!key) throw new Error("set UNSPLASH_KEY_FILE to a file holding a free Unsplash access key");
+  const url = `https://api.unsplash.com/search/photos?${new URLSearchParams({ query, per_page: "30", page, content_filter: "high", orientation: portrait ? "squarish" : "landscape" })}`;
+  const r = await fetch(url, { headers: { authorization: `Client-ID ${key}`, "accept-version": "v1" }, signal: AbortSignal.timeout(20_000) });
+  if (r.status === 403) throw new Error("this hour's searches are used up: run it again in an hour, what was found is kept");
+  if (!r.ok) throw new Error(`Unsplash answered ${r.status}`);
+  const d = await r.json();
+  const found = d.results.filter((p) => !p.premium && !p.plus).map((p) => ({ url: p.urls.raw.split("?")[0], thumb: `${p.urls.raw.split("?")[0]}?w=240&h=240&fit=crop&crop=faces&fm=jpg&q=60`, page: p.links.html, by: p.user.name }));
+  writeFileSync(file, JSON.stringify(found));
   return found;
 }
 
 if (command === "search") {
-  if (process.argv[4] !== "scenes") for (const f of ["f", "m"]) for (const q of FACES[f]) for (const p of [1, 2, 3, 4]) console.log(`${f} ${q} ${p}`, (await search(q, p, true)).length);
+  if (process.argv[4] !== "scenes") for (const f of ["f", "m"]) for (const q of FACES[f]) for (let p = 1; p <= PAGES; p++) console.log(`${f} ${q} ${p}`, (await search(q, p, true)).length);
   for (const q of new Set([...Object.values(QUERIES), ...OTHERS])) console.log(q, (await search(q, 1, false)).length);
 }
 
@@ -64,7 +41,7 @@ const load = (q, p = 1) => {
 };
 const facesOf = (g) => {
   const seen = new Set();
-  return FACES[g].flatMap((q) => [1, 2, 3, 4].flatMap((p) => load(q, p))).filter((p) => !seen.has(p.url) && seen.add(p.url));
+  return FACES[g].flatMap((q) => [1, 2].flatMap((p) => load(q, p))).filter((p) => !seen.has(p.url) && seen.add(p.url));
 };
 
 if (command === "sheets") {

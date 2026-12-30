@@ -4,13 +4,15 @@ import { MediaService } from "@skilient/contracts/media/v1/media_pb";
 import { MessagingService } from "@skilient/contracts/messaging/v1/messaging_pb";
 import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
 import { WorkService } from "@skilient/contracts/work/v1/work_pb";
-import { client, createStudent, enrolTwoFactor, grantStaff, serviceSql, tokenFor } from "../fixtures";
+import type { DescService } from "@bufbuild/protobuf";
+import type { Client } from "@connectrpc/connect";
+import { client as connect, createStudent, enrolTwoFactor, grantStaff, serviceSql, tokenFor } from "../fixtures";
 import { EVENTS, SOCIETIES, type Event } from "./campus";
 import LOGO_FILE from "./logos.json";
 import { random, students, type Person } from "./people";
 import { fetchPhoto, photos, type Image, type Size } from "./photos";
 import { POSTS, REPLIES } from "./posts";
-import { DMS, GROUP_CHATS, IDEAS, VENTURES } from "./ventures";
+import { DMS, GROUP_CHATS, IDEAS, VENTURES, WORK_LOG } from "./ventures";
 
 /**
  * The demo world (docs/azure/preview-envs.md): 500 invented students with their societies, events, posts, ventures,
@@ -43,10 +45,31 @@ async function soon<T>(run: () => Promise<T>, tries = 60): Promise<T> {
     try {
       return await run();
     } catch (error) {
-      if (i >= tries) throw error;
+      // Wrong input stays wrong.
+      if (i >= tries || /invalid_input|internal_error/.test(String(error))) throw error;
       await new Promise((r) => setTimeout(r, 300));
     }
   }
+}
+
+/** A service's client that waits while the caller's own circuit breaker is open (nothing was sent, so nothing repeats). */
+function client<S extends DescService>(service: S, token: string): Client<S> {
+  return new Proxy(connect(service, token), {
+    get(target, name, self) {
+      const method: unknown = Reflect.get(target, name, self);
+      if (typeof method !== "function") return method;
+      return async (...args: unknown[]) => {
+        for (let i = 0; ; i++) {
+          try {
+            return await (method as (...a: unknown[]) => Promise<unknown>).apply(target, args);
+          } catch (error) {
+            if (i >= 30 || !String(error).includes("circuit_open")) throw error;
+            await new Promise((r) => setTimeout(r, 2_000));
+          }
+        }
+      };
+    },
+  });
 }
 
 export async function buildWorld(opts: { total?: number; concurrency?: number; log?: Log; peopleOnly?: boolean } = {}): Promise<void> {
@@ -59,7 +82,9 @@ export async function buildWorld(opts: { total?: number; concurrency?: number; l
   // --- People ------------------------------------------------------------------------------------------------
   const identity = serviceSql("identity");
   const known = new Map((await identity<{ id: string; email: string }[]>`select id::text, email from identity.users where email_confirmed_at is not null`).map((r) => [r.email, r.id]));
-  const onboarded = new Set((await serviceSql("people")<{ id: string }[]>`select user_id::text as id from people.profiles where onboarding_complete`).map((r) => r.id));
+  const profiles = await serviceSql("people")<{ id: string; bio: boolean; avatar: boolean }[]>`select user_id::text as id, bio is not null as bio, avatar_path is not null as avatar from people.profiles where onboarding_complete`;
+  const onboarded = new Set(profiles.map((r) => r.id));
+  const finished = new Set(profiles.filter((r) => r.bio && (r.avatar || photos.others.length === 0)).map((r) => r.id));
   const members: Member[] = new Array(cast.length);
   const emailOf = (p: Person) => `${p.username.replace(/_/g, ".")}@${p.domain}`;
 
@@ -90,13 +115,34 @@ export async function buildWorld(opts: { total?: number; concurrency?: number; l
   });
   const COVERS = Object.keys(photos.scenes);
 
-  let made = 0;
-  await pool(cast, width, async (p, i) => {
+  /**
+   * The person's account: theirs from an earlier run, or a new one. Under load the services' copies can fall behind what
+   * createStudent waits for; the account is finished by then, so look again before giving up.
+   */
+  const accountOf = async (p: Person): Promise<{ id: string; email: string; token: string }> => {
     const email = emailOf(p);
     const id = known.get(email);
-    const account = id && onboarded.has(id)
-      ? { id, email, token: await tokenFor(email) }
-      : await createStudent({ domain: p.domain, email, username: p.username, fullName: p.fullName, department: p.department, graduationYear: p.year });
+    if (id && onboarded.has(id)) return { id, email, token: await tokenFor(email) };
+    try {
+      return await createStudent({ domain: p.domain, email, username: p.username, fullName: p.fullName, department: p.department, graduationYear: p.year });
+    } catch (error) {
+      await new Promise((r) => setTimeout(r, 15_000));
+      const [done] = await serviceSql("people")<{ id: string }[]>`select user_id::text as id from people.profiles where username = ${p.username} and onboarding_complete`;
+      if (!done) throw error;
+      log("caught up late", { username: p.username });
+      return { id: done.id, email, token: await tokenFor(email) };
+    }
+  };
+
+  let made = 0;
+  await pool(cast, width, async (p, i) => {
+    const mineBefore = known.get(emailOf(p));
+    if (mineBefore && finished.has(mineBefore)) {
+      members[i] = { ...p, id: mineBefore, email: emailOf(p), token: "", at: 0 };
+      return;
+    }
+    const account = await accountOf(p);
+    const { email } = account;
     const m: Member = { ...p, id: account.id, email, token: account.token, at: Date.now() };
     members[i] = m;
     const people = client(PeopleService, m.token);
@@ -224,13 +270,19 @@ export async function buildWorld(opts: { total?: number; concurrency?: number; l
   const events = new Map<string, string>();
   /** The start in Pakistan's time of day (UTC+5). */
   const startOf = (e: Event) => Math.max(Math.floor((now + 5 * HOUR) / DAY) * DAY - 5 * HOUR + e.day * DAY + e.hour * HOUR, now + 20 * 60_000);
-  await pool(EVENTS, 3, async (e, index) => {
+  const published = new Map<string, number>();
+  await pool(EVENTS, 6, async (e, index) => {
     const s = societies.get(e.society)!;
     const [old] = await community<{ id: string }[]>`select id::text from community.events where title = ${e.title} and status <> 'draft'`;
     if (old) return void events.set(e.title, old.id);
     const starts = startOf(e);
-    const mine = client(CommunityService, await as(s.president));
-    const coverPath = await upload(s.president, "society-media", s.id, await scene(e.photo, "wide"));
+    // Publishing posts to the feed, and nobody posts twice in half a minute: the society's officers take turns.
+    const officers = await community<{ id: string }[]>`select user_id::text as id from community.society_members where society_id = ${s.id} and role in ('president', 'officer') and user_id <> ${hero.id} order by role desc, user_id`;
+    const turnOf = published.get(e.society) ?? 0;
+    published.set(e.society, turnOf + 1);
+    const host = members.find((m) => m.id === officers[turnOf % officers.length]!.id)!;
+    const mine = client(CommunityService, await as(host));
+    const coverPath = await upload(host, "society-media", s.id, await scene(e.photo, "wide"));
     const { eventId } = await soon(() => mine.saveSocietyEvent({
       societyId: s.id, type: e.type, title: e.title, description: e.text, coverPath, location: e.place, link: "",
       sessions: [{ title: "", startsAt: iso(starts), endsAt: iso(starts + e.hours * HOUR) }],
@@ -238,7 +290,7 @@ export async function buildWorld(opts: { total?: number; concurrency?: number; l
       eligibility: { scope: e.all ? "all" : "university", departments: [], batches: [], universities: [] },
       teamMin: e.team?.[0] ?? 0, teamMax: e.team?.[1] ?? 0, approvalMode: "automatic", recordKinds: e.type === "competition" || e.type === "hackathon" ? ["attended", "result"] : ["attended"], refundPolicy: "none",
     }), 20);
-    await soon(() => mine.publishEvent({ eventId }), 20);
+    await soon(() => mine.publishEvent({ eventId }), 130);
     events.set(e.title, eventId);
     const [t] = await community<{ id: string }[]>`select id::text from community.event_ticket_types where event_id = ${eventId} and position = 1`;
     const audience = e.all ? members : at(s.president.domain);
@@ -284,9 +336,10 @@ export async function buildWorld(opts: { total?: number; concurrency?: number; l
     const owner = v.owner ? who(v.owner) : someone(v.uni);
     const idea = IDEAS.find((x) => x.ventures?.includes(v.key));
     const mine = client(WorkService, await as(owner));
+    const skillIds = v.skills.filter((x) => x !== "grafana" && x !== "influxdb");
     const { ventureId } = await soon(() => mine.createVenture({
-      type: v.type, title: v.title, description: v.text, visibility: "public", stage: v.stage, skillIds: v.skills.filter((x) => x !== "grafana" && x !== "influxdb"),
-      teamSize: Math.min(10, Math.max(4, v.team.length + v.extra + 1 + v.roles.length)), roles: v.roles.map(([title, skillIds, slots]) => ({ title, skillIds, slots })), questions: [], ideaId: idea ? ideas.get(idea.title)! : "",
+      type: v.type, title: v.title, description: v.text, visibility: "public", stage: v.type === "startup" ? v.stage : "", skillIds,
+      teamSize: Math.min(6, Math.max(4, v.team.length + v.extra + 1 + v.roles.length)), roles: v.roles.map(([title, skillIds, slots]) => ({ title, skillIds, slots })), questions: [], ideaId: idea ? ideas.get(idea.title)! : "",
     }));
     const team = [...v.team.map(who), ...Array.from({ length: v.extra }, () => someone(v.uni))].filter((m, n, xs) => m.id !== owner.id && xs.indexOf(m) === n);
     for (const m of team) {
@@ -299,6 +352,14 @@ export async function buildWorld(opts: { total?: number; concurrency?: number; l
       const path = await upload(author, "post-media", "", image);
       await client(WorkService, await as(author)).postVentureUpdate({ ventureId, body, media: path ? [{ path, width: image!.width, height: image!.height }] : [] });
     }
+    const crew = [owner, ...team];
+    for (const [n, m] of crew.entries()) {
+      const own = WORK_LOG[v.key];
+      const [kind, description, hours] = own ? own[n % own.length]! : WORK_LOG["other"]![(n + i) % WORK_LOG["other"]!.length]!;
+      const { contributionId } = await client(WorkService, await as(m)).logContribution({ ventureId, kind, description, evidenceUrl: "", hours, skillIds: kind === "code" ? skillIds.slice(0, 2) : [] });
+      for (const peer of crew.filter((x) => x.id !== m.id).slice(0, 2)) await client(WorkService, await as(peer)).confirmContribution({ contributionId });
+    }
+    await mine.addVentureDeliverable({ ventureId, label: v.type === "startup" ? "Pilot report" : "Project report and source", url: `https://example.org/${v.key}` });
     if (v.status !== "recruiting") await mine.transitionVenture({ ventureId, to: "in_progress" }).catch((e: unknown) => log("venture stays recruiting", { title: v.title, why: String(e).slice(0, 80) }));
     if (v.status === "completed") await mine.transitionVenture({ ventureId, to: "completed" }).catch((e: unknown) => log("venture not completed", { title: v.title, why: String(e).slice(0, 80) }));
     await work`insert into work.venture_follows ${work(shuffled(members).slice(0, v.followers).map((m) => ({ venture_id: ventureId, user_id: m.id })))} on conflict do nothing`;
@@ -329,7 +390,7 @@ export async function buildWorld(opts: { total?: number; concurrency?: number; l
     const { postId } = await soon(async () => client(ContentService, await as(author)).createPost({
       type: v ? "invite" : p!.poll ? "poll" : "general", audience: wide ? "global" : "university", body, media,
       ventureId: v ? ventures.get(v.key)!.id : "", ...(p?.poll ? { poll: { options: p.poll.options, days: 7 } } : {}),
-    }), 130);
+    }), 600);
     // The ten headline posts fill the last day; the rest go back twelve days.
     const age = i < 10 ? (0.6 + i * 1.7) * HOUR : i < POSTS.length ? 5 * HOUR + next() * 11 * DAY : (8 + (i - POSTS.length) * 9) * HOUR;
     const readers = shuffled(wide ? members : at(author.domain)).filter((m) => m.id !== author.id);
@@ -347,7 +408,7 @@ export async function buildWorld(opts: { total?: number; concurrency?: number; l
     const topic = REPLIES[v ? "team" : p!.topic];
     const drawn = shuffled(topic).slice(0, [0, 2, 4, 3][heat]).map((text, n) => [readers[n]!, text] as const);
     const replies = [...(p?.replies ?? []).map(([key, text]) => [who(key), text] as const), ...drawn];
-    for (const [m, text] of replies) await soon(async () => client(ContentService, await as(m)).addComment({ postId, parentId: "", body: text }), 45);
+    for (const [m, text] of replies) await soon(async () => client(ContentService, await as(m)).addComment({ postId, parentId: "", body: text }), 600);
     const made = now - age;
     await content`update content.posts set created_at = ${iso(made)}, stage = ${heat >= 3 ? "global_boost" : "full"}, stage_changed_at = now() where id = ${postId}`;
     await content`update content.post_comments c set created_at = ${iso(made)}::timestamptz + (x.n::float8 / (x.total + 1)) * least(${age / 1000}::float8, 20000) * interval '1 second'
@@ -395,6 +456,14 @@ export async function buildWorld(opts: { total?: number; concurrency?: number; l
       await settle(threadId, g.ago, ids, g.of === "computing");
     }
     log("chats");
+  }
+
+  // The people the screenshots sign in as are past their first week: no first-visit tips or checklists, no empty chats.
+  for (const m of [hero, who("ibrahim")]) {
+    const mine = client(PeopleService, await as(m));
+    for (const tip of ["opportunities", "venture", "cv", "score", "privacy", "credentials"]) await mine.seeTip({ tip }).catch(() => undefined);
+    await mine.setUiState({ key: "checklist_dismissed", valueJson: "true" });
+    await messaging`update messaging.members m set archived_at = now() where user_id = ${m.id} and not exists (select 1 from messaging.messages x where x.thread_id = m.thread_id)`;
   }
 
   await liveEvent(events.get("Reading other people's code")!, societies.get("computing")!.president);

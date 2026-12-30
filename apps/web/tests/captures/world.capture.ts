@@ -12,6 +12,8 @@ const OUT = process.env.WORLD_OUT ?? "";
 const ONLY = (process.env.WORLD_ONLY ?? "").split(",").filter(Boolean);
 const HERO = "hania.tariq@nutech.edu.pk";
 const HOST = "ibrahim.qureshi@nutech.edu.pk";
+/** An ordinary student, for pages where officers see their own tools. */
+const STUDENT = "zoya.rehman@nutech.edu.pk";
 
 interface Shot {
   name: string;
@@ -84,9 +86,7 @@ for (const scheme of ["light", "dark"] as const) {
       { name: "09-chat-list", path: "/chat" },
       { name: "10-notifications", path: "/notifications" },
       { name: "11-societies", path: "/societies" },
-      { name: "12-society-computing", path: `/societies/${computing}` },
       { name: "13-society-robotics", path: `/societies/${robotics}` },
-      { name: "14-society-events", path: `/societies/${computing}?tab=events` },
       { name: "15-events", path: "/events" },
       { name: "16-events-more", path: "/events", by: 800 },
       { name: "17-event-build-week", path: `/events/${build}` },
@@ -108,6 +108,15 @@ for (const scheme of ["light", "dark"] as const) {
       { name: "33-me", path: "/me" },
     ]);
     await hero.context().close();
+
+    const student = await open(browser, STUDENT, scheme);
+    await take(student, scheme, [
+      { name: "12-society-computing", path: `/societies/${computing}` },
+      { name: "14-society-events", path: `/societies/${computing}?tab=events` },
+      { name: "38-venture-as-visitor", path: `/ventures/${fasal}` },
+      { name: "39-feed-global", path: "/feed?tab=global" },
+    ]);
+    await student.context().close();
 
     const host = await open(browser, HOST, scheme);
     await take(host, scheme, [

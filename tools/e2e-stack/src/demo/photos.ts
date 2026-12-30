@@ -32,12 +32,9 @@ const CACHE = process.env["DEMO_PHOTO_CACHE"] ?? "";
 export async function fetchPhoto(photo: Photo | undefined, size: Size): Promise<Image | null> {
   if (!photo) return null;
   const [width, height] = SIZES[size];
-  // Pexels crops and converts by itself; any other host's photo goes through a public image proxy that does.
-  const pexels = new URL(photo.url).hostname === "images.pexels.com";
-  const url = new URL(pexels ? photo.url : "https://images.weserv.nl/");
-  const params = pexels ? { auto: "compress", cs: "tinysrgb", fit: "crop", w: width, h: height, fm: "webp", q: 72 } : { url: photo.url, fit: "cover", a: "attention", w: width, h: height, output: "webp", q: 74 };
-  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
-  const file = CACHE ? join(CACHE, `${new URL(photo.url).pathname.replace(/[^a-z0-9]+/gi, "_")}-${size}.webp`) : "";
+  const url = new URL(photo.url);
+  for (const [k, v] of Object.entries({ fm: "webp", fit: "crop", crop: size === "avatar" ? "faces" : "entropy", w: width, h: height, q: 74 })) url.searchParams.set(k, String(v));
+  const file = CACHE ? join(CACHE, `${url.pathname.replace(/[^a-z0-9]+/gi, "_")}-${size}.webp`) : "";
   if (file && existsSync(file)) return { bytes: new Uint8Array(readFileSync(file)), width, height };
   for (let i = 0; i < 4; i++) {
     try {

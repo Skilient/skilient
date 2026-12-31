@@ -118,3 +118,24 @@ export const EVENTS: Event[] = [
   e("nust-math", "competition", "Inter-University Problem Olympiad", 21, 10, 4, "School of Natural Sciences", 100, 0.54, "blackboard", "Six problems, four hours, full solutions required.", { all: true }),
   e("computing", "talk", "Reading other people's code", 0, 16, 3, "Seminar Hall B", 70, 0.94, "code-screen", "Open three unfamiliar repositories and find your way around each in ten minutes. Runs as a live session."),
 ];
+
+/** A society's open call for people: roles, one question, and how many days it stays open (30 at most). */
+export interface Round {
+  society: string;
+  title: string;
+  text: string;
+  days: number;
+  roles: [title: string, seats: number][];
+  question: string;
+}
+
+export const ROUNDS: Round[] = [
+  { society: "computing", title: "Build Week project mentors", days: 6, text: "Mentors sit with two teams each during Build Week, review their plan on the first evening and their code on the second.", roles: [["Web mentor", 4], ["Mobile mentor", 3], ["Embedded mentor", 2]], question: "Describe a project you finished and one thing you would now build differently." },
+  { society: "robotics", title: "Competition robot team, spring season", days: 12, text: "We are forming the team that designs, builds and drives this season's arm. Expect two lab evenings a week until the final.", roles: [["Mechanical design", 3], ["Control software", 3], ["Power electronics", 2]], question: "What have you built that moves, and what broke first?" },
+  { society: "women", title: "Workshop leads for first-year students", days: 9, text: "Plan and teach one hands-on session a month: soldering, version control or reading a data sheet. We train you first.", roles: [["Workshop lead", 5], ["Lab assistant", 6]], question: "Which skill would you teach in one hour, and how?" },
+  { society: "data", title: "Public dashboard team", days: 15, text: "This term's dashboard tracks water quality across the twin cities. We need people to collect, clean and explain the data.", roles: [["Data engineering", 2], ["Analysis", 3], ["Visual design", 1]], question: "Link or describe an analysis you are proud of." },
+  { society: "green", title: "Campus energy audit volunteers", days: 18, text: "Measure four buildings, find the largest losses and present a costed plan to the facilities office.", roles: [["Field measurement", 8], ["Report writing", 2]], question: "Why does this audit matter to you?" },
+  { society: "entrepreneurs", title: "Founder clinic organisers", days: 21, text: "Run the fortnightly clinic where student teams bring one problem and leave with a next step.", roles: [["Programme lead", 1], ["Mentor relations", 2]], question: "Tell us about something you organised from start to finish." },
+  { society: "fast-dev", title: "Open-source sprint maintainers", days: 10, text: "Maintainers pick the issues, review pull requests and help newcomers land their first contribution.", roles: [["Maintainer", 4]], question: "Which project would you like us to contribute to, and why?" },
+  { society: "giki-auto", title: "Flight software team", days: 14, text: "Join the group writing navigation and telemetry for this year's survey drone.", roles: [["Navigation", 2], ["Telemetry", 2]], question: "What is your experience with C++ or ROS?" },
+];

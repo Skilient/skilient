@@ -8,7 +8,7 @@ import { WorkService } from "@skilient/contracts/work/v1/work_pb";
 import type { DescService } from "@bufbuild/protobuf";
 import type { Client } from "@connectrpc/connect";
 import { client as connect, createStudent, enrolTwoFactor, grantStaff, serviceSql, tokenFor } from "../fixtures";
-import { EVENTS, SOCIETIES, type Event } from "./campus";
+import { EVENTS, ROUNDS, SOCIETIES, type Event } from "./campus";
 import LOGO_FILE from "./logos.json";
 import { random, students, type Person } from "./people";
 import { fetchPhoto, photos, type Image, type Size } from "./photos";
@@ -307,6 +307,19 @@ export async function buildWorld(opts: { total?: number; concurrency?: number; l
     }
     log("event", { title: e.title, going: going.length });
   });
+
+  // --- Induction rounds --------------------------------------------------------------------------------------
+  for (const [i, r] of ROUNDS.entries()) {
+    const s = societies.get(r.society)!;
+    const [old] = await community<{ id: string; status: string }[]>`select id::text, status from community.induction_rounds where society_id = ${s.id} and title = ${r.title}`;
+    if (old && old.status !== "draft") continue;
+    const mine = client(CommunityService, await as(s.president));
+    const roundId =
+      old?.id ??
+      (await mine.saveInductionRound({ societyId: s.id, title: r.title, description: r.text, deadline: iso(now + r.days * DAY), roles: r.roles.map(([title, seats]) => ({ title, seats })), questions: [r.question] })).roundId;
+    await soon(() => mine.publishInductionRound({ roundId }));
+    if (i === ROUNDS.length - 1) log("rounds");
+  }
 
   // --- Ventures and ideas ------------------------------------------------------------------------------------
   const work = serviceSql("work");

@@ -3,11 +3,13 @@
  * and marketing-pages.spec.ts's "Talk to us", on both transports: Openings' cards follow the portals flag (portal
  * cards only while their portal is on), a recruiter's job shows on the student's Jobs card, marking the overview seen
  * sends people's nav badge to zero; a lead from each page (recruiter, university), the same address refused while its
- * lead is open, the accounts queue claiming it on the first touch (audited).
+ * lead is open, the accounts queue claiming it on the first touch (audited). A society's event and its open round
+ * show on their cards and lists by the title and society name community gives market.
  */
 import { PeopleService } from "@skilient/contracts/people/v1/people_pb";
 import { describeTransports } from "@skilient/testing";
 import { afterAll, describe, expect, it } from "vitest";
+import { helpers as communityHelpers } from "../../../community/test/contract/helpers";
 import { helpers } from "../contract/helpers";
 import { HOSTED, marketWorld, stopWorlds, type MarketWorld } from "../contract/world";
 import { marketAudit } from "../world";
@@ -20,6 +22,7 @@ describeTransports(
   HOSTED,
   (env) => {
     const h = helpers(env, () => w);
+    const c = communityHelpers(env, () => w);
     type Card = { category: string; count: number; new: boolean; latest: { title: string } | null };
 
     describe("Openings", () => {
@@ -47,6 +50,28 @@ describeTransports(
         await h.m().markOpeningsSeen({ category: "overview" }, h.as(s.token));
         await h.settle();
         expect((await env().client(PeopleService).getShell({}, h.read(s.token))).badges?.openings).toBe(0);
+      });
+
+      it("a society's event and its open round show with their title and society", async () => {
+        const president = await h.student("Hira Openings");
+        const s = await h.student("Omar Openings");
+        const society = await c.society(president);
+        const { eventId } = await c.event(president, society.id, { title: "Embedded systems build night" });
+        const deadline = new Date(Date.now() + 5 * 86_400_000).toISOString();
+        const { roundId } = await c.community().saveInductionRound(
+          { societyId: society.id, title: "Spring project leads", deadline, roles: [{ title: "Hardware lead", seats: 1 }], questions: ["What have you built so far?"] },
+          h.as(president.token),
+        );
+        await c.community().publishInductionRound({ roundId }, h.as(president.token));
+        await h.settle();
+
+        const cards = h.json<{ cards: Card[] }>(await h.m().openingsOverview({}, h.read(s.token))).cards;
+        expect(cards.find((x) => x.category === "events")).toMatchObject({ count: 1, new: true, latest: { title: "Embedded systems build night" } });
+        expect(cards.find((x) => x.category === "inductions")).toMatchObject({ count: 1, new: true, latest: { title: "Spring project leads" } });
+        const list = async (category: string) =>
+          h.json<{ total: number; items: { title: string; host: string; href: string }[] }>(await h.m().openings({ category, sort: "newest", matchedOnly: false, query: "", after: 0 }, h.read(s.token)));
+        expect(await list("events")).toMatchObject({ total: 1, items: [{ title: "Embedded systems build night", host: society.name, href: `/events/${eventId}` }] });
+        expect(await list("inductions")).toMatchObject({ total: 1, items: [{ title: "Spring project leads", host: society.name, href: `/societies/${society.slug}/inductions/${roundId}` }] });
       });
     });
 

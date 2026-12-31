@@ -7,7 +7,7 @@ const WEB = ["web"] as const;
  * Which callers may use each method; the gate refuses anyone else before the body is read. Web calls every
  * reader-facing method (the reader comes from the token); the staff methods check the trust reviewer role and
  * two-factor themselves. SocietyCards is content's (the society block on cards) and people's (suggestion labels);
- * CanListenEvent is realtime's (the event: topic).
+ * CanListenEvent is realtime's (the event: topic). NoticeFacts is notify's, and market's for Openings' titles.
  */
 export const callers: CallerPolicy<typeof CommunityService> = {
   societyNameCheck: WEB,
@@ -85,7 +85,7 @@ export const callers: CallerPolicy<typeof CommunityService> = {
   societyCards: ["content", "people"],
   canListenEvent: ["realtime"],
   recordFacts: ["credentials", "notify"],
-  noticeFacts: ["notify"],
+  noticeFacts: ["notify", "market"],
   reportTargets: ["trust"],
   // Guests (part 3.2): web serves visitors without an account; notify reads guests' addresses for their emails.
   publicEvent: WEB,

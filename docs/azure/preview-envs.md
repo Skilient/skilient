@@ -17,6 +17,15 @@ Every pull request from this repository gets its own copy of Skilient at `https:
 
 Production's Bicep (`deploy/main.bicep`, `deploy/modules/apps.bicep`) is unchanged. The preview foundation reuses `network`, `observability`, `data` and `pg-entra-admin` from `deploy/modules/` under its own prefix and resource group.
 
+## The demo world
+
+For screenshots and live demos, a pull request can ask for a full campus instead of five students: add the label **demo-world** before a push. The seed job then also builds 500 invented students (about half at NUTECH, the rest across nine universities), 30 societies, 50 events with registrations and one happening now, about 190 posts (24 polls), 36 ventures, 18 project ideas and the main student's chats. Sign in as `hania.tariq@nutech.edu.pk` (the student the data follows) or `ibrahim.qureshi@nutech.edu.pk` (society president and event host), with the demo password.
+
+- **Code:** `tools/e2e-stack/src/demo/` (`people.ts`, `campus.ts`, `posts.ts`, `ventures.ts` hold the content, `world.ts` builds it). It goes through the services' own methods. Only dates, bulk votes and follows, skill levels and published scores are written directly, as the owning service's role. A stopped run resumes; what exists is kept.
+- **Pictures:** `photos.json` lists free Unsplash photos by address, page and photographer; the seed fetches them, so no photo is in the repository. `scripts/demo-photos.mjs` finds and picks them, `scripts/demo-logos.mjs` draws the society logos.
+- **On a laptop:** `pnpm --filter @skilient/e2e-stack serve`, then `pnpm --filter @skilient/e2e-stack demo-world` (about ten minutes). `apps/web/playwright.world.config.ts` takes the screenshots in light and dark. `.github/workflows/pitch.yml` does all of it in CI for a pull request with the label, the Android app included, and attaches the pictures to the run.
+- **Say what it is.** The universities are real and the people, numbers and activity are not. Anywhere these screens are shown, say that they hold demo data.
+
 ## What differs from production
 
 - `SKILIENT_ENV=preview`: no captcha (no `turnstile-secret-key` in the vault), identity's codes go to Mailpit (`https://mail-staging.skilient.com`, behind Access; messages are lost when it scales to zero), notify has no email endpoint (no real email leaves a preview), and the simulated payment gateway is allowed.

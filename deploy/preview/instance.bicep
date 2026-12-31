@@ -58,6 +58,9 @@ param identitySigningKids string
 @description('The web OAuth client id identity checks the Android app\'s Google ID tokens against (public). Empty: Google sign-in is off.')
 param googleClientId string = ''
 
+@description('Seed the demo world as well (tools/e2e-stack/src/demo): 500 invented students for screenshots.')
+param demoWorld bool = false
+
 param cloudflareIpRanges array = [
   '173.245.48.0/20'
   '103.21.244.0/22'
@@ -548,6 +551,10 @@ var jobSpecs = {
       name: 'MAILPIT_URL'
       value: mailpitUrl
     }
+    {
+      name: 'DEMO_WORLD'
+      value: demoWorld ? '1' : ''
+    }
   ]), kv.properties.vaultUri)
 }
 
@@ -568,7 +575,7 @@ resource previewJobs 'Microsoft.App/jobs@2024-03-01' = [for name in ['migrate', 
         registry(ghcrUsername)
       ]
       triggerType: 'Manual'
-      replicaTimeout: 1800
+      replicaTimeout: name == 'seed' && demoWorld ? 6900 : 1800
       replicaRetryLimit: 0
       manualTriggerConfig: {
         parallelism: 1

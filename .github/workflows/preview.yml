@@ -28,6 +28,7 @@ jobs:
       instance: pr-${{ github.event.pull_request.number }}
       app_name: pr${{ github.event.pull_request.number }}
       db_name: pr_${{ github.event.pull_request.number }}
+      demo_world: ${{ contains(github.event.pull_request.labels.*.name, 'demo-world') }}
 
   comment:
     needs: deploy

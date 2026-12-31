@@ -22,6 +22,10 @@ on:
         description: "Drop and re-seed the database first (staging's reset)"
         type: boolean
         default: false
+      demo_world:
+        description: "Fill the database with the demo world for screenshots (the pull request's demo-world label)"
+        type: boolean
+        default: false
     outputs:
       url:
         value: ${{ jobs.deploy.outputs.url }}
@@ -41,7 +45,8 @@ env:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # The demo world's 500 students take a while on the previews' small database.
+    timeout-minutes: ${{ inputs.demo_world && 150 || 60 }}
     outputs:
       url: https://${{ env.WEB_HOST }}
     steps:
@@ -145,7 +150,8 @@ jobs:
                seedImage="ghcr.io/skilient/preview-seed:$TAG" \
                ghcrUsername="${{ vars.PREVIEW_GHCR_USERNAME }}" \
                identitySigningKids="${{ vars.PREVIEW_IDENTITY_SIGNING_KIDS }}" \
-               googleClientId="${{ vars.GOOGLE_CLIENT_ID }}"
+               googleClientId="${{ vars.GOOGLE_CLIENT_ID }}" \
+               ${{ inputs.demo_world && 'demoWorld=true coreCpu=1.0 coreMemory=2Gi' || '' }}
 
       - name: Reset the database
         if: inputs.reset
@@ -158,7 +164,7 @@ jobs:
         run: deploy/preview/scripts/run-job.sh "$RG" "$PREFIX-${{ inputs.app_name }}-migrate"
 
       - name: Seed
-        run: deploy/preview/scripts/run-job.sh "$RG" "$PREFIX-${{ inputs.app_name }}-seed"
+        run: deploy/preview/scripts/run-job.sh "$RG" "$PREFIX-${{ inputs.app_name }}-seed" ${{ inputs.demo_world && 6900 || 900 }}
 
       - name: Summary
         run: |

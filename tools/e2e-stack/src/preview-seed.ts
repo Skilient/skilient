@@ -2,6 +2,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { ContentService } from "@skilient/contracts/content/v1/content_pb";
 import { IdentityService } from "@skilient/contracts/identity/v1/identity_pb";
 import { assertPreviewDatabase, boot } from "@skilient/host";
+import { buildWorld } from "./demo/world";
 import { client, createStudent, grantStaff, useStack } from "./fixtures";
 import { seedReference } from "./seed";
 
@@ -13,7 +14,8 @@ import { seedReference } from "./seed";
  * so it is a no-op on a seeded database and resumes one a stopped run left half made.
  *
  * Variables: SKILIENT_ENV, DB_HOST, DB_NAME, DB_ENTRA_USER, KEY_VAULT_URL, AZURE_CLIENT_ID (as the core),
- * CORE_URL (the preview's core), MAILPIT_URL, SEED_ROOT (the image's copy of apps/web/supabase's parent).
+ * CORE_URL (the preview's core), MAILPIT_URL, SEED_ROOT (the image's copy of apps/web/supabase's parent), DEMO_WORLD
+ * ("1": the demo world too, for screenshots; a pull request asks for it with the label demo-world).
  *
  * The demo accounts use the E2E fixtures' published password: previews hold synthetic data only and sit behind
  * Cloudflare Access, which is the gate (decision 2026-12-12).
@@ -73,7 +75,13 @@ async function main() {
     const all = [ADMIN, ...STUDENTS];
     const missing = [];
     for (const s of all) if (!(await exists(demoEmail(s.first)))) missing.push(s);
+    // Resumes what a stopped run left, like the accounts below; it needs the reference data they bring.
+    const world = async () => {
+      if (env["DEMO_WORLD"] !== "1") return;
+      await buildWorld({ concurrency: 6, log: (step, detail) => b.logger.info("demo_world", { action: "preview.demo_world", outcome: step, ...detail }) });
+    };
     if (missing.length === 0) {
+      await world();
       b.logger.info("preview_seed", { action: "preview.seed", outcome: "noop", database: name });
       process.exit(0);
     }
@@ -98,6 +106,7 @@ async function main() {
       if (author) await client(ContentService, author.token).createPost({ type: "general", audience: "university", body, media: [], ventureId: "", societyId: "", pinDays: 0 });
     }
     b.logger.info("preview_seed", { action: "preview.seed", outcome: "ok", database: name, accounts: missing.length, posts: made.length ? POSTS.length : 0 });
+    await world();
   } finally {
     await people.end({ timeout: 2 });
     await identity.end({ timeout: 2 });
